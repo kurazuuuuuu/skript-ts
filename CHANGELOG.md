@@ -1,0 +1,27 @@
+# Changelog
+
+## Unreleased
+
+### Changed: TypeScript 7
+
+skript-ts now bundles TypeScript 7.0.2 (previously 5.9.3). The CLI checks your project with its bundled copy and your own `tsconfig.json`, so a project that passed before can now fail its typecheck.
+
+#### What to change in your `tsconfig.json`
+
+All options below go under `compilerOptions`.
+
+| If you have                                                           | You get                                                                       | Do this                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `"moduleResolution": "node"` or `"node10"`                            | TS5108                                                                        | Use `"module": "esnext"` with `"moduleResolution": "bundler"`, or set both to `"nodenext"`. |
+| `"baseUrl"`                                                           | TS5102                                                                        | Remove it. See the note on `paths` below.                                                   |
+| `"target": "es5"`                                                     | TS5108                                                                        | Use `"target": "es2022"`.                                                                   |
+| `"esModuleInterop": false` or `"allowSyntheticDefaultImports": false` | TS5108                                                                        | Remove the option.                                                                          |
+| `"alwaysStrict": false`                                               | TS5108                                                                        | Remove the option.                                                                          |
+| `"downlevelIteration"`                                                | TS5102                                                                        | Remove the option.                                                                          |
+| No `"strict"`                                                         | Errors such as TS7006 (implicit `any`), because `strict` is now on by default | Fix the errors, or set `"strict": false` to keep the old behavior.                          |
+| No `"types"`, and code that uses Node.js globals or `node:` imports   | TS2591 (for example, `Cannot find name 'process'`)                            | Set `"types": ["node"]`, with `@types/node` installed.                                      |
+
+#### Replacing `baseUrl`
+
+- If you import from the project root (for example, `import { x } from "lib/x"`), add `"paths": { "*": ["./*"] }`.
+- If you already use `paths`, rewrite each target relative to `tsconfig.json`, starting with `./`. With `"baseUrl": "."`, `"@/*": ["lib/*"]` becomes `"@/*": ["./lib/*"]`.
