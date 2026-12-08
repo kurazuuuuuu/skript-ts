@@ -1,4 +1,5 @@
 import type { Script } from "./ast.js";
+import { extensionVersions, isEngineOnlyExtension } from "./extension.js";
 
 /**
  * The intermediate representation (IR) consumed by the skript-ts engine
@@ -27,9 +28,34 @@ function stripLoc(value: unknown): unknown {
   return value;
 }
 
-/** Convert a built Script into its JSON-serializable IR form. */
+const EXTENSION_KINDS: ReadonlySet<string> = new Set(["extStmt", "extExpr", "extCond", "extEvent"]);
+
+function collectExtensionIds(value: unknown, out: Set<string>): void {
+  if (Array.isArray(value)) {
+    for (const v of value) collectExtensionIds(v, out);
+    return;
+  }
+  if (typeof value === "object" && value !== null) {
+    const rec = value as Record<string, unknown>;
+    if (typeof rec["kind"] === "string" && EXTENSION_KINDS.has(rec["kind"])) {
+      out.add(String(rec["id"]));
+    }
+    for (const v of Object.values(rec)) collectExtensionIds(v, out);
+  }
+}
+
+/**
+ * Convert a built Script into its JSON-serializable IR form. A script
+ * that uses extensions gets an `extensions` record (namespace ->
+ * version, sorted) so the engine can refuse it when a namespace has
+ * no registered handler; a script without extensions is unchanged.
+ */
 export function toIr(script: Script): IrNode {
-  return stripLoc(script) as IrNode;
+  const ir = stripLoc(script) as IrNode;
+  const ids = new Set<string>();
+  collectExtensionIds(ir, ids);
+  if (ids.size === 0) return ir;
+  return { ...ir, extensions: extensionVersions(ids) };
 }
 
 /**
@@ -153,6 +179,13 @@ function containsEngineOnly(value: unknown): boolean {
   if (typeof value === "object" && value !== null) {
     const rec = value as Record<string, unknown>;
     if (typeof rec["kind"] === "string" && ENGINE_ONLY_KINDS.has(rec["kind"])) return true;
+    if (
+      typeof rec["kind"] === "string" &&
+      EXTENSION_KINDS.has(rec["kind"]) &&
+      isEngineOnlyExtension(rec["kind"], String(rec["id"]))
+    ) {
+      return true;
+    }
     if (
       rec["kind"] === "event" &&
       typeof rec["event"] === "string" &&

@@ -311,6 +311,7 @@ const COND_KINDS: ReadonlySet<string> = new Set([
   "bossBarDarkensSky",
   "bossBarCreatesFog",
   "bossBarPlaysBossMusic",
+  "extCond",
 ]);
 
 /**
