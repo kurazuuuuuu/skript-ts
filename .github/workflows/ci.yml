@@ -34,7 +34,7 @@ concurrency:
 jobs:
   plan:
     name: Plan
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       test: ${{ steps.plan.outputs.test }}
@@ -181,7 +181,7 @@ jobs:
     name: CI Gate
     if: always()
     needs: [plan, check, test, engine, ai-review]
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify job results
