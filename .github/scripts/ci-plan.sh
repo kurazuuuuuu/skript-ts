@@ -10,6 +10,7 @@
 # runs all jobs, which also fills the caches pull requests read.
 # A path no rule below knows runs all jobs, too.
 set -euo pipefail
+exit 1
 
 test=false
 engine=false
