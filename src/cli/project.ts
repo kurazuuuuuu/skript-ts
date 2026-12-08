@@ -13,6 +13,11 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { emitIr, emitWithMap, isEngineOnlyScript, type Script } from "../index.js";
+import {
+  capabilitiesOf,
+  emitCapabilityManifest,
+  type CapabilityManifest,
+} from "../capabilities.js";
 import { generatePack, type PackManifest } from "../packgen.js";
 import { checkPack } from "../packcheck.js";
 import {
@@ -79,7 +84,12 @@ export interface BuildResult {
   packs: BuiltPack[];
   /** Non-fatal build warnings for the CLI to print (feedback A7 soft issues). */
   warnings: string[];
+  /** Absolute path of the capability manifest written at the output dir root. */
+  capabilitiesPath: string;
 }
+
+/** File name of the capability manifest (docs/capabilities.md); not an `.ir.json`, so the engine never loads it. */
+export const CAPABILITIES_FILE = "skript-ts.capabilities.json";
 
 function isScript(value: unknown): value is Script {
   return (
@@ -134,6 +144,7 @@ export async function buildProject(opts: {
   const scripts: BuiltScript[] = [];
   const skipped: string[] = [];
   const maps = new Map<string, SourceMapFile>();
+  const capabilities: CapabilityManifest = { version: 1, scripts: {} };
   const foundPacks: { pack: PackDef; moduleDir: string; relSource: string }[] = [];
 
   // Pass 1: import every module once, collecting packs and scripts.
@@ -230,6 +241,7 @@ export async function buildProject(opts: {
     // (the .sk write below already guards its own directory).
     mkdirSync(dirname(irPath), { recursive: true });
     writeFileSync(irPath, emitIr(prog), "utf8");
+    capabilities.scripts[irRel] = capabilitiesOf(prog);
     if (isEngineOnlyScript(prog)) {
       // Engine-builtin features have no .sk form: emit IR only. The
       // script still counts as built (the engine load check expects
@@ -267,12 +279,16 @@ export async function buildProject(opts: {
     scripts.push({ rel: relSk, engineOnly: false, skPath, mapPath, map, irRel, irPath });
     maps.set(relSk, map);
   }
+  const capabilitiesPath = join(outDir, CAPABILITIES_FILE);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(capabilitiesPath, emitCapabilityManifest(capabilities), "utf8");
   return {
     scripts,
     skipped,
     maps,
     packs: buildPacks(resolvedPacks, outDir, packAllocations),
     warnings,
+    capabilitiesPath,
   };
 }
 
