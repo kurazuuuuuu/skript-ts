@@ -130,6 +130,14 @@ with no load failures. Running a plain `verify` afterwards restores
 `Skript.jar` and removes the engine jar, so the two modes never leak
 into each other.
 
+## Extension plugins
+
+Features that are not builtins come from extension plugins: a
+separate Paper plugin registers Java handlers for the constructs a
+`defineExtension` declares, and the engine refuses at load time a
+script whose extensions are not all served. See
+[extensions.md](extensions.md#engine-handlers).
+
 ## Engine builtins (addon features inside the engine)
 
 Major addons are not separate plugins here: their features are being

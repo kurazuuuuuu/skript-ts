@@ -72,6 +72,13 @@ export type ExtArgType =
 /** The argument slots of a construct, by name. */
 export type ExtArgSpec = Readonly<Record<string, ExtArgType>>;
 
+/**
+ * The argument slots of an event: literals only. The engine matches
+ * a fired event against each handler's literal arguments; there is
+ * no trigger to evaluate an expression in before the handler runs.
+ */
+export type ExtEventArgSpec = Readonly<Record<string, ExtLiteralArgType | `${ExtLiteralArgType}?`>>;
+
 /** The kinds an extension expression can evaluate to. */
 export type ExtReturnType = Exclude<ExtExprArgType, "any"> | "any";
 
@@ -186,7 +193,7 @@ export interface ExtConditionDef<A extends ExtArgSpec = ExtArgSpec> {
 }
 
 /** An event. `sk` returns the header without its trailing ":" (for example `on rain start`). */
-export interface ExtEventDef<A extends ExtArgSpec = ExtArgSpec> {
+export interface ExtEventDef<A extends ExtEventArgSpec = ExtEventArgSpec> {
   args: A;
   sk?: (args: ExtSkArgs<A>) => string;
   doc?: string;
@@ -204,13 +211,18 @@ interface AnyExpressionDef extends AnyStatementDef {
 interface AnyConditionDef extends AnyStatementDef {
   skNot?: (args: never) => string;
 }
+interface AnyEventDef {
+  args: ExtEventArgSpec;
+  sk?: (args: never) => string;
+  doc?: string;
+}
 
 /** The definition passed to defineExtension. */
 export interface ExtensionDef<
   S extends Record<string, AnyStatementDef>,
   E extends Record<string, AnyExpressionDef>,
   C extends Record<string, AnyConditionDef>,
-  V extends Record<string, AnyStatementDef>,
+  V extends Record<string, AnyEventDef>,
 > {
   /** Lower-case letters, digits, "-" and "_", starting with a letter. "skript-ts" is reserved. */
   namespace: string;
@@ -254,7 +266,7 @@ export function extCondition<const A extends ExtArgSpec>(
 }
 
 /** An event definition with its sk parameter typed from `args`. */
-export function extEvent<const A extends ExtArgSpec>(def: ExtEventDef<A>): ExtEventDef<A> {
+export function extEvent<const A extends ExtEventArgSpec>(def: ExtEventDef<A>): ExtEventDef<A> {
   return def;
 }
 
@@ -278,7 +290,7 @@ export type Extension<
   S extends Record<string, AnyStatementDef>,
   E extends Record<string, AnyExpressionDef>,
   C extends Record<string, AnyConditionDef>,
-  V extends Record<string, AnyStatementDef>,
+  V extends Record<string, AnyEventDef>,
 > = { readonly namespace: string; readonly version: string } & {
   readonly [K in keyof S]: (...args: ArgsParam<S[K]["args"]>) => Stmt;
 } & {
@@ -428,7 +440,7 @@ export function defineExtension<
   const S extends Record<string, AnyStatementDef> = Record<never, never>,
   const E extends Record<string, AnyExpressionDef> = Record<never, never>,
   const C extends Record<string, AnyConditionDef> = Record<never, never>,
-  const V extends Record<string, AnyStatementDef> = Record<never, never>,
+  const V extends Record<string, AnyEventDef> = Record<never, never>,
 >(def: ExtensionDef<S, E, C, V>): Extension<S, E, C, V> {
   const ns = def.namespace;
   if (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns)) {
@@ -490,6 +502,11 @@ export function defineExtension<
   }
   for (const [name, d] of Object.entries(def.events ?? {}) as [string, ExtEventDef][]) {
     const id = register("event", name, d as Registered["def"]);
+    for (const [arg, type] of Object.entries(d.args)) {
+      if (!(type.replace(/\?$/, "") in LITERAL_JS_TYPE)) {
+        throw new Error(`defineExtension: ${id}: event argument '${arg}' must be a literal slot`);
+      }
+    }
     const builderName = `on${capitalize(name)}`;
     claim(builderName, id);
     builders[builderName] = (...params: unknown[]): TopLevel => {

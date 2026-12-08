@@ -12,6 +12,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -80,6 +82,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
 
     private Variables variables;
     private Engine engine;
+    private Extensions extensions;
     private WebSockets websockets;
     private Urls urls;
     private Cloudflare cloudflare;
@@ -201,6 +204,14 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         }
         engine = new Engine(variables, getLogger());
         engine.setPlayerKeysUseUuid(playerKeysUseUuid);
+        // Extension API (docs/extensions.md): other plugins look the
+        // registry up through the ServicesManager and register their
+        // handlers in their own onEnable.
+        extensions = new Extensions(getLogger());
+        extensions.setFirer(engine::fireExtensionEvent);
+        engine.setExtensions(extensions);
+        getServer().getServicesManager().register(
+                net.krz.skriptts.api.SkriptTsApi.class, extensions, this, ServicePriority.Normal);
         websockets = new WebSockets(new WebSockets.Events() {
             @Override
             public void onOpen(String id) {
@@ -379,7 +390,10 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         engine.setDatabase(database);
         files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
         engine.setFiles(files);
-        loadScripts();
+        // The first load waits for the first server tick, after every
+        // plugin (extension plugins included) has been enabled, so
+        // their registrations are in place when scripts are checked.
+        getServer().getScheduler().runTask(this, () -> loadScripts());
         getServer().getPluginManager().registerEvents(this, this);
         // Watch trigger (phase 25): poll for the CLI watch loop's
         // reload.request marker every 10 ticks (0.5 s). The marker is
@@ -389,8 +403,14 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         getLogger().info("skript-ts engine enabled");
     }
 
+    @EventHandler
+    public void onPluginDisable(PluginDisableEvent event) {
+        if (extensions != null && event.getPlugin() != this) extensions.unregisterAll(event.getPlugin());
+    }
+
     @Override
     public void onDisable() {
+        getServer().getServicesManager().unregisterAll(this);
         if (reloadPollTask != null) {
             reloadPollTask.cancel();
             reloadPollTask = null;
@@ -541,6 +561,14 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     Object body = root.get("body");
                     if (!(body instanceof List<?> bodyList)) {
                         throw new IllegalArgumentException("script body is not a list");
+                    }
+                    // Extensions (docs/extensions.md): a script whose
+                    // extensions are not all served by a registered
+                    // plugin is refused as a whole, instead of
+                    // running with statements that do nothing.
+                    String refusal = extensions.checkScript(root);
+                    if (refusal != null) {
+                        throw new IllegalArgumentException(refusal);
                     }
                     Object order = root.get("loadOrder");
                     double loadOrder = order instanceof Number num ? num.doubleValue() : 0;
