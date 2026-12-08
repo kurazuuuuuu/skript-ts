@@ -258,3 +258,5 @@ final class Extensions implements SkriptTsApi {
         }
     }
 }
+
+// CI の検証用
