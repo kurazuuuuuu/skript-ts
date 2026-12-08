@@ -66,6 +66,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 /**
@@ -289,6 +290,7 @@ final class Engine {
         String papiIdentifier; // parameter part of the placeholder being requested
         String papiResult;  // answer set by the set-result statement (read back after dispatch)
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
+        Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
         Frame frame = new Frame(); // locals + return state of the running body
 
         Ctx copy() {
@@ -340,6 +342,7 @@ final class Engine {
             c.papiIdentifier = papiIdentifier;
             c.papiResult = papiResult;
             c.argValues = argValues;
+            c.extValues = extValues;
             c.frame = frame;
             return c;
         }
@@ -688,6 +691,13 @@ final class Engine {
      * engine, so it is held directly rather than through a host
      * interface.
      */
+    private Extensions extensions;
+
+    /** The extension registry (docs/extensions.md); extension nodes have no handler while it is unset. */
+    void setExtensions(Extensions extensions) {
+        this.extensions = extensions;
+    }
+
     void setFiles(Files files) {
         this.files = files;
     }
@@ -862,6 +872,43 @@ final class Engine {
             if (ctx.cancellable != null && ctx.cancellable.isCancelled()) break;
             execBlock(list(top.get("body")), ctx);
         }
+    }
+
+    /**
+     * Run the script handlers of an extension event (fired by an
+     * extension plugin through the API): every extEvent top-level
+     * with this id whose literal arguments the matcher accepts, in
+     * the same priority order as the core events.
+     */
+    int fireExtensionEvent(String id, Player player, Map<String, Object> values,
+            Predicate<Map<String, Object>> argsMatch) {
+        List<Map<String, Object>> handlers = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"extEvent".equals(kind(top)) || !id.equals(str(top.get("id")))) continue;
+            Map<String, Object> args = new LinkedHashMap<>();
+            if (top.get("args") instanceof Map<?, ?> raw) {
+                for (Map.Entry<?, ?> e : raw.entrySet()) {
+                    if (!(e.getValue() instanceof Map<?, ?>)) args.put(String.valueOf(e.getKey()), e.getValue());
+                }
+            }
+            boolean match;
+            try {
+                match = argsMatch.test(java.util.Collections.unmodifiableMap(args));
+            } catch (RuntimeException e) {
+                logger.warning("skript-ts: extension event '" + id + "' matcher failed: " + e);
+                match = false;
+            }
+            if (match) handlers.add(top);
+        }
+        handlers.sort(Comparator.comparingInt(Engine::priorityRank));
+        for (Map<String, Object> top : handlers) {
+            Ctx ctx = new Ctx();
+            ctx.player = player;
+            ctx.eventPlayer = player;
+            ctx.extValues = java.util.Collections.unmodifiableMap(new HashMap<>(values));
+            execBlock(list(top.get("body")), ctx);
+        }
+        return handlers.size();
     }
 
     /**
@@ -3174,6 +3221,20 @@ final class Engine {
                 ctx.papiResult = renderText(node(stmt.get("text")), ctx);
                 cont.run();
             }
+            case "extStmt" -> {
+                String id = str(stmt.get("id"));
+                net.krz.skriptts.api.StatementHandler h = extensions == null ? null : extensions.statement(id);
+                if (h == null) {
+                    logger.warning("skript-ts: no handler for extension statement '" + id + "'");
+                } else {
+                    try {
+                        h.run(new ExtCall(id, stmt, ctx));
+                    } catch (RuntimeException e) {
+                        logger.warning("skript-ts: extension statement '" + id + "' failed: " + e);
+                    }
+                }
+                cont.run();
+            }
             default -> {
                 logger.warning("skript-ts: unknown statement kind '" + kind(stmt) + "'");
                 cont.run();
@@ -3749,6 +3810,20 @@ final class Engine {
             case "fileExists" -> {
                 String path = renderText(node(cond.get("path")), ctx);
                 yield files != null && path != null && files.exists(path);
+            }
+            case "extCond" -> {
+                String id = str(cond.get("id"));
+                net.krz.skriptts.api.ConditionHandler h = extensions == null ? null : extensions.condition(id);
+                if (h == null) {
+                    logger.warning("skript-ts: no handler for extension condition '" + id + "'");
+                    yield false;
+                }
+                try {
+                    yield h.test(new ExtCall(id, cond, ctx));
+                } catch (RuntimeException e) {
+                    logger.warning("skript-ts: extension condition '" + id + "' failed: " + e);
+                    yield false;
+                }
             }
             default -> {
                 logger.warning("skript-ts: unknown condition kind '" + kind(cond) + "'");
@@ -4734,6 +4809,7 @@ final class Engine {
                     evalExpr(node(expr.get("min")), ctx), evalExpr(node(expr.get("max")), ctx), true);
             case "math" -> evalMath(expr, ctx);
             case "format" -> renderParts(list(expr.get("parts")), ctx);
+            case "extExpr" -> evalExtension(expr, ctx);
             default -> {
                 logger.warning("skript-ts: unknown expression kind '" + kind(expr) + "'");
                 yield null;
@@ -6524,5 +6600,115 @@ final class Engine {
 
     private static double num(Object value) {
         return value instanceof Number n ? n.doubleValue() : 0.0;
+    }
+
+    // ------------------------------------------------------------------
+    // Extensions (docs/extensions.md)
+    // ------------------------------------------------------------------
+
+    private Object evalExtension(Map<String, Object> expr, Ctx ctx) {
+        String id = str(expr.get("id"));
+        net.krz.skriptts.api.ExpressionHandler h = extensions == null ? null : extensions.expression(id);
+        if (h == null) {
+            logger.warning("skript-ts: no handler for extension expression '" + id + "'");
+            return null;
+        }
+        Object value;
+        try {
+            value = h.eval(new ExtCall(id, expr, ctx));
+        } catch (RuntimeException e) {
+            logger.warning("skript-ts: extension expression '" + id + "' failed: " + e);
+            return null;
+        }
+        // The engine's numbers are Doubles; any other Number from a
+        // handler is normalized so comparisons and arithmetic work.
+        if (value instanceof Number n && !(value instanceof Double)) return n.doubleValue();
+        return value;
+    }
+
+    /** One evaluation of an extension node, handed to its handler. */
+    private final class ExtCall implements net.krz.skriptts.api.Call {
+        private final String id;
+        private final Map<?, ?> args;
+        private final Ctx ctx;
+
+        ExtCall(String id, Map<String, Object> node, Ctx ctx) {
+            this.id = id;
+            this.args = node.get("args") instanceof Map<?, ?> m ? m : Map.of();
+            this.ctx = ctx;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public boolean has(String arg) {
+            return args.containsKey(arg);
+        }
+
+        @Override
+        public Object value(String arg) {
+            Object raw = args.get(arg);
+            if (raw instanceof Map<?, ?>) return evalExpr(node(raw), ctx);
+            if (raw instanceof Number n) return n.doubleValue();
+            return raw;
+        }
+
+        @Override
+        public String text(String arg) {
+            Object v = value(arg);
+            return v == null ? null : stringify(v);
+        }
+
+        @Override
+        public Double number(String arg) {
+            return value(arg) instanceof Number n ? n.doubleValue() : null;
+        }
+
+        @Override
+        public Boolean bool(String arg) {
+            return value(arg) instanceof Boolean b ? b : null;
+        }
+
+        @Override
+        public Player player(String arg) {
+            return value(arg) instanceof Player p ? p : null;
+        }
+
+        @Override
+        public Entity entity(String arg) {
+            return value(arg) instanceof Entity e ? e : null;
+        }
+
+        @Override
+        public Location location(String arg) {
+            Object v = value(arg);
+            if (v instanceof Location l) return l;
+            if (v instanceof Block b) return b.getLocation();
+            if (v instanceof Entity e) return e.getLocation();
+            return null;
+        }
+
+        @Override
+        public ItemStack item(String arg) {
+            return value(arg) instanceof ItemStack i ? i : null;
+        }
+
+        @Override
+        public World world(String arg) {
+            return value(arg) instanceof World w ? w : null;
+        }
+
+        @Override
+        public Player eventPlayer() {
+            return ctx.player;
+        }
+
+        @Override
+        public Object eventValue(String key) {
+            return ctx.extValues.get(key);
+        }
     }
 }

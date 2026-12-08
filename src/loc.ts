@@ -1,7 +1,7 @@
 import type { SourceLoc } from "./ast.js";
 
-/** Matches the library's own builder files (api / loc) in stack frames. */
-const LIB_FILE = /(?:^|[/\\])(?:api|loc)\.(?:ts|js)$/;
+/** Matches the library's own builder files (api / loc / extension) in stack frames. */
+const LIB_FILE = /(?:^|[/\\])(?:api|loc|extension)\.(?:ts|js)$/;
 
 /**
  * Captures the user source location that called a builder function.

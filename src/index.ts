@@ -2,6 +2,14 @@
 export * from "./ast.js";
 export * from "./api.js";
 export * from "./chain.js";
+export {
+  defineExtension,
+  extCondition,
+  extEvent,
+  extExpression,
+  extStatement,
+} from "./extension.js";
+export type * from "./extension.js";
 export { emit, emitWithMap } from "./emit.js";
 export type { EmitResult } from "./emit.js";
 export { toIr, emitIr, isEngineOnlyScript } from "./ir.js";
