@@ -421,3 +421,5 @@ driver class before connecting, because such a driver registers
 with `DriverManager` only once its class is loaded. The
 `mariadb://` URL form fails cleanly through `dbLastError()` when
 no MariaDB driver is present.
+
+<!-- CI の検証用 -->
