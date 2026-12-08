@@ -72,6 +72,18 @@ Load checks only prove a script parses; behavior tests are what
 catch semantic bugs. A change that is green on 1–3 but untested on
 a real server is not done.
 
+### Pull requests and AI review
+
+Pull requests auto-merge once CI and the AI review
+(`tools/ai-review`) pass; only changes to CI, the review harness,
+`AGENTS.md` and `CLAUDE.md` wait for a human. The review cannot read
+your conversation, so the PR body must have `## 概要`,
+`## 合意したこと` (quote the owner or link the thread for each item)
+and `## 確認したこと` (commands you ran and their results, including
+`verify` for emitter or engine changes). Run the same review locally
+before opening the PR — see
+[tools/ai-review/README.md](tools/ai-review/README.md).
+
 ### Clean-room principle
 
 Skript and several addons are GPL. This project reimplements
