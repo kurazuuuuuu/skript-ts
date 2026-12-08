@@ -1,0 +1,96 @@
+package net.krz.skriptts;
+
+import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.Map;
+import java.util.logging.Logger;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * Unit checks for the extension registry's load-time check
+ * (docs/extensions.md), run by engine/test.sh: which scripts are
+ * refused, and the version rule (same major, registered
+ * minor.patch at least the required one).
+ */
+public final class ExtensionsTest {
+    private static int failures = 0;
+
+    private static void check(boolean condition, String label) {
+        if (condition) {
+            System.out.println("ok - " + label);
+        } else {
+            failures++;
+            System.out.println("FAIL - " + label);
+        }
+    }
+
+    private static Plugin plugin(String name) {
+        return (Plugin) Proxy.newProxyInstance(Plugin.class.getClassLoader(), new Class<?>[] {Plugin.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getName" -> name;
+                    case "equals" -> proxy == args[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    default -> null;
+                });
+    }
+
+    private static Map<String, Object> script(Map<String, Object> extensions, Object... body) {
+        return extensions == null
+                ? Map.of("kind", "script", "body", List.of(body))
+                : Map.of("kind", "script", "body", List.of(body), "extensions", extensions);
+    }
+
+    private static Map<String, Object> stmt(String id) {
+        return Map.of("kind", "extStmt", "id", id, "args", Map.of());
+    }
+
+    public static void main(String[] args) {
+        check(Extensions.compatible("1.2.0", "1.2.0"), "same version is compatible");
+        check(Extensions.compatible("1.3.0", "1.2.5"), "newer minor serves an older minor");
+        check(Extensions.compatible("1.2.5", "1.2.1"), "newer patch serves an older patch");
+        check(!Extensions.compatible("1.2.0", "1.3.0"), "older minor does not serve a newer minor");
+        check(!Extensions.compatible("2.0.0", "1.0.0"), "a different major is incompatible");
+        check(!Extensions.compatible("1.0.0", "x"), "a malformed required version is incompatible");
+
+        Extensions ext = new Extensions(Logger.getLogger("test"));
+        Map<String, Object> onJoin = Map.of("kind", "event", "event", "join",
+                "body", List.of(stmt("coins:give")));
+        check(ext.checkScript(script(null)) == null, "a script without extensions loads");
+        String missing = ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin));
+        check(missing != null && missing.contains("not registered"), "an unregistered namespace is refused: " + missing);
+
+        Plugin owner = plugin("CoinsPlugin");
+        ext.register(owner, "coins", "1.1.0").statement("give", call -> { }).event("paid");
+        check(ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin)) == null, "a served script loads");
+        String tooNew = ext.checkScript(script(Map.of("coins", "1.2.0"), onJoin));
+        check(tooNew != null && tooNew.contains("not served"), "a newer required version is refused: " + tooNew);
+        String unknown = ext.checkScript(script(Map.of("coins", "1.0.0"),
+                Map.of("kind", "event", "event", "join", "body", List.of(stmt("coins:take")))));
+        check(unknown != null && unknown.contains("'coins:take' is not handled"), "an undeclared construct is refused: " + unknown);
+        String wrongCategory = ext.checkScript(script(Map.of("coins", "1.0.0"),
+                Map.of("kind", "extEvent", "id", "coins:give", "args", Map.of(), "body", List.of())));
+        check(wrongCategory != null && wrongCategory.contains("event 'coins:give'"), "a construct in the wrong category is refused");
+        String unrecorded = ext.checkScript(script(Map.of("coins", "1.0.0"),
+                Map.of("kind", "event", "event", "join", "body", List.of(stmt("other:x")))));
+        check(unrecorded != null && unrecorded.contains("missing from the script's extensions record"),
+                "a namespace missing from the record is refused");
+
+        boolean threw = false;
+        try {
+            ext.register(owner, "coins", "1.0.0").statement("give", call -> { }).statement("give", call -> { });
+        } catch (IllegalArgumentException e) {
+            threw = true;
+        }
+        check(threw, "declaring a construct twice throws");
+
+        ext.unregisterAll(owner);
+        String gone = ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin));
+        check(gone != null && gone.contains("not registered"), "a disabled plugin's namespace is refused");
+
+        if (failures > 0) {
+            System.out.println(failures + " check(s) failed");
+            System.exit(1);
+        }
+        System.out.println("all extension checks passed");
+    }
+}

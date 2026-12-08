@@ -1,0 +1,196 @@
+# Extensions
+
+An extension adds statements, expressions, conditions and events
+to skript-ts without editing the library: no change to the AST
+unions in `src/ast.ts`, the emitter or the engine's dispatch.
+
+An extension has two halves with the same namespace: the
+TypeScript definition (`defineExtension`, below) that gives scripts
+typed builders and an optional `.sk` form, and the Java handlers
+that a separate Paper plugin registers with the engine
+([Engine handlers](#engine-handlers)).
+
+## Defining an extension
+
+```ts
+import {
+  defineExtension,
+  extCondition,
+  extStatement,
+  onJoin,
+  player,
+  script,
+  when,
+} from "skript-ts";
+
+export const coins = defineExtension({
+  namespace: "coins",
+  version: "1.0.0",
+  statements: {
+    // No sk function: engine-only.
+    give: { args: { target: "player", amount: "number" } },
+  },
+  expressions: {
+    balance: { args: { target: "player" }, returns: "number" },
+  },
+  conditions: {
+    // An sk function makes the construct emit to .sk as well.
+    isRich: extCondition({
+      args: { target: "player" },
+      sk: (a) => `{coins::%uuid of ${a.target}%} > 1000`,
+      skNot: (a) => `{coins::%uuid of ${a.target}%} <= 1000`,
+    }),
+  },
+  events: {
+    paid: { args: { currency: "textLiteral" } },
+  },
+});
+
+export default script(
+  onJoin([when(coins.isRich({ target: player() }), coins.give({ target: player(), amount: 1 }))]),
+  coins.onPaid({ currency: "gold" }, []),
+);
+```
+
+`defineExtension` returns one builder per construct. Statement,
+expression and condition builders take their name; event builders
+are `on<Name>` and take `(args, body, options?)`, or
+`(body, options?)` when the event has no required argument.
+`options.priority` works as on the core events.
+
+### Names
+
+- `namespace`: lower-case letters, digits, `-` and `_`, starting
+  with a letter. `skript-ts`, `skript` and `minecraft` are
+  reserved. A later `defineExtension` with the same namespace
+  replaces the earlier one.
+- `version`: `MAJOR.MINOR.PATCH`.
+- construct and argument names: `^[a-z][A-Za-z0-9]*$`. Builder
+  names must be unique within an extension across all four
+  categories.
+
+### Argument slots
+
+Event arguments take literal slots only: the engine matches a
+fired event against each handler's literal arguments, and there
+is no trigger to evaluate an expression in at that point.
+
+| Slot type                                                             | Builder accepts                              | In the IR            |
+| --------------------------------------------------------------------- | -------------------------------------------- | -------------------- |
+| `player` `entity` `block` `item` `location` `world` `timespan` `date` | an expression of that kind (or unbranded)    | the expression node  |
+| `number` / `text` / `boolean`                                         | an expression of that kind, or a plain value | the expression node  |
+| `any`                                                                 | any expression or plain value                | the expression node  |
+| `textLiteral` / `numberLiteral` / `booleanLiteral`                    | a plain TypeScript value only                | the plain JSON value |
+
+A trailing `?` (`"number?"`) makes a slot optional; an absent
+optional slot is left out of the node. The builders also check
+the arguments at run time: a missing required slot, an unknown
+slot, or a wrongly-typed literal throws when the script is built.
+
+Expressions declare `returns` (the slot type names except the
+literals). The builder's return type carries the matching brand,
+so `coins.balance(...)` is a `NumExpr` and is rejected where a
+player is required.
+
+### The .sk form
+
+A construct with an `sk` function emits through it; one without is
+engine-only, and a script that uses it is engine-only as a whole
+(IR is written, no `.sk`), like the built-in engine-only features.
+
+`sk` receives every expression slot as its emitted Skript
+expression text and every literal slot as `String(value)`; an
+absent optional slot is `undefined`. It returns:
+
+| Category   | `sk` returns                                             |
+| ---------- | -------------------------------------------------------- |
+| statement  | the statement line; several lines separated by `\n`      |
+| expression | an expression usable in any value position               |
+| condition  | the positive condition; `skNot` returns the negated form |
+| event      | the header without the trailing `:` (`on rain start`)    |
+
+A negated condition without `skNot` cannot be emitted unless the
+emitter can swap it into an else branch; emit throws otherwise.
+Extension conditions are not accepted as a `whileLoop` head.
+
+To get the `sk` parameter typed from `args`, wrap the definition
+in `extStatement` / `extExpression` / `extCondition` / `extEvent`.
+A plain object without an `sk` function needs no wrapper.
+
+The text `sk` returns is not checked: a wrong form is caught only
+when `verify` loads the script on the real Skript.
+
+## IR
+
+Each construct becomes one node, with the id
+`"<namespace>:<name>"`:
+
+```json
+{
+  "kind": "extStmt",
+  "id": "coins:give",
+  "args": { "target": { "kind": "player" }, "amount": { "kind": "number", "value": 1 } }
+}
+```
+
+The kinds are `extStmt`, `extExpr`, `extCond` and `extEvent`
+(a top-level declaration with `args`, `body` and optional
+`priority`). A script that uses any extension also gets a
+top-level `extensions` record of the namespaces it uses and their
+versions:
+
+```json
+{ "kind": "script", "body": [ ... ], "extensions": { "coins": "1.0.0" } }
+```
+
+Scripts without extensions produce exactly the IR they did before.
+
+## Engine handlers
+
+The engine jar publishes `net.krz.skriptts.api.SkriptTsApi` through
+Bukkit's ServicesManager. An extension plugin compiles against
+`skript-ts.jar`, declares `depend: [skript-ts]` in its plugin.yml,
+and registers its handlers in `onEnable`:
+
+```java
+SkriptTsApi api = getServer().getServicesManager().load(SkriptTsApi.class);
+Extension coins = api.register(this, "coins", "1.0.0")
+        .statement("give", call -> wallet.add(call.player("target"), call.number("amount")))
+        .expression("balance", call -> wallet.balance(call.player("target")))
+        .condition("isRich", call -> wallet.balance(call.player("target")) > 1000)
+        .event("paid");
+
+// Later, on the main thread: run every onPaid handler whose
+// currency argument is "gold", with player() set to p.
+coins.fire("paid", p, Map.of("amount", 50.0), args -> "gold".equals(args.get("currency")));
+```
+
+A handler receives a `Call`: `call.player("target")`,
+`call.number("amount")`, `call.text(...)`, `call.value(...)` and
+the other accessors evaluate an expression slot (or return a
+literal slot as written) and return null when the slot is absent,
+has no value, or holds another type. `call.eventPlayer()` is the
+running trigger's player, and `call.eventValue(key)` reads a value
+passed to `fire` while an extension event's body runs.
+
+Return values of expression handlers: any `Number` (stored as a
+Double), String, Boolean, a Bukkit object, or null for no value.
+An exception from a handler is logged; a statement then does
+nothing, an expression has no value, a condition is false.
+
+### Load-time check
+
+The engine loads scripts on the first server tick, after every
+plugin is enabled. A script is refused as a whole (logged, and
+counted as failed by `/skript-ts reload`) when:
+
+- a namespace in its `extensions` record has no registration;
+- the registration cannot serve the required version: the major
+  versions differ, or the registered minor.patch is older;
+- it uses a construct the registration does not declare, or
+  declares in another category;
+- an extension node's namespace is missing from the record.
+
+A registration made after the first load, or replaced, takes
+effect on the next `/skript-ts reload`. When a plugin is disabled,
+its registrations are removed.
