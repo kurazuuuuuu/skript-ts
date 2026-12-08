@@ -1,3 +1,4 @@
+import { configDefaults } from "vitest/config";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -5,6 +6,11 @@ export default defineConfig({
   // defaults; the codebase is written in that style (double quotes,
   // semicolons, trailing commas), so only deviations are normalized.
   fmt: {},
+  // tools/ai-review is a separate package with its own vitest config
+  // and test settings (`pnpm --dir tools/ai-review test`).
+  test: {
+    exclude: [...configDefaults.exclude, "tools/**"],
+  },
   // Oxlint (via `vp lint`). Type-aware linting and type checking run
   // through tsgolint, so `vp check` covers format, lint, and types.
   lint: {

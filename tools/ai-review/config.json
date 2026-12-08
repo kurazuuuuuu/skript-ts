@@ -1,0 +1,9 @@
+{
+  "repo": "kurazuuuuuu/skript-ts",
+  "project": "skript-ts (型付き TypeScript で Skript を書き、.sk とエンジン jar 用の IR に変換するツール)",
+  "critCategories": ["sk-broken", "parity", "gate-weakened", "clean-room", "security", "agreement"],
+  "singleUnits": ["src/", "engine/", "examples/", "tests/", "docs/", "skills/", ".github/"],
+  "nestedUnits": ["tools"],
+  "lockfiles": ["pnpm-lock.yaml", "tools/ai-review/pnpm-lock.yaml"],
+  "referencePrefixes": []
+}
