@@ -1,0 +1,260 @@
+package net.krz.skriptts;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
+import net.krz.skriptts.api.ConditionHandler;
+import net.krz.skriptts.api.ExpressionHandler;
+import net.krz.skriptts.api.Extension;
+import net.krz.skriptts.api.SkriptTsApi;
+import net.krz.skriptts.api.StatementHandler;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * The extension registry behind {@link SkriptTsApi}: which plugin
+ * handles each {@code <namespace>:<name>} id, and the load-time check
+ * that refuses a script whose extensions are not all served.
+ */
+final class Extensions implements SkriptTsApi {
+
+    /** Runs the script handlers of an extension event (implemented by the engine). */
+    interface Firer {
+        int fire(String id, Player player, Map<String, Object> values, Predicate<Map<String, Object>> argsMatch);
+    }
+
+    private static final Pattern NAMESPACE = Pattern.compile("[a-z][a-z0-9_-]*");
+    private static final Pattern NAME = Pattern.compile("[a-z][A-Za-z0-9]*");
+    private static final Pattern VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+");
+
+    private final Logger logger;
+    private final Map<String, Registration> byNamespace = new HashMap<>();
+    private Firer firer;
+
+    Extensions(Logger logger) {
+        this.logger = logger;
+    }
+
+    void setFirer(Firer firer) {
+        this.firer = firer;
+    }
+
+    @Override
+    public synchronized Extension register(Plugin owner, String namespace, String version) {
+        if (namespace == null || !NAMESPACE.matcher(namespace).matches()) {
+            throw new IllegalArgumentException("invalid extension namespace: " + namespace);
+        }
+        if (version == null || !VERSION.matcher(version).matches()) {
+            throw new IllegalArgumentException("extension version must be MAJOR.MINOR.PATCH: " + version);
+        }
+        Registration reg = new Registration(owner, namespace, version);
+        Registration old = byNamespace.put(namespace, reg);
+        logger.info("skript-ts: extension '" + namespace + "' " + version + " registered by "
+                + owner.getName() + (old != null ? " (replacing " + old.owner.getName() + ")" : ""));
+        return reg;
+    }
+
+    /** Drop every registration of a plugin that is being disabled. */
+    synchronized void unregisterAll(Plugin owner) {
+        byNamespace.values().removeIf(reg -> reg.owner.equals(owner));
+    }
+
+    synchronized StatementHandler statement(String id) {
+        Registration reg = registrationOf(id);
+        return reg == null ? null : reg.statements.get(nameOf(id));
+    }
+
+    synchronized ExpressionHandler expression(String id) {
+        Registration reg = registrationOf(id);
+        return reg == null ? null : reg.expressions.get(nameOf(id));
+    }
+
+    synchronized ConditionHandler condition(String id) {
+        Registration reg = registrationOf(id);
+        return reg == null ? null : reg.conditions.get(nameOf(id));
+    }
+
+    private Registration registrationOf(String id) {
+        int colon = id.indexOf(':');
+        return colon < 0 ? null : byNamespace.get(id.substring(0, colon));
+    }
+
+    private static String nameOf(String id) {
+        return id.substring(id.indexOf(':') + 1);
+    }
+
+    /**
+     * Why a parsed script root cannot load, or null when every
+     * extension it uses is served: each namespace in its
+     * {@code extensions} record must be registered with a compatible
+     * version, and every extension node must name a construct its
+     * registration declares, in the right category.
+     */
+    synchronized String checkScript(Map<?, ?> root) {
+        Map<?, ?> required = root.get("extensions") instanceof Map<?, ?> m ? m : Map.of();
+        for (Map.Entry<?, ?> entry : required.entrySet()) {
+            String ns = String.valueOf(entry.getKey());
+            String want = String.valueOf(entry.getValue());
+            Registration reg = byNamespace.get(ns);
+            if (reg == null) {
+                return "extension '" + ns + "' " + want + " is not registered by any plugin";
+            }
+            if (!compatible(reg.version, want)) {
+                return "extension '" + ns + "' " + want + " is not served by the registered "
+                        + reg.version + " (" + reg.owner.getName() + ")";
+            }
+        }
+        TreeSet<String> problems = new TreeSet<>();
+        collectProblems(root.get("body"), required, problems);
+        return problems.isEmpty() ? null : String.join("; ", problems);
+    }
+
+    private void collectProblems(Object value, Map<?, ?> required, TreeSet<String> problems) {
+        if (value instanceof List<?> list) {
+            for (Object v : list) collectProblems(v, required, problems);
+            return;
+        }
+        if (!(value instanceof Map<?, ?> node)) return;
+        Object kind = node.get("kind");
+        String category = kind instanceof String k ? switch (k) {
+            case "extStmt" -> "statement";
+            case "extExpr" -> "expression";
+            case "extCond" -> "condition";
+            case "extEvent" -> "event";
+            default -> null;
+        } : null;
+        if (category != null) {
+            String id = String.valueOf(node.get("id"));
+            int colon = id.indexOf(':');
+            String ns = colon < 0 ? "" : id.substring(0, colon);
+            if (!required.containsKey(ns)) {
+                problems.add("'" + id + "' is used but its namespace is missing from the script's extensions record");
+            } else {
+                Registration reg = byNamespace.get(ns);
+                if (reg != null && !reg.declares(category, nameOf(id))) {
+                    problems.add("extension " + category + " '" + id + "' is not handled by "
+                            + reg.owner.getName() + " " + reg.version);
+                }
+            }
+        }
+        for (Object v : node.values()) collectProblems(v, required, problems);
+    }
+
+    /** Same major version, and the registered minor.patch is at least the required one. */
+    static boolean compatible(String registered, String required) {
+        if (!VERSION.matcher(required).matches()) return false;
+        String[] have = registered.split("\\.");
+        String[] want = required.split("\\.");
+        if (Integer.parseInt(have[0]) != Integer.parseInt(want[0])) return false;
+        int minor = Integer.compare(Integer.parseInt(have[1]), Integer.parseInt(want[1]));
+        if (minor != 0) return minor > 0;
+        return Integer.parseInt(have[2]) >= Integer.parseInt(want[2]);
+    }
+
+    private final class Registration implements Extension {
+        final Plugin owner;
+        final String namespace;
+        final String version;
+        final Map<String, StatementHandler> statements = new HashMap<>();
+        final Map<String, ExpressionHandler> expressions = new HashMap<>();
+        final Map<String, ConditionHandler> conditions = new HashMap<>();
+        final java.util.Set<String> events = new java.util.HashSet<>();
+
+        Registration(Plugin owner, String namespace, String version) {
+            this.owner = owner;
+            this.namespace = namespace;
+            this.version = version;
+        }
+
+        boolean declares(String category, String name) {
+            return switch (category) {
+                case "statement" -> statements.containsKey(name);
+                case "expression" -> expressions.containsKey(name);
+                case "condition" -> conditions.containsKey(name);
+                default -> events.contains(name);
+            };
+        }
+
+        private String checkName(String name) {
+            if (name == null || !NAME.matcher(name).matches()) {
+                throw new IllegalArgumentException("invalid extension construct name: " + name);
+            }
+            if (statements.containsKey(name) || expressions.containsKey(name)
+                    || conditions.containsKey(name) || events.contains(name)) {
+                throw new IllegalArgumentException(namespace + ":" + name + " is already declared");
+            }
+            return name;
+        }
+
+        @Override
+        public String namespace() {
+            return namespace;
+        }
+
+        @Override
+        public String version() {
+            return version;
+        }
+
+        @Override
+        public Extension statement(String name, StatementHandler handler) {
+            synchronized (Extensions.this) {
+                statements.put(checkName(name), java.util.Objects.requireNonNull(handler));
+            }
+            return this;
+        }
+
+        @Override
+        public Extension expression(String name, ExpressionHandler handler) {
+            synchronized (Extensions.this) {
+                expressions.put(checkName(name), java.util.Objects.requireNonNull(handler));
+            }
+            return this;
+        }
+
+        @Override
+        public Extension condition(String name, ConditionHandler handler) {
+            synchronized (Extensions.this) {
+                conditions.put(checkName(name), java.util.Objects.requireNonNull(handler));
+            }
+            return this;
+        }
+
+        @Override
+        public Extension event(String name) {
+            synchronized (Extensions.this) {
+                events.add(checkName(name));
+            }
+            return this;
+        }
+
+        @Override
+        public int fire(String name, Player player, Map<String, Object> values,
+                Predicate<Map<String, Object>> argsMatch) {
+            if (!events.contains(name)) {
+                throw new IllegalArgumentException(namespace + ":" + name + " is not a declared event");
+            }
+            if (!org.bukkit.Bukkit.isPrimaryThread()) {
+                throw new IllegalStateException("extension events must be fired on the main thread");
+            }
+            synchronized (Extensions.this) {
+                if (byNamespace.get(namespace) != this) return 0;
+            }
+            Firer f = firer;
+            if (f == null) return 0;
+            return f.fire(namespace + ":" + name, player, values == null ? Map.of() : values,
+                    argsMatch == null ? args -> true : argsMatch);
+        }
+
+        @Override
+        public void unregister() {
+            synchronized (Extensions.this) {
+                byNamespace.remove(namespace, this);
+            }
+        }
+    }
+}

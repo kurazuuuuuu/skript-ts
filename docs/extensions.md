@@ -4,13 +4,11 @@ An extension adds statements, expressions, conditions and events
 to skript-ts without editing the library: no change to the AST
 unions in `src/ast.ts`, the emitter or the engine's dispatch.
 
-Status: the TypeScript side (this page) is implemented. The
-engine side — a Java API through which a separate Paper plugin
-registers the handlers for an extension, and the load-time check
-that refuses a script whose extension has no handler — is the
-next step. Until it lands, the engine logs an "unknown kind"
-warning for an extension node, the same as for any node it does
-not know.
+An extension has two halves with the same namespace: the
+TypeScript definition (`defineExtension`, below) that gives scripts
+typed builders and an optional `.sk` form, and the Java handlers
+that a separate Paper plugin registers with the engine
+([Engine handlers](#engine-handlers)).
 
 ## Defining an extension
 
@@ -72,6 +70,10 @@ are `on<Name>` and take `(args, body, options?)`, or
   categories.
 
 ### Argument slots
+
+Event arguments take literal slots only: the engine matches a
+fired event against each handler's literal arguments, and there
+is no trigger to evaluate an expression in at that point.
 
 | Slot type                                                             | Builder accepts                              | In the IR            |
 | --------------------------------------------------------------------- | -------------------------------------------- | -------------------- |
@@ -142,3 +144,53 @@ versions:
 ```
 
 Scripts without extensions produce exactly the IR they did before.
+
+## Engine handlers
+
+The engine jar publishes `net.krz.skriptts.api.SkriptTsApi` through
+Bukkit's ServicesManager. An extension plugin compiles against
+`skript-ts.jar`, declares `depend: [skript-ts]` in its plugin.yml,
+and registers its handlers in `onEnable`:
+
+```java
+SkriptTsApi api = getServer().getServicesManager().load(SkriptTsApi.class);
+Extension coins = api.register(this, "coins", "1.0.0")
+        .statement("give", call -> wallet.add(call.player("target"), call.number("amount")))
+        .expression("balance", call -> wallet.balance(call.player("target")))
+        .condition("isRich", call -> wallet.balance(call.player("target")) > 1000)
+        .event("paid");
+
+// Later, on the main thread: run every onPaid handler whose
+// currency argument is "gold", with player() set to p.
+coins.fire("paid", p, Map.of("amount", 50.0), args -> "gold".equals(args.get("currency")));
+```
+
+A handler receives a `Call`: `call.player("target")`,
+`call.number("amount")`, `call.text(...)`, `call.value(...)` and
+the other accessors evaluate an expression slot (or return a
+literal slot as written) and return null when the slot is absent,
+has no value, or holds another type. `call.eventPlayer()` is the
+running trigger's player, and `call.eventValue(key)` reads a value
+passed to `fire` while an extension event's body runs.
+
+Return values of expression handlers: any `Number` (stored as a
+Double), String, Boolean, a Bukkit object, or null for no value.
+An exception from a handler is logged; a statement then does
+nothing, an expression has no value, a condition is false.
+
+### Load-time check
+
+The engine loads scripts on the first server tick, after every
+plugin is enabled. A script is refused as a whole (logged, and
+counted as failed by `/skript-ts reload`) when:
+
+- a namespace in its `extensions` record has no registration;
+- the registration cannot serve the required version: the major
+  versions differ, or the registered minor.patch is older;
+- it uses a construct the registration does not declare, or
+  declares in another category;
+- an extension node's namespace is missing from the record.
+
+A registration made after the first load, or replaced, takes
+effect on the next `/skript-ts reload`. When a plugin is disabled,
+its registrations are removed.

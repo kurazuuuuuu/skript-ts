@@ -110,6 +110,13 @@ describe("defineExtension builders", () => {
         expressions: { a: { args: {}, returns: "number" } },
       }),
     ).toThrow("builder name 'a' is already used");
+    expect(() =>
+      defineExtension({
+        namespace: "bad-event",
+        version: "1.0.0",
+        events: { e: { args: { who: "player" as never } } },
+      }),
+    ).toThrow("event argument 'who' must be a literal slot");
   });
 });
 
