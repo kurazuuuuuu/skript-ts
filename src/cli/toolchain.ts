@@ -45,18 +45,27 @@ export function tsxLoaderUrl(): string {
 }
 
 /**
+ * The `bin/tsc` next to the package.json that `require` resolves.
+ * TypeScript 7's exports map no longer exposes `typescript/bin/tsc`;
+ * `typescript/package.json` resolves on both 5.x and 7.x.
+ */
+function resolveTscBin(require: NodeJS.Require): string {
+  return join(dirname(require.resolve("typescript/package.json")), "bin", "tsc");
+}
+
+/**
  * Absolute path of the TypeScript compiler entry (typescript/bin/tsc).
  * The package's own copy wins; a project-local copy is the fallback
  * so a consumer who pins their own TypeScript keeps working.
  */
 export function typescriptBinPath(projectRoot: string): string {
   try {
-    return packageRequire.resolve("typescript/bin/tsc");
+    return resolveTscBin(packageRequire);
   } catch {
     // fall through to the project-local copy
   }
   try {
-    return createRequire(join(projectRoot, "package.json")).resolve("typescript/bin/tsc");
+    return resolveTscBin(createRequire(join(projectRoot, "package.json")));
   } catch {
     throw new Error(
       "typescript が見つかりません。skript-ts パッケージ側で依存をインストールしてください: " +
