@@ -599,3 +599,5 @@ export function emitExtension(
   }
   return fn(skArgs);
 }
+
+// CI の検証用
