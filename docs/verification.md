@@ -115,9 +115,12 @@ builtins.
 
 ## CI and releases
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the fast gates
-(`pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test`) and
-the engine jar build on every push and pull request. `pnpm check`
+GitHub Actions (`.github/workflows/ci.yml`) runs on
+every pull request and on every push to `main`: `pnpm check`,
+`pnpm test`, and the engine jar build with its unit checks, as
+parallel jobs. On a pull request the jobs the changed paths cannot
+affect are skipped (`.github/scripts/ci-plan.sh`); the `CI Gate` job
+always reports the combined result. `pnpm check`
 is the Vite+ toolchain check: Oxfmt format check, Oxlint, and the
 tsgolint type check in one pass (see `vite.config.ts`). The server-backed
 `verify` above is not part of CI v1 — booting a real Paper server is

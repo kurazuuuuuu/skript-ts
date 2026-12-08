@@ -6,6 +6,10 @@ name: CI
 # server setup, so it stays on the Freestyle verification farm.
 # CI covers the fast gates and the engine jar build.
 #
+# Plan looks at the changed paths and skips the jobs they cannot
+# affect. `CI Gate` is the one check branch protection should require:
+# it always reports, and counts a skipped job as passed.
+#
 # Supply chain: every action is pinned to a full commit SHA (the
 # version comment is informational; Dependabot keeps both current).
 # Dependency auditing lives in audit.yml: it is a time-varying
@@ -14,15 +18,44 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to a pull request stops that pull request's older run.
+# Runs on main each get a group of their own, so none is cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  fast-gates:
-    name: Fast gates (check + tests)
+  plan:
+    name: Plan
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.plan.outputs.test }}
+      engine: ${{ steps.plan.outputs.engine }}
+      ai_review: ${{ steps.plan.outputs.ai_review }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents, for the diff in ci-plan.sh.
+          fetch-depth: 2
+
+      - id: plan
+        run: bash .github/scripts/ci-plan.sh
+
+  # Not planned: `vp check` also formats Markdown and YAML, so even a
+  # docs-only change can fail it. Without `needs` it starts at once.
+  check:
+    name: Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +67,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -43,20 +77,54 @@ jobs:
       - name: Check (format + lint + types)
         run: pnpm check
 
-      - name: Unit tests
-        run: pnpm test
-
-  engine-jar:
-    name: Engine jar
+  test:
+    name: Unit tests
+    needs: plan
+    if: needs.plan.outputs.test == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm test
+
+  engine:
+    name: Engine jar
+    needs: plan
+    if: needs.plan.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Temurin 21 ships in the runner image's tool cache, so there is
+      # no JDK download to cache.
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
           java-version: 21
+
+      # fetch-libs.sh verifies restored jars against the same pins.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engine/libs/*.jar
+          key: engine-libs-${{ hashFiles('engine/libs/*.sha512') }}
 
       - name: Fetch engine libraries (SHA-512 verified)
         run: sh engine/fetch-libs.sh
@@ -64,8 +132,12 @@ jobs:
       - name: Build skript-ts.jar
         run: sh engine/build.sh
         env:
-          # build.sh defaults to the maintainer's local JDK path;
-          # point it at the CI JDK instead.
+          # build.sh and test.sh: use the JDK set up above.
+          SKRIPT_TS_JDK: ${{ env.JAVA_HOME }}
+
+      - name: Engine unit checks
+        run: sh engine/test.sh
+        env:
           SKRIPT_TS_JDK: ${{ env.JAVA_HOME }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,3 +145,50 @@ jobs:
           name: skript-ts-jar
           path: engine/build/skript-ts.jar
           if-no-files-found: error
+
+  # A separate package with its own lockfile.
+  ai-review:
+    name: AI review harness
+    needs: plan
+    if: needs.plan.outputs.ai_review == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: tools/ai-review/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm --dir tools/ai-review install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --dir tools/ai-review typecheck
+
+      - name: Unit tests
+        run: pnpm --dir tools/ai-review test
+
+  # The required check. Keep the name: branch protection refers to it.
+  # Plan and Check must succeed; the planned jobs may also be skipped.
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs: [plan, check, test, engine, ai-review]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(to_entries[];
+            .value.result == "success" or
+            (.value.result == "skipped" and (.key | IN("plan", "check") | not)))' <<<"$NEEDS"

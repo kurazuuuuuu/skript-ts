@@ -115,9 +115,11 @@ Skript の `variables.csv`、`ops.json`）を消去し、振る舞いテスト�
 
 ## CI とリリース
 
-GitHub Actions（`.github/workflows/ci.yml`）は push と pull request の
-たびに fast gates（`pnpm install --frozen-lockfile`、`pnpm check`、
-`pnpm test`）とエンジン jar のビルドを実行します。`pnpm check` は
+GitHub Actions（`.github/workflows/ci.yml`）は pull request と `main` への
+push のたびに、`pnpm check`、`pnpm test`、エンジン jar のビルドと
+単体チェックを並列のジョブで実行します。pull request では、変更した
+パスと関係のないジョブを飛ばします（`.github/scripts/ci-plan.sh`）。
+全体の結果は `CI Gate` ジョブが必ず報告します。`pnpm check` は
 Vite+ のツールチェーン検査で、Oxfmt のフォーマットチェック、Oxlint、
 tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照）。上記のサーバーを
 使う `verify` は CI v1 には含めません。実 Paper サーバーの起動が

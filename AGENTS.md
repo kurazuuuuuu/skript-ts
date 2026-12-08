@@ -57,7 +57,7 @@ There is also a copy-paste prompt template in that document
 Every change must pass, in order:
 
 1. `pnpm check` — format + lint + types (Vite+ `vp check`). This is
-   the exact command CI's Fast gates job runs; a tree that fails it
+   the exact command CI's Check job runs; a tree that fails it
    is red on GitHub no matter how green the local gates below look.
 2. `pnpm typecheck` — the type checker is the first guardrail.
 3. `pnpm test` — golden tests compare every construct and sample
