@@ -9,6 +9,7 @@ import type {
   TopLevel,
   VariableExpr,
 } from "./ast.js";
+import { emitExtension } from "./extension.js";
 import type { LineMapping } from "./source-map.js";
 
 function escapeText(s: string): string {
@@ -443,6 +444,8 @@ function emitValue(e: Expr): string {
       throw new Error(
         `Unhandled Expr in emitValue: '${e.kind}' is an engine-only builtin with no .sk form`,
       );
+    case "extExpr":
+      return emitExtension(e.kind, e.id, e.args, emitValue);
     default: {
       const exhaustive: never = e;
       void exhaustive;
@@ -640,6 +643,8 @@ function emitString(e: Expr): string {
       throw new Error(
         `Unhandled Expr in emitString: '${e.kind}' is an engine-only builtin with no .sk form`,
       );
+    case "extExpr":
+      return `%${emitValue(e)}%`;
     default: {
       const exhaustive: never = e;
       void exhaustive;
@@ -796,6 +801,8 @@ function emitLeafCond(c: Cond, negated: boolean): string {
       throw new Error(
         `Unhandled Cond in emitCond: '${c.kind}' is an engine-only builtin with no .sk form`,
       );
+    case "extCond":
+      return emitExtension(c.kind, c.id, c.args, emitValue, negated);
     case "and":
     case "or":
     case "not":
@@ -1593,6 +1600,10 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
       throw new Error(
         `Unhandled Stmt in emitStmt: '${s.kind}' is an engine-only builtin with no .sk form`,
       );
+    case "extStmt":
+      return emitExtension(s.kind, s.id, s.args, emitValue)
+        .split("\n")
+        .map((line) => own(`${prefix}${line}`, path, s.loc));
     default: {
       const exhaustive: never = s;
       void exhaustive;
@@ -1802,6 +1813,11 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
         .join(", ");
       const ret = t.returnType === null ? "" : ` :: ${t.returnType}`;
       const header = `function ${t.name}(${params})${ret}:`;
+      return [own(header, path, t.loc), ...emitBlock(t.body, 1, path, "body")];
+    }
+    case "extEvent": {
+      const base = emitExtension(t.kind, t.id, t.args, emitValue);
+      const header = t.priority === undefined ? `${base}:` : `${base} with priority ${t.priority}:`;
       return [own(header, path, t.loc), ...emitBlock(t.body, 1, path, "body")];
     }
     case "defineArea":

@@ -30,7 +30,9 @@ There is also a copy-paste prompt template in that document
   builders and their semantics is [docs/reference.md](docs/reference.md).
   Anything not listed there is unsupported. Adding support for a new
   construct is a library change (API + emitter + engine + tests),
-  never a script-level shortcut.
+  never a script-level shortcut. A construct that belongs to one
+  project rather than to Skript itself goes in an extension
+  ([docs/extensions.md](docs/extensions.md)) instead.
 - **One TypeScript file per emitted `.sk` file**, same relative path
   and name, so source maps stay meaningful.
 - **Statement bodies are arrays.** Event builders, command bodies,

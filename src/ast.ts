@@ -704,7 +704,19 @@ export type Expr =
   | { kind: "equipmentOf"; target: Expr; slot: string }
   | { kind: "customNameOf"; target: Expr }
   | { kind: "attributeOf"; target: Expr; attribute: string }
-  | { kind: "velocityComponentOf"; target: Expr; axis: string };
+  | { kind: "velocityComponentOf"; target: Expr; axis: string }
+  // Extension expression (defineExtension, see src/extension.ts):
+  // `id` is "<namespace>:<name>"; the .sk form, if any, comes from
+  // the extension definition, and the engine dispatches it to the
+  // handler registered for the id.
+  | { kind: "extExpr"; id: string; args: ExtArgs };
+
+/**
+ * The argument record of an extension node. Expression slots hold
+ * Expr nodes; literal slots hold plain JSON primitives. Absent
+ * optional slots are left out of the record.
+ */
+export type ExtArgs = Readonly<Record<string, Expr | string | number | boolean>>;
 
 declare const exprKindBrand: unique symbol;
 
@@ -1045,7 +1057,9 @@ export type Cond =
   // `%bar% plays boss music` (with native negative spellings).
   | { kind: "bossBarDarkensSky"; bar: Expr }
   | { kind: "bossBarCreatesFog"; bar: Expr }
-  | { kind: "bossBarPlaysBossMusic"; bar: Expr };
+  | { kind: "bossBarPlaysBossMusic"; bar: Expr }
+  // Extension condition (defineExtension, see src/extension.ts).
+  | { kind: "extCond"; id: string; args: ExtArgs };
 
 /** Represents a Skript variable expression. */
 export type VariableExpr = Extract<Expr, { kind: "variable" }>;
@@ -1784,7 +1798,9 @@ export type Stmt =
       flicker?: boolean;
       trail?: boolean;
       loc?: SourceLoc;
-    };
+    }
+  // Extension statement (defineExtension, see src/extension.ts).
+  | { kind: "extStmt"; id: string; args: ExtArgs; loc?: SourceLoc };
 
 /** A firework effect shape: the Bukkit FireworkEffect.Type names offered by launchFirework. */
 export type FireworkType = "BALL" | "BALL_LARGE" | "BURST" | "CREEPER" | "STAR";
@@ -2004,7 +2020,18 @@ export type TopLevel =
   // areaEnter / areaLeave events on transitions. There is no
   // .sk form (the original's region events require a regions
   // plugin), so a script containing one deploys IR-only.
-  | { kind: "defineArea"; name: string; corner1: Expr; corner2: Expr; loc?: SourceLoc };
+  | { kind: "defineArea"; name: string; corner1: Expr; corner2: Expr; loc?: SourceLoc }
+  // Extension event handler (defineExtension, see src/extension.ts):
+  // the engine fires the body when the extension's handler for
+  // `id` reports the event. `priority` follows the core events.
+  | {
+      kind: "extEvent";
+      id: string;
+      args: ExtArgs;
+      body: readonly Stmt[];
+      priority?: EventPriority;
+      loc?: SourceLoc;
+    };
 
 /** Represents a Skript script. */
 export interface Script {
