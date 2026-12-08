@@ -12,3 +12,5 @@ export function inputKey(parts: Record<string, string | Buffer>): string {
   }
   return hash.digest("hex");
 }
+
+// CI の検証用
