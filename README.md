@@ -121,6 +121,13 @@ server in both modes.
 - [Supported subset (SPEC)](docs/reference.md) — every builder, the
   `.sk` form it emits, and its verified semantics. Anything not listed
   there is outside the supported subset.
+- [Extensions](docs/extensions.md) — add statements, expressions,
+  conditions and events from outside the library with
+  `defineExtension()`.
+- [Capability manifest](docs/capabilities.md) — the
+  `skript-ts.capabilities.json` that `build` writes: commands,
+  permissions, outbound URLs, env, databases and extensions per
+  script.
 - [Engine jar and engine builtins](docs/engine.md) — the clean-room
   engine, how to build and verify it, and the addon features
   reimplemented inside it.

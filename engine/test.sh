@@ -35,3 +35,4 @@ trap 'rm -rf "$OUT"' EXIT
 find src/main/java tests -name '*.java' | sort > "$OUT/sources.txt"
 "$JDK/bin/javac" -proc:none -encoding UTF-8 -cp "$CP" -d "$OUT/classes" @"$OUT/sources.txt"
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.VariablesMigrationTest
+"$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.ExtensionsTest

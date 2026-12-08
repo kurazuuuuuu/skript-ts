@@ -2,10 +2,20 @@
 export * from "./ast.js";
 export * from "./api.js";
 export * from "./chain.js";
+export {
+  defineExtension,
+  extCondition,
+  extEvent,
+  extExpression,
+  extStatement,
+} from "./extension.js";
+export type * from "./extension.js";
 export { emit, emitWithMap } from "./emit.js";
 export type { EmitResult } from "./emit.js";
 export { toIr, emitIr, isEngineOnlyScript } from "./ir.js";
 export type { IrNode } from "./ir.js";
 export * from "./source-map.js";
+export { capabilitiesOf, emitCapabilityManifest } from "./capabilities.js";
+export type * from "./capabilities.js";
 export * from "./resourcepack.js";
 export * from "./packregistry.js";
