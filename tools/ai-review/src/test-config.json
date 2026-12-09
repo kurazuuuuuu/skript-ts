@@ -1,0 +1,9 @@
+{
+  "repo": "owner/repo",
+  "project": "テスト用のプロジェクト",
+  "critCategories": ["staging-broken", "data-loss", "security", "agreement"],
+  "singleUnits": ["control/", "node/", "web/", "deploy/", "terraform/", ".github/"],
+  "nestedUnits": ["packages", "tools"],
+  "lockfiles": ["pnpm-lock.yaml"],
+  "referencePrefixes": ["refs/"]
+}
