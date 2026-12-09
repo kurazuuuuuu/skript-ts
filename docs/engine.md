@@ -173,6 +173,10 @@ order; the close event fires whoever closed the connection.
 | `setBorderSize(world, size)`       | set the border size                                                                                                                                                  |
 | `setBorderCenter(world, location)` | set the border center                                                                                                                                                |
 
+These are builtin extension constructs (ids such as
+`skript-ts:wsConnect` and `skript-ts:setBorderSize` in the IR; see
+[extensions.md](extensions.md#builtins-on-the-same-mechanism)).
+
 Verified by `examples/behavior/mundosk.behavior.ts` (connect → echo
 → broadcast → close against a local RFC 6455 echo server) and
 `examples/behavior/mundosk-border.behavior.ts` (set + read-back).
