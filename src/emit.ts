@@ -392,8 +392,6 @@ function emitValue(e: Expr): string {
     case "fishingApproachAngle":
       return `${e.bound} fishing approach angle`;
     case "areaName":
-    case "dataSource":
-    case "dbLastError":
     case "fileContents":
     case "fileLine":
     case "fileLineCount":
@@ -592,8 +590,6 @@ function emitString(e: Expr): string {
     case "format":
       return emitStringParts(e.parts);
     case "areaName":
-    case "dataSource":
-    case "dbLastError":
     case "fileContents":
     case "fileLine":
     case "fileLineCount":
@@ -1549,7 +1545,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
         ),
       ];
     case "setCursorItem":
-    case "dbExecute":
     case "fileCreate":
     case "dirCreate":
     case "fileDelete":

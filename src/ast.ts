@@ -37,12 +37,6 @@ export type Expr =
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
   | { kind: "worldOf"; target: Expr }
-  // Engine-builtin expressions (skript-db slice, phase 8): a data
-  // source value parsed from a documented URL (sqlite:<path>,
-  // mysql://..., mariadb://..., postgresql://...), and the message
-  // of the last failed database execution.
-  | { kind: "dataSource"; url: TextExpr }
-  | { kind: "dbLastError" }
   // Engine-builtin expressions (external connectors, phase 26): the
   // payload of an HTTP completion event, and a JVM-start environment
   // variable resolved by the engine (an unset variable is no value).
@@ -1610,14 +1604,6 @@ export type Stmt =
   | { kind: "setFishingWaitTime"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingBiteTime"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingApproachAngle"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
-  // Engine-builtin statement (skript-db slice, phase 8): execute one
-  // SQL statement on a data source. The query is a text expression;
-  // its expression parts are bound as statement parameters by the
-  // engine, never inlined. When `store` is given, a result set is
-  // mapped to <store>::<column>::<row> entries (and <store> itself
-  // becomes the row count); otherwise the variable receives the
-  // number of affected rows.
-  | { kind: "dbExecute"; datasource: Expr; query: TextExpr; store?: VariableExpr; loc?: SourceLoc }
   // Engine-builtin statements (skUtilities slice, phase 9): the text
   // file core. Paths are text expressions resolved by the engine
   // under its files root; escaping paths are refused.

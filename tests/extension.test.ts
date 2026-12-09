@@ -13,8 +13,10 @@ import {
   onJoin,
   player,
   script,
+  str,
   toIr,
   unless,
+  variable,
   when,
 } from "../src/index.js";
 import type { NumExpr, Stmt } from "../src/index.js";
@@ -87,6 +89,27 @@ describe("defineExtension builders", () => {
     expect(() => yell({})).toThrow("shout:yell: missing argument 'message'");
     expect(() => yell({ message: "a", loud: true })).toThrow("unknown argument 'loud'");
     expect(() => yell({ message: "a", times: "3" })).toThrow("must be a number literal");
+  });
+
+  it("take template and variable slots", () => {
+    const ledger = defineExtension({
+      namespace: "ledger",
+      version: "1.0.0",
+      statements: { record: { args: { entry: "template", into: "variable?" } } },
+    });
+    const stmt = ledger.record({ entry: fmt("paid ", player()), into: variable("last") });
+    expect(stmt).toMatchObject({
+      kind: "extStmt",
+      id: "ledger:record",
+      args: {
+        entry: { kind: "format", parts: ["paid ", { kind: "player" }] },
+        into: { kind: "variable", name: "last" },
+      },
+    });
+    const record = ledger.record as unknown as (a: unknown) => Stmt;
+    expect(() => record({ entry: "x", into: str("last") })).toThrow(
+      "ledger:record: argument 'into' must be a variable",
+    );
   });
 
   it("reject invalid namespaces, versions, names and argument types", () => {

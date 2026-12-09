@@ -3135,20 +3135,34 @@ export function timerActive(name: TextExpr): Cond {
 // thread; failures do not throw — read dbLastError() afterwards.
 // ---------------------------------------------------------------------------
 
+// The skript-db constructs are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The query is a "template"
+// slot and the store a "variable" slot: the same slot types any
+// extension can use.
+const skriptDb = defineBuiltins({
+  statements: {
+    dbExecute: { args: { datasource: "any", query: "template", store: "variable?" } },
+  },
+  expressions: {
+    dataSource: { args: { url: "text" }, returns: "any" },
+    dbLastError: { args: {}, returns: "text" },
+  },
+});
+
 /** Construct a data-source expression (engine builtin) from a documented database URL. */
 export function dataSource(url: TextExpr): Expr {
-  return { kind: "dataSource", url };
+  return skriptDb.dataSource({ url });
 }
 
 /** Construct a database-execute statement (engine builtin): run one SQL statement, optionally storing its result. */
 export function dbExecute(datasource: Expr, query: TextExpr, store?: VariableExpr): Stmt {
-  if (store === undefined) return withLoc({ kind: "dbExecute", datasource, query });
-  return withLoc({ kind: "dbExecute", datasource, query, store });
+  if (store === undefined) return skriptDb.dbExecute({ datasource, query });
+  return skriptDb.dbExecute({ datasource, query, store });
 }
 
 /** Construct a last-database-error expression (engine builtin): the last failed execution's message, or no value. */
 export function dbLastError(): TextExpr {
-  return { kind: "dbLastError" } as TextExpr;
+  return skriptDb.dbLastError();
 }
 
 // ---------------------------------------------------------------------------

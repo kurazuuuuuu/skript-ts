@@ -226,6 +226,11 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         if (n["id"] === "skript-ts:wsConnect") websocket.push(target(args["url"]));
         break;
       }
+      case "extExpr": {
+        const args = (n["args"] ?? {}) as Record<string, unknown>;
+        if (n["id"] === "skript-ts:dataSource") databases.push(databaseOf(args["url"]));
+        break;
+      }
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
         break;
@@ -234,9 +239,6 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         break;
       case "envVar":
         env.push(literalText(n["name"]));
-        break;
-      case "dataSource":
-        databases.push(databaseOf(n["url"]));
         break;
       case "placeholderValue":
         evaluates = true;

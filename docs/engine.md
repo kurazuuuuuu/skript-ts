@@ -229,6 +229,11 @@ sources are runtime-only values — they are never written to
 `variables.json`, so credentials stay out of that file — and creating
 one opens no connection.
 
+These are builtin extension constructs (`skript-ts:dataSource`,
+`skript-ts:dbExecute`, `skript-ts:dbLastError` in the IR); the
+query is a `template` slot and the store a `variable` slot (see
+[extensions.md](extensions.md#argument-slots)).
+
 `dbExecute` runs one statement. The query is a text expression: its
 literal parts are the author's own SQL, and every expression part of
 a `fmt(...)` becomes a JDBC parameter, bound by the engine and never

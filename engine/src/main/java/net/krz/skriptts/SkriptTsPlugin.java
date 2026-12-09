@@ -351,7 +351,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             }
         }
         database = new Database(variables, dataDir, getLogger());
-        engine.setDatabase(database);
+        registerDatabaseBuiltins();
         files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
         engine.setFiles(files);
         // The first load waits for the first server tick, after every
@@ -482,6 +482,38 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             if (text != null) values.put("text", text);
             builtins.fire(event, null, values, args -> true);
         });
+    }
+
+    /**
+     * The skript-db-slice builtins (phase 8) on the extension
+     * mechanism. The query is a template: its literal text is the
+     * author's SQL and every expression in it is bound as a ?
+     * parameter, never inlined. The optional store variable receives
+     * the result rows (see Database#execute).
+     */
+    private void registerDatabaseBuiltins() {
+        builtins
+                .statement("dbExecute", call -> {
+                    if (!(call.value("datasource") instanceof Database.DataSource source)) {
+                        getLogger().warning("skript-ts: dbExecute target is not a data source");
+                        return;
+                    }
+                    net.krz.skriptts.api.Template query = call.template("query");
+                    net.krz.skriptts.api.VariableRef store = call.variable("store");
+                    database.execute(source, query.join("?"), new ArrayList<>(query.values()),
+                            store == null ? null : store.name());
+                })
+                .expression("dataSource", call -> {
+                    String url = call.text("url");
+                    if (url == null) return null;
+                    try {
+                        return database.parseDataSource(url);
+                    } catch (IllegalArgumentException e) {
+                        getLogger().warning("skript-ts: " + e.getMessage());
+                        return null;
+                    }
+                })
+                .expression("dbLastError", call -> database.lastError());
     }
 
     /**

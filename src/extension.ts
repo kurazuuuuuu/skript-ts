@@ -39,6 +39,7 @@ import type {
   TimespanExpr,
   TimespanExprInput,
   TopLevel,
+  VariableExpr,
   WorldExpr,
   WorldExprInput,
 } from "./ast.js";
@@ -62,12 +63,23 @@ export type ExtExprArgType =
 /** Literal argument slots: the value is a plain TypeScript value fixed when the script is built. */
 export type ExtLiteralArgType = "textLiteral" | "numberLiteral" | "booleanLiteral";
 
+/**
+ * Slots the handler reads in a shape of their own:
+ * - "template": a text whose literal parts stay apart from the values
+ *   of the expressions in it (the handler binds or escapes the values,
+ *   for example as SQL parameters)
+ * - "variable": a script variable the handler can read and write
+ */
+export type ExtSpecialArgType = "template" | "variable";
+
 /** An argument slot type. A trailing "?" makes the slot optional. */
 export type ExtArgType =
   | ExtExprArgType
   | ExtLiteralArgType
+  | ExtSpecialArgType
   | `${ExtExprArgType}?`
-  | `${ExtLiteralArgType}?`;
+  | `${ExtLiteralArgType}?`
+  | `${ExtSpecialArgType}?`;
 
 /** The argument slots of a construct, by name. */
 export type ExtArgSpec = Readonly<Record<string, ExtArgType>>;
@@ -96,23 +108,25 @@ type InputOf<T extends string> = T extends "player"
           ? LocationExprInput
           : T extends "number"
             ? NumExprInput | number
-            : T extends "text"
+            : T extends "text" | "template"
               ? TextExprInput | string
-              : T extends "boolean"
-                ? BoolExprInput | boolean
-                : T extends "world"
-                  ? WorldExprInput
-                  : T extends "timespan"
-                    ? TimespanExprInput
-                    : T extends "date"
-                      ? DateExprInput
-                      : T extends "textLiteral"
-                        ? string
-                        : T extends "numberLiteral"
-                          ? number
-                          : T extends "booleanLiteral"
-                            ? boolean
-                            : Expr | string | number | boolean;
+              : T extends "variable"
+                ? VariableExpr
+                : T extends "boolean"
+                  ? BoolExprInput | boolean
+                  : T extends "world"
+                    ? WorldExprInput
+                    : T extends "timespan"
+                      ? TimespanExprInput
+                      : T extends "date"
+                        ? DateExprInput
+                        : T extends "textLiteral"
+                          ? string
+                          : T extends "numberLiteral"
+                            ? number
+                            : T extends "booleanLiteral"
+                              ? boolean
+                              : Expr | string | number | boolean;
 
 type OutputOf<T extends ExtReturnType> = T extends "player"
   ? PlayerExpr
@@ -344,6 +358,8 @@ const ARG_TYPES: ReadonlySet<string> = new Set([
   "textLiteral",
   "numberLiteral",
   "booleanLiteral",
+  "template",
+  "variable",
 ]);
 
 function checkArgSpec(id: string, spec: ExtArgSpec): void {
@@ -397,7 +413,12 @@ function buildArgs(id: string, spec: ExtArgSpec, input: unknown): ExtArgs {
       out[name] = value as string | number | boolean;
       continue;
     }
-    if (typeof value === "object" && value !== null && "kind" in value) {
+    if (base === "variable") {
+      if (typeof value !== "object" || value === null || (value as Expr).kind !== "variable") {
+        throw new Error(`${id}: argument '${name}' must be a variable`);
+      }
+      out[name] = value as Expr;
+    } else if (typeof value === "object" && value !== null && "kind" in value) {
       out[name] = value as Expr;
     } else if (
       typeof value === "string" ||
