@@ -18,7 +18,10 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
   registers the script commands on the server command map, listens
   for the subset's events, and interprets effects, expressions, and
   conditions on the server. Variables persist to
-  `plugins/skript-ts/variables.json`.
+  `plugins/skript-ts/variables.json`. Changes are written once per
+  server tick (all changes made during a tick share one write) and
+  on shutdown, so a hard crash can lose at most the last tick's
+  changes.
 - `/skript-ts reload` re-reads the IR folder; every load logs
   `Loaded N script(s), M top-level structure(s)` (per-file failures
   are logged as `Failed to load <file>: ...`).
