@@ -226,6 +226,14 @@ export default defineBehavior(async (t) => {
 
     // Cancelled break: a dirt block is protected, so digging it
     // runs to completion server-side but the block stays.
+    // Ring the dirt with stone first: grass spreads onto lit dirt
+    // within one block on a random tick, and on the grass
+    // platform the protected dirt could turn into a grass block
+    // before the dig lands — the break is then not blocked (Verify
+    // run 48224747635, attempt 2: "GameBot broke grass block" two
+    // seconds after the setblock). With no grass beside it the
+    // dirt stays dirt.
+    await t.console(`fill ${cx - 2} ${cy - 1} ${cz - 1} ${cx} ${cy - 1} ${cz + 1} stone`);
     await t.console(`setblock ${cx - 1} ${cy - 1} ${cz} dirt`);
     m = bot.messages.length;
     await Promise.race([bot.digAt(cx - 1, cy - 1, cz).catch(() => undefined), t.sleep(6000)]);
