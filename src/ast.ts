@@ -36,13 +36,7 @@ export type Expr =
   | { kind: "item"; name: string }
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
-  // Engine-builtin expressions (MundoSK slice, phase 6). These have no
-  // .sk equivalent: scripts using them are engine-only (see ir.ts).
-  | { kind: "wsMessage" }
-  | { kind: "wsId" }
   | { kind: "worldOf"; target: Expr }
-  | { kind: "borderSize"; world: Expr }
-  | { kind: "borderCenter"; world: Expr }
   // Engine-builtin expressions (skript-db slice, phase 8): a data
   // source value parsed from a documented URL (sqlite:<path>,
   // mysql://..., mariadb://..., postgresql://...), and the message
@@ -1616,12 +1610,6 @@ export type Stmt =
   | { kind: "setFishingWaitTime"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingBiteTime"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingApproachAngle"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
-  // Engine-builtin statements (MundoSK slice, phase 6): no .sk equivalent.
-  | { kind: "wsConnect"; id: string; url: TextExpr; loc?: SourceLoc }
-  | { kind: "wsSend"; id: string; message: TextExpr; loc?: SourceLoc }
-  | { kind: "wsDisconnect"; id: string; loc?: SourceLoc }
-  | { kind: "setBorderSize"; world: Expr; size: Expr; loc?: SourceLoc }
-  | { kind: "setBorderCenter"; world: Expr; center: Expr; loc?: SourceLoc }
   // Engine-builtin statement (skript-db slice, phase 8): execute one
   // SQL statement on a data source. The query is a text expression;
   // its expression parts are bound as statement parameters by the
@@ -1835,9 +1823,6 @@ export type EventKind =
   | "fishEscape"
   | "fishReelIn"
   | "fishingStateChange"
-  | "wsOpen"
-  | "wsMessage"
-  | "wsClose"
   | "papiRequest"
   | "httpResponse"
   | "cfResponse"

@@ -219,9 +219,13 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       case "httpDownload":
         http.push(target(n["url"]));
         break;
-      case "wsConnect":
-        websocket.push(target(n["url"]));
+      case "extStmt": {
+        // Builtins on the extension mechanism keep their capability
+        // under the same name; their arguments sit in `args`.
+        const args = (n["args"] ?? {}) as Record<string, unknown>;
+        if (n["id"] === "skript-ts:wsConnect") websocket.push(target(args["url"]));
         break;
+      }
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
         break;

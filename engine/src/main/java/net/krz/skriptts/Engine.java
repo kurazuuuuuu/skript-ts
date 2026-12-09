@@ -90,10 +90,10 @@ import java.util.logging.Logger;
  * become real ItemStacks inside the give effect.
  *
  * Phase 6 adds the first engine-builtin addon slice (MundoSK scope:
- * WebSocket client connections and world borders). Builtin statements
- * and expressions execute natively here; they have no Skript text form.
- * Phase 7 adds the second slice (SharpSK scope: named countdown
- * timers with tick/complete events). Phase 8 adds the third slice
+ * WebSocket client connections and world borders) and phase 7 the
+ * second (SharpSK scope: named countdown timers); both now run as
+ * builtin extension constructs registered by the plugin (namespace
+ * "skript-ts", see Extensions). Phase 8 adds the third slice
  * (skript-db scope: data source values, parameterized SQL execution
  * with result storage into variables, and the last-error expression).
  * Phase 9 adds the fourth slice (skUtilities scope: the text file
@@ -273,8 +273,6 @@ final class Engine {
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
-        String wsId;        // websocket connection id in websocket events
-        String wsText;      // received text in websocket message events
         String httpId;      // http request id in http response events (phase 26)
         Double httpStatus;  // http status in http response events; null when no response arrived
         String httpBody;    // fetched text in http response events (fetch only)
@@ -324,8 +322,6 @@ final class Engine {
             c.smeltEvent = smeltEvent;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
-            c.wsId = wsId;
-            c.wsText = wsText;
             c.httpId = httpId;
             c.httpStatus = httpStatus;
             c.httpBody = httpBody;
@@ -344,17 +340,6 @@ final class Engine {
             c.frame = frame;
             return c;
         }
-    }
-
-    /**
-     * Bridge to the plugin's WebSocket connection manager. The engine
-     * only issues commands through this interface; connection events
-     * come back as engine events fired by the plugin.
-     */
-    interface WsHost {
-        void connect(String id, String url);
-        void send(String id, String text);
-        void disconnect(String id);
     }
 
     /**
@@ -422,7 +407,6 @@ final class Engine {
      * name everywhere except inside a storage key.
      */
     private boolean playerKeysUseUuid = true;
-    private WsHost wsHost;
     private HttpHost httpHost;
     private CfHost cfHost;
     /** Deployed resource packs by namespace (RP-3), installed by the plugin from plugins/skript-ts/packs/*.resourcepack.json. */
@@ -491,11 +475,6 @@ final class Engine {
     /** Select the variable key form for player indices (called by the plugin on enable). */
     void setPlayerKeysUseUuid(boolean useUuid) {
         this.playerKeysUseUuid = useUuid;
-    }
-
-    /** Install the WebSocket host (called by the plugin on enable). */
-    void setWsHost(WsHost wsHost) {
-        this.wsHost = wsHost;
     }
 
     /** Install the HTTP host (called by the plugin on enable). */
@@ -2934,30 +2913,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "wsConnect" -> {
-                if (wsHost == null) {
-                    logger.warning("skript-ts: wsConnect without a websocket host installed");
-                } else {
-                    wsHost.connect(str(stmt.get("id")), renderText(node(stmt.get("url")), ctx));
-                }
-                cont.run();
-            }
-            case "wsSend" -> {
-                if (wsHost == null) {
-                    logger.warning("skript-ts: wsSend without a websocket host installed");
-                } else {
-                    wsHost.send(str(stmt.get("id")), renderText(node(stmt.get("message")), ctx));
-                }
-                cont.run();
-            }
-            case "wsDisconnect" -> {
-                if (wsHost == null) {
-                    logger.warning("skript-ts: wsDisconnect without a websocket host installed");
-                } else {
-                    wsHost.disconnect(str(stmt.get("id")));
-                }
-                cont.run();
-            }
             case "httpFetch" -> {
                 if (httpHost == null) {
                     logger.warning("skript-ts: httpFetch without an http host installed");
@@ -3087,22 +3042,6 @@ final class Engine {
                             logger.warning("skript-ts: sendResourcePack failed: " + e.getMessage());
                         }
                     }
-                }
-                cont.run();
-            }
-            case "setBorderSize" -> {
-                Object w = evalExpr(node(stmt.get("world")), ctx);
-                Object size = evalExpr(node(stmt.get("size")), ctx);
-                if (w instanceof World world && size instanceof Number n) {
-                    world.getWorldBorder().setSize(n.doubleValue());
-                }
-                cont.run();
-            }
-            case "setBorderCenter" -> {
-                Object w = evalExpr(node(stmt.get("world")), ctx);
-                Object center = evalExpr(node(stmt.get("center")), ctx);
-                if (w instanceof World world && center instanceof Location loc) {
-                    world.getWorldBorder().setCenter(loc);
                 }
                 cont.run();
             }
@@ -4598,8 +4537,6 @@ final class Engine {
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::colorize);
             case "uncoloredText", "unformattedText" ->
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::stripColors);
-            case "wsMessage" -> ctx.wsText;
-            case "wsId" -> ctx.wsId;
             case "envVar" -> {
                 String envName = renderText(node(expr.get("name")), ctx);
                 yield envName == null ? null : System.getenv(envName);
@@ -4632,14 +4569,6 @@ final class Engine {
                 if (target instanceof Block b) yield b.getWorld();
                 if (target instanceof Entity e) yield e.getWorld();
                 yield null;
-            }
-            case "borderSize" -> {
-                Object w = evalExpr(node(expr.get("world")), ctx);
-                yield w instanceof World world ? world.getWorldBorder().getSize() : null;
-            }
-            case "borderCenter" -> {
-                Object w = evalExpr(node(expr.get("world")), ctx);
-                yield w instanceof World world ? world.getWorldBorder().getCenter() : null;
             }
             case "cuboidShape" -> {
                 Object a = evalExpr(node(expr.get("from")), ctx);
@@ -6593,6 +6522,10 @@ final class Engine {
 
         @Override
         public String text(String arg) {
+            // A text expression renders the way builtin text slots
+            // do (literals and formats are color-parsed as one text).
+            Object raw = args.get(arg);
+            if (raw instanceof Map<?, ?>) return renderText(node(raw), ctx);
             Object v = value(arg);
             return v == null ? null : stringify(v);
         }

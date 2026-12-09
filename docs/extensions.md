@@ -205,6 +205,8 @@ as `skript-ts:timerCreate`, and the engine registers its handlers
 itself. Builtins never appear in a script's `extensions` record,
 and no plugin can register the `skript-ts` namespace.
 
-Moved so far: the SharpSK timers. IR written before a slice moved
+Moved so far: the SharpSK timers and the MundoSK WebSocket client
+and world borders (the received-text expression `wsMessage()` is
+`skript-ts:wsText` in the IR, because `wsMessage` is the event). IR written before a slice moved
 uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).

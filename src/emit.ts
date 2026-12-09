@@ -392,10 +392,6 @@ function emitValue(e: Expr): string {
     case "fishingApproachAngle":
       return `${e.bound} fishing approach angle`;
     case "areaName":
-    case "wsMessage":
-    case "wsId":
-    case "borderSize":
-    case "borderCenter":
     case "dataSource":
     case "dbLastError":
     case "fileContents":
@@ -596,10 +592,6 @@ function emitString(e: Expr): string {
     case "format":
       return emitStringParts(e.parts);
     case "areaName":
-    case "wsMessage":
-    case "wsId":
-    case "borderSize":
-    case "borderCenter":
     case "dataSource":
     case "dbLastError":
     case "fileContents":
@@ -1556,12 +1548,7 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
           s.loc,
         ),
       ];
-    case "wsConnect":
-    case "wsSend":
-    case "wsDisconnect":
     case "setCursorItem":
-    case "setBorderSize":
-    case "setBorderCenter":
     case "dbExecute":
     case "fileCreate":
     case "dirCreate":
@@ -1715,7 +1702,7 @@ function eventHeaderBase(t: Extract<TopLevel, { kind: "event" }>): string {
     case "toggleSneak":
       return "on toggle sneak";
     default:
-      // Engine-only events (ws / timer / papiRequest) are
+      // Engine-only events (papiRequest and the like) are
       // rejected by emitTop before the header is computed.
       throw new Error(`Unhandled Event in eventHeader: '${t.event}'`);
   }
@@ -1725,9 +1712,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
   switch (t.kind) {
     case "event": {
       if (
-        t.event === "wsOpen" ||
-        t.event === "wsMessage" ||
-        t.event === "wsClose" ||
         t.event === "papiRequest" ||
         t.event === "httpResponse" ||
         t.event === "cfResponse" ||

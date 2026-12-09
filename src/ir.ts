@@ -61,20 +61,12 @@ export function toIr(script: Script): IrNode {
 
 /**
  * Node kinds (and event kinds) that exist only in the engine jar:
- * builtin addon features (phase 6, MundoSK slice) with no `.sk`
- * equivalent. A script containing any of them is engine-only — the
+ * builtin addon features with no `.sk` equivalent that have not yet
+ * moved onto the extension mechanism (builtins that have are found
+ * by isEngineOnlyExtension). A script containing any of them is engine-only — the
  * build writes its IR but no `.sk`, and Skript-mode deployment skips it.
  */
 const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
-  "wsConnect",
-  "wsSend",
-  "wsDisconnect",
-  "wsMessage",
-  "wsId",
-  "borderSize",
-  "borderCenter",
-  "setBorderSize",
-  "setBorderCenter",
   "dataSource",
   "dbExecute",
   "dbLastError",
@@ -150,9 +142,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
-  "wsOpen",
-  "wsMessage",
-  "wsClose",
   "papiRequest",
   "httpResponse",
   "cfResponse",

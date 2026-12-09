@@ -41,6 +41,7 @@ import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -213,6 +214,9 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         engine.setExtensions(extensions);
         getServer().getServicesManager().register(
                 net.krz.skriptts.api.SkriptTsApi.class, extensions, this, ServicePriority.Normal);
+        // The builtin slices that run on the extension mechanism
+        // (namespace "skript-ts") register onto this one handle.
+        builtins = extensions.registerBuiltins(this, "builtin");
         websockets = new WebSockets(new WebSockets.Events() {
             @Override
             public void onOpen(String id) {
@@ -234,22 +238,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 getLogger().warning("websocket '" + id + "' error: " + message);
             }
         }, getLogger());
-        engine.setWsHost(new Engine.WsHost() {
-            @Override
-            public void connect(String id, String url) {
-                websockets.connect(id, url);
-            }
-
-            @Override
-            public void send(String id, String text) {
-                websockets.send(id, text);
-            }
-
-            @Override
-            public void disconnect(String id) {
-                websockets.disconnect(id);
-            }
-        });
+        registerMundoBuiltins();
         // HTTP client (phase 26): config.json's http section (read
         // at the top of onEnable) may opt in to private / loopback
         // targets (for trusted local services only).
@@ -436,7 +425,6 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * complete events carry the timer name as the "id" event value.
      */
     private void registerTimerBuiltins() {
-        builtins = extensions.registerBuiltins(this, "builtin");
         builtins
                 .statement("timerCreate", call -> {
                     Double seconds = call.number("seconds");
@@ -478,13 +466,60 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         engine.fireEvent("httpResponse", ctx, false);
     }
 
+    /**
+     * WebSocket events arrive on the client's threads: hop to the
+     * main thread, then fire the builtin event with the connection
+     * id (and, for messages, the received text) as event values.
+     */
     private void fireWsEvent(String event, String id, String text) {
         getServer().getScheduler().runTask(this, () -> {
-            Engine.Ctx ctx = new Engine.Ctx();
-            ctx.wsId = id;
-            ctx.wsText = text;
-            engine.fireEvent(event, ctx, false);
+            Map<String, Object> values = new HashMap<>();
+            values.put("id", id);
+            if (text != null) values.put("text", text);
+            builtins.fire(event, null, values, args -> true);
         });
+    }
+
+    /**
+     * The MundoSK-slice builtins (phase 6) on the extension
+     * mechanism: WebSocket client connections (commands go to the
+     * connection manager; open / message / close come back through
+     * fireWsEvent) and world borders.
+     */
+    private void registerMundoBuiltins() {
+        builtins
+                .statement("wsConnect", call -> {
+                    String url = call.text("url");
+                    if (url != null) websockets.connect(String.valueOf(call.value("id")), url);
+                })
+                .statement("wsSend", call -> {
+                    String message = call.text("message");
+                    if (message != null) websockets.send(String.valueOf(call.value("id")), message);
+                })
+                .statement("wsDisconnect", call -> websockets.disconnect(String.valueOf(call.value("id"))))
+                .statement("setBorderSize", call -> {
+                    World world = call.world("world");
+                    Double size = call.number("size");
+                    if (world != null && size != null) world.getWorldBorder().setSize(size);
+                })
+                .statement("setBorderCenter", call -> {
+                    World world = call.world("world");
+                    Object center = call.value("center");
+                    if (world != null && center instanceof Location loc) world.getWorldBorder().setCenter(loc);
+                })
+                .expression("wsText", call -> call.eventValue("text"))
+                .expression("wsId", call -> call.eventValue("id"))
+                .expression("borderSize", call -> {
+                    World world = call.world("world");
+                    return world == null ? null : world.getWorldBorder().getSize();
+                })
+                .expression("borderCenter", call -> {
+                    World world = call.world("world");
+                    return world == null ? null : world.getWorldBorder().getCenter();
+                })
+                .event("wsOpen")
+                .event("wsMessage")
+                .event("wsClose");
     }
 
     /** Control command from plugin.yml: `/skript-ts reload` re-reads the IR scripts folder. */
