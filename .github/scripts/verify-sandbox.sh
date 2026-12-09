@@ -38,11 +38,15 @@ echo "eula=true" >server/eula.txt
 
 # The mineflayer bots have no Minecraft accounts, hence offline mode;
 # the sandbox therefore listens on loopback only. The behavior suites
-# are written for a flat world (surface at y=-60).
+# are written for an empty flat world (surface at y=-60): villagers
+# of a generated village get picked up by tests that look for their own.
+# The seed is fixed so that every run gets the same world.
 cat >server/server.properties <<'PROPS'
 online-mode=false
 server-ip=127.0.0.1
 level-type=minecraft\:flat
+generate-structures=false
+level-seed=1
 PROPS
 
 # The HTTP behavior suite fetches from a stub on loopback, which the

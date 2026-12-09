@@ -68,11 +68,18 @@ directory (gitignored). Provision it once:
 
 5. Put the server in offline mode (the test bots have no Minecraft
    accounts), have it listen on loopback only, and make its world
-   flat (the suites expect the surface at y=-60; delete
+   flat and empty (the suites expect the surface at y=-60 and no
+   villages; delete
    `server/world*` if a different world is already there):
 
    ```sh
-   printf 'online-mode=false\nserver-ip=127.0.0.1\nlevel-type=minecraft\\:flat\n' > server/server.properties
+   cat > server/server.properties <<'PROPS'
+   online-mode=false
+   server-ip=127.0.0.1
+   level-type=minecraft\:flat
+   generate-structures=false
+   level-seed=1
+   PROPS
    ```
 
 6. Let the engine reach HTTP stubs on loopback (the HTTP suite needs
