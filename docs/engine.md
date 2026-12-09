@@ -350,6 +350,11 @@ every script reload. Requests that arrive off the main thread
 are hopped onto it with a bounded wait. `examples/ersatz.ts` is
 the sample program.
 
+These are builtin extension constructs (`skript-ts:placeholderValue`,
+`skript-ts:placeholderRequest` with its `prefixes` list, and so on
+in the IR; see [extensions.md](extensions.md)). The request event
+answers through the extension API's event results.
+
 | TypeScript                           | Meaning                                                                            |
 | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `placeholderValue(player, text)`     | evaluate PAPI placeholders in a text for a player (bare name or whole-string form) |

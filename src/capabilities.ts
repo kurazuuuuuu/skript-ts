@@ -192,11 +192,15 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
     switch (n["kind"]) {
       case "event":
         events.add(String(n["event"]));
-        if (Array.isArray(n["prefixes"])) for (const p of n["prefixes"]) serves.add(String(p));
         break;
-      case "extEvent":
+      case "extEvent": {
         events.add(String(n["id"]));
+        const args = (n["args"] ?? {}) as Record<string, unknown>;
+        if (n["id"] === "skript-ts:placeholderRequest" && Array.isArray(args["prefixes"])) {
+          for (const p of args["prefixes"]) serves.add(String(p));
+        }
         break;
+      }
       case "command": {
         const c: CommandCapability = { name: String(n["name"]) };
         if (typeof n["permission"] === "string") {
@@ -232,13 +236,11 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         const args = (n["args"] ?? {}) as Record<string, unknown>;
         if (n["id"] === "skript-ts:dataSource") databases.push(databaseOf(args["url"]));
         if (n["id"] === "skript-ts:env") env.push(literalText(args["name"]));
+        if (n["id"] === "skript-ts:placeholderValue") evaluates = true;
         break;
       }
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
-        break;
-      case "placeholderValue":
-        evaluates = true;
         break;
       default:
         break;

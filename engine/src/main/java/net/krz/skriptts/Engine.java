@@ -100,9 +100,7 @@ import java.util.logging.Logger;
  * condition). These four now run as builtin extension constructs
  * registered by the plugin (namespace "skript-ts", see Extensions).
  * Phase 10 adds the fifth slice (Ersatz scope: the PlaceholderAPI
- * bridge — a placeholder-value expression, and script-served
- * placeholder prefixes with a request event and a result statement;
- * PlaceholderAPI itself stays an external, optional plugin).
+ * bridge), which now also runs as builtin extension constructs.
  * Phase 11 adds core-language comparisons, logic and arithmetic
  * (no addon scope): equality / ordering conditions with Skript's
  * compare semantics, and/or/not composition, and binary arithmetic
@@ -274,11 +272,9 @@ final class Engine {
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
-        String papiPrefix;  // matched expansion prefix in placeholder request events
-        String papiIdentifier; // parameter part of the placeholder being requested
-        String papiResult;  // answer set by the set-result statement (read back after dispatch)
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
         Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
+        EventResults extResults; // answers collected for fireForResults(); null in events fired without results
         Frame frame = new Frame(); // locals + return state of the running body
 
         Ctx copy() {
@@ -314,11 +310,9 @@ final class Engine {
             c.areaName = areaName;
             c.chatMessage = chatMessage;
             c.packStatus = packStatus;
-            c.papiPrefix = papiPrefix;
-            c.papiIdentifier = papiIdentifier;
-            c.papiResult = papiResult;
             c.argValues = argValues;
             c.extValues = extValues;
+            c.extResults = extResults;
             c.frame = frame;
             return c;
         }
@@ -326,18 +320,6 @@ final class Engine {
 
     /** One deployed resource pack, as indexed from its manifest (RP-3). */
     record PackEntry(String sha1, boolean required) {
-    }
-
-    /**
-     * Bridge to the plugin's PlaceholderAPI manager. The value
-     * expression delegates evaluation through this interface; request
-     * events come back as engine dispatches fired by the plugin.
-     * Only the manager class touches PlaceholderAPI classes, so its
-     * absence cannot affect the rest of the engine.
-     */
-    interface PlaceholderHost {
-        /** Evaluate the placeholders in text for the player; the manager returns the input unchanged if it cannot. */
-        String parse(Player player, String text);
     }
 
     /**
@@ -367,7 +349,6 @@ final class Engine {
     /** Deployed resource packs by namespace (RP-3), installed by the plugin from plugins/skript-ts/packs/*.resourcepack.json. */
     private Map<String, PackEntry> packIndex = Map.of();
     private DelayHost delayHost;
-    private PlaceholderHost placeholderHost;
     /** The entity the most recent spawn created (phase 19); the original's `last spawned entity` is likewise one server-wide value. */
     private Entity lastSpawned;
     /**
@@ -438,14 +419,6 @@ final class Engine {
     /** Install the delay host (called by the plugin on enable). */
     void setDelayHost(DelayHost delayHost) {
         this.delayHost = delayHost;
-    }
-
-    /**
-     * Install the placeholder host (called by the plugin on enable,
-     * only when PlaceholderAPI is present on the server).
-     */
-    void setPlaceholderHost(PlaceholderHost placeholderHost) {
-        this.placeholderHost = placeholderHost;
     }
 
     /**
@@ -640,19 +613,13 @@ final class Engine {
      * the same priority order as the core events.
      */
     int fireExtensionEvent(String id, Player player, Map<String, Object> values,
-            Predicate<Map<String, Object>> argsMatch) {
+            Predicate<Map<String, Object>> argsMatch, Map<String, Object> results) {
         List<Map<String, Object>> handlers = new ArrayList<>();
         for (Map<String, Object> top : topLevels) {
             if (!"extEvent".equals(kind(top)) || !id.equals(str(top.get("id")))) continue;
-            Map<String, Object> args = new LinkedHashMap<>();
-            if (top.get("args") instanceof Map<?, ?> raw) {
-                for (Map.Entry<?, ?> e : raw.entrySet()) {
-                    if (!(e.getValue() instanceof Map<?, ?>)) args.put(String.valueOf(e.getKey()), e.getValue());
-                }
-            }
             boolean match;
             try {
-                match = argsMatch.test(java.util.Collections.unmodifiableMap(args));
+                match = argsMatch.test(literalArgs(top));
             } catch (RuntimeException e) {
                 logger.warning("skript-ts: extension event '" + id + "' matcher failed: " + e);
                 match = false;
@@ -660,14 +627,56 @@ final class Engine {
             if (match) handlers.add(top);
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
-        for (Map<String, Object> top : handlers) {
-            Ctx ctx = new Ctx();
-            ctx.player = player;
-            ctx.eventPlayer = player;
-            ctx.extValues = java.util.Collections.unmodifiableMap(new HashMap<>(values));
-            execBlock(list(top.get("body")), ctx);
+        EventResults collected = results == null ? null : new EventResults(results);
+        Map<String, Object> fixedValues = java.util.Collections.unmodifiableMap(new HashMap<>(values));
+        try {
+            for (Map<String, Object> top : handlers) {
+                Ctx ctx = new Ctx();
+                ctx.player = player;
+                ctx.eventPlayer = player;
+                ctx.extValues = fixedValues;
+                ctx.extResults = collected;
+                execBlock(list(top.get("body")), ctx);
+            }
+        } finally {
+            // A handler that waited answers too late: its later
+            // setEventResult calls must not touch the returned map.
+            if (collected != null) collected.open = false;
         }
         return handlers.size();
+    }
+
+    /** The literal arguments of each loaded handler of an extension event, in declaration order. */
+    List<Map<String, Object>> extensionHandlerArgs(String id) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if ("extEvent".equals(kind(top)) && id.equals(str(top.get("id")))) out.add(literalArgs(top));
+        }
+        return java.util.Collections.unmodifiableList(out);
+    }
+
+    /** A handler's literal arguments (expression slots left out), read-only. */
+    private static Map<String, Object> literalArgs(Map<String, Object> top) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        if (top.get("args") instanceof Map<?, ?> raw) {
+            for (Map.Entry<?, ?> e : raw.entrySet()) {
+                Object v = e.getValue();
+                if (v instanceof Map<?, ?>) continue;
+                args.put(String.valueOf(e.getKey()),
+                        v instanceof List<?> l ? java.util.Collections.unmodifiableList(new ArrayList<>(l)) : v);
+            }
+        }
+        return java.util.Collections.unmodifiableMap(args);
+    }
+
+    /** The answers of one fireForResults() dispatch; closed once the dispatch returns. */
+    static final class EventResults {
+        final Map<String, Object> map;
+        boolean open = true;
+
+        EventResults(Map<String, Object> map) {
+            this.map = map;
+        }
     }
 
     /**
@@ -736,48 +745,6 @@ final class Engine {
             }
         }
         return false;
-    }
-
-    /** All placeholder prefixes (expansion identifiers) the loaded program serves, in declaration order. */
-    Set<String> placeholderPrefixes() {
-        Set<String> out = new LinkedHashSet<>();
-        for (Map<String, Object> top : topLevels) {
-            if (!"event".equals(kind(top)) || !"papiRequest".equals(str(top.get("event")))) continue;
-            if (top.get("prefixes") instanceof List<?> list) {
-                for (Object p : list) {
-                    if (p instanceof String s && !s.isBlank()) out.add(s);
-                }
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Serve one PlaceholderAPI request: run every handler registered
-     * for the prefix, in declaration order, and return the result the
-     * handlers set (null when none did). Runs on the server main
-     * thread — the plugin hops asynchronous PAPI calls over. The
-     * player is the value's target and is null for offline or
-     * console requests, in which case player expressions have no
-     * value inside the handler.
-     */
-    String firePlaceholderRequest(String prefix, String identifier, Player player) {
-        // Note: execution is continuation-based (phase 12), so a
-        // handler that waits suspends the rest of its body; the
-        // result read here is whatever the handler set before any
-        // wait — placeholder answers are synchronous by contract.
-        Ctx ctx = new Ctx();
-        ctx.player = player;
-        ctx.eventPlayer = player;
-        ctx.papiPrefix = prefix;
-        ctx.papiIdentifier = identifier;
-        for (Map<String, Object> top : topLevels) {
-            if (!"event".equals(kind(top)) || !"papiRequest".equals(str(top.get("event")))) continue;
-            if (top.get("prefixes") instanceof List<?> list && list.contains(prefix)) {
-                execBlock(list(top.get("body")), ctx);
-            }
-        }
-        return ctx.papiResult;
     }
 
     /**
@@ -2753,12 +2720,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "setPlaceholderResult" -> {
-                // Only meaningful while a placeholder request is being
-                // served; anywhere else the value is simply dropped.
-                ctx.papiResult = renderText(node(stmt.get("text")), ctx);
-                cont.run();
-            }
             case "extStmt" -> {
                 String id = str(stmt.get("id"));
                 net.krz.skriptts.api.StatementHandler h = extensions == null ? null : extensions.statement(id);
@@ -4254,21 +4215,6 @@ final class Engine {
                         ? null
                         : new Paint.Noise(base, spot, scale, amount, seedOf(expr.get("seed")));
             }
-            case "placeholderValue" -> {
-                if (placeholderHost == null) yield null;
-                Object target = evalExpr(node(expr.get("player")), ctx);
-                String text = renderText(node(expr.get("text")), ctx);
-                if (!(target instanceof Player p) || text == null) yield null;
-                // Documented bare form: a text holding no %...%
-                // token is a single placeholder name, so wrap it
-                // for PAPI to resolve; a text with tokens is
-                // formatted as a whole. Placeholders nobody
-                // resolves stay literal, per PAPI's own contract.
-                String query = text.contains("%") ? text : "%" + text + "%";
-                yield placeholderHost.parse(p, query);
-            }
-            case "placeholderIdentifier" -> ctx.papiIdentifier;
-            case "placeholderPrefix" -> ctx.papiPrefix;
             case "arith" -> evalArith(str(expr.get("op")),
                     evalExpr(node(expr.get("left")), ctx), evalExpr(node(expr.get("right")), ctx));
             case "randomNumber" -> randomBetween(
@@ -6132,6 +6078,17 @@ final class Engine {
         }
 
         @Override
+        public List<String> textList(String arg) {
+            if (!(args.get(arg) instanceof List<?> raw)) return null;
+            List<String> out = new ArrayList<>();
+            for (Object v : raw) {
+                if (!(v instanceof String s)) return null;
+                out.add(s);
+            }
+            return java.util.Collections.unmodifiableList(out);
+        }
+
+        @Override
         public net.krz.skriptts.api.Template template(String arg) {
             Object raw = args.get(arg);
             if (raw == null) return null;
@@ -6205,6 +6162,17 @@ final class Engine {
         @Override
         public Object eventValue(String key) {
             return ctx.extValues.get(key);
+        }
+
+        @Override
+        public void setEventResult(String key, Object value) {
+            EventResults r = ctx.extResults;
+            if (r == null || !r.open || key == null) return;
+            if (value == null) {
+                r.map.remove(key);
+            } else {
+                r.map.put(key, value);
+            }
         }
     }
 }

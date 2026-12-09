@@ -112,6 +112,37 @@ describe("defineExtension builders", () => {
     );
   });
 
+  it("take text-list literals, copied and checked, on events and statements", () => {
+    const board = defineExtension({
+      namespace: "board",
+      version: "1.0.0",
+      statements: {
+        post: extStatement({
+          args: { tags: "textListLiteral" },
+          sk: (a) => `broadcast "${a.tags}"`,
+        }),
+      },
+      events: { posted: { args: { channels: "textListLiteral?" } } },
+    });
+    const tags = ["news", "event"];
+    const stmt = board.post({ tags });
+    tags.push("late");
+    expect(stmt).toMatchObject({
+      kind: "extStmt",
+      id: "board:post",
+      args: { tags: ["news", "event"] },
+    });
+    expect(board.onPosted({ channels: ["a"] }, [])).toMatchObject({
+      kind: "extEvent",
+      id: "board:posted",
+      args: { channels: ["a"] },
+    });
+    expect(emit(script(onJoin([stmt])))).toContain('broadcast "news, event"');
+    const post = board.post as unknown as (a: unknown) => Stmt;
+    expect(() => post({ tags: "news" })).toThrow("must be a list of string literals");
+    expect(() => post({ tags: ["news", 1] })).toThrow("must be a list of string literals");
+  });
+
   it("reject invalid namespaces, versions, names and argument types", () => {
     expect(() => defineExtension({ namespace: "Bad", version: "1.0.0" })).toThrow("namespace");
     expect(() => defineExtension({ namespace: "skript-ts", version: "1.0.0" })).toThrow(

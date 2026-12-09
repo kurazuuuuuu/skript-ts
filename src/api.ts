@@ -3296,9 +3296,28 @@ function requirePrefixes(prefix: string | readonly string[]): readonly string[] 
   return list;
 }
 
+// The Ersatz constructs are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The request event is fired
+// for results: setPlaceholderResult records the answer with the
+// extension API's event results, and the engine reads the handlers'
+// prefixes at load time to register the PAPI expansions.
+const ersatz = defineBuiltins({
+  statements: {
+    setPlaceholderResult: { args: { text: "text" } },
+  },
+  expressions: {
+    placeholderValue: { args: { player: "player", text: "text" }, returns: "text" },
+    placeholderIdentifier: { args: {}, returns: "text" },
+    placeholderPrefix: { args: {}, returns: "text" },
+  },
+  events: {
+    placeholderRequest: { args: { prefixes: "textListLiteral" } },
+  },
+});
+
 /** Construct a placeholder-value expression (engine builtin): evaluate PAPI placeholders in a text for a player. */
 export function placeholderValue(player: PlayerExprInput, text: TextExpr): TextExpr {
-  return { kind: "placeholderValue", player, text } as TextExpr;
+  return ersatz.placeholderValue({ player, text });
 }
 
 /** Construct an on-placeholder-request event (engine builtin): serve PAPI requests for the given prefix(es). */
@@ -3314,27 +3333,25 @@ export function onPlaceholderRequest(
   prefix: string | readonly string[],
   body: EventBody<PlaceholderCtx>,
 ): TopLevel {
-  return withLoc({
-    kind: "event",
-    event: "papiRequest",
-    prefixes: requirePrefixes(prefix),
-    body: bodyOf(body, placeholderCtx),
-  });
+  return ersatz.onPlaceholderRequest(
+    { prefixes: requirePrefixes(prefix) },
+    bodyOf(body, placeholderCtx),
+  );
 }
 
 /** Construct a placeholder-identifier expression: the parameter part of the request, inside placeholder-request events. */
 export function placeholderIdentifier(): TextExpr {
-  return { kind: "placeholderIdentifier" } as TextExpr;
+  return ersatz.placeholderIdentifier();
 }
 
 /** Construct a placeholder-prefix expression: the prefix that matched, inside placeholder-request events. */
 export function placeholderPrefix(): TextExpr {
-  return { kind: "placeholderPrefix" } as TextExpr;
+  return ersatz.placeholderPrefix();
 }
 
 /** Construct a set-placeholder-result statement (engine builtin): answer the placeholder request being handled. */
-export function setPlaceholderResult(text: TextExpr): Stmt {
-  return withLoc({ kind: "setPlaceholderResult", text });
+export function setPlaceholderResult(text: TextExprInput): Stmt {
+  return ersatz.setPlaceholderResult({ text });
 }
 
 // ---------------------------------------------------------------------------

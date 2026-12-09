@@ -67,10 +67,6 @@ export function toIr(script: Script): IrNode {
  * build writes its IR but no `.sk`, and Skript-mode deployment skips it.
  */
 const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
-  "placeholderValue",
-  "placeholderIdentifier",
-  "placeholderPrefix",
-  "setPlaceholderResult",
   "packSha1",
   "packRequired",
   "sendResourcePack",
@@ -109,7 +105,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
-  "papiRequest",
   "resourcePackStatus",
   // Feedback batch D: Skript has no swap-hand event under any
   // spelling, so the event exists only in the engine.
