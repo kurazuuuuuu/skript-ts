@@ -1,0 +1,50 @@
+name: AI review hold
+
+# The label `no-auto-merge` turns the status `ai-review` to failure;
+# removing it starts a new review, except for pull requests from forks
+# (or whose head repository is gone): those are judged only by hand.
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  hold:
+    name: Hold
+    if: >-
+      github.event.label.name == 'no-auto-merge' &&
+      (github.event.action == 'labeled' || github.event.pull_request.head.repo.id != github.repository_id)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          DESCRIPTION: >-
+            ${{ github.event.action == 'labeled' && 'no-auto-merge のため自動マージしない'
+            || 'fork の PR は自動では判定しない。メンテナーの手動判定が要る' }}
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f context=ai-review \
+            -f state=failure -f description="$DESCRIPTION"
+
+  release:
+    name: Review again
+    if: >-
+      github.event.label.name == 'no-auto-merge' && github.event.action == 'unlabeled' &&
+      github.event.pull_request.head.repo.id == github.repository_id
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh workflow run ai-review.yml --repo "$REPO" -f pr="$PR"

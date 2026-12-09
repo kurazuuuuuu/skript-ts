@@ -1,0 +1,160 @@
+name: AI review
+
+# Judges a pull request with Claude (tools/ai-review) once CI has
+# passed, and reports through the commit status `ai-review`. Anything
+# that keeps it from judging leaves that status failure or pending.
+#
+# workflow_run always uses the copy of this file on main and runs with
+# secrets. So the harness comes from main, and the pull request is only
+# read: never install, build or run anything inside .ai-review-pr.
+# Pull requests from forks are judged only when a person starts this
+# workflow on main, naming the commit they looked at.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 判定し直す PR の番号
+        required: true
+        type: number
+      sha:
+        description: 中身を確かめた head のコミット SHA（40 桁。fork の PR では必須）
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  target:
+    name: Target
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      pr: ${{ steps.target.outputs.pr }}
+      sha: ${{ steps.target.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          PR_INPUT: ${{ inputs.pr }}
+          SHA_INPUT: ${{ inputs.sha }}
+          CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/scripts/ai-review-target.sh
+
+  review:
+    name: AI review
+    needs: target
+    if: needs.target.outputs.pr != ''
+    runs-on: ubuntu-latest
+    environment: ai-review
+    timeout-minutes: 45
+    concurrency:
+      group: ai-review-${{ needs.target.outputs.pr }}
+      cancel-in-progress: true
+    permissions:
+      actions: read
+      contents: write # the result branch ai-review/pr-N
+      issues: write
+      pull-requests: write
+      statuses: write
+    env:
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ needs.target.outputs.pr }}
+      HEAD_SHA: ${{ needs.target.outputs.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Require the Claude token
+        id: token
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::error::secret CLAUDE_CODE_OAUTH_TOKEN is not set in the environment ai-review"
+            exit 1
+          fi
+
+      - name: Checkout harness (main)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      # Absent when the pull request conflicts with main.
+      - name: Checkout PR merge commit (read only)
+        id: merge
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ needs.target.outputs.pr }}/merge
+          path: .ai-review-pr
+          fetch-depth: 2
+          persist-credentials: false
+          # For forks, when started by hand. Nothing in it is executed.
+          allow-unsafe-pr-checkout: true
+
+      # A conflict can also leave the merge commit of an older head.
+      - name: Check that the merge commit is current
+        id: current
+        run: test "$(git -C .ai-review-pr rev-parse 'HEAD^2')" = "$HEAD_SHA"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # No cache: this job holds secrets.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Set up the sandbox for Claude
+        run: sh .github/scripts/setup-sandbox.sh
+
+      - name: Install harness
+        run: pnpm --dir tools/ai-review install --frozen-lockfile
+
+      - name: Review
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node tools/ai-review/src/cli.ts run --repo-root "$GITHUB_WORKSPACE/.ai-review-pr" --harness-root "$GITHUB_WORKSPACE"
+
+      # The harness reports its own failures; this covers the rest.
+      - name: Report that nothing was judged
+        if: always() && steps.review.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOKEN_STEP: ${{ steps.token.outcome }}
+          MERGE_STEP: ${{ steps.merge.outcome }}
+          CURRENT_STEP: ${{ steps.current.outcome }}
+        run: |
+          state="$(gh api "repos/$REPO/commits/$HEAD_SHA/status" --jq '[.statuses[] | select(.context == "ai-review")][0].state' || true)"
+          if [ "$state" = failure ]; then exit 0; fi
+          reason='判定が終わらなかった'
+          if [ "$TOKEN_STEP" = failure ]; then
+            reason='CLAUDE_CODE_OAUTH_TOKEN が登録されていない'
+          elif [ "$MERGE_STEP" = failure ] || [ "$CURRENT_STEP" = failure ]; then
+            reason='最新のマージコミットが無い (コンフリクトか、新しい push)'
+          fi
+          gh api --silent "repos/$REPO/statuses/$HEAD_SHA" -f context=ai-review \
+            -f state=failure -f description="判定できなかった: $reason" -f target_url="$RUN_URL"
