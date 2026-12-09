@@ -2,11 +2,14 @@ import {
   broadcast,
   cancelEvent,
   command,
+  equals,
+  eventInventory,
   fmt,
   guiEventId,
   guiEventIs,
   guiHandle,
   ifElse,
+  nameOf,
   num,
   onInventoryClick,
   openGui,
@@ -32,6 +35,9 @@ import type { Script } from "../src/index.js";
 //                          "gui not other" — the identical title
 //                          does NOT make it the shop GUI, which
 //              is exactly what title matching could not prove.
+//              Clicks in any other inventory are left alone: the
+//              samples share one server during verify, and a
+//              cancelled click there breaks the other suites.
 //
 // This script is engine-only: GUI identity lives in the engine
 // jar's registry, so there is no .sk form of this file. The
@@ -46,13 +52,19 @@ export const guiIdentityScript: Script = script(
   command("shopgui", null, [openGui(player(), num(3), str("Shop"), shopGui)]),
   command("plaingui", null, [openGui(player(), num(3), str("Shop"))]),
   onInventoryClick([
-    cancelEvent(),
-    broadcast(fmt("guiid=", guiEventId())),
-    ifElse(guiEventIs(shopGui), [broadcast(str("gui is shop"))], [broadcast(str("gui not shop"))]),
-    ifElse(
-      guiEventIs(otherGui),
-      [broadcast(str("gui is other"))],
-      [broadcast(str("gui not other"))],
-    ),
+    ifElse(equals(nameOf(eventInventory()), str("Shop")), [
+      cancelEvent(),
+      broadcast(fmt("guiid=", guiEventId())),
+      ifElse(
+        guiEventIs(shopGui),
+        [broadcast(str("gui is shop"))],
+        [broadcast(str("gui not shop"))],
+      ),
+      ifElse(
+        guiEventIs(otherGui),
+        [broadcast(str("gui is other"))],
+        [broadcast(str("gui not other"))],
+      ),
+    ]),
   ]),
 );

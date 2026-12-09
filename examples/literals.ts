@@ -45,6 +45,7 @@ import {
   startsWith,
   times,
   variable,
+  victim,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 
@@ -65,7 +66,10 @@ import type { Script } from "../src/index.js";
 //   /litcall           function calls (expression and statement)
 //                      with literal arguments, plus defaults
 //                      declared with literal default values
-//   on damage          the damage amount is set to a literal
+//   on damage          the damage amount is set to a literal, for
+//                      the player LitBot only: the samples share
+//                      one server during verify, and changing
+//                      every hit there breaks the other suites
 export const literalsScript: Script = script(
   defineFunction(
     "litGreet",
@@ -134,5 +138,5 @@ export const literalsScript: Script = script(
     callStmt("litGreet", "again", 1),
     set(variable("flag"), call("litFlag", false)),
   ]),
-  onDamage([setDamage(2.5)]),
+  onDamage([ifElse(equals(fmt(victim()), "LitBot"), [setDamage(2.5)])]),
 );

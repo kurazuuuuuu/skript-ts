@@ -49,67 +49,85 @@
       "event": "inventoryClick",
       "body": [
         {
-          "kind": "cancelEvent"
-        },
-        {
-          "kind": "broadcast",
-          "message": {
-            "kind": "format",
-            "parts": [
-              "guiid=",
-              {
-                "kind": "guiEventId"
-              }
-            ]
-          }
-        },
-        {
           "kind": "if",
           "cond": {
-            "kind": "guiEventIs",
-            "guiId": "shop"
+            "kind": "equals",
+            "left": {
+              "kind": "nameOf",
+              "target": {
+                "kind": "eventInventory"
+              }
+            },
+            "right": {
+              "kind": "string",
+              "value": "Shop"
+            }
           },
           "then": [
             {
-              "kind": "broadcast",
-              "message": {
-                "kind": "string",
-                "value": "gui is shop"
-              }
-            }
-          ],
-          "else": [
+              "kind": "cancelEvent"
+            },
             {
               "kind": "broadcast",
               "message": {
-                "kind": "string",
-                "value": "gui not shop"
+                "kind": "format",
+                "parts": [
+                  "guiid=",
+                  {
+                    "kind": "guiEventId"
+                  }
+                ]
               }
-            }
-          ]
-        },
-        {
-          "kind": "if",
-          "cond": {
-            "kind": "guiEventIs",
-            "guiId": "other"
-          },
-          "then": [
+            },
             {
-              "kind": "broadcast",
-              "message": {
-                "kind": "string",
-                "value": "gui is other"
-              }
-            }
-          ],
-          "else": [
+              "kind": "if",
+              "cond": {
+                "kind": "guiEventIs",
+                "guiId": "shop"
+              },
+              "then": [
+                {
+                  "kind": "broadcast",
+                  "message": {
+                    "kind": "string",
+                    "value": "gui is shop"
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "kind": "broadcast",
+                  "message": {
+                    "kind": "string",
+                    "value": "gui not shop"
+                  }
+                }
+              ]
+            },
             {
-              "kind": "broadcast",
-              "message": {
-                "kind": "string",
-                "value": "gui not other"
-              }
+              "kind": "if",
+              "cond": {
+                "kind": "guiEventIs",
+                "guiId": "other"
+              },
+              "then": [
+                {
+                  "kind": "broadcast",
+                  "message": {
+                    "kind": "string",
+                    "value": "gui is other"
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "kind": "broadcast",
+                  "message": {
+                    "kind": "string",
+                    "value": "gui not other"
+                  }
+                }
+              ]
             }
           ]
         }
