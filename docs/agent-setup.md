@@ -66,6 +66,27 @@ directory (gitignored). Provision it once:
    printf 'eula=true\n' > server/eula.txt
    ```
 
+5. Put the server in offline mode (the test bots have no Minecraft
+   accounts) and have it listen on loopback only:
+
+   ```sh
+   printf 'online-mode=false\nserver-ip=127.0.0.1\n' > server/server.properties
+   ```
+
+6. Let the engine reach HTTP stubs on loopback (the HTTP suite needs
+   it in engine mode):
+
+   ```sh
+   mkdir -p server/plugins/skript-ts
+   echo '{ "http": { "allowPrivateAddresses": true } }' > server/plugins/skript-ts/config.json
+   ```
+
+`.github/scripts/verify-sandbox.sh`, the script CI uses, does all of
+the above, including fetching pinned builds of both jars. The
+Cloudflare suites exercise anything only when the stub environment
+variables set in `.github/workflows/verify.yml` are present; without
+them they pass without running.
+
 The CLI finds Java in this order: the `--java <path>` flag, the
 `SKRIPT_TS_JAVA` environment variable, a JDK bundled at
 `~/workspace/tools/jdk-21.0.13+9` when one is present there, then
@@ -88,7 +109,7 @@ sandbox → boot Paper → load check (initial load plus
 stdout; the exit code is 0 only when every stage passes.
 
 Success: exit code 0 and the JSON result reports every stage green,
-including all 27 behavior suites. Skript parse errors, if any, are
+including all behavior suites. Skript parse errors, if any, are
 reported mapped back to TypeScript positions via the `.sk.map.json`
 source maps (for example `death.sk:2 → examples/death.ts:5:5`) —
 fix the TypeScript, not the generated `.sk`.
