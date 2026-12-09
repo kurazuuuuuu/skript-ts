@@ -83,6 +83,22 @@ public final class ExtensionsTest {
         }
         check(threw, "declaring a construct twice throws");
 
+        Plugin engine = plugin("skript-ts");
+        ext.registerBuiltins(engine, "builtin").statement("timerCreate", call -> { });
+        check(ext.checkScript(script(null, Map.of("kind", "event", "event", "join",
+                "body", List.of(stmt("skript-ts:timerCreate"))))) == null,
+                "a builtin needs no extensions record entry");
+        String noBuiltin = ext.checkScript(script(null, Map.of("kind", "event", "event", "join",
+                "body", List.of(stmt("skript-ts:nope")))));
+        check(noBuiltin != null && noBuiltin.contains("not provided by this engine"), "an unknown builtin is refused");
+        boolean reserved = false;
+        try {
+            ext.register(owner, "skript-ts", "1.0.0");
+        } catch (IllegalArgumentException e) {
+            reserved = true;
+        }
+        check(reserved, "plugins cannot register the builtin namespace");
+
         ext.unregisterAll(owner);
         String gone = ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin));
         check(gone != null && gone.contains("not registered"), "a disabled plugin's namespace is refused");

@@ -54,8 +54,9 @@ export function toIr(script: Script): IrNode {
   const ir = stripLoc(script) as IrNode;
   const ids = new Set<string>();
   collectExtensionIds(ir, ids);
-  if (ids.size === 0) return ir;
-  return { ...ir, extensions: extensionVersions(ids) };
+  const extensions = extensionVersions(ids);
+  if (Object.keys(extensions).length === 0) return ir;
+  return { ...ir, extensions };
 }
 
 /**
@@ -74,13 +75,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
   "borderCenter",
   "setBorderSize",
   "setBorderCenter",
-  "timerCreate",
-  "timerStop",
-  "timerPause",
-  "timerResume",
-  "timerId",
-  "timerTimeLeft",
-  "timerActive",
   "dataSource",
   "dbExecute",
   "dbLastError",
@@ -159,8 +153,6 @@ const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "wsOpen",
   "wsMessage",
   "wsClose",
-  "timerTick",
-  "timerComplete",
   "papiRequest",
   "httpResponse",
   "cfResponse",

@@ -442,8 +442,35 @@ export function defineExtension<
   const C extends Record<string, AnyConditionDef> = Record<never, never>,
   const V extends Record<string, AnyEventDef> = Record<never, never>,
 >(def: ExtensionDef<S, E, C, V>): Extension<S, E, C, V> {
+  return defineExtensionImpl(def, false);
+}
+
+/** The namespace of the library's own builtins (docs/extensions.md). */
+export const BUILTIN_NAMESPACE = "skript-ts";
+
+/**
+ * Define library builtins under the reserved "skript-ts" namespace.
+ * Internal: several builtin groups share the namespace (a later group
+ * adds to it instead of replacing it), and builtins never appear in
+ * the IR `extensions` record because they ship with the engine.
+ */
+export function defineBuiltins<
+  const S extends Record<string, AnyStatementDef> = Record<never, never>,
+  const E extends Record<string, AnyExpressionDef> = Record<never, never>,
+  const C extends Record<string, AnyConditionDef> = Record<never, never>,
+  const V extends Record<string, AnyEventDef> = Record<never, never>,
+>(def: Omit<ExtensionDef<S, E, C, V>, "namespace" | "version">): Extension<S, E, C, V> {
+  return defineExtensionImpl({ ...def, namespace: BUILTIN_NAMESPACE, version: "0.0.0" }, true);
+}
+
+function defineExtensionImpl<
+  S extends Record<string, AnyStatementDef>,
+  E extends Record<string, AnyExpressionDef>,
+  C extends Record<string, AnyConditionDef>,
+  V extends Record<string, AnyEventDef>,
+>(def: ExtensionDef<S, E, C, V>, builtin: boolean): Extension<S, E, C, V> {
   const ns = def.namespace;
-  if (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns)) {
+  if (!builtin && (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns))) {
     throw new Error(
       `defineExtension: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}`,
     );
@@ -451,10 +478,12 @@ export function defineExtension<
   if (!VERSION.test(def.version)) {
     throw new Error(`defineExtension: ${ns}: version '${def.version}' must be MAJOR.MINOR.PATCH`);
   }
-  for (const [id, entry] of registry) {
-    if (entry.namespace === ns) registry.delete(id);
+  if (!builtin) {
+    for (const [id, entry] of registry) {
+      if (entry.namespace === ns) registry.delete(id);
+    }
+    namespaceVersions.set(ns, def.version);
   }
-  namespaceVersions.set(ns, def.version);
 
   const builders: Record<string, unknown> = { namespace: ns, version: def.version };
   const claim = (builderName: string, id: string): void => {
@@ -560,7 +589,10 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
 /** The version of every namespace the extension node ids belong to, sorted by namespace. */
 export function extensionVersions(ids: Iterable<string>): Record<string, string> {
   const namespaces = new Set<string>();
-  for (const id of ids) namespaces.add(id.slice(0, id.indexOf(":")));
+  for (const id of ids) {
+    const ns = id.slice(0, id.indexOf(":"));
+    if (ns !== BUILTIN_NAMESPACE) namespaces.add(ns);
+  }
   const out: Record<string, string> = {};
   for (const ns of [...namespaces].sort()) {
     const version = namespaceVersions.get(ns);
