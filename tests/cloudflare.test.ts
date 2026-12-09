@@ -17,6 +17,7 @@ import {
   str,
   variable,
 } from "../src/index.js";
+import { builtinView } from "./builtin-view.js";
 import { welcomeScript } from "../examples/welcome.js";
 
 type Node = Record<string, unknown> & { kind?: string; event?: string };
@@ -51,9 +52,9 @@ function cfScript() {
 
 describe("cloudflare d1 builtin slice (M4 CF-1, engine-only)", () => {
   it("builds a cfD1Query IR node without store/timeout", () => {
-    const ir = JSON.parse(
-      emitIr(script(command("x", null, [cfD1Query("q1", "default", str("select 1"))]))),
-    ) as unknown;
+    const ir = builtinView(
+      JSON.parse(emitIr(script(command("x", null, [cfD1Query("q1", "default", str("select 1"))])))),
+    );
     const node = findNode(ir, (n) => n.kind === "cfD1Query");
     expect(node?.kind).toBe("cfD1Query");
     expect(node?.["id"]).toBe("q1");
@@ -64,19 +65,32 @@ describe("cloudflare d1 builtin slice (M4 CF-1, engine-only)", () => {
   });
 
   it("captures store and timeout on cfD1Query", () => {
-    const ir = JSON.parse(
-      emitIr(
-        script(
-          command("x", null, [
-            cfD1Query("q2", "default", str("select 1"), variable("rows"), { timeoutSeconds: 30 }),
-          ]),
+    const ir = builtinView(
+      JSON.parse(
+        emitIr(
+          script(
+            command("x", null, [
+              cfD1Query("q2", "default", str("select 1"), variable("rows"), { timeoutSeconds: 30 }),
+            ]),
+          ),
         ),
       ),
-    ) as unknown;
+    );
     const node = findNode(ir, (n) => n.kind === "cfD1Query");
     expect(node?.kind).toBe("cfD1Query");
     expect((node?.["store"] as Node | undefined)?.kind).toBe("variable");
     expect(node?.["timeoutSeconds"]).toBe(30);
+  });
+
+  it("is carried as builtin extension nodes (namespace skript-ts)", () => {
+    const ir = JSON.parse(emitIr(cfScript())) as {
+      body: { kind: string; id?: string; body: { id?: string }[] }[];
+      extensions?: unknown;
+    };
+    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts:cfD1Query");
+    expect(ir.body[1]).toMatchObject({ kind: "extEvent", id: "skript-ts:cfResponse" });
+    // Builtins ship with the engine: no extensions record.
+    expect(ir.extensions).toBeUndefined();
   });
 
   it("rejects invalid cfD1Query arguments", () => {
@@ -100,7 +114,7 @@ describe("cloudflare d1 builtin slice (M4 CF-1, engine-only)", () => {
   });
 
   it("emits a cfResponse event node", () => {
-    const ir = JSON.parse(emitIr(cfScript())) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(cfScript())));
     const event = findNode(ir, (n) => n.event === "cfResponse");
     expect(event?.event).toBe("cfResponse");
   });

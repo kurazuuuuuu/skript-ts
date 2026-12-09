@@ -37,19 +37,6 @@ export type Expr =
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
   | { kind: "worldOf"; target: Expr }
-  // Engine-builtin expressions (Cloudflare, M4 CF-1): the payload
-  // of a Cloudflare completion event. cfError is the error kind
-  // text (the HTTP set plus auth/notfound/quota/api); the detail
-  // stays in the server log, and a success has no cfError value.
-  | { kind: "cfId" }
-  | { kind: "cfError" }
-  // Engine-builtin expressions (Cloudflare R2, CF-3): the payload
-  // of an R2 completion inside a cfResponse event. cfSignedUrl is
-  // the presigned GET URL of a cfR2Presign completion (no value for
-  // any other operation); cfR2Size is the object size in bytes of a
-  // cfR2Head completion (no value otherwise).
-  | { kind: "cfSignedUrl" }
-  | { kind: "cfR2Size" }
   // Engine-builtin expressions (resource packs, RP-3): values read
   // from the manifests the engine indexed under
   // plugins/skript-ts/packs/. packSha1 has no value when the pack
@@ -1011,9 +998,6 @@ export type Cond =
   // engine registered under this handle id (see openGuiTagged).
   // The match is by registered id, never by title text.
   | { kind: "guiEventIs"; guiId: string }
-  // Engine-builtin condition (Cloudflare, M4 CF-1): the Cloudflare
-  // operation being handled completed without an error.
-  | { kind: "cfOk" }
   // Boss bar flag conditions (phase 24), probed on Skript 2.17.1:
   // `%bar% darkens the sky`, `%bar% creates fog`,
   // `%bar% plays boss music` (with native negative spellings).
@@ -1588,89 +1572,6 @@ export type Stmt =
   // meaningful inside an onPlaceholderRequest body; a request whose
   // handler never sets a result resolves to no value.
   | { kind: "setPlaceholderResult"; text: TextExpr; loc?: SourceLoc }
-  // Engine-builtin statement (Cloudflare, M4 CF-1): start an
-  // asynchronous D1 query against the database bound to a named
-  // handle (resolved by the engine from SKRIPTTS_CF_* environment
-  // variables). The statement returns at once; the outcome arrives
-  // later as a cfResponse event. The sql is a text expression whose
-  // expression parts become bound ? parameters, never inlined.
-  | {
-      kind: "cfD1Query";
-      id: string;
-      handle: string;
-      sql: TextExpr;
-      store?: VariableExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  // Engine-builtin statements (Cloudflare R2, CF-3): asynchronous
-  // S3-compatible object operations against the R2 bucket bound to
-  // a named handle. File paths are relative to the engine data
-  // folder root (plugins/skript-ts/); the engine refuses absolute
-  // paths and ".." escapes with a policy error. Completions arrive
-  // as cfResponse events. cfR2List maps its keys onto the store
-  // variable like a database result: <var>::1..<n> hold the key
-  // texts and the variable itself holds the count. cfR2Presign
-  // performs no request: it signs a GET URL locally (counted as a
-  // Class B operation by the monthly quota counter) and completes
-  // with cfSignedUrl() set.
-  | {
-      kind: "cfR2Put";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Get";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Head";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Delete";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2List";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      prefix?: TextExpr;
-      store?: VariableExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Presign";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      ttlSeconds: Expr;
-      loc?: SourceLoc;
-    }
   // Engine-builtin statement (resource packs, RP-3): offer one
   // resource pack to a player through Paper's Adventure API. The
   // sha1 is a text expression (packSha1(...) in practice); a
@@ -1769,7 +1670,6 @@ export type EventKind =
   | "fishReelIn"
   | "fishingStateChange"
   | "papiRequest"
-  | "cfResponse"
   | "resourcePackStatus";
 
 /**

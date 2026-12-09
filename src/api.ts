@@ -305,7 +305,6 @@ const COND_KINDS: ReadonlySet<string> = new Set([
   "customNameVisible",
   "chance",
   "guiEventIs",
-  "cfOk",
   "bossBarDarkensSky",
   "bossBarCreatesFog",
   "bossBarPlaysBossMusic",
@@ -5972,6 +5971,93 @@ function requireCfHandle(handle: string): string {
   return handle;
 }
 
+// The Cloudflare D1 and R2 operations are builtin extension
+// constructs (namespace "skript-ts", see docs/extensions.md). The
+// D1 sql is a template slot and the stores are variable slots; the
+// completion payload rides on the cfResponse event as event values.
+const cloudflare = defineBuiltins({
+  statements: {
+    cfD1Query: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        sql: "template",
+        store: "variable?",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Put: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        path: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Get: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        path: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Head: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Delete: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2List: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        prefix: "text?",
+        store: "variable?",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Presign: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        ttlSeconds: "number",
+      },
+    },
+  },
+  expressions: {
+    cfId: { args: {}, returns: "text" },
+    cfError: { args: {}, returns: "text" },
+    cfSignedUrl: { args: {}, returns: "text" },
+    cfR2Size: { args: {}, returns: "number" },
+  },
+  conditions: {
+    cfOk: { args: {} },
+  },
+  events: {
+    cfResponse: { args: {} },
+  },
+});
+
 /** Construct a cf-d1-query statement that starts an asynchronous D1 query (engine builtin). */
 export function cfD1Query(
   id: string,
@@ -5981,8 +6067,7 @@ export function cfD1Query(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfD1Query",
+  return cloudflare.cfD1Query({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     sql,
@@ -5995,22 +6080,22 @@ export function cfD1Query(
 export function onCfResponse(body: readonly Stmt[]): TopLevel;
 export function onCfResponse(body: (ctx: CfResponseCtx) => readonly Stmt[]): TopLevel;
 export function onCfResponse(body: EventBody<CfResponseCtx>): TopLevel {
-  return withLoc({ kind: "event", event: "cfResponse", body: bodyOf(body, cfResponseCtx) });
+  return cloudflare.onCfResponse(bodyOf(body, cfResponseCtx));
 }
 
 /** Construct a cf-id expression: the operation id, inside cfResponse events. */
 export function cfId(): TextExpr {
-  return { kind: "cfId" } as TextExpr;
+  return cloudflare.cfId();
 }
 
 /** Construct a cf-error expression: the error kind text, no value on success. */
 export function cfError(): TextExpr {
-  return { kind: "cfError" } as TextExpr;
+  return cloudflare.cfError();
 }
 
 /** Construct a cf-ok condition (engine builtin): the operation completed without an error. */
 export function cfOk(): Cond {
-  return { kind: "cfOk" };
+  return cloudflare.cfOk();
 }
 
 // ---------------------------------------------------------------------------
@@ -6075,8 +6160,7 @@ export function cfR2Put(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Put",
+  return cloudflare.cfR2Put({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6096,8 +6180,7 @@ export function cfR2Get(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Get",
+  return cloudflare.cfR2Get({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6116,8 +6199,7 @@ export function cfR2Head(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Head",
+  return cloudflare.cfR2Head({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6135,8 +6217,7 @@ export function cfR2Delete(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Delete",
+  return cloudflare.cfR2Delete({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6155,8 +6236,7 @@ export function cfR2List(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2List",
+  return cloudflare.cfR2List({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6174,8 +6254,7 @@ export function cfR2Presign(
   key: TextExpr,
   ttlSeconds: number | Expr,
 ): Stmt {
-  return withLoc({
-    kind: "cfR2Presign",
+  return cloudflare.cfR2Presign({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6186,12 +6265,12 @@ export function cfR2Presign(
 
 /** Construct a cf-signed-url expression: the presigned GET URL of a cfR2Presign completion. */
 export function cfSignedUrl(): TextExpr {
-  return { kind: "cfSignedUrl" } as TextExpr;
+  return cloudflare.cfSignedUrl();
 }
 
 /** Construct a cf-r2-size expression: the object size in bytes of a cfR2Head completion. */
 export function cfR2Size(): NumExpr {
-  return { kind: "cfR2Size" } as NumExpr;
+  return cloudflare.cfR2Size();
 }
 
 /** Construct a pack-sha1 expression: the deployed pack manifest's SHA-1, no value when absent. */

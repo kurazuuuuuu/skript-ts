@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emit, emitIr, isEngineOnlyScript } from "../src/index.js";
+import { builtinView } from "./builtin-view.js";
 import { cfjournalScript } from "../examples/cfjournal.js";
 import { welcomeScript } from "../examples/welcome.js";
 
@@ -35,7 +36,7 @@ describe("integrated cloudflare sample (CF-4)", () => {
     expect(isEngineOnlyScript(cfjournalScript)).toBe(true);
     expect(() => emit(cfjournalScript)).toThrow();
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
-    const ir = JSON.parse(emitIr(cfjournalScript)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(cfjournalScript)));
     // D1 half: table creation, the two journaled inserts and
     // the two stats reads all ride the cfD1Query kind.
     const queries = findNodes(ir, (n) => n.kind === "cfD1Query");
@@ -50,7 +51,7 @@ describe("integrated cloudflare sample (CF-4)", () => {
   });
 
   it("journals both event kinds with the player name as a bound value", () => {
-    const ir = JSON.parse(emitIr(cfjournalScript)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(cfjournalScript)));
     const inserts = findNodes(
       ir,
       (n) => n.kind === "cfD1Query" && JSON.stringify(n).includes("insert into pack_events"),

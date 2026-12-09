@@ -139,7 +139,7 @@ function sortUnique<T>(values: Iterable<T>, key: (v: T) => string): T[] {
 const nullableKey = (v: string | null): string => (v === null ? "\u0000" : `\u0001${v}`);
 const targetKey = (t: NetworkTarget): string => `${t.url ?? ""}\u0000${t.origin ?? ""}`;
 
-// Node kinds, or builtin extension ids, that read or write files.
+// Builtin extension ids (or node kinds) that read or write files.
 const FILE_READ_KINDS: ReadonlySet<string> = new Set([
   "skript-ts:fileContents",
   "skript-ts:fileLine",
@@ -153,15 +153,15 @@ const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
   "skript-ts:fileWrite",
   "skript-ts:fileAppend",
   "skript-ts:httpDownload",
-  "cfR2Get",
+  "skript-ts:cfR2Get",
 ]);
-const R2_KINDS: ReadonlySet<string> = new Set([
-  "cfR2Put",
-  "cfR2Get",
-  "cfR2Head",
-  "cfR2Delete",
-  "cfR2List",
-  "cfR2Presign",
+const R2_IDS: ReadonlySet<string> = new Set([
+  "skript-ts:cfR2Put",
+  "skript-ts:cfR2Get",
+  "skript-ts:cfR2Head",
+  "skript-ts:cfR2Delete",
+  "skript-ts:cfR2List",
+  "skript-ts:cfR2Presign",
 ]);
 
 /** Read the capabilities of one script from its AST. */
@@ -224,6 +224,8 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         if (n["id"] === "skript-ts:httpFetch" || n["id"] === "skript-ts:httpDownload") {
           http.push(target(args["url"]));
         }
+        if (n["id"] === "skript-ts:cfD1Query") d1.add(String(args["handle"]));
+        if (R2_IDS.has(String(n["id"]))) r2.add(String(args["handle"]));
         break;
       }
       case "extExpr": {
@@ -235,9 +237,6 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
         break;
-      case "cfD1Query":
-        d1.add(String(n["handle"]));
-        break;
       case "placeholderValue":
         evaluates = true;
         break;
@@ -245,7 +244,6 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         break;
     }
     const kind = String(n["kind"]);
-    if (R2_KINDS.has(kind)) r2.add(String(n["handle"]));
     const fileKey = typeof n["id"] === "string" ? n["id"] : kind;
     if (FILE_READ_KINDS.has(fileKey)) files.read = true;
     if (FILE_WRITE_KINDS.has(fileKey)) files.write = true;

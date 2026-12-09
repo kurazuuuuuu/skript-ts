@@ -71,18 +71,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
   "placeholderIdentifier",
   "placeholderPrefix",
   "setPlaceholderResult",
-  "cfD1Query",
-  "cfId",
-  "cfError",
-  "cfOk",
-  "cfR2Put",
-  "cfR2Get",
-  "cfR2Head",
-  "cfR2Delete",
-  "cfR2List",
-  "cfR2Presign",
-  "cfSignedUrl",
-  "cfR2Size",
   "packSha1",
   "packRequired",
   "sendResourcePack",
@@ -122,7 +110,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
 
 const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "papiRequest",
-  "cfResponse",
   "resourcePackStatus",
   // Feedback batch D: Skript has no swap-hand event under any
   // spelling, so the event exists only in the engine.

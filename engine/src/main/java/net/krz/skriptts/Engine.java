@@ -273,10 +273,6 @@ final class Engine {
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
-        String cfId;        // cf operation id in cf response events (M4 CF-1)
-        String cfError;     // cf error kind in cf response events; null on success
-        String cfSignedUrl; // presigned R2 GET URL in cf response events (CF-3); null except after cfR2Presign
-        Double cfR2Size;    // R2 object size in cf response events (CF-3); null except after cfR2Head
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
         String papiPrefix;  // matched expansion prefix in placeholder request events
         String papiIdentifier; // parameter part of the placeholder being requested
@@ -317,10 +313,6 @@ final class Engine {
             c.smeltEvent = smeltEvent;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
-            c.cfId = cfId;
-            c.cfError = cfError;
-            c.cfSignedUrl = cfSignedUrl;
-            c.cfR2Size = cfR2Size;
             c.packStatus = packStatus;
             c.papiPrefix = papiPrefix;
             c.papiIdentifier = papiIdentifier;
@@ -330,21 +322,6 @@ final class Engine {
             c.frame = frame;
             return c;
         }
-    }
-
-    /**
-     * Bridge to the plugin's Cloudflare client manager (M4 CF-1).
-     * The engine only issues operations through this interface;
-     * completions come back as engine events fired by the plugin.
-     */
-    interface CfHost {
-        void d1Query(String id, String handle, String sql, List<Object> params, String storeVar, double timeoutSeconds, UUID playerUuid);
-        void r2Put(String id, String handle, String bucket, String key, String path, double timeoutSeconds, UUID playerUuid);
-        void r2Get(String id, String handle, String bucket, String key, String path, double timeoutSeconds, UUID playerUuid);
-        void r2Head(String id, String handle, String bucket, String key, double timeoutSeconds, UUID playerUuid);
-        void r2Delete(String id, String handle, String bucket, String key, double timeoutSeconds, UUID playerUuid);
-        void r2List(String id, String handle, String bucket, String prefix, String storeVar, double timeoutSeconds, UUID playerUuid);
-        void r2Presign(String id, String handle, String bucket, String key, double ttlSeconds, UUID playerUuid);
     }
 
     /** One deployed resource pack, as indexed from its manifest (RP-3). */
@@ -387,7 +364,6 @@ final class Engine {
      * name everywhere except inside a storage key.
      */
     private boolean playerKeysUseUuid = true;
-    private CfHost cfHost;
     /** Deployed resource packs by namespace (RP-3), installed by the plugin from plugins/skript-ts/packs/*.resourcepack.json. */
     private Map<String, PackEntry> packIndex = Map.of();
     private DelayHost delayHost;
@@ -454,140 +430,9 @@ final class Engine {
         this.playerKeysUseUuid = useUuid;
     }
 
-    /** The UUID of the player in whose context a statement runs (event player preferred), or null outside player contexts. CF operations carry it through to their completion so cfResponse can restore player() (CF-3). */
-    private static UUID originPlayerUuid(Ctx ctx) {
-        Player origin = ctx.eventPlayer != null ? ctx.eventPlayer : ctx.player;
-        return origin != null ? origin.getUniqueId() : null;
-    }
-
-    /** The timeout of an http statement: the IR timeoutSeconds when numeric, otherwise 15 seconds. */
-    private static double httpTimeoutSeconds(Map<String, Object> stmt) {
-        Object value = stmt.get("timeoutSeconds");
-        return value instanceof Number n ? n.doubleValue() : 15.0;
-    }
-
-    /** Install the Cloudflare host (called by the plugin on enable). */
-    void setCfHost(CfHost cfHost) {
-        this.cfHost = cfHost;
-    }
-
     /** Install the deployed-pack index (called by the plugin on enable and on every script load). */
     void setPackIndex(Map<String, PackEntry> packIndex) {
         this.packIndex = packIndex != null ? packIndex : Map.of();
-    }
-
-    /**
-     * Handle a Cloudflare completion (called by the plugin on the
-     * main thread; the manager's worker threads hop through the
-     * scheduler first). On success the store mapping is applied
-     * BEFORE the event fires, so cfResponse handlers can read the
-     * stored variables; a failed operation never touches the store
-     * (the dbExecute failure contract). The script-visible error is
-     * the kind only — details stay in the server log.
-     */
-    void completeCf(Cloudflare.Result result) {
-        if (result.ok() && result.storeVar() != null) {
-            if (result.listKeys() != null) {
-                applyCfListStore(result);
-            } else {
-                applyCfStore(result);
-            }
-        }
-        Ctx ctx = new Ctx();
-        ctx.cfId = result.id();
-        ctx.cfError = result.ok() ? null : result.errorKind();
-        ctx.cfSignedUrl = result.signedUrl();
-        ctx.cfR2Size = result.r2Size();
-        // Player preservation (CF-3): the operation captured the
-        // UUID of the player whose context started it (a join
-        // handler, a command executor), and the completion restores
-        // that player as the event player when they are still
-        // online — so a cfResponse handler chained from a join can
-        // use player() (the packdist flow: presign on join, then
-        // sendResourcePack(player(), ...) on completion). The CF-1
-        // code path created a fresh context with no player; D1
-        // scripts never read player() in cfResponse, so carrying
-        // the originator through is backward compatible. A player
-        // who logged out in the meantime restores to no player.
-        if (result.playerUuid() != null) {
-            Player originator = Bukkit.getPlayer(result.playerUuid());
-            if (originator != null) {
-                ctx.player = originator;
-                ctx.eventPlayer = originator;
-            }
-        }
-        fireEvent("cfResponse", ctx, false);
-    }
-
-    /**
-     * The R2 List store mapping (CF-3), following the database
-     * list convention: the keys become {@code <var>::1..<n>} text
-     * entries in order after clearing the variable's previous
-     * entries, and the variable itself holds the key count.
-     */
-    private void applyCfListStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<String> keys = result.listKeys();
-        LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-        for (int i = 0; i < keys.size(); i++) {
-            cells.put(storeKey + "::" + (i + 1), keys.get(i));
-        }
-        variables.removePrefix(storeKey + "::");
-        variables.setAll(cells);
-        variables.set(storeKey, (double) keys.size());
-    }
-
-    /**
-     * The D1 store mapping, mirroring the JDBC result mapping in
-     * {@link Database}: result rows become
-     * {@code <var>::<column>::<row>} entries (rows 1-based, column
-     * names lowercased like all store indices, null cells skipped)
-     * after clearing the variable's previous entries, with the
-     * variable itself set to the row count. A statement with
-     * changes but no rows stores the affected-row count and leaves
-     * any old entries alone (JDBC parity). A successful statement
-     * with neither (an empty result set) clears the entries and
-     * stores 0, so a previous query's rows cannot leak into this
-     * read.
-     */
-    private void applyCfStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<Map<String, Object>> rows = result.rows();
-        if (rows != null && !rows.isEmpty()) {
-            LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-            int rowNumber = 1;
-            for (Map<String, Object> row : rows) {
-                for (Map.Entry<String, Object> cell : row.entrySet()) {
-                    Object value = cfCellValue(cell.getValue());
-                    if (value != null) {
-                        cells.put(storeKey + "::" + cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
-                    }
-                }
-                rowNumber++;
-            }
-            variables.removePrefix(storeKey + "::");
-            variables.setAll(cells);
-            variables.set(storeKey, (double) rows.size());
-        } else if (result.changes() > 0) {
-            variables.set(storeKey, result.changes());
-        } else {
-            variables.removePrefix(storeKey + "::");
-            variables.set(storeKey, 0.0);
-        }
-    }
-
-    /** A D1 cell as a store value: scalars keep their type; nested JSON is stored in its JSON text form. */
-    private static Object cfCellValue(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return Double.valueOf(number.doubleValue());
-        }
-        if (value instanceof String || value instanceof Boolean) {
-            return value;
-        }
-        return Json.write(value);
     }
 
     /** Install the delay host (called by the plugin on enable). */
@@ -2871,85 +2716,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "cfD1Query" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfD1Query without a cloudflare host installed");
-                } else {
-                    QueryText query = buildQuery(node(stmt.get("sql")), ctx);
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    cfHost.d1Query(str(stmt.get("id")), str(stmt.get("handle")), query.sql, query.params, storeKey, httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Put" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Put without a cloudflare host installed");
-                } else {
-                    cfHost.r2Put(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Get" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Get without a cloudflare host installed");
-                } else {
-                    cfHost.r2Get(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Head" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Head without a cloudflare host installed");
-                } else {
-                    cfHost.r2Head(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Delete" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Delete without a cloudflare host installed");
-                } else {
-                    cfHost.r2Delete(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2List" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2List without a cloudflare host installed");
-                } else {
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    String prefix = stmt.get("prefix") != null
-                            ? renderText(node(stmt.get("prefix")), ctx)
-                            : null;
-                    cfHost.r2List(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), prefix, storeKey,
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Presign" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Presign without a cloudflare host installed");
-                } else {
-                    Object ttl = evalExpr(node(stmt.get("ttlSeconds")), ctx);
-                    cfHost.r2Presign(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            ttl instanceof Number n ? n.doubleValue() : 3600.0, originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
             case "sendResourcePack" -> {
                 // Resource-pack distribution (RP-3): build an
                 // Adventure ResourcePackRequest and offer it to the
@@ -3568,9 +3334,6 @@ final class Engine {
                 // an untagged or foreign inventory) never matches.
                 String guiId = str(cond.get("guiId"));
                 yield guiId != null && guiId.equals(ctx.guiEventId);
-            }
-            case "cfOk" -> {
-                yield ctx.cfId != null && ctx.cfError == null;
             }
             case "extCond" -> {
                 String id = str(cond.get("id"));
@@ -4418,10 +4181,6 @@ final class Engine {
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::colorize);
             case "uncoloredText", "unformattedText" ->
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::stripColors);
-            case "cfId" -> ctx.cfId;
-            case "cfError" -> ctx.cfError;
-            case "cfSignedUrl" -> ctx.cfSignedUrl;
-            case "cfR2Size" -> ctx.cfR2Size;
             case "resourcePackStatus" -> ctx.packStatus;
             case "packSha1" -> {
                 PackEntry pack = packIndex.get(str(expr.get("namespace")));
@@ -5154,48 +4913,6 @@ final class Engine {
     // Text rendering and value formatting
     // ------------------------------------------------------------------
 
-    /** A SQL string plus the values to bind to its {@code ?} placeholders, in order. */
-    private static final class QueryText {
-        final String sql;
-        final List<Object> params;
-
-        QueryText(String sql, List<Object> params) {
-            this.sql = sql;
-            this.params = params;
-        }
-    }
-
-    /**
-     * Assemble a parameterized query from a query text expression.
-     * Literal text (a plain string, or the literal parts of a format)
-     * is the script author's own SQL and is used verbatim; every
-     * expression part of a format becomes one {@code ?} placeholder
-     * whose evaluated value is bound as a parameter by the database
-     * layer — never inlined into the SQL text.
-     */
-    private QueryText buildQuery(Map<String, Object> query, Ctx ctx) {
-        switch (kind(query)) {
-            case "string":
-                return new QueryText(str(query.get("value")), List.of());
-            case "format": {
-                StringBuilder sql = new StringBuilder();
-                List<Object> params = new ArrayList<>();
-                for (Object part : list(query.get("parts"))) {
-                    if (part instanceof String s) {
-                        sql.append(s);
-                    } else if (part instanceof Map<?, ?>) {
-                        sql.append('?');
-                        params.add(evalExpr(node(part), ctx));
-                    }
-                }
-                return new QueryText(sql.toString(), params);
-            }
-            default:
-                // Any other text-producing expression supplies the SQL as a whole.
-                return new QueryText(stringify(evalExpr(query, ctx)), List.of());
-        }
-    }
-
     /** Render a text expression (string literal or format) to a plain string. */
     private String renderText(Map<String, Object> text, Ctx ctx) {
         return switch (kind(text)) {
@@ -5226,8 +4943,8 @@ final class Engine {
      * (and stripped) on their own. Trailing codes are stripped
      * once, at the end of the WHOLE format: a code with nothing
      * after it formats no characters and stays out of the result,
-     * as before. SQL text never comes through here (buildQuery
-     * assembles its parts itself, verbatim).
+     * as before. SQL text never comes through here (a template
+     * argument keeps its parts apart, see ExtCall#template).
      */
     private String renderParts(List<Object> parts, Ctx ctx) {
         StringBuilder sb = new StringBuilder();

@@ -395,10 +395,6 @@ function emitValue(e: Expr): string {
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
-    case "cfId":
-    case "cfError":
-    case "cfSignedUrl":
-    case "cfR2Size":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -584,10 +580,6 @@ function emitString(e: Expr): string {
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
-    case "cfId":
-    case "cfError":
-    case "cfSignedUrl":
-    case "cfR2Size":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -757,7 +749,6 @@ function emitLeafCond(c: Cond, negated: boolean): string {
         ? `${emitValue(c.bar)} does not play boss music`
         : `${emitValue(c.bar)} plays boss music`;
     case "guiEventIs":
-    case "cfOk":
     case "hasItemTag":
     case "hasChunkTag":
     case "hasSidebar":
@@ -1526,13 +1517,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
       ];
     case "setCursorItem":
     case "setPlaceholderResult":
-    case "cfD1Query":
-    case "cfR2Put":
-    case "cfR2Get":
-    case "cfR2Head":
-    case "cfR2Delete":
-    case "cfR2List":
-    case "cfR2Presign":
     case "sendResourcePack":
     case "paint":
     case "setItemTag":
@@ -1681,7 +1665,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
     case "event": {
       if (
         t.event === "papiRequest" ||
-        t.event === "cfResponse" ||
         t.event === "resourcePackStatus" ||
         t.event === "swapHand" ||
         t.event === "areaEnter" ||
