@@ -37,15 +37,6 @@ export type Expr =
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
   | { kind: "worldOf"; target: Expr }
-  // Engine-builtin expressions (external connectors, phase 26): the
-  // payload of an HTTP completion event, and a JVM-start environment
-  // variable resolved by the engine (an unset variable is no value).
-  | { kind: "httpId" }
-  | { kind: "httpStatus" }
-  | { kind: "httpBody" }
-  | { kind: "httpError" }
-  | { kind: "httpSavedPath" }
-  | { kind: "envVar"; name: TextExpr }
   // Engine-builtin expressions (Cloudflare, M4 CF-1): the payload
   // of a Cloudflare completion event. cfError is the error kind
   // text (the HTTP set plus auth/notfound/quota/api); the detail
@@ -1020,9 +1011,6 @@ export type Cond =
   // engine registered under this handle id (see openGuiTagged).
   // The match is by registered id, never by title text.
   | { kind: "guiEventIs"; guiId: string }
-  // Engine-builtin condition (external connectors, phase 26): the
-  // HTTP completion being handled arrived with a response.
-  | { kind: "httpOk" }
   // Engine-builtin condition (Cloudflare, M4 CF-1): the Cloudflare
   // operation being handled completed without an error.
   | { kind: "cfOk" }
@@ -1600,18 +1588,6 @@ export type Stmt =
   // meaningful inside an onPlaceholderRequest body; a request whose
   // handler never sets a result resolves to no value.
   | { kind: "setPlaceholderResult"; text: TextExpr; loc?: SourceLoc }
-  // Engine-builtin statements (external connectors, phase 26): start
-  // an asynchronous HTTP fetch / download. The statement returns at
-  // once; the outcome arrives later as an httpResponse event.
-  | { kind: "httpFetch"; id: string; url: TextExpr; timeoutSeconds?: number; loc?: SourceLoc }
-  | {
-      kind: "httpDownload";
-      id: string;
-      url: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
   // Engine-builtin statement (Cloudflare, M4 CF-1): start an
   // asynchronous D1 query against the database bound to a named
   // handle (resolved by the engine from SKRIPTTS_CF_* environment
@@ -1752,7 +1728,7 @@ export type Stmt =
 /** A firework effect shape: the Bukkit FireworkEffect.Type names offered by launchFirework. */
 export type FireworkType = "BALL" | "BALL_LARGE" | "BURST" | "CREEPER" | "STAR";
 
-/** Represents a Skript event kind. The ws kinds are engine-builtin events (phase 6), papiRequest is phase 10 (the phase-7 timer events are builtin extension events, src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
+/** Represents a Skript event kind. papiRequest is an engine-builtin event (phase 10); the ws, timer and httpResponse events are builtin extension events (src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
 export type EventKind =
   | "join"
   | "firstJoin"
@@ -1793,7 +1769,6 @@ export type EventKind =
   | "fishReelIn"
   | "fishingStateChange"
   | "papiRequest"
-  | "httpResponse"
   | "cfResponse"
   | "resourcePackStatus";
 

@@ -152,7 +152,7 @@ const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
   "skript-ts:fileDelete",
   "skript-ts:fileWrite",
   "skript-ts:fileAppend",
-  "httpDownload",
+  "skript-ts:httpDownload",
   "cfR2Get",
 ]);
 const R2_KINDS: ReadonlySet<string> = new Set([
@@ -216,20 +216,20 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       case "executeConsoleCommand":
         consoleCommands.push(literalText(n["command"]));
         break;
-      case "httpFetch":
-      case "httpDownload":
-        http.push(target(n["url"]));
-        break;
       case "extStmt": {
         // Builtins on the extension mechanism keep their capability
         // under the same name; their arguments sit in `args`.
         const args = (n["args"] ?? {}) as Record<string, unknown>;
         if (n["id"] === "skript-ts:wsConnect") websocket.push(target(args["url"]));
+        if (n["id"] === "skript-ts:httpFetch" || n["id"] === "skript-ts:httpDownload") {
+          http.push(target(args["url"]));
+        }
         break;
       }
       case "extExpr": {
         const args = (n["args"] ?? {}) as Record<string, unknown>;
         if (n["id"] === "skript-ts:dataSource") databases.push(databaseOf(args["url"]));
+        if (n["id"] === "skript-ts:env") env.push(literalText(args["name"]));
         break;
       }
       case "sendResourcePack":
@@ -237,9 +237,6 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         break;
       case "cfD1Query":
         d1.add(String(n["handle"]));
-        break;
-      case "envVar":
-        env.push(literalText(n["name"]));
         break;
       case "placeholderValue":
         evaluates = true;

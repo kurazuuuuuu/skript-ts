@@ -221,8 +221,9 @@ and no plugin can register the `skript-ts` namespace.
 
 Moved so far: the SharpSK timers, the MundoSK WebSocket client
 and world borders, skript-db (`dataSource`, `dbExecute`,
-`dbLastError`), and the skUtilities file core (`fileCreate` and the
-rest of the file constructs). The received-text expression `wsMessage()` is
+`dbLastError`), the skUtilities file core (`fileCreate` and the
+rest of the file constructs), and HTTP with `env()` (`httpFetch`,
+`httpDownload`, `onHttpResponse` and its accessors). The received-text expression `wsMessage()` is
 `skript-ts:wsText` in the IR, because `wsMessage` is the event.
 IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).

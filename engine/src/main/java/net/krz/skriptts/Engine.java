@@ -273,11 +273,6 @@ final class Engine {
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
-        String httpId;      // http request id in http response events (phase 26)
-        Double httpStatus;  // http status in http response events; null when no response arrived
-        String httpBody;    // fetched text in http response events (fetch only)
-        String httpError;   // http error kind in http response events; null on success
-        String httpSavedPath; // saved file path in http response events (download only)
         String cfId;        // cf operation id in cf response events (M4 CF-1)
         String cfError;     // cf error kind in cf response events; null on success
         String cfSignedUrl; // presigned R2 GET URL in cf response events (CF-3); null except after cfR2Presign
@@ -322,11 +317,6 @@ final class Engine {
             c.smeltEvent = smeltEvent;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
-            c.httpId = httpId;
-            c.httpStatus = httpStatus;
-            c.httpBody = httpBody;
-            c.httpError = httpError;
-            c.httpSavedPath = httpSavedPath;
             c.cfId = cfId;
             c.cfError = cfError;
             c.cfSignedUrl = cfSignedUrl;
@@ -340,16 +330,6 @@ final class Engine {
             c.frame = frame;
             return c;
         }
-    }
-
-    /**
-     * Bridge to the plugin's HTTP client manager (phase 26). The
-     * engine only issues requests through this interface; completions
-     * come back as engine events fired by the plugin.
-     */
-    interface HttpHost {
-        void fetchText(String id, String url, double timeoutSeconds);
-        void download(String id, String url, String path, double timeoutSeconds);
     }
 
     /**
@@ -407,7 +387,6 @@ final class Engine {
      * name everywhere except inside a storage key.
      */
     private boolean playerKeysUseUuid = true;
-    private HttpHost httpHost;
     private CfHost cfHost;
     /** Deployed resource packs by namespace (RP-3), installed by the plugin from plugins/skript-ts/packs/*.resourcepack.json. */
     private Map<String, PackEntry> packIndex = Map.of();
@@ -473,11 +452,6 @@ final class Engine {
     /** Select the variable key form for player indices (called by the plugin on enable). */
     void setPlayerKeysUseUuid(boolean useUuid) {
         this.playerKeysUseUuid = useUuid;
-    }
-
-    /** Install the HTTP host (called by the plugin on enable). */
-    void setHttpHost(HttpHost httpHost) {
-        this.httpHost = httpHost;
     }
 
     /** The UUID of the player in whose context a statement runs (event player preferred), or null outside player contexts. CF operations carry it through to their completion so cfResponse can restore player() (CF-3). */
@@ -2897,22 +2871,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "httpFetch" -> {
-                if (httpHost == null) {
-                    logger.warning("skript-ts: httpFetch without an http host installed");
-                } else {
-                    httpHost.fetchText(str(stmt.get("id")), renderText(node(stmt.get("url")), ctx), httpTimeoutSeconds(stmt));
-                }
-                cont.run();
-            }
-            case "httpDownload" -> {
-                if (httpHost == null) {
-                    logger.warning("skript-ts: httpDownload without an http host installed");
-                } else {
-                    httpHost.download(str(stmt.get("id")), renderText(node(stmt.get("url")), ctx), renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt));
-                }
-                cont.run();
-            }
             case "cfD1Query" -> {
                 if (cfHost == null) {
                     logger.warning("skript-ts: cfD1Query without a cloudflare host installed");
@@ -3610,9 +3568,6 @@ final class Engine {
                 // an untagged or foreign inventory) never matches.
                 String guiId = str(cond.get("guiId"));
                 yield guiId != null && guiId.equals(ctx.guiEventId);
-            }
-            case "httpOk" -> {
-                yield ctx.httpId != null && ctx.httpError == null;
             }
             case "cfOk" -> {
                 yield ctx.cfId != null && ctx.cfError == null;
@@ -4463,15 +4418,6 @@ final class Engine {
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::colorize);
             case "uncoloredText", "unformattedText" ->
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::stripColors);
-            case "envVar" -> {
-                String envName = renderText(node(expr.get("name")), ctx);
-                yield envName == null ? null : System.getenv(envName);
-            }
-            case "httpId" -> ctx.httpId;
-            case "httpStatus" -> ctx.httpStatus;
-            case "httpBody" -> ctx.httpBody;
-            case "httpError" -> ctx.httpError;
-            case "httpSavedPath" -> ctx.httpSavedPath;
             case "cfId" -> ctx.cfId;
             case "cfError" -> ctx.cfError;
             case "cfSignedUrl" -> ctx.cfSignedUrl;

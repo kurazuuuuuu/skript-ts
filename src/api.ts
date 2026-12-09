@@ -305,7 +305,6 @@ const COND_KINDS: ReadonlySet<string> = new Set([
   "customNameVisible",
   "chance",
   "guiEventIs",
-  "httpOk",
   "cfOk",
   "bossBarDarkensSky",
   "bossBarCreatesFog",
@@ -5845,11 +5844,36 @@ function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): number | und
   return value;
 }
 
+// HTTP and env() are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The response payload rides
+// on the httpResponse event as event values.
+const connectors = defineBuiltins({
+  statements: {
+    httpFetch: { args: { id: "textLiteral", url: "text", timeoutSeconds: "numberLiteral?" } },
+    httpDownload: {
+      args: { id: "textLiteral", url: "text", path: "text", timeoutSeconds: "numberLiteral?" },
+    },
+  },
+  expressions: {
+    httpId: { args: {}, returns: "text" },
+    httpStatus: { args: {}, returns: "number" },
+    httpBody: { args: {}, returns: "text" },
+    httpError: { args: {}, returns: "text" },
+    httpSavedPath: { args: {}, returns: "text" },
+    env: { args: { name: "text" }, returns: "text" },
+  },
+  conditions: {
+    httpOk: { args: {} },
+  },
+  events: {
+    httpResponse: { args: {} },
+  },
+});
+
 /** Construct an http-fetch statement that starts an asynchronous text fetch (engine builtin). */
 export function httpFetch(id: string, url: TextExpr, opts?: { timeoutSeconds?: number }): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "httpFetch",
+  return connectors.httpFetch({
     id: requireHttpId(id),
     url,
     ...(timeout !== undefined ? { timeoutSeconds: timeout } : {}),
@@ -5864,8 +5888,7 @@ export function httpDownload(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "httpDownload",
+  return connectors.httpDownload({
     id: requireHttpId(id),
     url,
     path,
@@ -5877,42 +5900,42 @@ export function httpDownload(
 export function onHttpResponse(body: readonly Stmt[]): TopLevel;
 export function onHttpResponse(body: (ctx: HttpResponseCtx) => readonly Stmt[]): TopLevel;
 export function onHttpResponse(body: EventBody<HttpResponseCtx>): TopLevel {
-  return withLoc({ kind: "event", event: "httpResponse", body: bodyOf(body, httpResponseCtx) });
+  return connectors.onHttpResponse(bodyOf(body, httpResponseCtx));
 }
 
 /** Construct an http-id expression: the request id, inside httpResponse events. */
 export function httpId(): TextExpr {
-  return { kind: "httpId" } as TextExpr;
+  return connectors.httpId();
 }
 
 /** Construct an http-status expression: the numeric status, no value when there was no response. */
 export function httpStatus(): NumExpr {
-  return { kind: "httpStatus" } as NumExpr;
+  return connectors.httpStatus();
 }
 
 /** Construct an http-body expression: the fetched text body (fetch only). */
 export function httpBody(): TextExpr {
-  return { kind: "httpBody" } as TextExpr;
+  return connectors.httpBody();
 }
 
 /** Construct an http-error expression: the error kind text, no value on success. */
 export function httpError(): TextExpr {
-  return { kind: "httpError" } as TextExpr;
+  return connectors.httpError();
 }
 
 /** Construct an http-saved-path expression: the saved file path (download only). */
 export function httpSavedPath(): TextExpr {
-  return { kind: "httpSavedPath" } as TextExpr;
+  return connectors.httpSavedPath();
 }
 
 /** Construct an http-ok condition (engine builtin): a response arrived and was not an error. */
 export function httpOk(): Cond {
-  return { kind: "httpOk" };
+  return connectors.httpOk();
 }
 
 /** Construct an env expression: a JVM-start environment variable; changing it requires a server restart, and an unset variable yields no value. */
 export function env(name: TextExpr): TextExpr {
-  return { kind: "envVar", name } as TextExpr;
+  return connectors.env({ name });
 }
 
 // ---------------------------------------------------------------------------

@@ -395,12 +395,6 @@ function emitValue(e: Expr): string {
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
-    case "httpId":
-    case "httpStatus":
-    case "httpBody":
-    case "httpError":
-    case "httpSavedPath":
-    case "envVar":
     case "cfId":
     case "cfError":
     case "cfSignedUrl":
@@ -590,12 +584,6 @@ function emitString(e: Expr): string {
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
-    case "httpId":
-    case "httpStatus":
-    case "httpBody":
-    case "httpError":
-    case "httpSavedPath":
-    case "envVar":
     case "cfId":
     case "cfError":
     case "cfSignedUrl":
@@ -769,7 +757,6 @@ function emitLeafCond(c: Cond, negated: boolean): string {
         ? `${emitValue(c.bar)} does not play boss music`
         : `${emitValue(c.bar)} plays boss music`;
     case "guiEventIs":
-    case "httpOk":
     case "cfOk":
     case "hasItemTag":
     case "hasChunkTag":
@@ -1539,8 +1526,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
       ];
     case "setCursorItem":
     case "setPlaceholderResult":
-    case "httpFetch":
-    case "httpDownload":
     case "cfD1Query":
     case "cfR2Put":
     case "cfR2Get":
@@ -1696,7 +1681,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
     case "event": {
       if (
         t.event === "papiRequest" ||
-        t.event === "httpResponse" ||
         t.event === "cfResponse" ||
         t.event === "resourcePackStatus" ||
         t.event === "swapHand" ||

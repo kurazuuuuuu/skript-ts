@@ -377,6 +377,9 @@ Original Skript has no HTTP client, so this slice is an original
 extension of skript-ts, shaped to fit the existing event and
 continuation model: a request is fired asynchronously and its
 completion re-enters the script as an event.
+These are builtin extension constructs (ids such as
+`skript-ts:httpFetch` and `skript-ts:env` in the IR; see
+[extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 | TypeScript                           | Meaning                                                                |
 | ------------------------------------ | ---------------------------------------------------------------------- |

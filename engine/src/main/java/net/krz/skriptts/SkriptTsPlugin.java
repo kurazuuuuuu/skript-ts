@@ -251,17 +251,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         }
         urls = new Urls(result -> getServer().getScheduler().runTask(this, () -> fireHttpEvent(result)),
                 dataDir.resolve("files"), allowPrivateAddresses, getLogger());
-        engine.setHttpHost(new Engine.HttpHost() {
-            @Override
-            public void fetchText(String id, String url, double timeoutSeconds) {
-                urls.fetchText(id, url, timeoutSeconds);
-            }
-
-            @Override
-            public void download(String id, String url, String path, double timeoutSeconds) {
-                urls.download(id, url, path, timeoutSeconds);
-            }
-        });
+        registerConnectorBuiltins();
         // Cloudflare client (M4 CF-1): the destination is fixed to
         // api.cloudflare.com; SKRIPTTS_CF_API_BASE_URL overrides it
         // so verification can run against a local stub — never set
@@ -419,14 +409,16 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * need no thread hop before running script bodies.
      */
     private void fireTimerEvent(String event, String id) {
-        if (builtins != null) builtins.fire(event, null, Map.of("id", id), args -> true);
+        if (builtins != null) builtins.fire(event, null, Map.of("timerId", id), args -> true);
     }
 
     /**
      * The SharpSK-slice timers (phase 7) as builtin extension
      * constructs (namespace "skript-ts", the same ids the TypeScript
      * builders emit): statements command the manager, the tick and
-     * complete events carry the timer name as the "id" event value.
+     * complete events carry the timer name as the "timerId" event
+     * value. Event values are keyed per event, so one event's
+     * accessors read nothing inside another event's body.
      */
     private void registerTimerBuiltins() {
         builtins
@@ -437,7 +429,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 .statement("timerStop", call -> timers.stop(String.valueOf(call.value("id"))))
                 .statement("timerPause", call -> timers.pause(String.valueOf(call.value("id"))))
                 .statement("timerResume", call -> timers.resume(String.valueOf(call.value("id"))))
-                .expression("timerId", call -> call.eventValue("id"))
+                .expression("timerId", call -> call.eventValue("timerId"))
                 .expression("timerTimeLeft", call -> {
                     String name = call.text("name");
                     return name == null ? null : timers.timeLeft(name);
@@ -461,13 +453,51 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * error is the kind only — details stay in the server log.
      */
     private void fireHttpEvent(Urls.Result r) {
-        Engine.Ctx ctx = new Engine.Ctx();
-        ctx.httpId = r.id();
-        ctx.httpStatus = r.status();
-        ctx.httpBody = r.body();
-        ctx.httpError = r.ok() ? null : r.errorKind();
-        ctx.httpSavedPath = r.savedPath();
-        engine.fireEvent("httpResponse", ctx, false);
+        Map<String, Object> values = new HashMap<>();
+        values.put("httpId", r.id());
+        if (r.status() != null) values.put("httpStatus", r.status());
+        if (r.body() != null) values.put("httpBody", r.body());
+        if (!r.ok() && r.errorKind() != null) values.put("httpError", r.errorKind());
+        if (r.savedPath() != null) values.put("httpSavedPath", r.savedPath());
+        builtins.fire("httpResponse", null, values, args -> true);
+    }
+
+    /**
+     * The phase-26 connectors on the extension mechanism: HTTP
+     * fetch / download (completions come back through fireHttpEvent
+     * as event values) and env(), a JVM-start environment variable.
+     */
+    private void registerConnectorBuiltins() {
+        builtins
+                .statement("httpFetch", call -> {
+                    String url = call.text("url");
+                    if (url != null) {
+                        urls.fetchText(String.valueOf(call.value("id")), url, timeoutOf(call));
+                    }
+                })
+                .statement("httpDownload", call -> {
+                    String url = call.text("url");
+                    if (url != null) {
+                        urls.download(String.valueOf(call.value("id")), url, call.text("path"), timeoutOf(call));
+                    }
+                })
+                .expression("httpId", call -> call.eventValue("httpId"))
+                .expression("httpStatus", call -> call.eventValue("httpStatus"))
+                .expression("httpBody", call -> call.eventValue("httpBody"))
+                .expression("httpError", call -> call.eventValue("httpError"))
+                .expression("httpSavedPath", call -> call.eventValue("httpSavedPath"))
+                .expression("env", call -> {
+                    String name = call.text("name");
+                    return name == null ? null : System.getenv(name);
+                })
+                .condition("httpOk", call -> call.eventValue("httpId") != null && call.eventValue("httpError") == null)
+                .event("httpResponse");
+    }
+
+    /** An http statement's timeout: the literal timeoutSeconds when given, otherwise 15 seconds. */
+    private static double timeoutOf(net.krz.skriptts.api.Call call) {
+        Double seconds = call.number("timeoutSeconds");
+        return seconds != null ? seconds : 15.0;
     }
 
     /**
@@ -478,8 +508,8 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     private void fireWsEvent(String event, String id, String text) {
         getServer().getScheduler().runTask(this, () -> {
             Map<String, Object> values = new HashMap<>();
-            values.put("id", id);
-            if (text != null) values.put("text", text);
+            values.put("wsId", id);
+            if (text != null) values.put("wsText", text);
             builtins.fire(event, null, values, args -> true);
         });
     }
@@ -574,8 +604,8 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     Object center = call.value("center");
                     if (world != null && center instanceof Location loc) world.getWorldBorder().setCenter(loc);
                 })
-                .expression("wsText", call -> call.eventValue("text"))
-                .expression("wsId", call -> call.eventValue("id"))
+                .expression("wsText", call -> call.eventValue("wsText"))
+                .expression("wsId", call -> call.eventValue("wsId"))
                 .expression("borderSize", call -> {
                     World world = call.world("world");
                     return world == null ? null : world.getWorldBorder().getSize();

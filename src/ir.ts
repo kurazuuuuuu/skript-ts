@@ -71,15 +71,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
   "placeholderIdentifier",
   "placeholderPrefix",
   "setPlaceholderResult",
-  "httpFetch",
-  "httpDownload",
-  "envVar",
-  "httpId",
-  "httpStatus",
-  "httpBody",
-  "httpError",
-  "httpSavedPath",
-  "httpOk",
   "cfD1Query",
   "cfId",
   "cfError",
@@ -131,7 +122,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
 
 const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "papiRequest",
-  "httpResponse",
   "cfResponse",
   "resourcePackStatus",
   // Feedback batch D: Skript has no swap-hand event under any
