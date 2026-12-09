@@ -169,6 +169,9 @@ jobs:
       - name: Install dependencies
         run: pnpm --dir tools/ai-review install --frozen-lockfile
 
+      - name: Set up the sandbox the tests check
+        run: sh .github/scripts/setup-sandbox.sh
+
       - name: Typecheck
         run: pnpm --dir tools/ai-review typecheck
 

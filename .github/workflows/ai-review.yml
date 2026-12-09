@@ -5,9 +5,10 @@ name: AI review
 # that keeps it from judging leaves that status failure or pending.
 #
 # workflow_run always uses the copy of this file on main and runs with
-# secrets, also for forks and Dependabot. So the harness comes from
-# main, and the pull request is only read: never install, build or run
-# anything inside .ai-review-pr.
+# secrets. So the harness comes from main, and the pull request is only
+# read: never install, build or run anything inside .ai-review-pr.
+# Pull requests from forks are judged only when a person starts this
+# workflow on main, naming the commit they looked at.
 
 on:
   workflow_run:
@@ -19,13 +20,19 @@ on:
         description: 判定し直す PR の番号
         required: true
         type: number
+      sha:
+        description: 中身を確かめた head のコミット SHA（40 桁。fork の PR では必須）
+        required: false
+        type: string
 
 permissions: {}
 
 jobs:
   target:
     name: Target
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -45,13 +52,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
           PR_INPUT: ${{ inputs.pr }}
+          SHA_INPUT: ${{ inputs.sha }}
           CI_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: bash .github/scripts/ai-review-target.sh
 
@@ -102,7 +110,7 @@ jobs:
           path: .ai-review-pr
           fetch-depth: 2
           persist-credentials: false
-          # Without this, forks are refused. Nothing in it is executed.
+          # For forks, when started by hand. Nothing in it is executed.
           allow-unsafe-pr-checkout: true
 
       # A conflict can also leave the merge commit of an older head.
@@ -117,6 +125,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+
+      - name: Set up the sandbox for Claude
+        run: sh .github/scripts/setup-sandbox.sh
 
       - name: Install harness
         run: pnpm --dir tools/ai-review install --frozen-lockfile
