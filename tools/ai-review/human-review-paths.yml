@@ -1,0 +1,7 @@
+# 当たると自動マージせず、人のレビューに回すパス。
+# CI と判定の仕組み、判定の基準になる文書だけを置く。
+human_review:
+  - ".github/**"
+  - "tools/ai-review/**"
+  - "AGENTS.md"
+  - "CLAUDE.md"

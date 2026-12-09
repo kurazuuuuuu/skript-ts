@@ -9,6 +9,11 @@ overrides:
   # uuid 11 keeps the same API surface those consumers use (v4 etc.) and
   # is the advisory's patched floor, so pin the whole tree to it.
   uuid: ^11.1.1
+  # GHSA-37g9-w4hg-h9qr (high): ws >=8.0.0 <8.23.0 can be driven out of
+  # memory through unbounded automatic pong responses. It reaches this
+  # repo only through the dev toolchain (vite-plus > @vitest/browser).
+  # Remove once @vitest/browser itself requires ws >=8.23.0.
+  ws@8: ^8.23.0
 
 auditConfig:
   ignoreGhsas:

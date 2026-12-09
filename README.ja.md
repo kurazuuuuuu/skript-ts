@@ -119,6 +119,9 @@ on join:
   対応範囲外です。
 - [拡張](docs/extensions.md)（英語）— `defineExtension()` で、
   ライブラリを編集せずに文・式・条件・イベントを足す方法。
+- [能力マニフェスト](docs/capabilities.md)（英語）— `build` が出す
+  `skript-ts.capabilities.json`。スクリプトごとのコマンド・権限・
+  通信先・env・DB・拡張の一覧。
 - [エンジン jar とエンジン内蔵機能](docs/engine.ja.md) —
   クリーンルーム実装のエンジン、そのビルドと検証、内蔵した
   アドオン機能について。

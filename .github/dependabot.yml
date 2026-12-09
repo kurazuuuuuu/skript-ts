@@ -21,6 +21,13 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Types newer than the Node versions we support (engines.node,
+      # >=22.15.0) would let calls to missing APIs pass the type check.
+      # Raise the major by hand when the supported floor moves.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /

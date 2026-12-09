@@ -1,0 +1,276 @@
+/**
+ * Capability manifest: what a script can do outside its own
+ * variables, read statically from its AST. It exists so a deployer
+ * (koma's lock / audit step) can review commands, permissions,
+ * outbound connections, environment variables, databases, console
+ * commands and extensions before a script goes live, without
+ * reading the program.
+ *
+ * Values computed at runtime cannot be known statically; they are
+ * reported as null ("dynamic") rather than guessed. A URL whose
+ * leading literal text fixes scheme and host still reports that
+ * origin.
+ */
+import type { Expr, Script } from "./ast.js";
+import { isEngineOnlyScript, toIr } from "./ir.js";
+
+/** An outbound target. `url` is the full literal URL, `origin` scheme://host[:port]; each null when not static. */
+export interface NetworkTarget {
+  url: string | null;
+  origin: string | null;
+}
+
+/** One declared command. */
+export interface CommandCapability {
+  name: string;
+  permission?: string;
+  aliases?: readonly string[];
+  executableBy?: string;
+}
+
+/** The capabilities of one script. Every list is sorted and de-duplicated. */
+export interface ScriptCapabilities {
+  /** True when the script has no .sk form (engine builtins or extensions without sk). */
+  engineOnly: boolean;
+  /** Core event kinds and extension event ids the script handles. */
+  events: string[];
+  commands: CommandCapability[];
+  /** Permission names checked with hasPermission(). */
+  permissionsChecked: string[];
+  /** Console commands the script runs with full console rights; null = built at runtime. */
+  consoleCommands: (string | null)[];
+  http: NetworkTarget[];
+  websocket: NetworkTarget[];
+  /** Resource packs sent to players: their URL targets. */
+  resourcePacks: NetworkTarget[];
+  /** Cloudflare handles used, by service. */
+  cloudflare: { d1: string[]; r2: string[] };
+  /** Environment variables read with env(); null = name built at runtime. */
+  env: (string | null)[];
+  /** Database data sources as scheme://host (credentials and paths dropped); null = built at runtime. */
+  databases: (string | null)[];
+  /** Whether the script reads / writes files under the engine files root. */
+  files: { read: boolean; write: boolean };
+  /** PlaceholderAPI prefixes the script serves, and whether it evaluates placeholders. */
+  placeholders: { serves: string[]; evaluates: boolean };
+  /** Extension namespaces and versions (the IR `extensions` record). */
+  extensions: Record<string, string>;
+}
+
+/** The manifest the build writes next to the IR files. */
+export interface CapabilityManifest {
+  version: 1;
+  /** Per script, keyed by the IR file path relative to the scripts folder. */
+  scripts: Record<string, ScriptCapabilities>;
+}
+
+/** The text of an expression when it is fully literal, else null. */
+function literalText(e: unknown): string | null {
+  if (typeof e !== "object" || e === null) return null;
+  const node = e as Expr;
+  if (node.kind === "string") return node.value;
+  if (node.kind === "format") {
+    let out = "";
+    for (const part of node.parts) {
+      if (typeof part === "string") out += part;
+      else {
+        const t = literalText(part);
+        if (t === null) return null;
+        out += t;
+      }
+    }
+    return out;
+  }
+  return null;
+}
+
+/** The literal text an expression starts with ("" when none). */
+function literalPrefix(e: unknown): string {
+  if (typeof e !== "object" || e === null) return "";
+  const node = e as Expr;
+  if (node.kind === "string") return node.value;
+  if (node.kind === "format") {
+    let out = "";
+    for (const part of node.parts) {
+      if (typeof part === "string") {
+        out += part;
+        continue;
+      }
+      const t = literalText(part);
+      if (t === null) return out;
+      out += t;
+    }
+    return out;
+  }
+  return "";
+}
+
+/** scheme://host[:port] when the leading literal text fixes it (the host must be followed by "/", "?", "#" or the end). */
+function originOf(prefix: string, complete: boolean): string | null {
+  const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(?:[^@/?#]*@)?([^/?#]*)([/?#]|$)/.exec(prefix);
+  if (m === null) return null;
+  const terminated = m[3] !== "" || complete;
+  if (!terminated || m[2] === "") return null;
+  return `${(m[1] as string).toLowerCase()}://${(m[2] as string).toLowerCase()}`;
+}
+
+function target(e: unknown): NetworkTarget {
+  const url = literalText(e);
+  return { url, origin: originOf(url ?? literalPrefix(e), url !== null) };
+}
+
+/** A data source URL reduced to scheme://host, or "sqlite" for file databases. */
+function databaseOf(e: unknown): string | null {
+  const url = literalText(e);
+  if (url === null) {
+    const origin = originOf(literalPrefix(e), false);
+    return origin;
+  }
+  if (url.startsWith("sqlite:")) return "sqlite";
+  return originOf(url, true);
+}
+
+function sortUnique<T>(values: Iterable<T>, key: (v: T) => string): T[] {
+  const byKey = new Map<string, T>();
+  for (const v of values) byKey.set(key(v), v);
+  return [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v);
+}
+
+const nullableKey = (v: string | null): string => (v === null ? "\u0000" : `\u0001${v}`);
+const targetKey = (t: NetworkTarget): string => `${t.url ?? ""}\u0000${t.origin ?? ""}`;
+
+const FILE_READ_KINDS: ReadonlySet<string> = new Set([
+  "fileContents",
+  "fileLine",
+  "fileLineCount",
+  "fileExists",
+]);
+const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
+  "fileCreate",
+  "dirCreate",
+  "fileDelete",
+  "fileWrite",
+  "fileAppend",
+  "httpDownload",
+  "cfR2Get",
+]);
+const R2_KINDS: ReadonlySet<string> = new Set([
+  "cfR2Put",
+  "cfR2Get",
+  "cfR2Head",
+  "cfR2Delete",
+  "cfR2List",
+  "cfR2Presign",
+]);
+
+/** Read the capabilities of one script from its AST. */
+export function capabilitiesOf(script: Script): ScriptCapabilities {
+  const ir = toIr(script);
+  const events = new Set<string>();
+  const commands: CommandCapability[] = [];
+  const permissions = new Set<string>();
+  const consoleCommands: (string | null)[] = [];
+  const http: NetworkTarget[] = [];
+  const websocket: NetworkTarget[] = [];
+  const resourcePacks: NetworkTarget[] = [];
+  const d1 = new Set<string>();
+  const r2 = new Set<string>();
+  const env: (string | null)[] = [];
+  const databases: (string | null)[] = [];
+  const files = { read: false, write: false };
+  const serves = new Set<string>();
+  let evaluates = false;
+
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const v of value) walk(v);
+      return;
+    }
+    if (typeof value !== "object" || value === null) return;
+    const n = value as Record<string, unknown>;
+    switch (n["kind"]) {
+      case "event":
+        events.add(String(n["event"]));
+        if (Array.isArray(n["prefixes"])) for (const p of n["prefixes"]) serves.add(String(p));
+        break;
+      case "extEvent":
+        events.add(String(n["id"]));
+        break;
+      case "command": {
+        const c: CommandCapability = { name: String(n["name"]) };
+        if (typeof n["permission"] === "string") {
+          c.permission = n["permission"];
+          permissions.add(n["permission"]);
+        }
+        if (Array.isArray(n["aliases"]) && n["aliases"].length > 0) {
+          c.aliases = (n["aliases"] as unknown[]).map(String);
+        }
+        if (typeof n["executableBy"] === "string") c.executableBy = n["executableBy"];
+        commands.push(c);
+        break;
+      }
+      case "hasPermission":
+        permissions.add(String(n["permission"]));
+        break;
+      case "executeConsoleCommand":
+        consoleCommands.push(literalText(n["command"]));
+        break;
+      case "httpFetch":
+      case "httpDownload":
+        http.push(target(n["url"]));
+        break;
+      case "wsConnect":
+        websocket.push(target(n["url"]));
+        break;
+      case "sendResourcePack":
+        resourcePacks.push(target(n["url"]));
+        break;
+      case "cfD1Query":
+        d1.add(String(n["handle"]));
+        break;
+      case "envVar":
+        env.push(literalText(n["name"]));
+        break;
+      case "dataSource":
+        databases.push(databaseOf(n["url"]));
+        break;
+      case "placeholderValue":
+        evaluates = true;
+        break;
+      default:
+        break;
+    }
+    const kind = String(n["kind"]);
+    if (R2_KINDS.has(kind)) r2.add(String(n["handle"]));
+    if (FILE_READ_KINDS.has(kind)) files.read = true;
+    if (FILE_WRITE_KINDS.has(kind)) files.write = true;
+    for (const v of Object.values(n)) walk(v);
+  };
+  walk(ir["body"]);
+
+  const extensions = ir["extensions"];
+  return {
+    engineOnly: isEngineOnlyScript(script),
+    events: [...events].sort(),
+    commands: sortUnique(commands, (c) => c.name),
+    permissionsChecked: [...permissions].sort(),
+    consoleCommands: sortUnique(consoleCommands, nullableKey),
+    http: sortUnique(http, targetKey),
+    websocket: sortUnique(websocket, targetKey),
+    resourcePacks: sortUnique(resourcePacks, targetKey),
+    cloudflare: { d1: [...d1].sort(), r2: [...r2].sort() },
+    env: sortUnique(env, nullableKey),
+    databases: sortUnique(databases, nullableKey),
+    files,
+    placeholders: { serves: [...serves].sort(), evaluates },
+    extensions:
+      typeof extensions === "object" && extensions !== null
+        ? { ...(extensions as Record<string, string>) }
+        : {},
+  };
+}
+
+/** Serialize a manifest the way the build writes it. */
+export function emitCapabilityManifest(manifest: CapabilityManifest): string {
+  return JSON.stringify(manifest, null, 2) + "\n";
+}
