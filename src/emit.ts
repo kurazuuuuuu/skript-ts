@@ -396,8 +396,6 @@ function emitValue(e: Expr): string {
     case "wsId":
     case "borderSize":
     case "borderCenter":
-    case "timerId":
-    case "timerTimeLeft":
     case "dataSource":
     case "dbLastError":
     case "fileContents":
@@ -602,8 +600,6 @@ function emitString(e: Expr): string {
     case "wsId":
     case "borderSize":
     case "borderCenter":
-    case "timerId":
-    case "timerTimeLeft":
     case "dataSource":
     case "dbLastError":
     case "fileContents":
@@ -790,7 +786,6 @@ function emitLeafCond(c: Cond, negated: boolean): string {
       return negated
         ? `${emitValue(c.bar)} does not play boss music`
         : `${emitValue(c.bar)} plays boss music`;
-    case "timerActive":
     case "guiEventIs":
     case "fileExists":
     case "httpOk":
@@ -1567,10 +1562,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
     case "setCursorItem":
     case "setBorderSize":
     case "setBorderCenter":
-    case "timerCreate":
-    case "timerStop":
-    case "timerPause":
-    case "timerResume":
     case "dbExecute":
     case "fileCreate":
     case "dirCreate":
@@ -1737,8 +1728,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
         t.event === "wsOpen" ||
         t.event === "wsMessage" ||
         t.event === "wsClose" ||
-        t.event === "timerTick" ||
-        t.event === "timerComplete" ||
         t.event === "papiRequest" ||
         t.event === "httpResponse" ||
         t.event === "cfResponse" ||

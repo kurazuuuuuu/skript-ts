@@ -43,6 +43,20 @@ final class Extensions implements SkriptTsApi {
         this.firer = firer;
     }
 
+    /** The namespace of the engine's own builtins: never in a script's extensions record, never replaceable. */
+    static final String BUILTIN_NAMESPACE = "skript-ts";
+
+    /**
+     * Register the engine's own builtin constructs (the TypeScript
+     * side defines them under the same reserved namespace). Builtins
+     * ship with the engine, so scripts carry no version for them.
+     */
+    synchronized Extension registerBuiltins(Plugin owner, String version) {
+        Registration reg = new Registration(owner, BUILTIN_NAMESPACE, version);
+        byNamespace.put(BUILTIN_NAMESPACE, reg);
+        return reg;
+    }
+
     @Override
     public synchronized Extension register(Plugin owner, String namespace, String version) {
         if (namespace == null || !NAMESPACE.matcher(namespace).matches()) {
@@ -50,6 +64,9 @@ final class Extensions implements SkriptTsApi {
         }
         if (version == null || !VERSION.matcher(version).matches()) {
             throw new IllegalArgumentException("extension version must be MAJOR.MINOR.PATCH: " + version);
+        }
+        if (BUILTIN_NAMESPACE.equals(namespace)) {
+            throw new IllegalArgumentException("the '" + BUILTIN_NAMESPACE + "' namespace is reserved for engine builtins");
         }
         Registration reg = new Registration(owner, namespace, version);
         Registration old = byNamespace.put(namespace, reg);
@@ -131,7 +148,12 @@ final class Extensions implements SkriptTsApi {
             String id = String.valueOf(node.get("id"));
             int colon = id.indexOf(':');
             String ns = colon < 0 ? "" : id.substring(0, colon);
-            if (!required.containsKey(ns)) {
+            if (BUILTIN_NAMESPACE.equals(ns)) {
+                Registration reg = byNamespace.get(ns);
+                if (reg == null || !reg.declares(category, nameOf(id))) {
+                    problems.add("builtin " + category + " '" + id + "' is not provided by this engine");
+                }
+            } else if (!required.containsKey(ns)) {
                 problems.add("'" + id + "' is used but its namespace is missing from the script's extensions record");
             } else {
                 Registration reg = byNamespace.get(ns);

@@ -111,7 +111,6 @@ absent optional slot is `undefined`. It returns:
 
 A negated condition without `skNot` cannot be emitted unless the
 emitter can swap it into an else branch; emit throws otherwise.
-Extension conditions are not accepted as a `whileLoop` head.
 
 To get the `sk` parameter typed from `args`, wrap the definition
 in `extStatement` / `extExpression` / `extCondition` / `extEvent`.
@@ -194,3 +193,18 @@ counted as failed by `/skript-ts reload`) when:
 A registration made after the first load, or replaced, takes
 effect on the next `/skript-ts reload`. When a plugin is disabled,
 its registrations are removed.
+
+## Builtins on the same mechanism
+
+The library's own engine builtins are moving onto this mechanism,
+one slice at a time, under the reserved namespace `skript-ts`. The
+public builders keep their names and signatures (`timerCreate(id,
+seconds)` and so on); only the IR changes: a builtin is an
+`extStmt` / `extExpr` / `extCond` / `extEvent` node with an id such
+as `skript-ts:timerCreate`, and the engine registers its handlers
+itself. Builtins never appear in a script's `extensions` record,
+and no plugin can register the `skript-ts` namespace.
+
+Moved so far: the SharpSK timers. IR written before a slice moved
+uses the old node kinds and must be rebuilt (`build` / `watch` do
+this on every deploy).

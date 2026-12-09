@@ -193,6 +193,9 @@ active, no ticks); creating a timer under an existing name restarts
 it. Script reloads drop all timers. `examples/sharpsk.ts` is the
 sample program.
 
+The timers are builtin extension constructs (`skript-ts:timer*`
+ids in the IR; see [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
+
 | TypeScript                 | Meaning                                               |
 | -------------------------- | ----------------------------------------------------- |
 | `timerCreate(id, seconds)` | start (or restart) a named countdown                  |

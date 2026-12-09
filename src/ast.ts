@@ -43,9 +43,6 @@ export type Expr =
   | { kind: "worldOf"; target: Expr }
   | { kind: "borderSize"; world: Expr }
   | { kind: "borderCenter"; world: Expr }
-  // Engine-builtin expressions (SharpSK slice, phase 7): timers.
-  | { kind: "timerId" }
-  | { kind: "timerTimeLeft"; name: Expr }
   // Engine-builtin expressions (skript-db slice, phase 8): a data
   // source value parsed from a documented URL (sqlite:<path>,
   // mysql://..., mariadb://..., postgresql://...), and the message
@@ -1036,8 +1033,6 @@ export type Cond =
   // condition, so not(chance(...)) only lowers when the if has an
   // else branch (see emit.ts).
   | { kind: "chance"; value: Expr }
-  // Engine-builtin condition (SharpSK slice, phase 7): a named timer exists.
-  | { kind: "timerActive"; name: TextExpr }
   // GUI identity condition (feedback B3 / T4), ENGINE-ONLY: the
   // current inventory event's inventory is a script GUI the
   // engine registered under this handle id (see openGuiTagged).
@@ -1627,11 +1622,6 @@ export type Stmt =
   | { kind: "wsDisconnect"; id: string; loc?: SourceLoc }
   | { kind: "setBorderSize"; world: Expr; size: Expr; loc?: SourceLoc }
   | { kind: "setBorderCenter"; world: Expr; center: Expr; loc?: SourceLoc }
-  // Engine-builtin statements (SharpSK slice, phase 7): named countdown timers.
-  | { kind: "timerCreate"; id: string; seconds: Expr; loc?: SourceLoc }
-  | { kind: "timerStop"; id: string; loc?: SourceLoc }
-  | { kind: "timerPause"; id: string; loc?: SourceLoc }
-  | { kind: "timerResume"; id: string; loc?: SourceLoc }
   // Engine-builtin statement (skript-db slice, phase 8): execute one
   // SQL statement on a data source. The query is a text expression;
   // its expression parts are bound as statement parameters by the
@@ -1805,7 +1795,7 @@ export type Stmt =
 /** A firework effect shape: the Bukkit FireworkEffect.Type names offered by launchFirework. */
 export type FireworkType = "BALL" | "BALL_LARGE" | "BURST" | "CREEPER" | "STAR";
 
-/** Represents a Skript event kind. The ws kinds are engine-builtin events (phase 6), the timer kinds are phase 7, papiRequest is phase 10. The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
+/** Represents a Skript event kind. The ws kinds are engine-builtin events (phase 6), papiRequest is phase 10 (the phase-7 timer events are builtin extension events, src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
 export type EventKind =
   | "join"
   | "firstJoin"
@@ -1848,8 +1838,6 @@ export type EventKind =
   | "wsOpen"
   | "wsMessage"
   | "wsClose"
-  | "timerTick"
-  | "timerComplete"
   | "papiRequest"
   | "httpResponse"
   | "cfResponse"

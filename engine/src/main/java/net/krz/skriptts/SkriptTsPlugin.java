@@ -83,6 +83,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     private Variables variables;
     private Engine engine;
     private Extensions extensions;
+    private net.krz.skriptts.api.Extension builtins;
     private WebSockets websockets;
     private Urls urls;
     private Cloudflare cloudflare;
@@ -334,37 +335,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 fireTimerEvent("timerComplete", id);
             }
         }, getLogger());
-        engine.setTimerHost(new Engine.TimerHost() {
-            @Override
-            public void create(String id, double seconds) {
-                timers.create(id, seconds);
-            }
-
-            @Override
-            public void stop(String id) {
-                timers.stop(id);
-            }
-
-            @Override
-            public void pause(String id) {
-                timers.pause(id);
-            }
-
-            @Override
-            public void resume(String id) {
-                timers.resume(id);
-            }
-
-            @Override
-            public boolean isActive(String id) {
-                return timers.isActive(id);
-            }
-
-            @Override
-            public Double timeLeft(String id) {
-                return timers.timeLeft(id);
-            }
-        });
+        registerTimerBuiltins();
         timers.start();
         // The wait statement's continuations run on the main thread
         // through the Bukkit scheduler (phase 12).
@@ -455,9 +426,36 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * need no thread hop before running script bodies.
      */
     private void fireTimerEvent(String event, String id) {
-        Engine.Ctx ctx = new Engine.Ctx();
-        ctx.timerId = id;
-        engine.fireEvent(event, ctx, false);
+        if (builtins != null) builtins.fire(event, null, Map.of("id", id), args -> true);
+    }
+
+    /**
+     * The SharpSK-slice timers (phase 7) as builtin extension
+     * constructs (namespace "skript-ts", the same ids the TypeScript
+     * builders emit): statements command the manager, the tick and
+     * complete events carry the timer name as the "id" event value.
+     */
+    private void registerTimerBuiltins() {
+        builtins = extensions.registerBuiltins(this, "builtin");
+        builtins
+                .statement("timerCreate", call -> {
+                    Double seconds = call.number("seconds");
+                    if (seconds != null) timers.create(String.valueOf(call.value("id")), seconds);
+                })
+                .statement("timerStop", call -> timers.stop(String.valueOf(call.value("id"))))
+                .statement("timerPause", call -> timers.pause(String.valueOf(call.value("id"))))
+                .statement("timerResume", call -> timers.resume(String.valueOf(call.value("id"))))
+                .expression("timerId", call -> call.eventValue("id"))
+                .expression("timerTimeLeft", call -> {
+                    String name = call.text("name");
+                    return name == null ? null : timers.timeLeft(name);
+                })
+                .condition("timerActive", call -> {
+                    String name = call.text("name");
+                    return name != null && timers.isActive(name);
+                })
+                .event("timerTick")
+                .event("timerComplete");
     }
 
     /**
