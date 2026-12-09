@@ -392,9 +392,6 @@ function emitValue(e: Expr): string {
     case "fishingApproachAngle":
       return `${e.bound} fishing approach angle`;
     case "areaName":
-    case "fileContents":
-    case "fileLine":
-    case "fileLineCount":
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
@@ -590,9 +587,6 @@ function emitString(e: Expr): string {
     case "format":
       return emitStringParts(e.parts);
     case "areaName":
-    case "fileContents":
-    case "fileLine":
-    case "fileLineCount":
     case "placeholderValue":
     case "placeholderIdentifier":
     case "placeholderPrefix":
@@ -775,7 +769,6 @@ function emitLeafCond(c: Cond, negated: boolean): string {
         ? `${emitValue(c.bar)} does not play boss music`
         : `${emitValue(c.bar)} plays boss music`;
     case "guiEventIs":
-    case "fileExists":
     case "httpOk":
     case "cfOk":
     case "hasItemTag":
@@ -1545,11 +1538,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
         ),
       ];
     case "setCursorItem":
-    case "fileCreate":
-    case "dirCreate":
-    case "fileDelete":
-    case "fileWrite":
-    case "fileAppend":
     case "setPlaceholderResult":
     case "httpFetch":
     case "httpDownload":

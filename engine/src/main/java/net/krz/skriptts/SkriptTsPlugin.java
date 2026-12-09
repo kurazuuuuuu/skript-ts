@@ -353,7 +353,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         database = new Database(variables, dataDir, getLogger());
         registerDatabaseBuiltins();
         files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
-        engine.setFiles(files);
+        registerFileBuiltins();
         // The first load waits for the first server tick, after every
         // plugin (extension plugins included) has been enabled, so
         // their registrations are in place when scripts are checked.
@@ -482,6 +482,37 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             if (text != null) values.put("text", text);
             builtins.fire(event, null, values, args -> true);
         });
+    }
+
+    /**
+     * The skUtilities-slice builtins (phase 9) on the extension
+     * mechanism: the text file core under the engine's files root
+     * (see Files, which refuses escaping paths and logs failures).
+     */
+    private void registerFileBuiltins() {
+        builtins
+                .statement("fileCreate", call -> files.createFile(call.text("path")))
+                .statement("dirCreate", call -> files.createDirectory(call.text("path")))
+                .statement("fileDelete", call -> files.delete(call.text("path")))
+                .statement("fileWrite", call -> files.write(call.text("path"), call.text("text")))
+                .statement("fileAppend", call -> files.appendLine(call.text("path"), call.text("text")))
+                .expression("fileContents", call -> {
+                    String path = call.text("path");
+                    return path == null ? null : files.contents(path);
+                })
+                .expression("fileLine", call -> {
+                    String path = call.text("path");
+                    Double line = call.number("line");
+                    return path == null || line == null ? null : files.line(path, line);
+                })
+                .expression("fileLineCount", call -> {
+                    String path = call.text("path");
+                    return path == null ? null : files.lineCount(path);
+                })
+                .condition("fileExists", call -> {
+                    String path = call.text("path");
+                    return path != null && files.exists(path);
+                });
     }
 
     /**

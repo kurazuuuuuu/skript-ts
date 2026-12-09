@@ -67,15 +67,6 @@ export function toIr(script: Script): IrNode {
  * build writes its IR but no `.sk`, and Skript-mode deployment skips it.
  */
 const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
-  "fileCreate",
-  "dirCreate",
-  "fileDelete",
-  "fileWrite",
-  "fileAppend",
-  "fileContents",
-  "fileLine",
-  "fileLineCount",
-  "fileExists",
   "placeholderValue",
   "placeholderIdentifier",
   "placeholderPrefix",

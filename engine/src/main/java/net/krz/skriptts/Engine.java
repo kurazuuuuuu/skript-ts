@@ -94,11 +94,11 @@ import java.util.logging.Logger;
  * second (SharpSK scope: named countdown timers) and phase 8 the
  * third (skript-db scope: data source values, parameterized SQL
  * execution with result storage into variables, and the last-error
- * expression). These three now run as builtin extension constructs
+ * expression). Phase 9 adds the fourth slice (skUtilities scope: the
+ * text file core — create / delete / write / append / read files
+ * under an engine-confined root, line access, and an existence
+ * condition). These four now run as builtin extension constructs
  * registered by the plugin (namespace "skript-ts", see Extensions).
- * Phase 9 adds the fourth slice (skUtilities scope: the text file
- * core — create / delete / write / append / read files under an
- * engine-confined root, line access, and an existence condition).
  * Phase 10 adds the fifth slice (Ersatz scope: the PlaceholderAPI
  * bridge — a placeholder-value expression, and script-served
  * placeholder prefixes with a request event and a result statement;
@@ -415,7 +415,6 @@ final class Engine {
     private PlaceholderHost placeholderHost;
     /** The entity the most recent spawn created (phase 19); the original's `last spawned entity` is likewise one server-wide value. */
     private Entity lastSpawned;
-    private Files files;
     /**
      * Titles of script-created chest inventories (phase 17), by
      * inventory identity. Bukkit exposes an inventory's title
@@ -641,10 +640,6 @@ final class Engine {
     /** The extension registry (docs/extensions.md); extension nodes have no handler while it is unset. */
     void setExtensions(Extensions extensions) {
         this.extensions = extensions;
-    }
-
-    void setFiles(Files files) {
-        this.files = files;
     }
 
     /**
@@ -3034,46 +3029,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "fileCreate" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileCreate without a file helper installed");
-                } else {
-                    files.createFile(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "dirCreate" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: dirCreate without a file helper installed");
-                } else {
-                    files.createDirectory(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "fileDelete" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileDelete without a file helper installed");
-                } else {
-                    files.delete(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "fileWrite" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileWrite without a file helper installed");
-                } else {
-                    files.write(renderText(node(stmt.get("path")), ctx), renderText(node(stmt.get("text")), ctx));
-                }
-                cont.run();
-            }
-            case "fileAppend" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileAppend without a file helper installed");
-                } else {
-                    files.appendLine(renderText(node(stmt.get("path")), ctx), renderText(node(stmt.get("text")), ctx));
-                }
-                cont.run();
-            }
             case "setPlaceholderResult" -> {
                 // Only meaningful while a placeholder request is being
                 // served; anywhere else the value is simply dropped.
@@ -3661,10 +3616,6 @@ final class Engine {
             }
             case "cfOk" -> {
                 yield ctx.cfId != null && ctx.cfError == null;
-            }
-            case "fileExists" -> {
-                String path = renderText(node(cond.get("path")), ctx);
-                yield files != null && path != null && files.exists(path);
             }
             case "extCond" -> {
                 String id = str(cond.get("id"));
@@ -4597,22 +4548,6 @@ final class Engine {
                 yield base == null && spot == null
                         ? null
                         : new Paint.Noise(base, spot, scale, amount, seedOf(expr.get("seed")));
-            }
-            case "fileContents" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                yield path == null ? null : files.contents(path);
-            }
-            case "fileLine" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                Object line = evalExpr(node(expr.get("line")), ctx);
-                yield path == null || !(line instanceof Number n) ? null : files.line(path, n.doubleValue());
-            }
-            case "fileLineCount" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                yield path == null ? null : files.lineCount(path);
             }
             case "placeholderValue" -> {
                 if (placeholderHost == null) yield null;

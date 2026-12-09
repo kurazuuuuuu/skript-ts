@@ -305,7 +305,6 @@ const COND_KINDS: ReadonlySet<string> = new Set([
   "customNameVisible",
   "chance",
   "guiEventIs",
-  "fileExists",
   "httpOk",
   "cfOk",
   "bossBarDarkensSky",
@@ -979,7 +978,6 @@ const WHILE_LEAF_KINDS: ReadonlySet<Cond["kind"]> = new Set([
   "bossBarPlaysBossMusic",
   "extCond",
   "guiEventIs",
-  "fileExists",
 ]);
 
 /**
@@ -3193,49 +3191,69 @@ export function dbLastError(): TextExpr {
 // side and read as no-ops / no value.
 // ---------------------------------------------------------------------------
 
-/** Construct a file-create statement (engine builtin): create an empty file (and parents), leaving an existing file untouched. */
+// The file core is builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md).
+const fileCore = defineBuiltins({
+  statements: {
+    fileCreate: { args: { path: "text" } },
+    dirCreate: { args: { path: "text" } },
+    fileDelete: { args: { path: "text" } },
+    fileWrite: { args: { path: "text", text: "text" } },
+    fileAppend: { args: { path: "text", text: "text" } },
+  },
+  expressions: {
+    fileContents: { args: { path: "text" }, returns: "text" },
+    fileLine: { args: { path: "text", line: "number" }, returns: "text" },
+    fileLineCount: { args: { path: "text" }, returns: "number" },
+  },
+  conditions: {
+    fileExists: { args: { path: "text" } },
+  },
+});
+
+/** Construct a file-create statement (engine builtin): create an empty file (parents included) if absent. */
 export function fileCreate(path: TextExpr): Stmt {
-  return withLoc({ kind: "fileCreate", path });
+  return fileCore.fileCreate({ path });
 }
 
 /** Construct a directory-create statement (engine builtin): create a directory including parents. */
 export function dirCreate(path: TextExpr): Stmt {
-  return withLoc({ kind: "dirCreate", path });
+  return fileCore.dirCreate({ path });
 }
 
 /** Construct a file-delete statement (engine builtin): delete a regular file or an empty directory. */
 export function fileDelete(path: TextExpr): Stmt {
-  return withLoc({ kind: "fileDelete", path });
+  return fileCore.fileDelete({ path });
 }
 
 /** Construct a file-write statement (engine builtin): replace a file's whole contents with the text (UTF-8). */
 export function fileWrite(path: TextExpr, text: TextExpr): Stmt {
-  return withLoc({ kind: "fileWrite", path, text });
+  return fileCore.fileWrite({ path, text });
 }
 
 /** Construct a file-append statement (engine builtin): append the text plus a newline to a file, creating it if needed. */
 export function fileAppend(path: TextExpr, text: TextExpr): Stmt {
-  return withLoc({ kind: "fileAppend", path, text });
+  return fileCore.fileAppend({ path, text });
 }
 
 /** Construct a file-contents expression (engine builtin): the whole text of a file, or no value when it is missing. */
 export function fileContents(path: TextExpr): TextExpr {
-  return { kind: "fileContents", path } as TextExpr;
+  return fileCore.fileContents({ path });
 }
 
 /** Construct a file-line expression (engine builtin): the 1-based line of a file, or no value when out of range / missing. */
 export function fileLine(path: TextExpr, line: NumExprInput): TextExpr {
-  return { kind: "fileLine", path, line } as TextExpr;
+  return fileCore.fileLine({ path, line });
 }
 
 /** Construct a file-line-count expression (engine builtin): the number of lines in a file, or no value when it is missing. */
 export function fileLineCount(path: TextExpr): NumExpr {
-  return { kind: "fileLineCount", path } as NumExpr;
+  return fileCore.fileLineCount({ path });
 }
 
 /** Construct a file-exists condition (engine builtin): a file or directory exists at the path. */
 export function fileExists(path: TextExpr): Cond {
-  return { kind: "fileExists", path };
+  return fileCore.fileExists({ path });
 }
 
 // ---------------------------------------------------------------------------
