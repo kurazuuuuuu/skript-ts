@@ -90,12 +90,12 @@ import java.util.logging.Logger;
  * become real ItemStacks inside the give effect.
  *
  * Phase 6 adds the first engine-builtin addon slice (MundoSK scope:
- * WebSocket client connections and world borders) and phase 7 the
- * second (SharpSK scope: named countdown timers); both now run as
- * builtin extension constructs registered by the plugin (namespace
- * "skript-ts", see Extensions). Phase 8 adds the third slice
- * (skript-db scope: data source values, parameterized SQL execution
- * with result storage into variables, and the last-error expression).
+ * WebSocket client connections and world borders), phase 7 the
+ * second (SharpSK scope: named countdown timers) and phase 8 the
+ * third (skript-db scope: data source values, parameterized SQL
+ * execution with result storage into variables, and the last-error
+ * expression). These three now run as builtin extension constructs
+ * registered by the plugin (namespace "skript-ts", see Extensions).
  * Phase 9 adds the fourth slice (skUtilities scope: the text file
  * core — create / delete / write / append / read files under an
  * engine-confined root, line access, and an existence condition).
@@ -415,7 +415,6 @@ final class Engine {
     private PlaceholderHost placeholderHost;
     /** The entity the most recent spawn created (phase 19); the original's `last spawned entity` is likewise one server-wide value. */
     private Entity lastSpawned;
-    private Database database;
     private Files files;
     /**
      * Titles of script-created chest inventories (phase 17), by
@@ -629,16 +628,6 @@ final class Engine {
      */
     void setPlaceholderHost(PlaceholderHost placeholderHost) {
         this.placeholderHost = placeholderHost;
-    }
-
-    /**
-     * Install the database executor (called by the plugin on enable).
-     * Unlike websockets and timers, the database fires no events back
-     * into the engine, so it is held directly rather than through a
-     * host interface.
-     */
-    void setDatabase(Database database) {
-        this.database = database;
     }
 
     /**
@@ -3045,20 +3034,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "dbExecute" -> {
-                if (database == null) {
-                    logger.warning("skript-ts: dbExecute without a database installed");
-                } else if (evalExpr(node(stmt.get("datasource")), ctx) instanceof Database.DataSource source) {
-                    QueryText query = buildQuery(node(stmt.get("query")), ctx);
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    database.execute(source, query.sql, query.params, storeKey);
-                } else {
-                    logger.warning("skript-ts: dbExecute target is not a data source");
-                }
-                cont.run();
-            }
             case "fileCreate" -> {
                 if (files == null) {
                     logger.warning("skript-ts: fileCreate without a file helper installed");
@@ -4623,17 +4598,6 @@ final class Engine {
                         ? null
                         : new Paint.Noise(base, spot, scale, amount, seedOf(expr.get("seed")));
             }
-            case "dataSource" -> {
-                if (database == null) yield null;
-                String url = renderText(node(expr.get("url")), ctx);
-                try {
-                    yield database.parseDataSource(url);
-                } catch (IllegalArgumentException e) {
-                    logger.warning("skript-ts: " + e.getMessage());
-                    yield null;
-                }
-            }
-            case "dbLastError" -> database == null ? null : database.lastError();
             case "fileContents" -> {
                 if (files == null) yield null;
                 String path = renderText(node(expr.get("path")), ctx);
@@ -6567,6 +6531,72 @@ final class Engine {
         @Override
         public World world(String arg) {
             return value(arg) instanceof World w ? w : null;
+        }
+
+        @Override
+        public net.krz.skriptts.api.Template template(String arg) {
+            Object raw = args.get(arg);
+            if (raw == null) return null;
+            List<String> literals = new ArrayList<>();
+            List<Object> values = new ArrayList<>();
+            StringBuilder current = new StringBuilder();
+            if (raw instanceof Map<?, ?> m && "format".equals(kind(node(m)))) {
+                // Literal parts are the author's text; every
+                // expression part becomes one hole (the dbExecute
+                // rule, phase 8).
+                for (Object part : list(m.get("parts"))) {
+                    if (part instanceof String s) {
+                        current.append(s);
+                    } else if (part instanceof Map<?, ?>) {
+                        literals.add(current.toString());
+                        current.setLength(0);
+                        values.add(evalExpr(node(part), ctx));
+                    }
+                }
+            } else if (raw instanceof Map<?, ?> m && "string".equals(kind(node(m)))) {
+                current.append(str(m.get("value")));
+            } else if (raw instanceof Map<?, ?> m) {
+                // Any other text expression supplies the text as a whole.
+                current.append(stringify(evalExpr(node(m), ctx)));
+            } else {
+                current.append(String.valueOf(raw));
+            }
+            literals.add(current.toString());
+            List<String> fixedLiterals = List.copyOf(literals);
+            List<Object> fixedValues = java.util.Collections.unmodifiableList(values);
+            return new net.krz.skriptts.api.Template() {
+                @Override
+                public String join(String hole) {
+                    return String.join(hole, fixedLiterals);
+                }
+
+                @Override
+                public List<Object> values() {
+                    return fixedValues;
+                }
+            };
+        }
+
+        @Override
+        public net.krz.skriptts.api.VariableRef variable(String arg) {
+            if (!(args.get(arg) instanceof Map<?, ?> m) || !"variable".equals(kind(node(m)))) return null;
+            String key = varKey(node(m), ctx);
+            return new net.krz.skriptts.api.VariableRef() {
+                @Override
+                public String name() {
+                    return key;
+                }
+
+                @Override
+                public Object get() {
+                    return variables.get(key);
+                }
+
+                @Override
+                public void set(Object value) {
+                    variables.set(key, value instanceof Number n && !(value instanceof Double) ? n.doubleValue() : value);
+                }
+            };
         }
 
         @Override

@@ -81,14 +81,23 @@ is no trigger to evaluate an expression in at that point.
 | `number` / `text` / `boolean`                                         | an expression of that kind, or a plain value | the expression node  |
 | `any`                                                                 | any expression or plain value                | the expression node  |
 | `textLiteral` / `numberLiteral` / `booleanLiteral`                    | a plain TypeScript value only                | the plain JSON value |
+| `template`                                                            | a text expression, or a plain string         | the expression node  |
+| `variable`                                                            | a `variable(...)` only                       | the variable node    |
 
 A trailing `?` (`"number?"`) makes a slot optional; an absent
 optional slot is left out of the node. The builders also check
 the arguments at run time: a missing required slot, an unknown
 slot, or a wrongly-typed literal throws when the script is built.
 
+A `template` slot keeps the literal text of a format apart from
+the values of the expressions in it, so the handler can bind or
+escape the values instead of pasting them in (the skript-db
+builtin binds them as SQL parameters). A `variable` slot gives the
+handler a script variable to read and write (for example, to
+store a result).
+
 Expressions declare `returns` (the slot type names except the
-literals). The builder's return type carries the matching brand,
+literals, `template` and `variable`). The builder's return type carries the matching brand,
 so `coins.balance(...)` is a `NumExpr` and is rejected where a
 player is required.
 
@@ -168,7 +177,12 @@ A handler receives a `Call`: `call.player("target")`,
 `call.number("amount")`, `call.text(...)`, `call.value(...)` and
 the other accessors evaluate an expression slot (or return a
 literal slot as written) and return null when the slot is absent,
-has no value, or holds another type. `call.eventPlayer()` is the
+has no value, or holds another type. `call.template(...)` returns
+the literal text joined around a hole of your choosing
+(`join("?")`) and the values in order (`values()`).
+`call.variable(...)` returns the variable resolved to its storage
+name, with `get()` and `set(value)` (null deletes it).
+`call.eventPlayer()` is the
 running trigger's player, and `call.eventValue(key)` reads a value
 passed to `fire` while an extension event's body runs.
 
@@ -205,8 +219,9 @@ as `skript-ts:timerCreate`, and the engine registers its handlers
 itself. Builtins never appear in a script's `extensions` record,
 and no plugin can register the `skript-ts` namespace.
 
-Moved so far: the SharpSK timers and the MundoSK WebSocket client
-and world borders (the received-text expression `wsMessage()` is
-`skript-ts:wsText` in the IR, because `wsMessage` is the event). IR written before a slice moved
-uses the old node kinds and must be rebuilt (`build` / `watch` do
+Moved so far: the SharpSK timers, the MundoSK WebSocket client
+and world borders, and skript-db (`dataSource`, `dbExecute`,
+`dbLastError`). The received-text expression `wsMessage()` is
+`skript-ts:wsText` in the IR, because `wsMessage` is the event.
+IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).

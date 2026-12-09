@@ -40,6 +40,12 @@ public interface Call {
 
     World world(String arg);
 
+    /** A {@code template} argument, or null. */
+    Template template(String arg);
+
+    /** A {@code variable} argument, or null. */
+    VariableRef variable(String arg);
+
     /** The player of the running trigger ({@code player()}), or null. */
     Player eventPlayer();
 
