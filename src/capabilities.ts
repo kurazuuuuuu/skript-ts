@@ -139,18 +139,19 @@ function sortUnique<T>(values: Iterable<T>, key: (v: T) => string): T[] {
 const nullableKey = (v: string | null): string => (v === null ? "\u0000" : `\u0001${v}`);
 const targetKey = (t: NetworkTarget): string => `${t.url ?? ""}\u0000${t.origin ?? ""}`;
 
+// Node kinds, or builtin extension ids, that read or write files.
 const FILE_READ_KINDS: ReadonlySet<string> = new Set([
-  "fileContents",
-  "fileLine",
-  "fileLineCount",
-  "fileExists",
+  "skript-ts:fileContents",
+  "skript-ts:fileLine",
+  "skript-ts:fileLineCount",
+  "skript-ts:fileExists",
 ]);
 const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
-  "fileCreate",
-  "dirCreate",
-  "fileDelete",
-  "fileWrite",
-  "fileAppend",
+  "skript-ts:fileCreate",
+  "skript-ts:dirCreate",
+  "skript-ts:fileDelete",
+  "skript-ts:fileWrite",
+  "skript-ts:fileAppend",
   "httpDownload",
   "cfR2Get",
 ]);
@@ -248,8 +249,9 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
     }
     const kind = String(n["kind"]);
     if (R2_KINDS.has(kind)) r2.add(String(n["handle"]));
-    if (FILE_READ_KINDS.has(kind)) files.read = true;
-    if (FILE_WRITE_KINDS.has(kind)) files.write = true;
+    const fileKey = typeof n["id"] === "string" ? n["id"] : kind;
+    if (FILE_READ_KINDS.has(fileKey)) files.read = true;
+    if (FILE_WRITE_KINDS.has(fileKey)) files.write = true;
     for (const v of Object.values(n)) walk(v);
   };
   walk(ir["body"]);

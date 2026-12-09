@@ -273,7 +273,9 @@ slice is a clean-room reimplementation from documented behavior
 only; no addon code was consulted. Its flagship area is file
 operations, and this slice covers the core of it: create, delete,
 write, append, and read text files, count and pick lines, and test
-existence.
+existence. These are builtin extension constructs (ids such as
+`skript-ts:fileWrite` in the IR; see
+[extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 Paths are text expressions confined to the engine's files root,
 `plugins/skript-ts/files/`: relative paths resolve under it, and

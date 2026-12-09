@@ -71,12 +71,6 @@ export type Expr =
   // "downloaded", "successfully_loaded", "declined",
   // "failed_download", or a future status lowercased).
   | { kind: "resourcePackStatus" }
-  // Engine-builtin expressions (skUtilities slice, phase 9): reads
-  // from text files under the engine's files root. All three yield
-  // no value when the file is missing.
-  | { kind: "fileContents"; path: TextExpr }
-  | { kind: "fileLine"; path: TextExpr; line: Expr }
-  | { kind: "fileLineCount"; path: TextExpr }
   // Engine-builtin expressions (Ersatz slice, phase 10):
   // placeholderValue evaluates PlaceholderAPI placeholders in a
   // text for a player (a text without %...% is a single placeholder
@@ -1026,9 +1020,6 @@ export type Cond =
   // engine registered under this handle id (see openGuiTagged).
   // The match is by registered id, never by title text.
   | { kind: "guiEventIs"; guiId: string }
-  // Engine-builtin condition (skUtilities slice, phase 9): a file or
-  // directory exists under the engine's files root.
-  | { kind: "fileExists"; path: TextExpr }
   // Engine-builtin condition (external connectors, phase 26): the
   // HTTP completion being handled arrived with a response.
   | { kind: "httpOk" }
@@ -1604,14 +1595,6 @@ export type Stmt =
   | { kind: "setFishingWaitTime"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingBiteTime"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingApproachAngle"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
-  // Engine-builtin statements (skUtilities slice, phase 9): the text
-  // file core. Paths are text expressions resolved by the engine
-  // under its files root; escaping paths are refused.
-  | { kind: "fileCreate"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "dirCreate"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "fileDelete"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "fileWrite"; path: TextExpr; text: TextExpr; loc?: SourceLoc }
-  | { kind: "fileAppend"; path: TextExpr; text: TextExpr; loc?: SourceLoc }
   // Engine-builtin statement (Ersatz slice, phase 10): set the
   // answer string for the placeholder request being handled. Only
   // meaningful inside an onPlaceholderRequest body; a request whose

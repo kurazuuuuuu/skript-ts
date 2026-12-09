@@ -220,8 +220,9 @@ itself. Builtins never appear in a script's `extensions` record,
 and no plugin can register the `skript-ts` namespace.
 
 Moved so far: the SharpSK timers, the MundoSK WebSocket client
-and world borders, and skript-db (`dataSource`, `dbExecute`,
-`dbLastError`). The received-text expression `wsMessage()` is
+and world borders, skript-db (`dataSource`, `dbExecute`,
+`dbLastError`), and the skUtilities file core (`fileCreate` and the
+rest of the file constructs). The received-text expression `wsMessage()` is
 `skript-ts:wsText` in the IR, because `wsMessage` is the event.
 IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).
