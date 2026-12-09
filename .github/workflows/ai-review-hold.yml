@@ -1,0 +1,42 @@
+name: AI review hold
+
+# The label `no-auto-merge` turns the status `ai-review` to failure;
+# removing it starts a new review.
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  hold:
+    name: Hold
+    if: github.event.action == 'labeled' && github.event.label.name == 'no-auto-merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f context=ai-review \
+            -f state=failure -f description='no-auto-merge のため自動マージしない'
+
+  release:
+    name: Review again
+    if: github.event.action == 'unlabeled' && github.event.label.name == 'no-auto-merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh workflow run ai-review.yml --repo "$REPO" -f pr="$PR"
