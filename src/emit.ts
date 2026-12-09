@@ -392,9 +392,6 @@ function emitValue(e: Expr): string {
     case "fishingApproachAngle":
       return `${e.bound} fishing approach angle`;
     case "areaName":
-    case "placeholderValue":
-    case "placeholderIdentifier":
-    case "placeholderPrefix":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -577,9 +574,6 @@ function emitString(e: Expr): string {
     case "format":
       return emitStringParts(e.parts);
     case "areaName":
-    case "placeholderValue":
-    case "placeholderIdentifier":
-    case "placeholderPrefix":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -1516,7 +1510,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
         ),
       ];
     case "setCursorItem":
-    case "setPlaceholderResult":
     case "sendResourcePack":
     case "paint":
     case "setItemTag":
@@ -1654,7 +1647,7 @@ function eventHeaderBase(t: Extract<TopLevel, { kind: "event" }>): string {
     case "toggleSneak":
       return "on toggle sneak";
     default:
-      // Engine-only events (papiRequest and the like) are
+      // Engine-only events (resourcePackStatus and the like) are
       // rejected by emitTop before the header is computed.
       throw new Error(`Unhandled Event in eventHeader: '${t.event}'`);
   }
@@ -1664,7 +1657,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
   switch (t.kind) {
     case "event": {
       if (
-        t.event === "papiRequest" ||
         t.event === "resourcePackStatus" ||
         t.event === "swapHand" ||
         t.event === "areaEnter" ||

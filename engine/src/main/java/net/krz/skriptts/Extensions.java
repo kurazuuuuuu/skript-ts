@@ -22,9 +22,17 @@ import org.bukkit.plugin.Plugin;
  */
 final class Extensions implements SkriptTsApi {
 
-    /** Runs the script handlers of an extension event (implemented by the engine). */
+    /** The script handlers of extension events in the loaded program (implemented by the engine). */
     interface Firer {
-        int fire(String id, Player player, Map<String, Object> values, Predicate<Map<String, Object>> argsMatch);
+        /**
+         * Run the matching handlers; with a non-null results map,
+         * collect what they answer through {@code Call.setEventResult}.
+         */
+        int fire(String id, Player player, Map<String, Object> values, Predicate<Map<String, Object>> argsMatch,
+                Map<String, Object> results);
+
+        /** The literal arguments of each handler of the event, in declaration order. */
+        List<Map<String, Object>> handlerArgs(String id);
     }
 
     private static final Pattern NAMESPACE = Pattern.compile("[a-z][a-z0-9_-]*");
@@ -73,6 +81,21 @@ final class Extensions implements SkriptTsApi {
         logger.info("skript-ts: extension '" + namespace + "' " + version + " registered by "
                 + owner.getName() + (old != null ? " (replacing " + old.owner.getName() + ")" : ""));
         return reg;
+    }
+
+    /** Run every registration's onScriptsLoaded listeners (after each load, on the main thread). */
+    void scriptsLoaded() {
+        List<Runnable> listeners = new java.util.ArrayList<>();
+        synchronized (this) {
+            for (Registration reg : byNamespace.values()) listeners.addAll(reg.loadListeners);
+        }
+        for (Runnable listener : listeners) {
+            try {
+                listener.run();
+            } catch (RuntimeException e) {
+                logger.warning("skript-ts: an extension's scripts-loaded listener failed: " + e);
+            }
+        }
     }
 
     /** Drop every registration of a plugin that is being disabled. */
@@ -185,6 +208,7 @@ final class Extensions implements SkriptTsApi {
         final Map<String, ExpressionHandler> expressions = new HashMap<>();
         final Map<String, ConditionHandler> conditions = new HashMap<>();
         final java.util.Set<String> events = new java.util.HashSet<>();
+        final List<Runnable> loadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         Registration(Plugin owner, String namespace, String version) {
             this.owner = owner;
@@ -257,6 +281,19 @@ final class Extensions implements SkriptTsApi {
         @Override
         public int fire(String name, Player player, Map<String, Object> values,
                 Predicate<Map<String, Object>> argsMatch) {
+            return run(name, player, values, argsMatch, null);
+        }
+
+        @Override
+        public Map<String, Object> fireForResults(String name, Player player, Map<String, Object> values,
+                Predicate<Map<String, Object>> argsMatch) {
+            Map<String, Object> results = new java.util.LinkedHashMap<>();
+            run(name, player, values, argsMatch, results);
+            return results;
+        }
+
+        private int run(String name, Player player, Map<String, Object> values,
+                Predicate<Map<String, Object>> argsMatch, Map<String, Object> results) {
             if (!events.contains(name)) {
                 throw new IllegalArgumentException(namespace + ":" + name + " is not a declared event");
             }
@@ -269,7 +306,22 @@ final class Extensions implements SkriptTsApi {
             Firer f = firer;
             if (f == null) return 0;
             return f.fire(namespace + ":" + name, player, values == null ? Map.of() : values,
-                    argsMatch == null ? args -> true : argsMatch);
+                    argsMatch == null ? args -> true : argsMatch, results);
+        }
+
+        @Override
+        public List<Map<String, Object>> handlerArgs(String name) {
+            if (!events.contains(name)) {
+                throw new IllegalArgumentException(namespace + ":" + name + " is not a declared event");
+            }
+            Firer f = firer;
+            return f == null ? List.of() : f.handlerArgs(namespace + ":" + name);
+        }
+
+        @Override
+        public Extension onScriptsLoaded(Runnable listener) {
+            loadListeners.add(java.util.Objects.requireNonNull(listener));
+            return this;
         }
 
         @Override

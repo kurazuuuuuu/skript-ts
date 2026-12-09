@@ -49,14 +49,6 @@ export type Expr =
   // "downloaded", "successfully_loaded", "declined",
   // "failed_download", or a future status lowercased).
   | { kind: "resourcePackStatus" }
-  // Engine-builtin expressions (Ersatz slice, phase 10):
-  // placeholderValue evaluates PlaceholderAPI placeholders in a
-  // text for a player (a text without %...% is a single placeholder
-  // name). placeholderIdentifier / placeholderPrefix expose the
-  // parts of the request inside placeholder-request events.
-  | { kind: "placeholderValue"; player: Expr; text: TextExpr }
-  | { kind: "placeholderIdentifier" }
-  | { kind: "placeholderPrefix" }
   // Core-language arithmetic (phase 11): a binary operation over two
   // expressions. "+" also concatenates when both operands are texts;
   // "mod" is the mathematical remainder (Skript's mod() function).
@@ -670,10 +662,13 @@ export type Expr =
 
 /**
  * The argument record of an extension node. Expression slots hold
- * Expr nodes; literal slots hold plain JSON primitives. Absent
- * optional slots are left out of the record.
+ * Expr nodes; literal slots hold plain JSON primitives (a list of
+ * strings for "textListLiteral"). Absent optional slots are left out
+ * of the record.
  */
-export type ExtArgs = Readonly<Record<string, Expr | string | number | boolean>>;
+export type ExtArgs = Readonly<
+  Record<string, Expr | string | readonly string[] | number | boolean>
+>;
 
 declare const exprKindBrand: unique symbol;
 
@@ -1567,11 +1562,6 @@ export type Stmt =
   | { kind: "setFishingWaitTime"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingBiteTime"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingApproachAngle"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
-  // Engine-builtin statement (Ersatz slice, phase 10): set the
-  // answer string for the placeholder request being handled. Only
-  // meaningful inside an onPlaceholderRequest body; a request whose
-  // handler never sets a result resolves to no value.
-  | { kind: "setPlaceholderResult"; text: TextExpr; loc?: SourceLoc }
   // Engine-builtin statement (resource packs, RP-3): offer one
   // resource pack to a player through Paper's Adventure API. The
   // sha1 is a text expression (packSha1(...) in practice); a
@@ -1629,7 +1619,7 @@ export type Stmt =
 /** A firework effect shape: the Bukkit FireworkEffect.Type names offered by launchFirework. */
 export type FireworkType = "BALL" | "BALL_LARGE" | "BURST" | "CREEPER" | "STAR";
 
-/** Represents a Skript event kind. papiRequest is an engine-builtin event (phase 10); the ws, timer and httpResponse events are builtin extension events (src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
+/** Represents a Skript event kind. The ws, timer, httpResponse and placeholderRequest events are builtin extension events (src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
 export type EventKind =
   | "join"
   | "firstJoin"
@@ -1669,7 +1659,6 @@ export type EventKind =
   | "fishEscape"
   | "fishReelIn"
   | "fishingStateChange"
-  | "papiRequest"
   | "resourcePackStatus";
 
 /**
@@ -1761,8 +1750,6 @@ export type CommandExecutableBy = "players" | "console" | "both";
 
 /** Represents a Skript top-level declaration. */
 export type TopLevel =
-  // `prefixes` is set only for the papiRequest event (phase 10): the
-  // PlaceholderAPI expansion identifiers this handler serves.
   // `filter` is set only for filtered gameplay events (phase 16).
   // `priority` is set only when the builder was given one
   // (cancellation / priority work, 2026-11-13); absent dispatches
@@ -1771,7 +1758,6 @@ export type TopLevel =
       kind: "event";
       event: EventKind;
       body: readonly Stmt[];
-      prefixes?: readonly string[];
       filter?: EventFilter;
       priority?: EventPriority;
       loc?: SourceLoc;

@@ -214,7 +214,18 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // registry up through the ServicesManager and register their
         // handlers in their own onEnable.
         extensions = new Extensions(getLogger());
-        extensions.setFirer(engine::fireExtensionEvent);
+        extensions.setFirer(new Extensions.Firer() {
+            @Override
+            public int fire(String id, Player player, Map<String, Object> values,
+                    java.util.function.Predicate<Map<String, Object>> argsMatch, Map<String, Object> results) {
+                return engine.fireExtensionEvent(id, player, values, argsMatch, results);
+            }
+
+            @Override
+            public java.util.List<Map<String, Object>> handlerArgs(String id) {
+                return engine.extensionHandlerArgs(id);
+            }
+        });
         engine.setExtensions(extensions);
         getServer().getServicesManager().register(
                 net.krz.skriptts.api.SkriptTsApi.class, extensions, this, ServicePriority.Normal);
@@ -298,13 +309,13 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
             try {
                 placeholders = new Placeholders(this, this::handlePlaceholderRequest, getLogger());
-                engine.setPlaceholderHost(placeholders::parse);
                 getLogger().info("skript-ts: PlaceholderAPI bridge active");
             } catch (NoClassDefFoundError e) {
                 placeholders = null;
                 getLogger().warning("skript-ts: PlaceholderAPI is present but its API could not be linked; placeholder features are inactive");
             }
         }
+        registerErsatzBuiltins();
         database = new Database(variables, dataDir, getLogger());
         registerDatabaseBuiltins();
         files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
@@ -356,16 +367,70 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      */
     private String handlePlaceholderRequest(String prefix, String identifier, Player player) {
         if (Bukkit.isPrimaryThread()) {
-            return engine.firePlaceholderRequest(prefix, identifier, player);
+            return firePlaceholderRequest(prefix, identifier, player);
         }
         try {
             return getServer().getScheduler()
-                    .callSyncMethod(this, () -> engine.firePlaceholderRequest(prefix, identifier, player))
+                    .callSyncMethod(this, () -> firePlaceholderRequest(prefix, identifier, player))
                     .get(2, TimeUnit.SECONDS);
         } catch (Exception e) {
             getLogger().warning("skript-ts: placeholder request for prefix '" + prefix + "' could not be served: " + e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Serve one PlaceholderAPI request on the main thread: run every
+     * placeholderRequest handler that lists the prefix and return the
+     * result they set (null when none did, which leaves the
+     * placeholder unresolved). The player is null for offline or
+     * console requests.
+     */
+    private String firePlaceholderRequest(String prefix, String identifier, Player player) {
+        Map<String, Object> values = Map.of("placeholderPrefix", prefix, "placeholderIdentifier", identifier);
+        Object result = builtins.fireForResults("placeholderRequest", player, values,
+                args -> args.get("prefixes") instanceof java.util.List<?> list && list.contains(prefix))
+                .get("placeholderResult");
+        return result == null ? null : String.valueOf(result);
+    }
+
+    /**
+     * The Ersatz-slice builtins (phase 10) on the extension
+     * mechanism. PlaceholderAPI stays an optional external plugin:
+     * without it the value expression yields no value and requests
+     * never arrive, but scripts using the slice still load. The
+     * expansions registered with PAPI follow the prefixes of the
+     * loaded handlers, re-read after every load.
+     */
+    private void registerErsatzBuiltins() {
+        builtins
+                .expression("placeholderValue", call -> {
+                    Player target = call.player("player");
+                    String text = call.text("text");
+                    if (placeholders == null || target == null || text == null) return null;
+                    // Documented bare form: a text holding no %...%
+                    // token is a single placeholder name, so wrap it
+                    // for PAPI to resolve; a text with tokens is
+                    // formatted as a whole. Placeholders nobody
+                    // resolves stay literal, per PAPI's own contract.
+                    return placeholders.parse(target, text.contains("%") ? text : "%" + text + "%");
+                })
+                .expression("placeholderIdentifier", call -> call.eventValue("placeholderIdentifier"))
+                .expression("placeholderPrefix", call -> call.eventValue("placeholderPrefix"))
+                .statement("setPlaceholderResult", call -> call.setEventResult("placeholderResult", call.text("text")))
+                .event("placeholderRequest")
+                .onScriptsLoaded(() -> {
+                    if (placeholders == null) return;
+                    java.util.Set<String> prefixes = new java.util.LinkedHashSet<>();
+                    for (Map<String, Object> args : builtins.handlerArgs("placeholderRequest")) {
+                        if (args.get("prefixes") instanceof java.util.List<?> list) {
+                            for (Object p : list) {
+                                if (p instanceof String s && !s.isBlank()) prefixes.add(s);
+                            }
+                        }
+                    }
+                    placeholders.sync(prefixes);
+                });
     }
 
     /**
@@ -849,9 +914,10 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         engine.setProgram(tops);
         engine.setPackIndex(loadPackIndex());
         reschedulePeriodicals();
-        // The placeholder expansions mirror the loaded program:
-        // prefixes the new program no longer serves are unregistered.
-        if (placeholders != null) placeholders.sync(engine.placeholderPrefixes());
+        // Extensions re-read the new program (the placeholder
+        // expansions follow it this way: prefixes the new program no
+        // longer serves are unregistered).
+        extensions.scriptsLoaded();
         reregisterScriptCommands(tops);
         getLogger().info("Loaded " + scripts + " script(s), " + structures + " top-level structure(s)");
         return new LoadResult(scripts, structures, failedFiles);

@@ -122,7 +122,7 @@ describe("capabilitiesOf", () => {
     expect(caps.files).toEqual({ read: true, write: true });
     expect(caps.cloudflare).toEqual({ d1: ["main"], r2: [] });
     expect(caps.placeholders).toEqual({ serves: ["kama"], evaluates: false });
-    expect(caps.events).toEqual(["capstest:tick", "join", "papiRequest"]);
+    expect(caps.events).toEqual(["capstest:tick", "join", "skript-ts:placeholderRequest"]);
     expect(caps.extensions).toEqual({ capstest: "2.1.0" });
   });
 });

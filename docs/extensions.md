@@ -81,6 +81,7 @@ is no trigger to evaluate an expression in at that point.
 | `number` / `text` / `boolean`                                         | an expression of that kind, or a plain value | the expression node  |
 | `any`                                                                 | any expression or plain value                | the expression node  |
 | `textLiteral` / `numberLiteral` / `booleanLiteral`                    | a plain TypeScript value only                | the plain JSON value |
+| `textListLiteral`                                                     | an array of plain strings only               | a JSON array         |
 | `template`                                                            | a text expression, or a plain string         | the expression node  |
 | `variable`                                                            | a `variable(...)` only                       | the variable node    |
 
@@ -108,8 +109,9 @@ engine-only, and a script that uses it is engine-only as a whole
 (IR is written, no `.sk`), like the built-in engine-only features.
 
 `sk` receives every expression slot as its emitted Skript
-expression text and every literal slot as `String(value)`; an
-absent optional slot is `undefined`. It returns:
+expression text and every literal slot as `String(value)` (a
+`textListLiteral` as its strings joined with `", "`); an absent
+optional slot is `undefined`. It returns:
 
 | Category   | `sk` returns                                             |
 | ---------- | -------------------------------------------------------- |
@@ -182,9 +184,38 @@ the literal text joined around a hole of your choosing
 (`join("?")`) and the values in order (`values()`).
 `call.variable(...)` returns the variable resolved to its storage
 name, with `get()` and `set(value)` (null deletes it).
+`call.textList(...)` returns a `textListLiteral` slot.
 `call.eventPlayer()` is the
 running trigger's player, and `call.eventValue(key)` reads a value
 passed to `fire` while an extension event's body runs.
+
+### Events that answer, and handlers read at load time
+
+An event can collect answers from its handlers.
+`fireForResults` runs the same handlers as `fire` and returns
+what they set with `call.setEventResult(key, value)` (a later
+handler overwrites an earlier one's key; null removes it). A value
+set after the handler waits is not collected.
+
+`handlerArgs(name)` lists the literal arguments of every handler
+of an event in the loaded scripts, and `onScriptsLoaded(listener)`
+runs after every load and reload, so a plugin can subscribe to
+what the scripts ask for:
+
+```java
+Extension chat = api.register(this, "chat", "1.0.0")
+        .statement("reply", call -> call.setEventResult("reply", call.text("text")))
+        .event("ask")
+        .onScriptsLoaded(() -> bot.listen(chat.handlerArgs("ask")));
+
+// On the main thread: the reply the onAsk handlers for "help" set, or null.
+Object reply = chat.fireForResults("ask", p, Map.of(),
+        args -> args.get("topics") instanceof List<?> l && l.contains("help")).get("reply");
+```
+
+The builtin PlaceholderAPI bridge works this way: the
+`placeholderRequest` handlers' `prefixes` decide which PAPI
+expansions exist, and `setPlaceholderResult` is the answer.
 
 Return values of expression handlers: any `Number` (stored as a
 Double), String, Boolean, a Bukkit object, or null for no value.
@@ -225,7 +256,10 @@ and world borders, skript-db (`dataSource`, `dbExecute`,
 rest of the file constructs), HTTP with `env()` (`httpFetch`,
 `httpDownload`, `onHttpResponse` and its accessors), and the
 Cloudflare D1 / R2 operations (`cfD1Query`, `cfR2*`,
-`onCfResponse` and its accessors). The received-text expression `wsMessage()` is
+`onCfResponse` and its accessors), and the PlaceholderAPI bridge
+(`placeholderValue`, `onPlaceholderRequest`, its accessors and
+`setPlaceholderResult`; the event is `skript-ts:placeholderRequest`
+with a `prefixes` list). The received-text expression `wsMessage()` is
 `skript-ts:wsText` in the IR, because `wsMessage` is the event.
 IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).

@@ -60,8 +60,15 @@ export type ExtExprArgType =
   | "date"
   | "any";
 
-/** Literal argument slots: the value is a plain TypeScript value fixed when the script is built. */
-export type ExtLiteralArgType = "textLiteral" | "numberLiteral" | "booleanLiteral";
+/**
+ * Literal argument slots: the value is a plain TypeScript value fixed
+ * when the script is built. "textListLiteral" is a list of strings.
+ */
+export type ExtLiteralArgType =
+  | "textLiteral"
+  | "textListLiteral"
+  | "numberLiteral"
+  | "booleanLiteral";
 
 /**
  * Slots the handler reads in a shape of their own:
@@ -122,11 +129,13 @@ type InputOf<T extends string> = T extends "player"
                         ? DateExprInput
                         : T extends "textLiteral"
                           ? string
-                          : T extends "numberLiteral"
-                            ? number
-                            : T extends "booleanLiteral"
-                              ? boolean
-                              : Expr | string | number | boolean;
+                          : T extends "textListLiteral"
+                            ? readonly string[]
+                            : T extends "numberLiteral"
+                              ? number
+                              : T extends "booleanLiteral"
+                                ? boolean
+                                : Expr | string | number | boolean;
 
 type OutputOf<T extends ExtReturnType> = T extends "player"
   ? PlayerExpr
@@ -356,6 +365,7 @@ const ARG_TYPES: ReadonlySet<string> = new Set([
   "date",
   "any",
   "textLiteral",
+  "textListLiteral",
   "numberLiteral",
   "booleanLiteral",
   "template",
@@ -396,13 +406,20 @@ function buildArgs(id: string, spec: ExtArgSpec, input: unknown): ExtArgs {
   for (const key of Object.keys(given)) {
     if (!(key in spec)) throw new Error(`${id}: unknown argument '${key}'`);
   }
-  const out: Record<string, Expr | string | number | boolean> = {};
+  const out: Record<string, ExtArgs[string]> = {};
   for (const [name, type] of Object.entries(spec)) {
     const optional = type.endsWith("?");
     const base = optional ? type.slice(0, -1) : type;
     const value = given[name];
     if (value === undefined) {
       if (!optional) throw new Error(`${id}: missing argument '${name}'`);
+      continue;
+    }
+    if (base === "textListLiteral") {
+      if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
+        throw new Error(`${id}: argument '${name}' must be a list of string literals`);
+      }
+      out[name] = [...(value as readonly string[])];
       continue;
     }
     const literalType = LITERAL_JS_TYPE[base];
@@ -553,7 +570,8 @@ function defineExtensionImpl<
   for (const [name, d] of Object.entries(def.events ?? {}) as [string, ExtEventDef][]) {
     const id = register("event", name, d as Registered["def"]);
     for (const [arg, type] of Object.entries(d.args)) {
-      if (!(type.replace(/\?$/, "") in LITERAL_JS_TYPE)) {
+      const base = type.replace(/\?$/, "");
+      if (!(base in LITERAL_JS_TYPE) && base !== "textListLiteral") {
         throw new Error(`defineExtension: ${id}: event argument '${arg}' must be a literal slot`);
       }
     }
@@ -648,7 +666,11 @@ export function emitExtension(
   }
   const skArgs: Record<string, string> = {};
   for (const [name, value] of Object.entries(args)) {
-    skArgs[name] = typeof value === "object" ? emitArg(value) : String(value);
+    skArgs[name] = Array.isArray(value)
+      ? value.join(", ")
+      : typeof value === "object"
+        ? emitArg(value as Expr)
+        : String(value);
   }
   return fn(skArgs);
 }
