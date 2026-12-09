@@ -52,6 +52,12 @@ jobs:
       - name: Set up the sandbox server (SHA-256 verified)
         run: bash .github/scripts/verify-sandbox.sh
 
+      # fetch-libs.sh verifies restored jars against the same pins.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engine/libs/*.jar
+          key: engine-libs-${{ hashFiles('engine/libs/*.sha512') }}
+
       - name: Fetch engine libraries (SHA-512 verified)
         run: sh engine/fetch-libs.sh
 

@@ -90,6 +90,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # No actions/cache here: a release is built from fresh downloads,
+      # never from files another workflow run left behind.
       - name: Fetch engine libraries (SHA-512 verified)
         run: sh engine/fetch-libs.sh
 
