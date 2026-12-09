@@ -194,7 +194,11 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 r2ClassBLimit = Math.max(0L, limitB.longValue());
             }
         }
-        variables = new Variables(dataDir.resolve("variables.json"), getLogger());
+        // One write per tick at most (see Variables): mutations
+        // coalesce into a save on the next server tick, and
+        // onDisable saves whatever is still pending.
+        variables = new Variables(dataDir.resolve("variables.json"), getLogger(),
+                task -> getServer().getScheduler().runTask(this, task));
         variables.load();
         if (playerKeysUseUuid) {
             migrateVariableKeysToUuid();

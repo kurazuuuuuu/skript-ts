@@ -87,6 +87,9 @@ export default defineBehavior(async (t) => {
   try {
     await t.sleep(1000);
     await t.console("clear Gui2CursorBot");
+    // Pin peaceful, like gui2: a mob left over from an easy-mode
+    // suite can kill the bot and close the open window.
+    await t.console("difficulty peaceful");
 
     await cmd("/g2copen");
     await bot.waitForWindow("G2C");

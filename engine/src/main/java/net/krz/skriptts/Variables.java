@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -32,8 +33,17 @@ import java.util.logging.Logger;
  * index already stringified by the engine). Values use the engine
  * value model: Double, Boolean, String, or Location.
  *
- * The store is written to variables.json in the plugin data folder on
- * every mutation (the scale here is small; durability beats batching).
+ * The store is written to variables.json in the plugin data folder.
+ * A mutation does not write the file itself: it marks the store
+ * dirty and asks the deferrer (the plugin passes "run on the next
+ * server tick") for one write, so a trigger that sets thousands of
+ * entries in a loop writes the file once instead of once per entry.
+ * Writing the whole store per entry is quadratic: building a
+ * 5000-entry list stalled the server thread for over 30 seconds
+ * (Verify run 48217847519, the lists suite's /biglist), long enough
+ * for connected clients to time out. At most one tick of mutations
+ * is lost on a hard crash; a normal shutdown calls save() directly.
+ * Without a deferrer (unit tests) every mutation saves immediately.
  * Locations are encoded as tagged objects so they survive restarts.
  * Item stacks (phase 17) are encoded as tagged objects too —
  * material, amount, and the display name / lore in §-coded legacy
@@ -53,10 +63,19 @@ final class Variables {
     private final Map<String, Object> values = new LinkedHashMap<>();
     private final Path file;
     private final Logger logger;
+    /** Runs a task later (the next server tick); null = save synchronously. */
+    private final Consumer<Runnable> deferrer;
+    /** True while a deferred save is pending; guarded by this. */
+    private boolean saveScheduled;
 
     Variables(Path file, Logger logger) {
+        this(file, logger, null);
+    }
+
+    Variables(Path file, Logger logger, Consumer<Runnable> deferrer) {
         this.file = file;
         this.logger = logger;
+        this.deferrer = deferrer;
     }
 
     synchronized Object get(String key) {
@@ -69,7 +88,7 @@ final class Variables {
         } else {
             values.put(key, value);
         }
-        save();
+        requestSave();
     }
 
     /** Numeric add: a missing or non-numeric current value counts as 0. Returns the new value. */
@@ -78,7 +97,7 @@ final class Variables {
         double base = cur instanceof Number n ? n.doubleValue() : 0.0;
         double next = base + delta;
         values.put(key, next);
-        save();
+        requestSave();
         return next;
     }
 
@@ -92,7 +111,7 @@ final class Variables {
                 values.put(e.getKey(), value);
             }
         }
-        save();
+        requestSave();
     }
 
     /** Snapshot of the raw keys starting with the given prefix (used for list enumeration). */
@@ -107,7 +126,7 @@ final class Variables {
     /** Remove every key starting with the given prefix and save once. */
     synchronized void removePrefix(String prefix) {
         values.keySet().removeIf(k -> k.startsWith(prefix));
-        save();
+        requestSave();
     }
 
     synchronized void load() {
@@ -209,11 +228,33 @@ final class Variables {
             values.put(newKey, values.remove(key));
             moved++;
         }
-        if (moved > 0) save();
+        if (moved > 0) requestSave();
         return new int[] {moved, conflicts, candidates.size()};
     }
 
+    /**
+     * Schedule one write of the whole store. Further mutations
+     * before it runs ride on the same write.
+     */
+    private void requestSave() {
+        if (deferrer == null) {
+            save();
+            return;
+        }
+        if (saveScheduled) return;
+        saveScheduled = true;
+        try {
+            deferrer.accept(this::save);
+        } catch (RuntimeException e) {
+            // The scheduler refuses tasks while the plugin is
+            // disabling; write now rather than drop the change.
+            saveScheduled = false;
+            save();
+        }
+    }
+
     synchronized void save() {
+        saveScheduled = false;
         try {
             Map<String, Object> out = new LinkedHashMap<>();
             for (Map.Entry<String, Object> e : values.entrySet()) {

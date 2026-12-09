@@ -99,17 +99,46 @@ jobs:
           SKRIPTTS_CF_JOURNAL_R2_SECRET_ACCESS_KEY: test-secret
 
       # The JSON goes to files, so show the outcome in the log as well.
+      # A failed suite or stage also becomes an error annotation, so
+      # its name and message show without opening the log. A result
+      # file that is missing or not valid JSON is reported as such
+      # and printed raw, never skipped silently.
       - name: Results
         if: ${{ !cancelled() && steps.skript.outcome != 'skipped' }}
         run: |
           for mode in skript engine; do
+            file="verify-results/$mode.json"
             echo "== $mode"
+            if [ ! -s "$file" ]; then
+              echo "::error title=verify $mode::$file is missing or empty"
+              continue
+            fi
+            if ! jq -e . "$file" >/dev/null 2>&1; then
+              # Show what got in front of the JSON, then try the
+              # document from its first top-level "{" line on.
+              echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
+              sed -n '/^{$/q;p' "$file"
+              sed -n '/^{$/,$p' "$file" >"$file.recovered"
+              if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
+                echo "-- no JSON document could be recovered; raw content:"
+                cat "$file"
+                continue
+              fi
+              file="$file.recovered"
+            fi
             jq -r '
               "ok=\(.ok) total=\(.durationMs / 1000 | floor)s",
               (.stages[] | "\(.status) \(.name) \(.durationMs / 1000 | floor)s \(.note // "")\(.errors // [] | map("\n" + .) | add // "")"),
               (.skriptErrors[] | tojson),
               (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
-            ' "verify-results/$mode.json" || true
+            ' "$file"
+            jq -r --arg mode "$mode" '
+              def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+              (.stages[] | select(.status == "failed")
+                | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
+              (.behavior[] | select(.status == "failed")
+                | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
+            ' "$file"
           done
 
       - name: Upload server logs and results
