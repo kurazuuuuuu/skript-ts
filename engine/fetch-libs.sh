@@ -36,18 +36,35 @@ verify() {
     echo "verified $file"
 }
 
+# HTTPS only, including across redirects (the committed hash is the
+# real integrity check; this is defence in depth).
+download() {
+    curl -fSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+        --retry 3 --max-time 600 -o "$1" "$2"
+}
+
+# Maven Central sometimes rate-limits a CI runner from the start:
+# HTTP 429 on the first request and on every retry.
+# Google's mirror serves the same files; the pinned hash checks them.
+CENTRAL="https://repo1.maven.org/maven2"
+CENTRAL_MIRROR="https://maven-central.storage-download.googleapis.com/maven2"
+
 fetch() {
     file="$1"
     url="$2"
     if [ ! -f "libs/$file" ]; then
         echo "downloading $file"
-        # HTTPS only, including across redirects (the committed hash
-        # is the real integrity check; this is defence in depth).
         # Download to a .part file and verify before moving it into
         # place, so an interrupted download cannot leave a corrupt
         # jar that fails verification on every later run.
-        curl -fSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            --retry 3 --max-time 600 -o "libs/$file.part" "$url"
+        if ! download "libs/$file.part" "$url"; then
+            case "$url" in
+                "$CENTRAL"/*) ;;
+                *) exit 1 ;;
+            esac
+            echo "Maven Central failed, trying its mirror for $file"
+            download "libs/$file.part" "$CENTRAL_MIRROR${url#"$CENTRAL"}"
+        fi
         verify "libs/$file.part" "$file"
         mv "libs/$file.part" "libs/$file"
     fi
@@ -57,7 +74,7 @@ fetch() {
 fetch "$PAPER_API" "$PAPER_URL"
 for artifact in adventure-api adventure-key adventure-text-serializer-plain adventure-text-serializer-legacy; do
     fetch "$artifact-${ADVENTURE_VERSION}.jar" \
-        "https://repo1.maven.org/maven2/net/kyori/$artifact/${ADVENTURE_VERSION}/$artifact-${ADVENTURE_VERSION}.jar"
+        "$CENTRAL/net/kyori/$artifact/${ADVENTURE_VERSION}/$artifact-${ADVENTURE_VERSION}.jar"
 done
 # Transitive API surface the compiler needs (versions per the
 # paper-api / adventure-api POMs): examination for adventure's
@@ -65,7 +82,7 @@ done
 EXAMINATION_VERSION="1.3.0"
 for artifact in examination-api examination-string; do
     fetch "$artifact-${EXAMINATION_VERSION}.jar" \
-        "https://repo1.maven.org/maven2/net/kyori/$artifact/${EXAMINATION_VERSION}/$artifact-${EXAMINATION_VERSION}.jar"
+        "$CENTRAL/net/kyori/$artifact/${EXAMINATION_VERSION}/$artifact-${EXAMINATION_VERSION}.jar"
 done
 BUNGEE_VERSION="1.21-R0.2-deprecated+build.21"
 fetch "bungeecord-chat-${BUNGEE_VERSION}.jar" \
@@ -85,10 +102,10 @@ fetch "bungeecord-chat-${BUNGEE_VERSION}.jar" \
 # (annotations .sha512 / guava .sha1) before being pinned.
 ANNOTATIONS_VERSION="26.0.2-1"
 fetch "annotations-${ANNOTATIONS_VERSION}.jar" \
-    "https://repo1.maven.org/maven2/org/jetbrains/annotations/${ANNOTATIONS_VERSION}/annotations-${ANNOTATIONS_VERSION}.jar"
+    "$CENTRAL/org/jetbrains/annotations/${ANNOTATIONS_VERSION}/annotations-${ANNOTATIONS_VERSION}.jar"
 GUAVA_VERSION="33.3.1-jre"
 fetch "guava-${GUAVA_VERSION}.jar" \
-    "https://repo1.maven.org/maven2/com/google/guava/guava/${GUAVA_VERSION}/guava-${GUAVA_VERSION}.jar"
+    "$CENTRAL/com/google/guava/guava/${GUAVA_VERSION}/guava-${GUAVA_VERSION}.jar"
 # PlaceholderAPI (phase 10, Ersatz slice): compile-time dependency of
 # the engine's placeholder bridge, and the jar the CLI deploys next
 # to the engine in the sandbox so the bridge has its runtime plugin.
