@@ -37,10 +37,12 @@ fetch server/plugins/Skript.jar "$SKRIPT_SHA256" "$SKRIPT_URL"
 echo "eula=true" >server/eula.txt
 
 # The mineflayer bots have no Minecraft accounts, hence offline mode;
-# the sandbox therefore listens on loopback only.
+# the sandbox therefore listens on loopback only. The behavior suites
+# are written for a flat world (surface at y=-60).
 cat >server/server.properties <<'PROPS'
 online-mode=false
 server-ip=127.0.0.1
+level-type=minecraft\:flat
 PROPS
 
 # The HTTP behavior suite fetches from a stub on loopback, which the

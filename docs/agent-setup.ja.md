@@ -66,10 +66,12 @@ Paper サーバーを起動します。初回だけ用意してください。
    ```
 
 5. サーバーをオフラインモードにする（テスト用ボットは Minecraft
-   アカウントを持ちません）。待ち受けはループバックだけにします:
+   アカウントを持ちません）。待ち受けはループバックだけにし、ワールドは
+   フラットにします（スイートは地表が y=-60 にある前提です。別の
+   ワールドができていたら `server/world*` を消してください）:
 
    ```sh
-   printf 'online-mode=false\nserver-ip=127.0.0.1\n' > server/server.properties
+   printf 'online-mode=false\nserver-ip=127.0.0.1\nlevel-type=minecraft\\:flat\n' > server/server.properties
    ```
 
 6. ループバックの HTTP スタブへのアクセスをエンジンに許可する
