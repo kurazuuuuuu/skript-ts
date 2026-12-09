@@ -269,44 +269,9 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             }
         }
         cloudflare = new Cloudflare(
-                result -> getServer().getScheduler().runTask(this, () -> engine.completeCf(result)),
+                result -> getServer().getScheduler().runTask(this, () -> completeCf(result)),
                 dataDir, r2ClassALimit, r2ClassBLimit, getLogger());
-        engine.setCfHost(new Engine.CfHost() {
-            @Override
-            public void d1Query(String id, String handle, String sql, List<Object> params, String storeVar, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.d1Query(id, handle, sql, params, storeVar, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2Put(String id, String handle, String bucket, String key, String path, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2Put(id, handle, bucket, key, path, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2Get(String id, String handle, String bucket, String key, String path, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2Get(id, handle, bucket, key, path, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2Head(String id, String handle, String bucket, String key, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2Head(id, handle, bucket, key, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2Delete(String id, String handle, String bucket, String key, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2Delete(id, handle, bucket, key, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2List(String id, String handle, String bucket, String prefix, String storeVar, double timeoutSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2List(id, handle, bucket, prefix, storeVar, timeoutSeconds, playerUuid);
-            }
-
-            @Override
-            public void r2Presign(String id, String handle, String bucket, String key, double ttlSeconds, java.util.UUID playerUuid) {
-                cloudflare.r2Presign(id, handle, bucket, key, ttlSeconds, playerUuid);
-            }
-        });
+        registerCloudflareBuiltins();
         timers = new Timers(this, new Timers.Events() {
             @Override
             public void onTick(String id, double timeLeft) {
@@ -460,6 +425,163 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         if (!r.ok() && r.errorKind() != null) values.put("httpError", r.errorKind());
         if (r.savedPath() != null) values.put("httpSavedPath", r.savedPath());
         builtins.fire("httpResponse", null, values, args -> true);
+    }
+
+    /**
+     * Handle a Cloudflare completion (called by the plugin on the
+     * main thread; the manager's worker threads hop through the
+     * scheduler first). On success the store mapping is applied
+     * BEFORE the event fires, so cfResponse handlers can read the
+     * stored variables; a failed operation never touches the store
+     * (the dbExecute failure contract). The script-visible error is
+     * the kind only — details stay in the server log.
+     */
+    private void completeCf(Cloudflare.Result result) {
+        if (result.ok() && result.storeVar() != null) {
+            if (result.listKeys() != null) {
+                applyCfListStore(result);
+            } else {
+                applyCfStore(result);
+            }
+        }
+        Map<String, Object> values = new HashMap<>();
+        values.put("cfId", result.id());
+        if (!result.ok() && result.errorKind() != null) values.put("cfError", result.errorKind());
+        if (result.signedUrl() != null) values.put("cfSignedUrl", result.signedUrl());
+        if (result.r2Size() != null) values.put("cfR2Size", result.r2Size());
+        // Player preservation (CF-3): the operation captured the
+        // UUID of the player whose context started it, and the
+        // completion restores that player as player() when they are
+        // still online (the packdist flow: presign on join, then
+        // sendResourcePack(player(), ...) on completion). A player
+        // who logged out in the meantime restores to no player.
+        Player originator = result.playerUuid() != null ? Bukkit.getPlayer(result.playerUuid()) : null;
+        builtins.fire("cfResponse", originator, values, args -> true);
+    }
+
+    /**
+     * The R2 List store mapping (CF-3), following the database
+     * list convention: the keys become {@code <var>::1..<n>} text
+     * entries in order after clearing the variable's previous
+     * entries, and the variable itself holds the key count.
+     */
+    private void applyCfListStore(Cloudflare.Result result) {
+        String storeKey = result.storeVar();
+        List<String> keys = result.listKeys();
+        LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
+        for (int i = 0; i < keys.size(); i++) {
+            cells.put(storeKey + "::" + (i + 1), keys.get(i));
+        }
+        variables.removePrefix(storeKey + "::");
+        variables.setAll(cells);
+        variables.set(storeKey, (double) keys.size());
+    }
+
+    /**
+     * The D1 store mapping, mirroring the JDBC result mapping in
+     * {@link Database}: result rows become
+     * {@code <var>::<column>::<row>} entries (rows 1-based, column
+     * names lowercased like all store indices, null cells skipped)
+     * after clearing the variable's previous entries, with the
+     * variable itself set to the row count. A statement with
+     * changes but no rows stores the affected-row count and leaves
+     * any old entries alone (JDBC parity). A successful statement
+     * with neither (an empty result set) clears the entries and
+     * stores 0, so a previous query's rows cannot leak into this
+     * read.
+     */
+    private void applyCfStore(Cloudflare.Result result) {
+        String storeKey = result.storeVar();
+        List<Map<String, Object>> rows = result.rows();
+        if (rows != null && !rows.isEmpty()) {
+            LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
+            int rowNumber = 1;
+            for (Map<String, Object> row : rows) {
+                for (Map.Entry<String, Object> cell : row.entrySet()) {
+                    Object value = cfCellValue(cell.getValue());
+                    if (value != null) {
+                        cells.put(storeKey + "::" + cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
+                    }
+                }
+                rowNumber++;
+            }
+            variables.removePrefix(storeKey + "::");
+            variables.setAll(cells);
+            variables.set(storeKey, (double) rows.size());
+        } else if (result.changes() > 0) {
+            variables.set(storeKey, result.changes());
+        } else {
+            variables.removePrefix(storeKey + "::");
+            variables.set(storeKey, 0.0);
+        }
+    }
+
+    /** A D1 cell as a store value: scalars keep their type; nested JSON is stored in its JSON text form. */
+    private static Object cfCellValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return Double.valueOf(number.doubleValue());
+        }
+        if (value instanceof String || value instanceof Boolean) {
+            return value;
+        }
+        return Json.write(value);
+    }
+
+    /**
+     * The Cloudflare D1 / R2 builtins (M4 CF-1, CF-3) on the
+     * extension mechanism. Every operation carries the UUID of the
+     * player whose context started it, so completeCf can restore
+     * player() in the cfResponse event.
+     */
+    private void registerCloudflareBuiltins() {
+        builtins
+                .statement("cfD1Query", call -> {
+                    net.krz.skriptts.api.Template sql = call.template("sql");
+                    net.krz.skriptts.api.VariableRef store = call.variable("store");
+                    cloudflare.d1Query(literal(call, "id"), literal(call, "handle"), sql.join("?"),
+                            new ArrayList<>(sql.values()), store == null ? null : store.name(),
+                            timeoutOf(call), originOf(call));
+                })
+                .statement("cfR2Put", call -> cloudflare.r2Put(literal(call, "id"), literal(call, "handle"),
+                        call.text("bucket"), call.text("key"), call.text("path"), timeoutOf(call), originOf(call)))
+                .statement("cfR2Get", call -> cloudflare.r2Get(literal(call, "id"), literal(call, "handle"),
+                        call.text("bucket"), call.text("key"), call.text("path"), timeoutOf(call), originOf(call)))
+                .statement("cfR2Head", call -> cloudflare.r2Head(literal(call, "id"), literal(call, "handle"),
+                        call.text("bucket"), call.text("key"), timeoutOf(call), originOf(call)))
+                .statement("cfR2Delete", call -> cloudflare.r2Delete(literal(call, "id"), literal(call, "handle"),
+                        call.text("bucket"), call.text("key"), timeoutOf(call), originOf(call)))
+                .statement("cfR2List", call -> {
+                    net.krz.skriptts.api.VariableRef store = call.variable("store");
+                    cloudflare.r2List(literal(call, "id"), literal(call, "handle"), call.text("bucket"),
+                            call.has("prefix") ? call.text("prefix") : null,
+                            store == null ? null : store.name(), timeoutOf(call), originOf(call));
+                })
+                .statement("cfR2Presign", call -> {
+                    Double ttl = call.number("ttlSeconds");
+                    cloudflare.r2Presign(literal(call, "id"), literal(call, "handle"), call.text("bucket"),
+                            call.text("key"), ttl != null ? ttl : 3600.0, originOf(call));
+                })
+                .expression("cfId", call -> call.eventValue("cfId"))
+                .expression("cfError", call -> call.eventValue("cfError"))
+                .expression("cfSignedUrl", call -> call.eventValue("cfSignedUrl"))
+                .expression("cfR2Size", call -> call.eventValue("cfR2Size"))
+                .condition("cfOk", call -> call.eventValue("cfId") != null && call.eventValue("cfError") == null)
+                .event("cfResponse");
+    }
+
+    /** A literal argument as text. */
+    private static String literal(net.krz.skriptts.api.Call call, String arg) {
+        Object value = call.value(arg);
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /** The UUID of the player in whose context a statement runs, or null outside player contexts. */
+    private static java.util.UUID originOf(net.krz.skriptts.api.Call call) {
+        Player origin = call.eventPlayer();
+        return origin != null ? origin.getUniqueId() : null;
     }
 
     /**
