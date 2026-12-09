@@ -1,9 +1,8 @@
 name: CI
 
 # The server-backed behavior verification (`bin/skript-ts.mjs verify`,
-# which boots a real Paper server and drives mineflayer bots) is
-# intentionally NOT part of CI v1: it is heavy and needs the sandbox
-# server setup, so it stays on the Freestyle verification farm.
+# which boots a real Paper server and drives mineflayer bots) runs on
+# every pull request too, but as its own workflow: see verify.yml.
 # CI covers the fast gates and the engine jar build.
 #
 # Supply chain: every action is pinned to a full commit SHA (the

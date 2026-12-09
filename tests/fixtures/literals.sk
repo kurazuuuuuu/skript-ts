@@ -55,4 +55,5 @@ command /litcall:
         set {flag} to litFlag(false)
 
 on damage:
-    set damage to 2.5
+    if "%victim%" is "LitBot":
+        set damage to 2.5

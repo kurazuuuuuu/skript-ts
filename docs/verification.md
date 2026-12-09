@@ -105,8 +105,8 @@ Tests are TypeScript modules in `<src>/behavior/*.behavior.ts` whose
 default export receives a context (`src/behavior.ts`): connect a
 [mineflayer](https://github.com/PrismarineJS/mineflayer) bot over a
 real connection, wait for chat messages, run console commands, and
-assert on inventory. There are 27 suites in
-[`examples/behavior/`](../examples/behavior/), covering the welcome
+assert on inventory. The suites in
+[`examples/behavior/`](../examples/behavior/) cover the welcome
 broadcast and first-join item, the `/kit` permission flow, the op
 chat-log relay, the death counter, and every later area (logic, lists,
 functions, gameplay, events, text, GUIs, world, player state, display,
@@ -120,9 +120,13 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the fast gates
 the engine jar build on every push and pull request. `pnpm check`
 is the Vite+ toolchain check: Oxfmt format check, Oxlint, and the
 tsgolint type check in one pass (see `vite.config.ts`). The server-backed
-`verify` above is not part of CI v1 — booting a real Paper server is
-heavy, so behavior verification stays on the Freestyle verification
-farm. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
+`verify` above has its own workflow, `.github/workflows/verify.yml`:
+on every pull request and every push to `main` it boots a real Paper
+server and runs `verify` (Skript mode), then `verify --engine`. The
+Cloudflare suites run against their local stubs there, so no
+credentials are needed. When a run fails, the server logs and the
+`--json` results are attached to it as the `verify-logs` artifact.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 re-runs the fast gates and the dependency audit, builds
 `skript-ts.jar`, and publishes a GitHub Release (as a prerelease)
 with the jar, a CLI bundle zip and a SHA-256 checksum file attached;

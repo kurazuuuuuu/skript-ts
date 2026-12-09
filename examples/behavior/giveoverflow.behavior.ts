@@ -1,28 +1,27 @@
 import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 
 // giveoverflow.ts (feedback B5): giveItem overflow handling,
-// with IDENTICAL expectations intended for BOTH runtimes.
+// which DIFFERS between the runtimes.
 //
 // Flow: the bot joins with a cleared inventory, /fillbags
 // fills every storage slot with full stacks of dirt (through
-// giveItem itself), /giveprize tries to give one diamond
-// sword that cannot fit, and the filtered onPickup handler
-// for diamond swords broadcasts "picked prize". While the
-// inventory stays full the sword must NOT be picked up (it
-// is on the ground at the bot's feet, not in the inventory
-// and not vanished); once the test clears the inventory
-// from the console, the bot picks the dropped sword up and
-// the marker arrives — plus the sword itself is in the
-// inventory afterwards.
+// giveItem itself), and /giveprize tries to give one diamond
+// sword that cannot fit. The filtered onPickup handler for
+// diamond swords broadcasts "picked prize".
 //
-// VERIFIED 2026-11-14 (coordinator, subset verify in both
-// modes): the real Skript's give effect drops overflow the
-// same way, so both runtimes share the DROP semantics this
-// test pins. (The suite originally failed in both modes on
-// pickup mechanics — a stationary bot and a naturally
-// dropped item that rolls away — not on the drop itself;
-// the flow now works on virgin ground and teleports the
-// bot onto the dropped item after the clear.)
+//   engine: the sword drops. It lies on the ground while the
+//     inventory stays full, and is picked up once the test
+//     clears the inventory.
+//   Skript: the sword vanishes — it is neither in the
+//     inventory nor on the ground. A vanilla /give to the same
+//     full inventory, which does drop, is the control: it
+//     proves that a dropped sword would have been seen.
+//
+// Probed 2026-12-09 on the real Skript 2.17.1: giving to a full
+// inventory spawns no item entity, not even within the tick of
+// the give. (An earlier note here said Skript drops too. This
+// test then only looked for a pickup, in a world that persisted
+// between runs, and never at the drop itself.)
 //
 // The harness's waitForMessage scans the whole message
 // buffer, so the marker expectations use marks (waitNew),
@@ -80,21 +79,54 @@ export default defineBehavior(async (t) => {
     await bot.waitForMessage(/fillbags: done/);
     await bot.expectInventoryItem("dirt");
 
-    // The prize cannot fit: under the DROP semantics it
-    // lands at the bot's feet. While the bags stay full it
-    // must not be picked up — no marker, and no sword in
-    // the inventory (a sword that vanished outright is
-    // caught by the pickup wait after the clear below).
+    // Sweep other suites' dropped items, so that any item
+    // entity the bot sees from here on is the prize.
+    await t.console("kill @e[type=minecraft:item]");
+    const sweepDeadline = Date.now() + 10_000;
+    while (bot.countEntities("item") > 0) {
+      if (Date.now() >= sweepDeadline) throw new Error("could not sweep the dropped items");
+      await t.sleep(100);
+    }
+
+    // The prize cannot fit. While the bags stay full it must
+    // not be picked up — no marker, and no sword in the
+    // inventory. Watch for an item entity the whole time.
     const mark = bot.messages.length;
     bot.chat("/giveprize");
     await bot.waitForMessage(/giveprize: done/);
-    await t.sleep(1500); // settle: a pickup would fire within this window
+    let dropped = 0;
+    const settleDeadline = Date.now() + 1500; // a pickup would fire within this window
+    while (Date.now() < settleDeadline) {
+      dropped = Math.max(dropped, bot.countEntities("item"));
+      await t.sleep(50);
+    }
     if (bot.messages.slice(mark).includes("picked prize")) {
       throw new Error("picked up the prize while the inventory was still full");
     }
     const heldBeforeClear = await bot.inventoryItemInfo("diamond_sword", 500);
     if (heldBeforeClear !== null) {
       throw new Error("prize sword is in the inventory despite a full inventory");
+    }
+
+    const expectedDrops = t.mode === "engine" ? 1 : 0;
+    if (dropped !== expectedDrops) {
+      throw new Error(
+        `${t.mode} mode: expected ${expectedDrops} dropped item(s) after the give, saw ${dropped}`,
+      );
+    }
+    if (t.mode === "skript") {
+      // The control (see the header): from here on both modes
+      // have exactly one sword lying on the ground.
+      await t.console("give PrizeBot minecraft:diamond_sword");
+      const controlDeadline = Date.now() + 10_000;
+      while (bot.countEntities("item") !== 1) {
+        if (Date.now() >= controlDeadline) {
+          throw new Error(
+            `control: expected the vanilla give to drop 1 item, saw ${bot.countEntities("item")}`,
+          );
+        }
+        await t.sleep(100);
+      }
     }
 
     // Free space from the console: the dropped sword is now

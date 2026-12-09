@@ -65,6 +65,35 @@ Paper サーバーを起動します。初回だけ用意してください。
    printf 'eula=true\n' > server/eula.txt
    ```
 
+5. サーバーをオフラインモードにする（テスト用ボットは Minecraft
+   アカウントを持ちません）。待ち受けはループバックだけにし、ワールドは
+   構造物なしのフラットにします（スイートは地表が y=-60 で、村が無い
+   前提です。別の
+   ワールドができていたら `server/world*` を消してください）:
+
+   ```sh
+   cat > server/server.properties <<'PROPS'
+   online-mode=false
+   server-ip=127.0.0.1
+   level-type=minecraft\:flat
+   generate-structures=false
+   level-seed=1
+   PROPS
+   ```
+
+6. ループバックの HTTP スタブへのアクセスをエンジンに許可する
+   （エンジンモードの HTTP スイートで必要）:
+
+   ```sh
+   mkdir -p server/plugins/skript-ts
+   echo '{ "http": { "allowPrivateAddresses": true } }' > server/plugins/skript-ts/config.json
+   ```
+
+`.github/scripts/verify-sandbox.sh` は CI が使うスクリプトで、ビルドを
+固定した jar の取得を含む上の手順をすべて行います。Cloudflare 系の
+スイートは、`.github/workflows/verify.yml` が設定するスタブ用の環境変数が
+あるときだけ実際に動きます（無ければ何もせず合格になります）。
+
 CLI が Java を探す順序は、`--java <path>` フラグ、`SKRIPT_TS_JAVA`
 環境変数、`~/workspace/tools/jdk-21.0.13+9` に JDK が置かれていれば
 それ、`PATH` 上の `java` です。JDK 21 がデフォルトの `java` で
@@ -86,7 +115,7 @@ bin/skript-ts.mjs verify --json
 1つだけ出ます。終了コードが 0 なのは全ステージ合格の時だけです。
 
 成功の目安: 終了コード 0 で、JSON の結果が全ステージ緑、
-振る舞いテスト27スイート全合格を示すこと。Skript のパースエラーは
+振る舞いテストの全スイート合格を示すこと。Skript のパースエラーは
 `.sk.map.json` のソースマップ経由で TypeScript の位置に
 対応付けて報告されます（例: `death.sk:2 → examples/death.ts:5:5`）。
 直すのは TypeScript 側で、生成された `.sk` ではありません。

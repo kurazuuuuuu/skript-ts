@@ -106,7 +106,7 @@ Skript の `variables.csv`、`ops.json`）を消去し、振る舞いテスト�
 の TypeScript モジュールで、デフォルトエクスポートがコンテキスト
 （`src/behavior.ts`）を受け取ります。[mineflayer](https://github.com/PrismarineJS/mineflayer)
 のボットを実接続させ、チャットメッセージの到着、コンソールコマンド、
-インベントリの内容を検証できます。`examples/behavior/` には27本のスイートがあり、参加時の
+インベントリの内容を検証できます。`examples/behavior/` のスイートは、参加時の
 ブロードキャストと初回アイテム、`/kit` の権限フロー、OP 向け
 チャットログ中継、死亡カウンタに加え、後続の全領域（論理、リスト、
 関数、ゲームプレイ、イベント、テキスト、GUI、ワールド、プレイヤー
@@ -120,8 +120,12 @@ GitHub Actions（`.github/workflows/ci.yml`）は push と pull request の
 `pnpm test`）とエンジン jar のビルドを実行します。`pnpm check` は
 Vite+ のツールチェーン検査で、Oxfmt のフォーマットチェック、Oxlint、
 tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照）。上記のサーバーを
-使う `verify` は CI v1 には含めません。実 Paper サーバーの起動が
-重いため、振る舞い検証は Freestyle の検証ファームが担当します。
+使う `verify` は別のワークフロー `.github/workflows/verify.yml` です。
+pull request と `main` への push のたびに実 Paper サーバーを起動し、
+`verify`（Skript モード）、`verify --engine` の順に実行します。
+Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
+要りません。失敗した実行には、サーバーログと `--json` の結果が
+`verify-logs` という artifact として付きます。
 `v*` タグを push すると `.github/workflows/release.yml` が走り、
 fast gates と依存関係監査を再実行して `skript-ts.jar` をビルドし、
 jar と CLI 一式の zip と SHA-256 チェックサムファイルを添付した
