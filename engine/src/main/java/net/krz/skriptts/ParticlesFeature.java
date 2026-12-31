@@ -30,14 +30,49 @@ final class ParticlesFeature extends Feature {
             // spawn) logs a warning and does nothing — a
             // visual effect must never crash the script.
             // The count defaults to 1; a count of 0 or less
-            // is a no-op.
+            // is a no-op. A "DUST" spawn always carries
+            // Particle.DustOptions: Paper rejects a data-less
+            // DUST spawn ("missing required data class
+            // Particle$DustOptions", probed on the sandbox), so
+            // dustColor (builder-validated "#RRGGBB", default
+            // white) and dustSize (default 1) are supplied even
+            // when the script gave neither. They are ignored
+            // for every other particle. particleSpeed (Bukkit's
+            // `extra`) and particleSpread (the per-axis offset)
+            // ride along when given; absent, the plain 3-arg call
+            // keeps Bukkit's defaults (extra 1, no spread) exactly
+            // as spawnParticle always behaved — probed by packet
+            // on the sandbox (velocityOffset 1 plain, 0 shaped).
             Location loc = asLocation(evalExpr(node(stmt.get("location")), ctx));
             int count = stmt.get("count") == null ? 1 : (int) num(stmt.get("count"));
             if (loc != null && loc.getWorld() != null && count > 0) {
                 String name = str(stmt.get("particle"));
                 try {
                     Particle particle = Particle.valueOf(name);
-                    loc.getWorld().spawnParticle(particle, loc, count);
+                    String dustColor = str(stmt.get("dustColor"));
+                    double speed = stmt.get("particleSpeed") == null
+                            ? 0 : num(stmt.get("particleSpeed"));
+                    double spread = stmt.get("particleSpread") == null
+                            ? 0 : num(stmt.get("particleSpread"));
+                    boolean hasMotion = stmt.get("particleSpeed") != null
+                            || stmt.get("particleSpread") != null;
+                    if (particle == Particle.DUST) {
+                        Color color = dustColor == null ? Color.WHITE : parseHexColor(dustColor);
+                        if (color == null) color = Color.WHITE;
+                        double size = stmt.get("dustSize") == null ? 1 : num(stmt.get("dustSize"));
+                        loc.getWorld().spawnParticle(particle, loc, count, spread, spread, spread,
+                                speed, new Particle.DustOptions(color, (float) size));
+                    } else if (hasMotion) {
+                        // The builder fills a missing speed with 1
+                        // (the plain-call default); belt and braces
+                        // for hand-written IR.
+                        double plainSpeed = stmt.get("particleSpeed") == null
+                                ? 1 : speed;
+                        loc.getWorld().spawnParticle(particle, loc, count, spread, spread, spread,
+                                plainSpeed, null);
+                    } else {
+                        loc.getWorld().spawnParticle(particle, loc, count);
+                    }
                 } catch (RuntimeException e) {
                     logger.warning("skript-ts: cannot spawn particle '" + name + "': " + e.getMessage());
                 }

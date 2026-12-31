@@ -52,9 +52,13 @@ below uses `randomInteger(...)`).
 Each recipe below is a complete script file. Recipes that read data assume
 this layout: the script in `src/`, its data files in `data/` next to
 `src/` (read with `new URL("../data/...", import.meta.url)`, so the paths
-work wherever you run the build from). All seven recipes were built with
-the CLI and run once on a sandbox server (engine mode, plus Skript mode
-for the ones marked both) while this page was written.
+work wherever you run the build from). The first seven recipes were built
+with the CLI and run once on a sandbox server (engine mode, plus Skript
+mode for the ones marked both) while this page was written. Recipe 8 was
+added with the particle-curve API: its statements (one `spawnParticle`
+per sampled point) were built and checked in Node against the real
+`three` curve classes, and the same statement forms run in the
+particles sample's sandbox verification.
 
 ### 1. Quest and drop tables — `zod` + `yaml`
 
@@ -837,6 +841,80 @@ Limits:
   thousands of notes makes a large script: shorten it or split it up.
 - A song with no playable notes fails the build (`defineSong` needs at
   least one note), as does a tempo of 0.
+
+### 8. Particle curves — `three`
+
+What you get in Minecraft: `/ribbons` draws a smooth ribbon of
+`END_ROD` particles through four control points around the
+executing player; `/ribbonsin` plays the same ribbon animated —
+drawn on progressively while it turns and its dust shifts from
+orange to pink.
+
+```sh
+pnpm add -D three @types/three
+```
+
+Runtime: **engine only** (`spawnParticle` is an engine builtin).
+No `three` code reaches the server: the curve is sampled while
+you build, and only the fixed offsets from the centre are baked
+into statements ([Particles and fireworks](reference/particles.md)).
+
+```ts
+import { CatmullRomCurve3, Vector3 } from "three";
+import {
+  animateParticles,
+  broadcast,
+  command,
+  locationOf,
+  particleShape,
+  player,
+  script,
+  str,
+} from "skript-ts";
+import type { Script } from "skript-ts";
+
+// three.js's Curve<Vector3> satisfies skript-ts's structural
+// CurveLike as-is: getPoint(t) returns a point with numeric x/y/z.
+const ribbon = new CatmullRomCurve3([
+  new Vector3(-3, 0, 0),
+  new Vector3(-1, 1.5, 1),
+  new Vector3(1, 0.5, -1),
+  new Vector3(3, 1, 0),
+]);
+
+export const particlesThreeScript: Script = script(
+  command("ribbons", null, [
+    ...particleShape("END_ROD", locationOf(player()), ribbon, { points: 40 }),
+    broadcast(str("ribbon spawned")),
+  ]),
+  command("ribbonsin", null, [
+    ...animateParticles("DUST", locationOf(player()), ribbon, {
+      points: 40,
+      frames: 16,
+      intervalTicks: 2,
+      rotate: Math.PI / 16,
+      reveal: true,
+      color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      size: 1.5,
+    }),
+    broadcast(str("ribbon done")),
+  ]),
+);
+```
+
+Limits:
+
+- Only `getPoint(t)` is read. Curve length (`getLength()`,
+  arc-length parameterization) is not used, so points bunch up
+  where the curve bends tightly — raise `points` there if the
+  ribbon looks dotted.
+- One statement per point per frame: `/ribbonsin` draws on
+  progressively (`reveal`), so it spawns about half of
+  40 × 16 in total. The builders warn at build time past
+  1000 particles in one tick, or past 5000 emitted statements.
+- `three` is a devDependency of your project only, and only
+  its curve classes: importing the renderer would need a DOM
+  the build does not have (see the pitfalls below).
 
 ## Other candidates
 

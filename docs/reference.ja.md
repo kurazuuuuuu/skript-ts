@@ -36,7 +36,8 @@
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
-- [パーティクルと花火](reference/particles.md)（英語）
+- [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
+  演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）
