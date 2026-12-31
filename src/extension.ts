@@ -303,9 +303,8 @@ type ArgsParam<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
   : [args: ExtArgsInput<A>];
 
 type EventParams<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
-  ?
-      | [body: readonly Stmt[], options?: ExtEventOptions]
-      | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
+  ? | [body: readonly Stmt[], options?: ExtEventOptions]
+    | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
   : [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions];
 
 /** The builders defineExtension returns. Event builders are named on<Event>. */
