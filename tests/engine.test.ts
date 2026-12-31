@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  engineFailures,
   engineJarPath,
   installEngine,
   PAPI_LIBS_JAR,
@@ -203,5 +204,25 @@ describe("verifyPinnedJar", () => {
 
     expect(() => verifyPinnedJar(jar)).toThrow(new RegExp(`expected: ${wrong}`));
     expect(() => verifyPinnedJar(jar)).toThrow(new RegExp(`actual:   ${sha512(PAPI_JAR_BYTES)}`));
+  });
+});
+
+describe("engineFailures", () => {
+  it("finds scripts that did not load and steps that failed", () => {
+    const lines = [
+      "[04:14:18 INFO]: [skript-ts] Loaded 74 script(s), 180 top-level structure(s)",
+      "[04:14:18 ERROR]: [skript-ts] Failed to load a.ir.json: root node is not a script",
+      "[04:14:18 ERROR]: [skript-ts] skript-ts: AudioFeature.programEnds failed",
+      "java.lang.IllegalStateException: end",
+      "[04:14:19 ERROR]: [skript-ts] skript-ts: cancelPeriodicals failed",
+      "[04:14:20 WARN]: [skript-ts] skript-ts: reload request handling failed: x",
+      "[04:14:21 WARN]: [skript-ts] skript-ts: http request failed",
+      "[04:14:22 INFO]: <Bot> AudioFeature.programEnds failed",
+    ];
+    expect(engineFailures(lines)).toEqual([
+      "Failed to load a.ir.json: root node is not a script",
+      "AudioFeature.programEnds failed",
+      "cancelPeriodicals failed",
+    ]);
   });
 });

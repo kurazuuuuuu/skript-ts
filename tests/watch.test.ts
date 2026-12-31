@@ -4,7 +4,7 @@
 // phase-25 live proof, not by unit tests.
 import { describe, expect, it } from "vitest";
 
-import { irHashesEqual } from "../src/cli/watch.js";
+import { irHashesEqual, reloadFailure } from "../src/cli/watch.js";
 
 describe("irHashesEqual", () => {
   it("treats two empty maps as equal", () => {
@@ -45,5 +45,16 @@ describe("irHashesEqual", () => {
     ]);
     const b = new Map([["a.ir.json", "hash-a"]]);
     expect(irHashesEqual(a, b)).toBe(false);
+  });
+});
+
+describe("reloadFailure", () => {
+  it("names the scripts, or else the engine's hooks, that failed", () => {
+    const hooks = ["AudioFeature.programEnds"];
+    expect(reloadFailure({ failed: ["a.ir.json"], failedHooks: hooks })).toBe(
+      "Load failed: a.ir.json",
+    );
+    expect(reloadFailure({ failed: [], failedHooks: hooks })).toContain(hooks[0]);
+    expect(reloadFailure({ failed: [], failedHooks: [] })).toBe("Load failed");
   });
 });

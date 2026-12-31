@@ -308,22 +308,25 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        getServer().getServicesManager().unregisterAll(this);
-        if (reloadPollTask != null) {
-            reloadPollTask.cancel();
-            reloadPollTask = null;
-        }
-        if (worldMigrations != null) worldMigrations.shutdown();
-        cancelPeriodicals();
+        // Each on its own: whatever fails, the variables are saved.
+        stop("unregisterServices", () -> getServer().getServicesManager().unregisterAll(this));
+        if (reloadPollTask != null) stop("reloadPollTask.cancel", reloadPollTask::cancel);
+        reloadPollTask = null;
+        if (worldMigrations != null) stop("WorldMigrations.shutdown", worldMigrations::shutdown);
+        stop("cancelPeriodicals", this::cancelPeriodicals);
         if (engine != null) engine.programEnds();
-        unregisterScriptCommands();
-        if (engine != null) engine.clearGuiRegistries();
-        if (placeholders != null) placeholders.shutdown();
-        if (timers != null) timers.shutdown();
-        if (urls != null) urls.shutdown();
-        if (cloudflare != null) cloudflare.shutdown();
-        if (websockets != null) websockets.closeAll();
-        if (variables != null) variables.save();
+        stop("unregisterScriptCommands", this::unregisterScriptCommands);
+        if (engine != null) stop("clearGuiRegistries", engine::clearGuiRegistries);
+        if (placeholders != null) stop("Placeholders.shutdown", placeholders::shutdown);
+        if (timers != null) stop("Timers.shutdown", timers::shutdown);
+        if (urls != null) stop("Urls.shutdown", urls::shutdown);
+        if (cloudflare != null) stop("Cloudflare.shutdown", cloudflare::shutdown);
+        if (websockets != null) stop("WebSockets.closeAll", websockets::closeAll);
+        if (variables != null) stop("Variables.save", variables::save);
+    }
+
+    private void stop(String name, Runnable step) {
+        Engine.attempt(getLogger(), name, step);
     }
 
     /**
@@ -797,7 +800,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * folder with '/' separators (the plain file name for top-level
      * files, matching the historical log lines).
      */
-    record LoadResult(int scripts, int structures, List<String> failedFiles) {
+    record LoadResult(int scripts, int structures, List<String> failedFiles, List<String> failedHooks) {
     }
 
     synchronized LoadResult loadScripts() {
@@ -805,7 +808,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // program would fire into handlers that may no longer exist,
         // so they are dropped (documented phase 7 semantics).
         if (timers != null) timers.clearAll();
-        engine.programEnds();
+        List<String> failedHooks = engine.programEnds();
         Path dir = getDataFolder().toPath().resolve("scripts");
         List<Map<String, Object>> tops = new ArrayList<>();
         List<String> failedFiles = new ArrayList<>();
@@ -886,7 +889,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         extensions.scriptsLoaded();
         reregisterScriptCommands(tops);
         getLogger().info("Loaded " + scripts + " script(s), " + structures + " top-level structure(s)");
-        return new LoadResult(scripts, structures, failedFiles);
+        return new LoadResult(scripts, structures, failedFiles, failedHooks);
     }
 
     /** A script file's identifier: its path relative to the scripts folder, '/'-separated on every OS. */
@@ -986,10 +989,11 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     private void writeReloadStatus(String buildId, LoadResult result) {
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("buildId", buildId);
-        status.put("ok", result.failedFiles().isEmpty());
+        status.put("ok", result.failedFiles().isEmpty() && result.failedHooks().isEmpty());
         status.put("scripts", result.scripts());
         status.put("structures", result.structures());
         status.put("failed", result.failedFiles());
+        status.put("failedHooks", result.failedHooks());
         status.put("completedAt", System.currentTimeMillis());
         Path statusPath = reloadStatusPath();
         Path tmp = statusPath.resolveSibling("reload.status.tmp");

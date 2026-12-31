@@ -65,6 +65,17 @@ public final class FeatureHooksTest {
         @Override void programEnds() { calls.add("ends"); }
     }
 
+    private static void checkSteps(Logger logger) {
+        logged.clear();
+        boolean[] ran = {false};
+        check(!Engine.attempt(logger, "First.step", () -> { throw new NoClassDefFoundError("x"); })
+                && Engine.attempt(logger, "Second.step", () -> ran[0] = true) && ran[0],
+                "a step runs after one that failed");
+        // `verify` looks for exactly this.
+        check(logged.size() == 1 && logged.get(0).getMessage().equals("skript-ts: First.step failed"),
+                "a failed step is logged");
+    }
+
     private static void expect(Runnable action, List<String> expected, String hook) {
         calls.clear();
         logged.clear();
@@ -105,7 +116,11 @@ public final class FeatureHooksTest {
                 List.of("joins", "script"), "playerJoins");
         expect(() -> events.onQuit(new PlayerQuitEvent(player, (Component) null,
                 PlayerQuitEvent.QuitReason.DISCONNECTED)), List.of("quits", "script"), "playerQuits");
-        expect(engine::programEnds, List.of("ends"), "programEnds");
+        List<String> failed = new ArrayList<>();
+        expect(() -> failed.addAll(engine.programEnds()), List.of("ends"), "programEnds");
+        check(failed.contains("BadFeature.programEnds") && !failed.contains("NotingFeature.programEnds"),
+                "programEnds names the hooks that failed: " + failed);
+        checkSteps(logger);
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
