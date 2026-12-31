@@ -1207,6 +1207,14 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
         username,
         version: opts.version,
         auth: "offline",
+        // mineflayer's own error logger prints with console.log,
+        // i.e. to stdout, where `verify --json` writes its result.
+        // Silence it and log bot errors to stderr ourselves.
+        hideErrors: true,
+      });
+      bot.on("error", (err: unknown) => {
+        const text = err instanceof Error ? (err.stack ?? err.message) : String(err);
+        process.stderr.write(`[mineflayer ${username}] ${text}\n`);
       });
       const wrapped = new MineflayerBehaviorBot(bot);
       await new Promise<void>((resolve, reject) => {

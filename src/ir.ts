@@ -54,70 +54,19 @@ export function toIr(script: Script): IrNode {
   const ir = stripLoc(script) as IrNode;
   const ids = new Set<string>();
   collectExtensionIds(ir, ids);
-  if (ids.size === 0) return ir;
-  return { ...ir, extensions: extensionVersions(ids) };
+  const extensions = extensionVersions(ids);
+  if (Object.keys(extensions).length === 0) return ir;
+  return { ...ir, extensions };
 }
 
 /**
  * Node kinds (and event kinds) that exist only in the engine jar:
- * builtin addon features (phase 6, MundoSK slice) with no `.sk`
- * equivalent. A script containing any of them is engine-only — the
+ * builtin addon features with no `.sk` equivalent that have not yet
+ * moved onto the extension mechanism (builtins that have are found
+ * by isEngineOnlyExtension). A script containing any of them is engine-only — the
  * build writes its IR but no `.sk`, and Skript-mode deployment skips it.
  */
 const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
-  "wsConnect",
-  "wsSend",
-  "wsDisconnect",
-  "wsMessage",
-  "wsId",
-  "borderSize",
-  "borderCenter",
-  "setBorderSize",
-  "setBorderCenter",
-  "timerCreate",
-  "timerStop",
-  "timerPause",
-  "timerResume",
-  "timerId",
-  "timerTimeLeft",
-  "timerActive",
-  "dataSource",
-  "dbExecute",
-  "dbLastError",
-  "fileCreate",
-  "dirCreate",
-  "fileDelete",
-  "fileWrite",
-  "fileAppend",
-  "fileContents",
-  "fileLine",
-  "fileLineCount",
-  "fileExists",
-  "placeholderValue",
-  "placeholderIdentifier",
-  "placeholderPrefix",
-  "setPlaceholderResult",
-  "httpFetch",
-  "httpDownload",
-  "envVar",
-  "httpId",
-  "httpStatus",
-  "httpBody",
-  "httpError",
-  "httpSavedPath",
-  "httpOk",
-  "cfD1Query",
-  "cfId",
-  "cfError",
-  "cfOk",
-  "cfR2Put",
-  "cfR2Get",
-  "cfR2Head",
-  "cfR2Delete",
-  "cfR2List",
-  "cfR2Presign",
-  "cfSignedUrl",
-  "cfR2Size",
   "packSha1",
   "packRequired",
   "sendResourcePack",
@@ -156,14 +105,6 @@ const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
-  "wsOpen",
-  "wsMessage",
-  "wsClose",
-  "timerTick",
-  "timerComplete",
-  "papiRequest",
-  "httpResponse",
-  "cfResponse",
   "resourcePackStatus",
   // Feedback batch D: Skript has no swap-hand event under any
   // spelling, so the event exists only in the engine.

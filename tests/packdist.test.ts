@@ -33,6 +33,7 @@ import {
   str,
   variable,
 } from "../src/index.js";
+import { builtinView } from "./builtin-view.js";
 import { deployPacks, type BuiltPack } from "../src/cli/project.js";
 import { packdistScript } from "../examples/packdist.js";
 import { welcomeScript } from "../examples/welcome.js";
@@ -53,7 +54,7 @@ function findNode(value: unknown, predicate: (node: Node) => boolean): Node | un
 }
 
 function irOf(build: () => unknown): unknown {
-  return JSON.parse(emitIr(build() as never));
+  return builtinView(JSON.parse(emitIr(build() as never)));
 }
 
 describe("cloudflare r2 builtin slice (CF-3, engine-only)", () => {
@@ -115,7 +116,7 @@ describe("cloudflare r2 builtin slice (CF-3, engine-only)", () => {
         ifElse(equals(cfSignedUrl(), str("x")), [broadcast(fmt("size ", cfR2Size()))], []),
       ]),
     );
-    const ir = JSON.parse(emitIr(s)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(s)));
     expect(findNode(ir, (n) => n.kind === "cfSignedUrl")).toBeDefined();
     expect(findNode(ir, (n) => n.kind === "cfR2Size")).toBeDefined();
     expect(isEngineOnlyScript(s)).toBe(true);
@@ -133,7 +134,7 @@ describe("resource pack distribution slice (RP-3, engine-only)", () => {
         }),
       ]),
     );
-    const ir = JSON.parse(emitIr(s)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(s)));
     const sendNode = findNode(ir, (n) => n.kind === "sendResourcePack");
     expect((sendNode?.["sha1"] as Node)?.kind).toBe("packSha1");
     expect((sendNode?.["requiredExpr"] as Node)?.kind).toBe("packRequired");
@@ -166,7 +167,7 @@ describe("resource pack distribution slice (RP-3, engine-only)", () => {
         ),
       ]),
     );
-    const ir = JSON.parse(emitIr(s)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(s)));
     const prompts: Node[] = [];
     const collect = (value: unknown): void => {
       if (value === null || typeof value !== "object") return;
@@ -185,7 +186,7 @@ describe("resource pack distribution slice (RP-3, engine-only)", () => {
         sendResourcePack(player(), str("https://e.invalid/p"), sha, { required: true }),
       ]),
     );
-    const ir = JSON.parse(emitIr(s)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(s)));
     const sendNode = findNode(ir, (n) => n.kind === "sendResourcePack");
     expect((sendNode?.["sha1"] as Node)?.value).toBe(sha);
     expect(sendNode?.["required"]).toBe(true);
@@ -202,7 +203,7 @@ describe("resource pack distribution slice (RP-3, engine-only)", () => {
 
   it("emits a resourcePackStatus event node with its accessor", () => {
     const s = script(onResourcePackStatus([send(player(), fmt("s ", resourcePackStatus()))]));
-    const ir = JSON.parse(emitIr(s)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(s)));
     expect(findNode(ir, (n) => n.event === "resourcePackStatus")).toBeDefined();
     expect(findNode(ir, (n) => n.kind === "resourcePackStatus")).toBeDefined();
     expect(isEngineOnlyScript(s)).toBe(true);
@@ -212,7 +213,7 @@ describe("resource pack distribution slice (RP-3, engine-only)", () => {
 
   it("the packdist example is engine-only and uses the whole flow", () => {
     expect(isEngineOnlyScript(packdistScript)).toBe(true);
-    const ir = JSON.parse(emitIr(packdistScript)) as unknown;
+    const ir = builtinView(JSON.parse(emitIr(packdistScript)));
     for (const kind of ["cfR2Put", "cfR2Presign", "sendResourcePack"]) {
       expect(findNode(ir, (n) => n.kind === kind)).toBeDefined();
     }

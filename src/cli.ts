@@ -836,6 +836,18 @@ async function main(): Promise<number> {
     });
   }
 
+  // Under --json, stdout must carry exactly one JSON document.
+  // Libraries that log through console.log would land in front of
+  // it and break parsing — mineflayer prints bot errors that way
+  // (Verify run 48217847519: a keepalive timeout's stack trace
+  // ahead of the JSON made jq fail). Route them to stderr, next to
+  // the progress lines, and keep the real stdout for the result.
+  const writeResult = console.log.bind(console);
+  if (opts.json) {
+    console.log = console.error;
+    console.info = console.error;
+  }
+
   const stages: StageResult[] = [];
   const behaviorResults: BehaviorResult[] = [];
   let skriptErrors: MappedError[] = [];
@@ -1082,12 +1094,17 @@ async function main(): Promise<number> {
             });
           } catch (err) {
             failures++;
+            const error = err instanceof Error ? err.message : String(err);
             behaviorResults.push({
               name,
               status: "failed",
               durationMs: Date.now() - suiteStartedAt,
-              error: err instanceof Error ? err.message : String(err),
+              error,
             });
+            // Name the failure on the progress stream too (stderr
+            // under --json): a CI log then shows which suite failed
+            // and why even when the JSON result is never read.
+            h.update(`✗ ${name}: ${error.replace(/\s*\n\s*/g, " ")}`);
           }
           // Give the single player slot a moment to free up between tests.
           if (index < selected.length - 1) {
@@ -1095,7 +1112,10 @@ async function main(): Promise<number> {
           }
         }
         if (failures > 0) {
-          throw new Error(`振る舞いテスト ${failures}/${selected.length} 件失敗`);
+          const failed = behaviorResults.filter((r) => r.status === "failed").map((r) => r.name);
+          throw new Error(
+            `振る舞いテスト ${failures}/${selected.length} 件失敗: ${failed.join(", ")}`,
+          );
         }
         const slowest = behaviorResults.reduce<BehaviorResult | null>(
           (acc, r) => (acc === null || r.durationMs > acc.durationMs ? r : acc),
@@ -1149,7 +1169,7 @@ async function main(): Promise<number> {
   };
 
   if (opts.json) {
-    console.log(JSON.stringify(result, null, 2));
+    writeResult(JSON.stringify(result, null, 2));
   } else {
     if (skriptErrors.length > 0) {
       console.log("\nSkript エラー（TS 位置つき）:");

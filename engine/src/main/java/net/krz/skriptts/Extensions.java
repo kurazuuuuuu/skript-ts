@@ -22,9 +22,17 @@ import org.bukkit.plugin.Plugin;
  */
 final class Extensions implements SkriptTsApi {
 
-    /** Runs the script handlers of an extension event (implemented by the engine). */
+    /** The script handlers of extension events in the loaded program (implemented by the engine). */
     interface Firer {
-        int fire(String id, Player player, Map<String, Object> values, Predicate<Map<String, Object>> argsMatch);
+        /**
+         * Run the matching handlers; with a non-null results map,
+         * collect what they answer through {@code Call.setEventResult}.
+         */
+        int fire(String id, Player player, Map<String, Object> values, Predicate<Map<String, Object>> argsMatch,
+                Map<String, Object> results);
+
+        /** The literal arguments of each handler of the event, in declaration order. */
+        List<Map<String, Object>> handlerArgs(String id);
     }
 
     private static final Pattern NAMESPACE = Pattern.compile("[a-z][a-z0-9_-]*");
@@ -43,6 +51,20 @@ final class Extensions implements SkriptTsApi {
         this.firer = firer;
     }
 
+    /** The namespace of the engine's own builtins: never in a script's extensions record, never replaceable. */
+    static final String BUILTIN_NAMESPACE = "skript-ts";
+
+    /**
+     * Register the engine's own builtin constructs (the TypeScript
+     * side defines them under the same reserved namespace). Builtins
+     * ship with the engine, so scripts carry no version for them.
+     */
+    synchronized Extension registerBuiltins(Plugin owner, String version) {
+        Registration reg = new Registration(owner, BUILTIN_NAMESPACE, version);
+        byNamespace.put(BUILTIN_NAMESPACE, reg);
+        return reg;
+    }
+
     @Override
     public synchronized Extension register(Plugin owner, String namespace, String version) {
         if (namespace == null || !NAMESPACE.matcher(namespace).matches()) {
@@ -51,11 +73,29 @@ final class Extensions implements SkriptTsApi {
         if (version == null || !VERSION.matcher(version).matches()) {
             throw new IllegalArgumentException("extension version must be MAJOR.MINOR.PATCH: " + version);
         }
+        if (BUILTIN_NAMESPACE.equals(namespace)) {
+            throw new IllegalArgumentException("the '" + BUILTIN_NAMESPACE + "' namespace is reserved for engine builtins");
+        }
         Registration reg = new Registration(owner, namespace, version);
         Registration old = byNamespace.put(namespace, reg);
         logger.info("skript-ts: extension '" + namespace + "' " + version + " registered by "
                 + owner.getName() + (old != null ? " (replacing " + old.owner.getName() + ")" : ""));
         return reg;
+    }
+
+    /** Run every registration's onScriptsLoaded listeners (after each load, on the main thread). */
+    void scriptsLoaded() {
+        List<Runnable> listeners = new java.util.ArrayList<>();
+        synchronized (this) {
+            for (Registration reg : byNamespace.values()) listeners.addAll(reg.loadListeners);
+        }
+        for (Runnable listener : listeners) {
+            try {
+                listener.run();
+            } catch (RuntimeException e) {
+                logger.warning("skript-ts: an extension's scripts-loaded listener failed: " + e);
+            }
+        }
     }
 
     /** Drop every registration of a plugin that is being disabled. */
@@ -131,7 +171,12 @@ final class Extensions implements SkriptTsApi {
             String id = String.valueOf(node.get("id"));
             int colon = id.indexOf(':');
             String ns = colon < 0 ? "" : id.substring(0, colon);
-            if (!required.containsKey(ns)) {
+            if (BUILTIN_NAMESPACE.equals(ns)) {
+                Registration reg = byNamespace.get(ns);
+                if (reg == null || !reg.declares(category, nameOf(id))) {
+                    problems.add("builtin " + category + " '" + id + "' is not provided by this engine");
+                }
+            } else if (!required.containsKey(ns)) {
                 problems.add("'" + id + "' is used but its namespace is missing from the script's extensions record");
             } else {
                 Registration reg = byNamespace.get(ns);
@@ -163,6 +208,7 @@ final class Extensions implements SkriptTsApi {
         final Map<String, ExpressionHandler> expressions = new HashMap<>();
         final Map<String, ConditionHandler> conditions = new HashMap<>();
         final java.util.Set<String> events = new java.util.HashSet<>();
+        final List<Runnable> loadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         Registration(Plugin owner, String namespace, String version) {
             this.owner = owner;
@@ -235,6 +281,19 @@ final class Extensions implements SkriptTsApi {
         @Override
         public int fire(String name, Player player, Map<String, Object> values,
                 Predicate<Map<String, Object>> argsMatch) {
+            return run(name, player, values, argsMatch, null);
+        }
+
+        @Override
+        public Map<String, Object> fireForResults(String name, Player player, Map<String, Object> values,
+                Predicate<Map<String, Object>> argsMatch) {
+            Map<String, Object> results = new java.util.LinkedHashMap<>();
+            run(name, player, values, argsMatch, results);
+            return results;
+        }
+
+        private int run(String name, Player player, Map<String, Object> values,
+                Predicate<Map<String, Object>> argsMatch, Map<String, Object> results) {
             if (!events.contains(name)) {
                 throw new IllegalArgumentException(namespace + ":" + name + " is not a declared event");
             }
@@ -247,7 +306,22 @@ final class Extensions implements SkriptTsApi {
             Firer f = firer;
             if (f == null) return 0;
             return f.fire(namespace + ":" + name, player, values == null ? Map.of() : values,
-                    argsMatch == null ? args -> true : argsMatch);
+                    argsMatch == null ? args -> true : argsMatch, results);
+        }
+
+        @Override
+        public List<Map<String, Object>> handlerArgs(String name) {
+            if (!events.contains(name)) {
+                throw new IllegalArgumentException(namespace + ":" + name + " is not a declared event");
+            }
+            Firer f = firer;
+            return f == null ? List.of() : f.handlerArgs(namespace + ":" + name);
+        }
+
+        @Override
+        public Extension onScriptsLoaded(Runnable listener) {
+            loadListeners.add(java.util.Objects.requireNonNull(listener));
+            return this;
         }
 
         @Override

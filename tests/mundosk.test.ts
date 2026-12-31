@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emit, emitIr, isEngineOnlyScript, str, wsConnect } from "../src/index.js";
+import { capabilitiesOf, emit, emitIr, isEngineOnlyScript, str, wsConnect } from "../src/index.js";
 import { mundoskScript } from "../examples/mundosk.js";
 import { welcomeScript } from "../examples/welcome.js";
 
@@ -9,28 +9,36 @@ describe("MundoSK builtin slice (phase 6, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR keeps the builtin node kinds for the engine to dispatch on", () => {
+  it("the IR carries MundoSK as builtin extension nodes (namespace skript-ts)", () => {
     const ir = JSON.parse(emitIr(mundoskScript)) as {
-      body: { kind: string; event?: string; body: { kind: string }[] }[];
+      body: { kind: string; id?: string; body: { kind: string; id?: string }[] }[];
+      extensions?: unknown;
     };
-    const kinds = ir.body.map((t) =>
-      t.kind === "event" ? `event:${t.event ?? ""}` : `command:${t.kind}`,
-    );
+    const kinds = ir.body.map((t) => (t.kind === "extEvent" ? `extEvent:${t.id ?? ""}` : t.kind));
     expect(kinds).toEqual([
-      "command:command",
-      "event:wsOpen",
-      "event:wsMessage",
-      "command:command",
-      "event:wsClose",
-      "command:command",
+      "command",
+      "extEvent:skript-ts:wsOpen",
+      "extEvent:skript-ts:wsMessage",
+      "command",
+      "extEvent:skript-ts:wsClose",
+      "command",
     ]);
-    expect(ir.body[0]?.body.map((s) => s.kind)).toEqual(["wsConnect"]);
-    expect(ir.body[1]?.body.map((s) => s.kind)).toEqual(["wsSend"]);
-    expect(ir.body[5]?.body.map((s) => s.kind)).toEqual(["setBorderSize", "send"]);
+    expect(ir.body[0]?.body.map((s) => s.id ?? s.kind)).toEqual(["skript-ts:wsConnect"]);
+    expect(ir.body[1]?.body.map((s) => s.id ?? s.kind)).toEqual(["skript-ts:wsSend"]);
+    expect(ir.body[5]?.body.map((s) => s.id ?? s.kind)).toEqual([
+      "skript-ts:setBorderSize",
+      "send",
+    ]);
+    // Builtins ship with the engine: no extensions record.
+    expect(ir.extensions).toBeUndefined();
   });
 
   it("the .sk emitter refuses engine-only constructs instead of guessing", () => {
-    expect(() => emit(mundoskScript)).toThrow(/Unhandled/);
+    expect(() => emit(mundoskScript)).toThrow(/engine-only/);
+  });
+
+  it("the capability manifest still lists the websocket target", () => {
+    expect(capabilitiesOf(mundoskScript).websocket.length).toBeGreaterThan(0);
   });
 
   it("websocket ids must be non-empty", () => {

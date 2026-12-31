@@ -1420,15 +1420,17 @@ clicking through a live GUI; see the development log):
   holding a bare type name is materialized first; a
   variable with no item value is left untouched.
   `giveItem(player, item)` hands an item-valued
-  expression (meta included) to a player. Overflow:
+  expression (meta included) to a player. Overflow
+  **differs between the runtimes**. Under the engine,
   if the item does not fit — in whole or in part — the
   part that does not fit drops naturally at the
-  player's feet instead of vanishing, so it can be
-  picked back up once space exists (the engine drops
-  exactly the un-fitted remainder reported by the
-  inventory add; `examples/giveoverflow.ts` and
+  player's feet, so it can be picked back up once
+  space exists (the engine drops exactly the un-fitted
+  remainder reported by the inventory add). Under
+  Skript, an item given to a full inventory
+  **vanishes** (probed on Skript 2.17.1; `examples/giveoverflow.ts` and
   `examples/behavior/giveoverflow.behavior.ts` pin
-  the flow).
+  both).
 - **Hidden item tags (engine-only)**: names and lore
   can be faked by a modified client, so authenticity
   markers live in the item's PersistentDataContainer,

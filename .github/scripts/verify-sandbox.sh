@@ -1,0 +1,54 @@
+#!/bin/bash
+# Provision the throwaway sandbox in server/ for verify.yml, following
+# section 3 of docs/agent-setup.md. Run from the repository root.
+#
+# Both jars are pinned to one build and its SHA-256, so a run always
+# tests the same bits; a jar that is already there is verified again.
+# When bumping one, cross-check the new hash against the checksum its
+# upstream publishes (Paper: fill.papermc.io, Skript: the GitHub
+# release's asset digest) before committing it.
+set -euo pipefail
+
+PAPER_JAR="paper-1.21.11-132.jar"
+PAPER_SHA256="5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba"
+PAPER_URL="https://fill-data.papermc.io/v1/objects/$PAPER_SHA256/$PAPER_JAR"
+SKRIPT_SHA256="ed91e01f4cac55e1349577d36bdd6d536fe5a02291aebbdcfe54b273505c2000"
+SKRIPT_URL="https://github.com/SkriptLang/Skript/releases/download/2.17.1/Skript-2.17.1.jar"
+
+verify() {
+    echo "$2  $1" | sha256sum -c -
+}
+
+fetch() {
+    local dest="$1" sha256="$2" url="$3"
+    if [ ! -f "$dest" ]; then
+        curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --retry 3 --max-time 600 -o "$dest.part" "$url"
+        verify "$dest.part" "$sha256"
+        mv "$dest.part" "$dest"
+    fi
+    verify "$dest" "$sha256"
+}
+
+mkdir -p server/plugins/skript-ts
+fetch server/paper.jar "$PAPER_SHA256" "$PAPER_URL"
+fetch server/plugins/Skript.jar "$SKRIPT_SHA256" "$SKRIPT_URL"
+
+echo "eula=true" >server/eula.txt
+
+# The mineflayer bots have no Minecraft accounts, hence offline mode;
+# the sandbox therefore listens on loopback only. The behavior suites
+# are written for an empty flat world (surface at y=-60): villagers
+# of a generated village get picked up by tests that look for their own.
+# The seed is fixed so that every run gets the same world.
+cat >server/server.properties <<'PROPS'
+online-mode=false
+server-ip=127.0.0.1
+level-type=minecraft\:flat
+generate-structures=false
+level-seed=1
+PROPS
+
+# The HTTP behavior suite fetches from a stub on loopback, which the
+# engine's URL policy refuses unless this is on.
+echo '{ "http": { "allowPrivateAddresses": true } }' >server/plugins/skript-ts/config.json

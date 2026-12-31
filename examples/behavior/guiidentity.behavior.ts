@@ -40,6 +40,9 @@ export default defineBehavior(async (t) => {
   const bot = await t.connect("GuiIdBot");
   try {
     await t.sleep(1000); // let the join sequence settle
+    // Pin peaceful, like gui2: a mob left over from an easy-mode
+    // suite can kill the bot and close the open window.
+    await t.console("difficulty peaceful");
 
     const cmd = async (text: string): Promise<void> => {
       bot.chat(text);

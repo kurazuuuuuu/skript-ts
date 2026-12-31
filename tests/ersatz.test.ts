@@ -9,35 +9,35 @@ describe("Ersatz builtin slice (phase 10, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR keeps the builtin node kinds and the served prefixes", () => {
+  it("the IR carries the builtin extension nodes and the served prefixes", () => {
+    type Node = { kind: string; id?: string; args?: Record<string, unknown> };
     const ir = JSON.parse(emitIr(ersatzScript)) as {
-      body: { kind: string; event?: string; prefixes?: string[]; body: { kind: string }[] }[];
+      extensions?: unknown;
+      body: (Node & { body: (Node & { cond: Node; then: Node[]; else: Node[] })[] })[];
     };
-    const kinds = ir.body.map((t) =>
-      t.kind === "event" ? `event:${t.event ?? ""}` : `command:${t.kind}`,
-    );
-    expect(kinds).toEqual(["event:papiRequest", "event:papiRequest", "command:command"]);
-    expect(ir.body[0]?.prefixes).toEqual(["skriptts"]);
-    expect(ir.body[1]?.prefixes).toEqual(["skripttswho"]);
+    // Builtins are not recorded as extensions a plugin must provide.
+    expect(ir.extensions).toBeUndefined();
+    expect(ir.body.map((t) => `${t.kind}:${t.id ?? ""}`)).toEqual([
+      "extEvent:skript-ts:placeholderRequest",
+      "extEvent:skript-ts:placeholderRequest",
+      "command:",
+    ]);
+    expect(ir.body[0]?.args).toEqual({ prefixes: ["skriptts"] });
+    expect(ir.body[1]?.args).toEqual({ prefixes: ["skripttswho"] });
     // Phase 11: the first handler branches on the identifier with
     // the core equals condition; both branches set the result.
-    const branch = ir.body[0]?.body[0] as unknown as {
-      kind: string;
-      cond: { kind: string };
-      then: { kind: string }[];
-      else: { kind: string }[];
-    };
+    const branch = ir.body[0]?.body[0];
     expect(ir.body[0]?.body.map((s) => s.kind)).toEqual(["if"]);
-    expect(branch.cond.kind).toBe("equals");
-    expect(branch.then.map((s) => s.kind)).toEqual(["setPlaceholderResult"]);
-    expect(branch.else.map((s) => s.kind)).toEqual(["setPlaceholderResult"]);
-    expect(ir.body[1]?.body.map((s) => s.kind)).toEqual(["setPlaceholderResult"]);
-    const commandJson = JSON.stringify(ir.body[2]);
-    expect(commandJson).toContain('"kind":"placeholderValue"');
+    expect(branch?.cond.kind).toBe("equals");
+    const setResult = "extStmt:skript-ts:setPlaceholderResult";
+    expect(branch?.then.map((s) => `${s.kind}:${s.id ?? ""}`)).toEqual([setResult]);
+    expect(branch?.else.map((s) => `${s.kind}:${s.id ?? ""}`)).toEqual([setResult]);
+    expect(ir.body[1]?.body.map((s) => `${s.kind}:${s.id ?? ""}`)).toEqual([setResult]);
+    expect(JSON.stringify(ir.body[2])).toContain('"id":"skript-ts:placeholderValue"');
   });
 
   it("the .sk emitter refuses engine-only constructs instead of guessing", () => {
-    expect(() => emit(ersatzScript)).toThrow(/Unhandled/);
+    expect(() => emit(ersatzScript)).toThrow(/engine-only/);
   });
 
   it("placeholder prefixes must be non-empty", () => {

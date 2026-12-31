@@ -120,6 +120,12 @@ export default defineBehavior(async (t) => {
   try {
     await t.sleep(1000);
     await t.console("clear Gui2Bot");
+    // Pin peaceful: suites run in one shared world, and an
+    // earlier one (gameplay, entity, ...) can leave it on easy.
+    // A slime that spawns there kills the bot mid-suite, which
+    // closes the open window (Verify run 48217847519, attempt 2:
+    // "cannot drag window slots: no window is open").
+    await t.console("difficulty peaceful");
 
     // Add/remove and enchantment readbacks (no window open).
     let mark = bot.messages.length;

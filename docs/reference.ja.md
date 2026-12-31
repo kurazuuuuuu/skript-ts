@@ -777,6 +777,13 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   保持していれば先に実体化され、アイテム値を持たない
   変数は変更されません。`giveItem(player, item)` は
   アイテム式（メタ込み）をプレイヤーへ渡します。
+  持ち物に入りきらないときの挙動は**ランタイムで異なります**。
+  エンジンでは、入らなかった分がプレイヤーの足元に落ち、
+  空きができれば拾えます。Skript では、持ち物が満杯の
+  プレイヤーに渡したアイテムは**消えます**（Skript 2.17.1 で
+  実測。`examples/giveoverflow.ts` と
+  `examples/behavior/giveoverflow.behavior.ts` が両方を
+  固定しています）。
 - **手持ちアイテム**: `toolOf(player)` はプレイヤーの
   メインハンドのアイテム（`tool of %player%`、本家の
   player-tool 式）、`offHandToolOf(player)` はオフハンドの

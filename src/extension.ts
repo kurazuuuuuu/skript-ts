@@ -39,6 +39,7 @@ import type {
   TimespanExpr,
   TimespanExprInput,
   TopLevel,
+  VariableExpr,
   WorldExpr,
   WorldExprInput,
 } from "./ast.js";
@@ -59,15 +60,33 @@ export type ExtExprArgType =
   | "date"
   | "any";
 
-/** Literal argument slots: the value is a plain TypeScript value fixed when the script is built. */
-export type ExtLiteralArgType = "textLiteral" | "numberLiteral" | "booleanLiteral";
+/**
+ * Literal argument slots: the value is a plain TypeScript value fixed
+ * when the script is built. "textListLiteral" is a list of strings.
+ */
+export type ExtLiteralArgType =
+  | "textLiteral"
+  | "textListLiteral"
+  | "numberLiteral"
+  | "booleanLiteral";
+
+/**
+ * Slots the handler reads in a shape of their own:
+ * - "template": a text whose literal parts stay apart from the values
+ *   of the expressions in it (the handler binds or escapes the values,
+ *   for example as SQL parameters)
+ * - "variable": a script variable the handler can read and write
+ */
+export type ExtSpecialArgType = "template" | "variable";
 
 /** An argument slot type. A trailing "?" makes the slot optional. */
 export type ExtArgType =
   | ExtExprArgType
   | ExtLiteralArgType
+  | ExtSpecialArgType
   | `${ExtExprArgType}?`
-  | `${ExtLiteralArgType}?`;
+  | `${ExtLiteralArgType}?`
+  | `${ExtSpecialArgType}?`;
 
 /** The argument slots of a construct, by name. */
 export type ExtArgSpec = Readonly<Record<string, ExtArgType>>;
@@ -96,23 +115,27 @@ type InputOf<T extends string> = T extends "player"
           ? LocationExprInput
           : T extends "number"
             ? NumExprInput | number
-            : T extends "text"
+            : T extends "text" | "template"
               ? TextExprInput | string
-              : T extends "boolean"
-                ? BoolExprInput | boolean
-                : T extends "world"
-                  ? WorldExprInput
-                  : T extends "timespan"
-                    ? TimespanExprInput
-                    : T extends "date"
-                      ? DateExprInput
-                      : T extends "textLiteral"
-                        ? string
-                        : T extends "numberLiteral"
-                          ? number
-                          : T extends "booleanLiteral"
-                            ? boolean
-                            : Expr | string | number | boolean;
+              : T extends "variable"
+                ? VariableExpr
+                : T extends "boolean"
+                  ? BoolExprInput | boolean
+                  : T extends "world"
+                    ? WorldExprInput
+                    : T extends "timespan"
+                      ? TimespanExprInput
+                      : T extends "date"
+                        ? DateExprInput
+                        : T extends "textLiteral"
+                          ? string
+                          : T extends "textListLiteral"
+                            ? readonly string[]
+                            : T extends "numberLiteral"
+                              ? number
+                              : T extends "booleanLiteral"
+                                ? boolean
+                                : Expr | string | number | boolean;
 
 type OutputOf<T extends ExtReturnType> = T extends "player"
   ? PlayerExpr
@@ -280,9 +303,8 @@ type ArgsParam<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
   : [args: ExtArgsInput<A>];
 
 type EventParams<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
-  ?
-      | [body: readonly Stmt[], options?: ExtEventOptions]
-      | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
+  ? | [body: readonly Stmt[], options?: ExtEventOptions]
+    | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
   : [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions];
 
 /** The builders defineExtension returns. Event builders are named on<Event>. */
@@ -342,8 +364,11 @@ const ARG_TYPES: ReadonlySet<string> = new Set([
   "date",
   "any",
   "textLiteral",
+  "textListLiteral",
   "numberLiteral",
   "booleanLiteral",
+  "template",
+  "variable",
 ]);
 
 function checkArgSpec(id: string, spec: ExtArgSpec): void {
@@ -380,13 +405,20 @@ function buildArgs(id: string, spec: ExtArgSpec, input: unknown): ExtArgs {
   for (const key of Object.keys(given)) {
     if (!(key in spec)) throw new Error(`${id}: unknown argument '${key}'`);
   }
-  const out: Record<string, Expr | string | number | boolean> = {};
+  const out: Record<string, ExtArgs[string]> = {};
   for (const [name, type] of Object.entries(spec)) {
     const optional = type.endsWith("?");
     const base = optional ? type.slice(0, -1) : type;
     const value = given[name];
     if (value === undefined) {
       if (!optional) throw new Error(`${id}: missing argument '${name}'`);
+      continue;
+    }
+    if (base === "textListLiteral") {
+      if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
+        throw new Error(`${id}: argument '${name}' must be a list of string literals`);
+      }
+      out[name] = [...(value as readonly string[])];
       continue;
     }
     const literalType = LITERAL_JS_TYPE[base];
@@ -397,7 +429,12 @@ function buildArgs(id: string, spec: ExtArgSpec, input: unknown): ExtArgs {
       out[name] = value as string | number | boolean;
       continue;
     }
-    if (typeof value === "object" && value !== null && "kind" in value) {
+    if (base === "variable") {
+      if (typeof value !== "object" || value === null || (value as Expr).kind !== "variable") {
+        throw new Error(`${id}: argument '${name}' must be a variable`);
+      }
+      out[name] = value as Expr;
+    } else if (typeof value === "object" && value !== null && "kind" in value) {
       out[name] = value as Expr;
     } else if (
       typeof value === "string" ||
@@ -442,8 +479,35 @@ export function defineExtension<
   const C extends Record<string, AnyConditionDef> = Record<never, never>,
   const V extends Record<string, AnyEventDef> = Record<never, never>,
 >(def: ExtensionDef<S, E, C, V>): Extension<S, E, C, V> {
+  return defineExtensionImpl(def, false);
+}
+
+/** The namespace of the library's own builtins (docs/extensions.md). */
+export const BUILTIN_NAMESPACE = "skript-ts";
+
+/**
+ * Define library builtins under the reserved "skript-ts" namespace.
+ * Internal: several builtin groups share the namespace (a later group
+ * adds to it instead of replacing it), and builtins never appear in
+ * the IR `extensions` record because they ship with the engine.
+ */
+export function defineBuiltins<
+  const S extends Record<string, AnyStatementDef> = Record<never, never>,
+  const E extends Record<string, AnyExpressionDef> = Record<never, never>,
+  const C extends Record<string, AnyConditionDef> = Record<never, never>,
+  const V extends Record<string, AnyEventDef> = Record<never, never>,
+>(def: Omit<ExtensionDef<S, E, C, V>, "namespace" | "version">): Extension<S, E, C, V> {
+  return defineExtensionImpl({ ...def, namespace: BUILTIN_NAMESPACE, version: "0.0.0" }, true);
+}
+
+function defineExtensionImpl<
+  S extends Record<string, AnyStatementDef>,
+  E extends Record<string, AnyExpressionDef>,
+  C extends Record<string, AnyConditionDef>,
+  V extends Record<string, AnyEventDef>,
+>(def: ExtensionDef<S, E, C, V>, builtin: boolean): Extension<S, E, C, V> {
   const ns = def.namespace;
-  if (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns)) {
+  if (!builtin && (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns))) {
     throw new Error(
       `defineExtension: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}`,
     );
@@ -451,10 +515,12 @@ export function defineExtension<
   if (!VERSION.test(def.version)) {
     throw new Error(`defineExtension: ${ns}: version '${def.version}' must be MAJOR.MINOR.PATCH`);
   }
-  for (const [id, entry] of registry) {
-    if (entry.namespace === ns) registry.delete(id);
+  if (!builtin) {
+    for (const [id, entry] of registry) {
+      if (entry.namespace === ns) registry.delete(id);
+    }
+    namespaceVersions.set(ns, def.version);
   }
-  namespaceVersions.set(ns, def.version);
 
   const builders: Record<string, unknown> = { namespace: ns, version: def.version };
   const claim = (builderName: string, id: string): void => {
@@ -503,7 +569,8 @@ export function defineExtension<
   for (const [name, d] of Object.entries(def.events ?? {}) as [string, ExtEventDef][]) {
     const id = register("event", name, d as Registered["def"]);
     for (const [arg, type] of Object.entries(d.args)) {
-      if (!(type.replace(/\?$/, "") in LITERAL_JS_TYPE)) {
+      const base = type.replace(/\?$/, "");
+      if (!(base in LITERAL_JS_TYPE) && base !== "textListLiteral") {
         throw new Error(`defineExtension: ${id}: event argument '${arg}' must be a literal slot`);
       }
     }
@@ -560,7 +627,10 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
 /** The version of every namespace the extension node ids belong to, sorted by namespace. */
 export function extensionVersions(ids: Iterable<string>): Record<string, string> {
   const namespaces = new Set<string>();
-  for (const id of ids) namespaces.add(id.slice(0, id.indexOf(":")));
+  for (const id of ids) {
+    const ns = id.slice(0, id.indexOf(":"));
+    if (ns !== BUILTIN_NAMESPACE) namespaces.add(ns);
+  }
   const out: Record<string, string> = {};
   for (const ns of [...namespaces].sort()) {
     const version = namespaceVersions.get(ns);
@@ -595,7 +665,11 @@ export function emitExtension(
   }
   const skArgs: Record<string, string> = {};
   for (const [name, value] of Object.entries(args)) {
-    skArgs[name] = typeof value === "object" ? emitArg(value) : String(value);
+    skArgs[name] = Array.isArray(value)
+      ? value.join(", ")
+      : typeof value === "object"
+        ? emitArg(value as Expr)
+        : String(value);
   }
   return fn(skArgs);
 }
