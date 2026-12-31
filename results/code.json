@@ -1,0 +1,40 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "0d23b9935ce3ea0a1c59e24f029f86b5fc96a9cfeea54266c24057c6a6691a27",
+  "summary": "エンジンのフック呼び出しを `Engine` に集めて機能ごとに例外を隔離する変更、`verify-affected.ts` のスイート選択を保守的にする変更、見出しコメントの修正を確認し、指摘はありません。`features` を直接参照する箇所は残っておらず、フックの呼び出し順とリスナーの登録順は変更前と同じで、`.sk` との挙動差を生む変更も見当たりません。選択側の変更は全スイートを流す場合を増やす方向で、テストは追加だけのため、関所は緩んでいません。`Features.java` は全行が末尾カンマ付きで、新しい `usedByRegistry` が通常の列挙を「列挙以外の利用」と誤判定することもありません。テストやビルドは実行しておらず、本文にある全スイートの `verify --engine` の結果はまだ書き足されていないため、必須チェックの CI に任せます。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 78455,
+    "outputTokens": 3332,
+    "durationMs": 23171
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "tests",
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 247,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/ItemEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/test.sh",
+          "engine/tests/FeatureHooksTest.java",
+          "tests/verify-affected.test.ts",
+          ".github/scripts/verify-affected.ts"
+        ]
+      }
+    ]
+  }
+}
