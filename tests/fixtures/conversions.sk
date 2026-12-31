@@ -1,6 +1,10 @@
 function cvReport(who: player):
     broadcast "cv argument %health of {_who}% %gamemode of {_who}%"
 
+function cvNumbered() :: text:
+    add 1 to {cvcalls}
+    return "Mob %{cvcalls}%"
+
 command /cvplace:
     trigger:
         spawn zombie at location(620, -60, 620)
@@ -28,6 +32,7 @@ command /cvplace:
             broadcast "cv spawned"
         else:
             broadcast "cv not spawned"
+        play sound "block.note_block.bell" at block at location(626, -60, 620)
 
 command /cvitems:
     trigger:
@@ -50,6 +55,8 @@ command /cvitems:
         broadcast "cv cow %amount of dirt in {_cow}%, nothing %amount of dirt in {_nothing}%"
         set {_chest} to block at location(626, -60, 620)
         broadcast "cv amount %amount of {_chest}%"
+        set {_air} to block above block at location(626, -60, 620)
+        broadcast "cv air %amount of {_air}%"
 
 command /cvopen:
     trigger:
@@ -93,6 +100,9 @@ command /cvnames:
             broadcast "cv cleared visible"
         else:
             broadcast "cv cleared hidden"
+        set {cvcalls} to 0
+        set custom name of {_zombie} to cvNumbered()
+        broadcast "cv numbered %name of {_zombie}%"
         broadcast "cv cow is %name of {_cow}%"
         set custom name of last spawned entity to "Bessie"
         set custom name of last spawned entity to {_nothing}

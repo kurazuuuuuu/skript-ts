@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -209,7 +210,10 @@ final class ItemsFeature extends Feature {
         on.expression("amountOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
             if (target instanceof List<?> listValue) return (double) listValue.size();
-            // Also an item without meta, held as its name, and a block: 1.
+            // A block is 1. In the original an air block is 0 or 1,
+            // which changes with the server start (probed).
+            if (target instanceof Block) return 1.0;
+            // Also an item without meta, held as its name: 1.
             ItemStack stack = toItemStack(target);
             return stack == null ? null : (double) stack.getAmount();
         });

@@ -44,6 +44,8 @@ inventory.
   not equal `"Cow"`. To tell kinds apart, use `typeOf`.
 - `toolOf` and `offHandToolOf` work with every living entity.
 - `amountOf` a block, or an item without an amount, is `1`.
+  For an air block Skript says `0` or `1`, which changes with the server
+  start; the engine always says `1`.
 - `isOp` also works for an offline player.
 
 **An offline player that is connected** (an `offlinePlayer` argument) is

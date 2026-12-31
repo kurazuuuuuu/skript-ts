@@ -1,4 +1,9 @@
 import {
+  add,
+  num,
+  playSound,
+  returnValue,
+  variable,
   addEntityTag,
   amountOf,
   applyPotion,
@@ -92,8 +97,15 @@ const report = defineFn("cvReport", [param("who", "player")], null, [
   say("argument ", healthOf(localVar("who")), " ", gameModeOf(localVar("who"))),
 ]);
 
+/** Its text counts how often it ran. */
+const numbered = defineFn("cvNumbered", [], "text", [
+  add(variable("cvcalls"), num(1)),
+  returnValue(fmt("Mob ", variable("cvcalls"))),
+]);
+
 export const conversionsScript: Script = script(
   report,
+  numbered,
   command("cvplace", null, [
     ...makeMobs,
     say("cow at ", ...place(cow)),
@@ -110,6 +122,7 @@ export const conversionsScript: Script = script(
     say("zombie to chest ", xOf(zombie), " in ", worldOf(zombie)),
     spawnEntity("cow", localVar("nowhere")),
     ifElse(isSet(lastSpawnedEntity()), [say("spawned")], [say("not spawned")]),
+    playSound("block.note_block.bell", chest),
   ]),
   command("cvitems", null, [
     ...makeMobs,
@@ -129,6 +142,8 @@ export const conversionsScript: Script = script(
     ),
     set(localVar("chest"), chest),
     say("amount ", amountOf(localVar("chest"))),
+    set(localVar("air"), relativeBlock(chest, "above")),
+    say("air ", amountOf(localVar("air"))),
   ]),
   command("cvopen", null, [openInventory(player(), chest)]),
   command("cvnames", null, [
@@ -140,6 +155,9 @@ export const conversionsScript: Script = script(
     ...nameState("empty", zombie),
     clearCustomName(zombie),
     ...nameState("cleared", zombie),
+    set(variable("cvcalls"), num(0)),
+    setCustomName(zombie, numbered()),
+    say("numbered ", nameOf(zombie)),
     say("cow is ", nameOf(cow)),
     setCustomName(lastSpawnedEntity(), str("Bessie")),
     setCustomName(lastSpawnedEntity(), localVar("nothing")),

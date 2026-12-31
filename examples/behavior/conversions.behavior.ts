@@ -38,6 +38,7 @@ export default defineBehavior(async (t) => {
     await t.console("fill 616 -61 616 634 -61 624 stone");
     await t.console("fill 616 -60 616 634 -56 624 air");
 
+    const sounds = bot.soundPackets().length;
     await expectSaid("cvplace", [
       "cow at 623 -60 620",
       "chest at 626.5 -59.5 620.5",
@@ -47,12 +48,21 @@ export default defineBehavior(async (t) => {
       "zombie to chest 626.5 in world",
       "not spawned",
     ]);
+    const rang = (): boolean =>
+      bot
+        .soundPackets()
+        .slice(sounds)
+        .some((sound) => sound.x === 626.5);
+    for (let i = 0; i < 50 && !rang(); i++) await t.sleep(50);
+    if (!rang()) throw new Error("the bell must ring at the center of the chest");
 
     await expectSaid("cvitems", [
       "hands iron sword, shield",
       "chest 2 dirts, 2",
       "cow 0, nothing 0",
       "amount 1",
+      // In Skript it changes with the server start.
+      t.mode === "engine" ? "air 1" : /^air [01]$/,
     ]);
     bot.chat("/cvopen");
     await bot.waitForWindow();
@@ -67,6 +77,7 @@ export default defineBehavior(async (t) => {
       "empty visible",
       "cleared none",
       "cleared hidden",
+      "numbered Mob 1",
       // The one difference: Skript has a value that is only readable
       // when it is sent alone.
       t.mode === "engine" ? "cow is Cow" : /^cow is .*entity\.minecraft\.cow/,
