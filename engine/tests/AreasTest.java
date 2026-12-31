@@ -31,6 +31,8 @@ public final class AreasTest {
     private static boolean online = true;
     /** Whether the next handler kicks the player. */
     private static boolean kicks;
+    /** Whether the next handler fails. */
+    private static boolean fails;
 
     /** The statement "note" of the handlers under test. */
     private static final class NotingFeature extends Feature {
@@ -43,6 +45,10 @@ public final class AreasTest {
             on.statement("note", (stmt, ctx, cont) -> {
                 heard.add(stmt.get("text") + " " + ctx.areaName
                         + (ctx.pastEventLocation == null ? " from nowhere" : ""));
+                if (fails) {
+                    fails = false;
+                    throw new IllegalStateException("a handler that fails");
+                }
                 if (sendTo != null) at = sendTo;
                 sendTo = null;
                 if (kicks) {
@@ -138,6 +144,13 @@ public final class AreasTest {
         at = spot(there, 1);
         kicks = true;
         expect("a kick on the way out", tick, "Leave town", "Leave shop");
+
+        online = true;
+        at = spot(here, 7);
+        fails = true;
+        expect("a handler that fails", tick, "Enter town from nowhere", "Enter shop from nowhere");
+        fails = true;
+        expect("a failure on quitting", () -> areas.playerQuits(player), "Leave town", "Leave shop");
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
