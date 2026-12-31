@@ -123,10 +123,9 @@ export default defineBehavior(async (t) => {
     must(saved(X + 10, Y, Z + 10) === "diamond_block", "a block on the floor must survive");
     must(saved(X + 5, Y, Z) === "air", "placed water must not flow");
     must(saved(X + 6, Y + 5, Z) === "gravel", "placed gravel must not fall");
-    must(
-      bot.messages.length === chatBefore,
-      `migrations must stay out of chat: ${bot.messages.slice(chatBefore).join(" | ")}`,
-    );
+    // The world.ts sample broadcasts a heartbeat of its own in a full run.
+    const said = bot.messages.slice(chatBefore).filter((m) => !m.startsWith("[world] heartbeat"));
+    must(said.length === 0, `migrations must stay out of chat: ${said.join(" | ")}`);
 
     // -- Refusals. Each leaves the world at Ver.2. --
     const damaged = join(dir, "damaged");
