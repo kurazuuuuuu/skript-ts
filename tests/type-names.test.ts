@@ -119,6 +119,13 @@ describe("findItemNameIssues", () => {
     }
   });
 
+  it("points a leading amount at the right place for give() and item()", () => {
+    const hint = (node: unknown): string =>
+      formatItemNameIssue("a.ts", findItemNameIssues(node)[0]!);
+    expect(hint({ kind: "give", itemName: "3 stone" })).toContain("give()'s third argument");
+    expect(hint({ kind: "item", name: "3 stone" })).toContain("use withAmount()");
+  });
+
   it("keeps an item() typo an error when give() has the same typo first", () => {
     const issues = findItemNameIssues([
       { kind: "give", itemName: "stnoe" },

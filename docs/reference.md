@@ -1389,7 +1389,8 @@ clicking through a live GUI; see the development log):
   aliases this list does not know and newer Minecraft versions
   add blocks. A known name with a leading amount also warns:
   Skript reads `3 stone` as a stack of 3, but the engine does
-  not resolve it — use `withAmount()`. A name Skript would
+  not resolve it — use `withAmount()`, or the amount argument
+  of `give()`. A name Skript would
   resolve can still be a silent no-op under the engine, which
   knows material names only. The engine therefore also logs
   **one warning per distinct name** when a name in a

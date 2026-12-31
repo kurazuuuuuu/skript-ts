@@ -23,6 +23,8 @@ export interface ItemNameIssue {
   suggestions: string[];
   hard: boolean;
   amount?: true;
+  /** The name was written in give(), which takes the amount as an argument. */
+  give?: true;
   loc?: SourceLoc;
 }
 
@@ -71,6 +73,7 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
       suggestions,
       hard: suggestions.length > 0 && !entry.give && !amount,
       ...(known ? { amount: true as const } : {}),
+      ...(entry.give ? { give: true as const } : {}),
       ...(entry.loc !== undefined ? { loc: entry.loc } : {}),
     });
   }
@@ -91,7 +94,7 @@ export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): st
     return `${where}: ${issue.hard ? "" : "warning: "}unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;
   }
   if (issue.amount) {
-    return `${where}: warning: item name "${issue.name}" carries a leading amount, which Skript resolves but the engine does not — use withAmount() instead`;
+    return `${where}: warning: item name "${issue.name}" carries a leading amount, which Skript resolves but the engine does not — ${issue.give ? "pass the amount as give()'s third argument" : "use withAmount()"} instead`;
   }
   return `${where}: warning: unknown item/block name "${issue.name}" (not a known material name; it may be a Skript alias or a newer-version name — Skript may resolve it, the engine resolves canonical material names only)`;
 }
