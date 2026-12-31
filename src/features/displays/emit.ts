@@ -100,6 +100,12 @@ function propLines(p: DisplayProp, target: string): string[] {
       ];
     case "persistent":
       return [`make ${target} ${p.value ? "" : "not "}persistent`];
+    case "glowing":
+      return set("glowing", String(p.value));
+    case "glowColor":
+      return p.value === null
+        ? [`reset glow color override of ${target}`]
+        : set("glow color override", `rgb(${p.value.red}, ${p.value.green}, ${p.value.blue})`);
     case "align":
       return set("text alignment", ALIGNMENTS[p.value]);
     case "itemTransform":

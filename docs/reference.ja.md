@@ -34,6 +34,7 @@
   属性、速度
 - [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
   アイテムの模型、その動き
+- [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —

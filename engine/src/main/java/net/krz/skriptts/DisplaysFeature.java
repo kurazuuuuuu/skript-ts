@@ -5,7 +5,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
@@ -19,11 +18,11 @@ import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
+import static net.krz.skriptts.Entities.*;
 import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Texts.*;
 import static net.krz.skriptts.Values.*;
@@ -54,7 +53,7 @@ final class DisplaysFeature extends Feature {
                         case "block" -> EntityType.BLOCK_DISPLAY;
                         default -> EntityType.ITEM_DISPLAY;
                     });
-            apply(list(stmt.get("props")), displays(engine.lastSpawned), ctx);
+            apply(list(stmt.get("props")), only(Display.class, engine.lastSpawned), ctx);
             cont.run();
         });
         on.statement("setDisplay", (stmt, ctx, cont) -> {
@@ -79,11 +78,11 @@ final class DisplaysFeature extends Feature {
             cont.run();
         });
         on.expression("displaysTagged", (expr, ctx) -> {
-            List<Object> found = new ArrayList<>(tagged(expr, ctx));
+            List<Display> found = tagged(Display.class, tag(expr, ctx));
             return found.isEmpty() ? null : found;
         });
         on.expression("displayTagged", (expr, ctx) -> {
-            List<Display> found = tagged(expr, ctx);
+            List<Display> found = tagged(Display.class, tag(expr, ctx));
             return found.isEmpty() ? null : found.get(0);
         });
         on.expression("textOfDisplay", (expr, ctx) ->
@@ -96,32 +95,12 @@ final class DisplaysFeature extends Feature {
                         && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4));
     }
 
-    /** The displays carrying the tag of a lookup node, in all loaded chunks. */
-    private List<Display> tagged(Map<String, Object> expr, Ctx ctx) {
-        List<Display> found = new ArrayList<>();
-        if (evalExpr(node(expr.get("tag")), ctx) instanceof String tag) {
-            for (World world : Bukkit.getWorlds()) {
-                for (Display display : world.getEntitiesByClass(Display.class)) {
-                    if (display.getScoreboardTags().contains(tag)) found.add(display);
-                }
-            }
-        }
-        return found;
+    private Object tag(Map<String, Object> expr, Ctx ctx) {
+        return evalExpr(node(expr.get("tag")), ctx);
     }
 
     private List<Display> targets(Map<String, Object> stmt, Ctx ctx) {
-        return displays(evalExpr(node(stmt.get("target")), ctx));
-    }
-
-    /** The displays in a value or a list of values; everything else is dropped. */
-    private static List<Display> displays(Object value) {
-        List<Object> values = new ArrayList<>();
-        spreadInto(values, value);
-        List<Display> displays = new ArrayList<>();
-        for (Object v : values) {
-            if (v instanceof Display display) displays.add(display);
-        }
-        return displays;
+        return only(Display.class, evalExpr(node(stmt.get("target")), ctx));
     }
 
     private void apply(List<Object> props, List<Display> displays, Ctx ctx) {
@@ -256,6 +235,16 @@ final class DisplaysFeature extends Feature {
                 case "persistent" -> {
                     boolean persistent = Boolean.TRUE.equals(prop.get("value"));
                     for (Display d : displays) d.setPersistent(persistent);
+                }
+                case "glowing" -> {
+                    boolean glowing = Boolean.TRUE.equals(prop.get("value"));
+                    for (Display d : displays) d.setGlowing(glowing);
+                }
+                case "glowColor" -> {
+                    Map<String, Object> rgb = prop.get("value") == null ? null : node(prop.get("value"));
+                    Color color = rgb == null ? null : Color.fromRGB(
+                            (int) num(rgb.get("red")), (int) num(rgb.get("green")), (int) num(rgb.get("blue")));
+                    for (Display d : displays) d.setGlowColorOverride(color);
                 }
                 default -> logger.warning("skript-ts: unknown display property '" + prop.get("prop") + "'");
             }

@@ -24,6 +24,7 @@ export * from "./features/files/api.js";
 export * from "./features/fishing/api.js";
 export * from "./features/functions/api.js";
 export * from "./features/http/api.js";
+export * from "./features/interactions/api.js";
 export * from "./features/inventories/api.js";
 export * from "./features/item-events/api.js";
 export * from "./features/item-tags/api.js";

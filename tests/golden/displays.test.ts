@@ -103,6 +103,11 @@ describe("display entities", () => {
     expect(changed({ background: "#FF0000" })).toEqual([
       `set color of ${of} to rgb(255, 0, 0, 255)`,
     ]);
+    expect(changed({ glowing: true, glowColor: "#0a141E" })).toEqual([
+      `set glowing of ${of} to true`,
+      `set glow color override of ${of} to rgb(10, 20, 30)`,
+    ]);
+    expect(changed({ glowColor: "team" })).toEqual([`reset glow color override of ${of}`]);
     expect(changed({ rotation: { axis: [0, -3, 4], degrees: num(30) } })).toEqual([
       `set left rotation of ${of} to axisAngle(30, vector(0, -0.6, 0.8))`,
     ]);
@@ -133,6 +138,8 @@ describe("display entities", () => {
       { teleportDuration: 60 },
       { background: "red" as never },
       { background: "#fff" },
+      { glowColor: "#FF000080" },
+      { glowColor: "red" as never },
       { block: "oak_stairs[facing]" },
       { block: "" },
       { tag: " " },

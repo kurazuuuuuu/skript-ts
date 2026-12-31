@@ -58,6 +58,8 @@ removeDisplay(displaysTagged("shop"));
 | `viewRange`                       | `1`           | how far away it is seen, as a factor of 64 blocks                                              |
 | `shadowRadius`, `shadowStrength`  | `0`, `1`      | the shadow on the ground                                                                       |
 | `teleportDuration`                | `0`           | how long a `teleport` takes on the screen, up to 59 ticks                                      |
+| `glowing`                         | `false`       | an outline that is seen through walls                                                          |
+| `glowColor`                       | `"team"`      | the color of the outline: `"#RRGGBB"`, or that of its scoreboard team                          |
 | `tag`                             | none          | a scoreboard tag to add                                                                        |
 | `persistent`                      | `true`        | saved with its chunk; see [below](#restarts-chunks-and-reloads)                                |
 | `background` (text)               | `"#00000040"` | `"#RRGGBB"`, `"#RRGGBBAA"` or `"transparent"`                                                  |
@@ -166,5 +168,5 @@ so it cannot know whether one is there. This decides which way to use:
 
 ## Not covered
 
-Interaction entities (clickable boxes), glow colors, the culling size, and
-reading properties other than the text.
+The culling size, and reading properties other than the text. For clicks,
+put an [interaction entity](interactions.md) around the display.

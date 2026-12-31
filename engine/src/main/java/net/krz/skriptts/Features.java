@@ -25,6 +25,7 @@ final class Features {
             new ExtensionsFeature(engine),
             new FishingFeature(engine),
             new FunctionsFeature(engine),
+            new InteractionsFeature(engine),
             new InventoriesFeature(engine),
             new ItemEventsFeature(engine),
             new ItemTagsFeature(engine),
