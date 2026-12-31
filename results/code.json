@@ -1,0 +1,60 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "b9608277054ec04b6dcf0c987d5e86e16ae0c07ea9b2a8e1323c745d24fc8cc1",
+  "summary": "イベントリスナーを各機能クラスへ移す変更を、移動元と移動先の差分、登録順、join・quit・reload・停止のフック、chat の次 tick への受け渡しについて確認しました。`.sk` の出力には触れておらず、エンジンの挙動を変える移し漏れや書き換えは見つかりませんでした。`verify-affected.ts` と単体テストの変更は、全スイートを選ぶ条件を厳しくする方向で、テストの関所を緩めていません。Crit に当たる問題はありません。指摘は、`verify --engine` の結果が本文にまだ書かれていない点だけです。コンパイルとテストの実行結果は、この判定では確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "verify --engine の結果が確認欄に未記載",
+      "detail": "`engine/` のイベント登録と後始末を広く移しているのに、`## 確認したこと` には「`verify --engine`: 全スイートを CI で流す。結果はここに書き足す」とあるだけで、結果がありません。手順書の「検証の抜け」に当たります。必須チェック `Verify (Skript + engine)` が通らなければマージされないため、そこで全スイートの成功が確認できれば、この指摘は解消します。",
+      "failureScenario": "移したリスナーが実サーバーで呼ばれない、などの不具合があっても、この本文からは実サーバーでの全スイートの結果を確認できません。",
+      "file": "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+      "line": 292
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 123845,
+    "outputTokens": 4543,
+    "durationMs": 32683
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "tests",
+          ".github",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 1621,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+          "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/CombatEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Feature.java",
+          "engine/src/main/java/net/krz/skriptts/FishingFeature.java",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ResourcePacksFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SidebarsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/SmeltingFeature.java",
+          "tests/verify-affected.test.ts",
+          ".github/scripts/verify-affected.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
