@@ -96,6 +96,24 @@ on join:
     send "おかえりなさい、%player% さん" to player
 ```
 
+### 自分のプロジェクトを始める
+
+```sh
+git clone https://github.com/kurazuuuuuu/skript-ts        # まだプロジェクトの隣に skript-ts が無い場合
+pnpm --dir skript-ts install && pnpm --dir skript-ts build
+node skript-ts/bin/skript-ts.mjs init my-server-scripts
+cd my-server-scripts
+pnpm install                            # または: npm install
+pnpm run build                          # build/hello.sk を出力します
+```
+
+`init` は質問なしで、最小のプロジェクト（build/watch スクリプト付き
+`package.json`、`tsconfig.json`、短い見本スクリプト1つ、`.gitignore`）を
+作ります。既にあるファイルは上書きせず、何を作り何を残したかを表示します。
+このパッケージはまだ npm に公開されていないため、足場の依存は
+このリポジトリの同階層チェックアウト（`file:../skript-ts`。プロジェクトの隣に
+clone して一度ビルドしてください — `init` の出力にも案内します）です。
+
 サンプルプログラムは [`examples/`](examples/) に28本あります。
 参加ウェルカム、キット／スポーン／カスタムコマンド、チャット
 ログ中継、死亡カウンタ、コア言語（`logic.ts`、`lists.ts`、

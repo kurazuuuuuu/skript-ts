@@ -101,6 +101,24 @@ on join:
     send "Welcome back, %player%" to player
 ```
 
+### Starting your own project
+
+```sh
+git clone https://github.com/kurazuuuuuu/skript-ts        # if skript-ts is not beside the new project yet
+pnpm --dir skript-ts install && pnpm --dir skript-ts build
+node skript-ts/bin/skript-ts.mjs init my-server-scripts
+cd my-server-scripts
+pnpm install                            # or: npm install
+pnpm run build                          # emits build/hello.sk
+```
+
+`init` scaffolds a minimal project (`package.json` with build/watch
+scripts, `tsconfig.json`, one short sample script, `.gitignore`)
+without asking any questions and without overwriting files that
+already exist. The package is not on npm yet, so the scaffold depends
+on a sibling checkout of this repository (`file:../skript-ts`; clone it
+beside the project and build it once — see the init output).
+
 Sample programs live in [`examples/`](examples/): 28 programs covering
 the welcome flow, kit / spawn / custom commands, a chat-log relay, a
 death counter, the core language (`logic.ts`, `lists.ts`,
