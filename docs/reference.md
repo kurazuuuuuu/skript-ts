@@ -2152,7 +2152,8 @@ expression), `category` (`master`, `music`, `record`, `weather`,
 ### Instruments
 
 An instrument turns note names in scientific pitch notation (`"C4"`,
-`"F#3"`, `"Bb5"`) into a sound and a pitch.
+`"F#3"`, `"Bb5"`) into a sound and a pitch. A number is a MIDI note number
+(60 is C4), not a frequency as in Tone.js.
 
 ```ts
 const harp = noteBlock("harp");

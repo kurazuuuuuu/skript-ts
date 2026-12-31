@@ -199,8 +199,8 @@ type Octave = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 /** A note in scientific pitch notation, as in Tone.js: "C4", "F#3", "Bb5". */
 export type NoteName = `${NoteLetter}${"" | "#" | "b"}${Octave}`;
 
-/** What an instrument plays: a note, or "x" for the recorded sound as it is (drums, sound effects). */
-export type NoteInput = NoteName | "x";
+/** What an instrument plays: a note name, a MIDI note number (60 is C4), or "x" for the recorded sound as it is (drums, sound effects). */
+export type NoteInput = NoteName | number | "x";
 
 /** A sound and the pitch to play it at. */
 export interface PitchedSound {
@@ -234,8 +234,12 @@ export interface Instrument {
 const SEMITONE: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const PITCH_CLASS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
-/** The MIDI number of a note name (C4 = 60). */
-function midiOf(note: string): number {
+/** The MIDI number of a note (C4 = 60). */
+function midiOf(note: string | number): number {
+  if (typeof note === "number") {
+    if (Number.isInteger(note) && note >= 0 && note <= 127) return note;
+    throw new RangeError(`invalid MIDI note number: ${String(note)} (a whole number, 0–127)`);
+  }
   const m = /^([A-G])([#b]?)([0-9])$/.exec(note);
   if (m === null) {
     throw new RangeError(`invalid note name: ${String(note)} (write "C4", "F#3" or "Bb5")`);
@@ -295,7 +299,7 @@ function makeInstrument(
         .filter(([n, base]) => !DRUMS.has(n) && reaches(midiOf(base), midi))
         .map(([n]) => n);
       throw new RangeError(
-        `${name} cannot play ${note}: it covers ${ranges} (pitch 0.5–2)` +
+        `${name} cannot play ${typeof note === "number" ? `${noteOf(note)} (MIDI ${String(note)})` : note}: it covers ${ranges} (pitch 0.5–2)` +
           (others.length > 0 ? `; note blocks that can: ${others.join(", ")}` : ""),
       );
     }
@@ -323,7 +327,7 @@ function makeInstrument(
     note: NoteInput | readonly NoteInput[],
     options: TriggerOptions,
   ): Stmt | Stmt[] {
-    return typeof note === "string" ? one(note, options) : note.map((n) => one(n, options));
+    return typeof note === "object" ? note.map((n) => one(n, options)) : one(note, options);
   }
   return { name, resolve, triggerAttack };
 }
@@ -506,7 +510,7 @@ function planNote(at: number, event: NoteEvent, clock: Clock): PlannedNote {
   if (!(velocity >= 0 && velocity <= 1)) {
     throw new RangeError(`velocity must be within 0–1: ${String(velocity)}`);
   }
-  const notes = typeof event.note === "string" ? [event.note] : event.note;
+  const notes = typeof event.note === "object" ? event.note : [event.note];
   if (notes.length === 0) throw new RangeError("a chord needs at least one note (a rest is null)");
   return {
     at,
@@ -571,7 +575,7 @@ export function sequence(
       list.forEach((s, i) => {
         const time = at + i * step;
         if (s === null) return;
-        if (typeof s === "string") notes.push(planNote(time, { note: s }, clock));
+        if (typeof s !== "object") notes.push(planNote(time, { note: s }, clock));
         else if ("chord" in s) notes.push(planNote(time, { note: s.chord }, clock));
         else if ("note" in s) notes.push(planNote(time, s, clock));
         else place(s, time, step / s.length);

@@ -137,6 +137,19 @@ describe("instruments", () => {
     expect(harp.resolve("Bb4")).toEqual(harp.resolve("A#4"));
     expect(harp.resolve("Cb5")).toEqual(harp.resolve("B4"));
   });
+  it("takes MIDI note numbers wherever a note goes", () => {
+    const harp = noteBlock("harp");
+    expect(harp.resolve(60)).toEqual(harp.resolve("C4"));
+    expect(harp.triggerAttack([60, 64], { to: player() })).toHaveLength(2);
+    const pitches = (s: Song): number[] => perform(s).map(([, , pitch]) => pitch);
+    expect(
+      pitches(song({}, sequence([60, [64, chord(67, "C5")]], "4n"), part([["1m", 60]]))),
+    ).toEqual(
+      pitches(song({}, sequence(["C4", ["E4", chord("G4", "C5")]], "4n"), part([["1m", "C4"]]))),
+    );
+    expect(() => harp.resolve(40)).toThrow(/E2 \(MIDI 40\)/);
+    expect(() => harp.resolve(440)).toThrow(/invalid MIDI note number/);
+  });
   it("refuses notes out of range and names the instruments that reach", () => {
     expect(() => noteBlock("harp").resolve("F3")).toThrow(
       /noteBlock\("harp"\) cannot play F3: it covers F#3–F#5 .*guitar/,
