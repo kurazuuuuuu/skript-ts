@@ -35,7 +35,19 @@ bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--
 
 # full verification against the throwaway sandbox server in server/
 bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--container] [--json]
+
+# scaffold a minimal consuming project (package.json, tsconfig.json, one sample script, .gitignore)
+bin/skript-ts.mjs init [folder] [--json]
 ```
+
+`init` asks no questions and never overwrites an existing file: it
+creates only what is missing and prints what it created and what it
+left (or the same as JSON with `--json`). With no folder it scaffolds
+the current directory. The package is not published to npm, so the
+scaffold's dependency is a sibling checkout (`file:../skript-ts` — the
+current distribution form: clone this repository beside the project
+and build it once there). Swap it for a local pack (`npm pack`
+tarball) when working offline.
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
 compiler) from the skript-ts package itself, and the behavior-test
