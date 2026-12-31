@@ -43,6 +43,7 @@
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [ワールド操作と周期イベント](reference/world.ja.md)
+- [ワールドボーダー](reference/world-border.ja.md) — 大きさと中心、時間をかけた変更
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
