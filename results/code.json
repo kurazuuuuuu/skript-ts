@@ -1,0 +1,72 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "89e5306ba39d454a3c6886bebc50fb09ad2a7078dbe81af58fef6aa177fdb02f",
+  "summary": "mineflayer を任意の peer 依存にする変更を確認しました。Crit に当たる問題はありません。実行時の import は `src/behavior.ts` の遅延 import だけです。verify コンテナは devDependencies 込みで `pnpm install --frozen-lockfile` し、`verify-affected.ts` の依存の比較も devDependencies への移動後に動くと読み取れました。生成する `.sk`・エンジン・テストの関所には影響せず、変更は合意の内容に沿っています。指摘は、不足時の止まり方、ソースコメントの実測値の食い違い、モジュール不在の判定の粗さの 3 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "mineflayer 不在が全スイートの失敗になるまで分からない",
+      "detail": "不在の検出は `connect()` の中だけです (`src/behavior.ts` 1294-1307)。`src/cli.ts` の Behavior tests ステージはスイートごとの例外を捕まえて `failures++` し、次のスイートへ進みます。そのため、サーバーの起動と読み込みを終えたあと、bot を使う各スイートが同じ文言で失敗し、間に 1 秒の待ちも入ります。合意の「入れるコマンドをそのまま示して止める」や、docs/verification の「止まります」とは挙動がずれます。behavior テストがあるときに、サーバー起動の前かステージの冒頭で一度だけ解決を確かめると直せます。",
+      "failureScenario": "mineflayer を入れていない利用者が `skript-ts verify` を実行すると、Paper の起動を待ったあと、全スイートが同じエラーで順に失敗します。",
+      "file": "src/behavior.ts",
+      "line": 1299
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "コメントの実測値が文書と違う (46 MB と 49 MB)",
+      "detail": "`src/behavior.ts` のコメントは「~46 MB without」ですが、docs/verification.md (英日)、docs/changelog/dependencies.md、PR の実測値は約 49 MB です。46 MB は合意にある見込みの値です。",
+      "failureScenario": "後でコードを読む人やエージェントが、どちらが実測値か分からなくなります。",
+      "file": "src/behavior.ts",
+      "line": 1291
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "依存の欠けも「mineflayer 未導入」と表示される",
+      "detail": "`ERR_MODULE_NOT_FOUND` は、mineflayer 本体はあってもその推移的な依存が欠けているときにも出ます。その場合も「mineflayer is not installed」と表示されます。原因は `cause` に残りますが、CLI の結果に載るのは `message` だけです。メッセージが `'mineflayer'` を指すときに限るか、元のメッセージを併記すると誤診を防げます。",
+      "failureScenario": "node_modules が壊れて `minecraft-data` だけが欠けた利用者が、mineflayer を入れ直すよう案内され、本当の原因が分かりません。",
+      "file": "src/behavior.ts",
+      "line": 1299
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 146241,
+    "outputTokens": 5570,
+    "durationMs": 37616
+  },
+  "details": {
+    "excluded": [
+      {
+        "path": "pnpm-lock.yaml",
+        "reason": "lockfile"
+      }
+    ],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "src",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 73,
+        "files": [
+          "docs/changelog/dependencies.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "src/behavior.ts",
+          "src/cli.ts",
+          "README.ja.md",
+          "README.md",
+          "package.json"
+        ]
+      }
+    ]
+  }
+}
