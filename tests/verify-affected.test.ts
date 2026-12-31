@@ -304,7 +304,7 @@ describe("engine changes", () => {
 
   it("takes the real Engine.java apart", () => {
     const consoleCase = 'case "executeConsoleCommand" -> {';
-    expect(change(consoleCase, `${consoleCase} probe();`)).toBe("consolecmd");
+    expect(change(consoleCase, `${consoleCase} probe();`)).toBe("consolecmd,consolehold");
     expect(change('case "xOf" -> l.getX();', 'case "xOf" -> l.getY();')).toBe("world");
     // Reached through setHealth as well, which only `state` uses.
     expect(change("clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe("state");
