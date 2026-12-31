@@ -26,7 +26,7 @@ PR の差分が、生成する `.sk` を壊す・`.sk` とエンジンの挙動�
 2. 差分を読む。変わった builder (`src/api.ts`)、AST・IR (`src/ast.ts`・`src/ir.ts`)、エミッタ (`src/emit.ts`)、エンジン (`engine/src/main/java/net/krz/skriptts/`) の対応する箇所を Read・Grep で確かめる。片側の差分だけで決めつけない。
 3. 決まりごとと実装を照らす。照らす先は次の通り。
    - `AGENTS.md`: サポートする範囲、1 ファイル 1 `.sk`、`fmt()`、`victim()`、クリーンルーム、意味は推測せず確かめる、関所の順。
-   - `docs/reference.md` (と `docs/reference.ja.md`): サポートする構文と意味の唯一の一覧。
+   - `docs/reference.md` と、そこから辿る `docs/reference/` (日本語は `.ja.md`): サポートする構文と意味の唯一の一覧。以下で `docs/reference.md` と書くときは、この全体を指す。
    - `docs/engine.md`: エンジンの解釈の選択 (変数のキー、数の表示など)。
    - `docs/addon-inventory.md`: アドオンのライセンスと移植の可否。
    - PR がこれらの文書自体を変えているなら、変えた後の文書と実装を照らす。
@@ -103,7 +103,7 @@ Skript と多くのアドオンは GPL。
 - **合意にない変更の追加**: `## 概要` と `## 合意したこと` から説明できない変更。
 - **意味を推測で入れた**: `docs/reference.md` に無い意味をコードに入れたのに、確かめた方法 (probe の結果) が本文にも文書にも無い。
 - **検証の抜け**: `src/emit.ts`・`src/ir.ts`・`engine/` を変えたのに、`## 確認したこと` に verify (エンジンなら `verify --engine`) の結果が無い。
-- **文書と実装の食い違い**: サポートする範囲を変えたのに `docs/reference.md` と `docs/reference.ja.md` を直していない。どの文書のどの決まりと食い違うかを書く。
+- **文書と実装の食い違い**: サポートする範囲を変えたのに `docs/reference/` の英語と日本語 (`.ja.md`) を直していない。どの文書のどの決まりと食い違うかを書く。
 - ずれの結果が Crit の 6 つに当たれば、その項目で Crit にする。
 
 ## 4. 出力

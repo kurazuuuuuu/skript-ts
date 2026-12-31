@@ -125,7 +125,7 @@ on join:
 - [能力マニフェスト](docs/capabilities.md)（英語）— `build` が出す
   `skript-ts.capabilities.json`。スクリプトごとのコマンド・権限・
   通信先・env・DB・拡張の一覧。
-- [ワールドマイグレーション](docs/reference.ja.md#ワールドマイグレーション-ワールドをコードで書くエンジン専用) —
+- [ワールドマイグレーション](docs/reference/world-migrations.ja.md) —
   ワールドを TypeScript で書き、`skript-ts world make`／`up`／
   `status` で変わった所だけを適用する。
 - [エンジン jar とエンジン内蔵機能](docs/engine.ja.md) —

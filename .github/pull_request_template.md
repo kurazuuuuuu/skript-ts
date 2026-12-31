@@ -22,5 +22,5 @@ headings as they are and add no others. See tools/ai-review/README.md.
 - [ ] `bin/skript-ts.mjs verify` passes for the affected suites (real Paper + Skript)
 - [ ] `bin/skript-ts.mjs verify --engine` passes for the affected suites (if the engine changed)
 - [ ] Behavior changes were probed against the real Skript 2.17.1, not guessed
-- [ ] `docs/reference.md` / `docs/reference.ja.md` updated for subset changes
+- [ ] `docs/reference/` (English and `.ja.md`) updated for subset changes
 - [ ] No code copied from Skript or addon sources; spec/behavior-based only

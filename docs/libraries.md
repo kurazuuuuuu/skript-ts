@@ -704,7 +704,7 @@ Limits:
   roots are moved into the bass instrument's range instead.
 - Each note-block instrument covers only two octaves, and not the same
   two (harp F#3-F#5, bass F#1-F#3; see
-  [Sound and music](reference.md#sound-and-music)). A note outside an
+  [Sound and music](reference/audio.md)). A note outside an
   instrument's range is a build-time error; it is never shifted to
   another octave.
 - tonal's note names are plain strings, so the recipe casts them to
@@ -932,7 +932,7 @@ instead of one statement per block.**
   the `deepslate` recipe, horizontal runs in the pixel-art recipe), a
   room or corridor becomes one cuboid (the `rot-js` recipe), and an
   outline edge becomes one `blockLine(...)` (the SVG frame). See
-  [World paint](reference.md#world-paint-shapes-and-fills) for the shapes.
+  [World paint](reference/paint.md) for the shapes.
 - `paint` is one engine operation for the whole region, so 100 blocks in
   one cuboid cost one statement, not a hundred.
 - Particles are the exception: one `spawnParticle` per point, so cap the
