@@ -211,9 +211,10 @@ never around the following statements — logs one warning
 naming the command and the root cause, and continues. For a
 malformed command that line is all; for any other failure the
 engine logs the exception with its stack trace too, because
-Paper does not log it when the trigger started from an event
-or a periodical (probed on the engine; when the trigger
-started from a command, Paper itself logs it). The probed
+Paper does not always log it: probed on the engine, a
+throwing plugin command run from a periodical left no trace
+of Paper's own, while one run from a command was logged by
+Paper itself (other events were not probed). The probed
 syntax family: `execute console command %text%` (the form
 this builder emits), `make console execute [command]
 %text%` and bare `execute command %text%` all parse and
