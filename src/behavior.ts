@@ -460,8 +460,27 @@ function varInt(value: number): number[] {
   }
 }
 
-/** custom_click_action (play, serverbound) of Minecraft 1.21.11. */
-const CUSTOM_CLICK_PACKET = 0x41;
+/** The number of a packet to the server in the Minecraft version the bot speaks. */
+function packetNumber(bot: Bot, name: string): number {
+  // The definition is [container, [the name: [mapper, { mappings: { number: name } }], ...]].
+  const { play } = (bot.registry as unknown as { protocol: ProtocolData }).protocol;
+  const [, fields] = play.toServer.types.packet;
+  for (const [number, known] of Object.entries(fields[0]?.type[1].mappings ?? {})) {
+    if (known === name) return Number(number);
+  }
+  throw new Error(`Minecraft ${bot.version} has no ${name} packet`);
+}
+
+/** The part of minecraft-data's protocol that numbers the packets. */
+interface ProtocolData {
+  play: {
+    toServer: {
+      types: {
+        packet: [string, { type: [string, { mappings?: Record<string, string> }] }[]];
+      };
+    };
+  };
+}
 
 class MineflayerBehaviorBot implements BehaviorBot {
   readonly messages: string[] = [];
@@ -1096,10 +1115,9 @@ class MineflayerBehaviorBot implements BehaviorBot {
     // Written by hand: the packet's payload has a length in front (here 1
     // byte, "no payload"), which minecraft-data's definition leaves out.
     const client = (this.bot as unknown as { _client: { writeRaw(packet: Buffer): void } })._client;
+    const number = packetNumber(this.bot, "custom_click_action");
     const key = Buffer.from(id, "utf8");
-    client.writeRaw(
-      Buffer.from([...varInt(CUSTOM_CLICK_PACKET), ...varInt(key.length), ...key, 1, 0]),
-    );
+    client.writeRaw(Buffer.from([...varInt(number), ...varInt(key.length), ...key, 1, 0]));
   }
 
   async craftItem(itemName: string, timeoutMs = 10_000): Promise<void> {
