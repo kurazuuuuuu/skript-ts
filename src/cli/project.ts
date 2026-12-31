@@ -34,7 +34,7 @@ import {
 } from "../packregistry.js";
 import { parseResourceId, type PackDef } from "../resourcepack.js";
 import { typescriptBinPath } from "./toolchain.js";
-import { findItemNameIssues, formatItemNameIssue } from "./type-names.js";
+import { findItemNameIssues, formatItemNameIssue, type ItemNameIssue } from "./type-names.js";
 import {
   buildCustomItemTable,
   buildFontCharTable,
@@ -128,6 +128,18 @@ function toPosix(p: string): string {
 }
 
 /**
+ * Relativize an issue's captured call site against the project
+ * root for readable warnings (the same rule the source-map
+ * emission applies); locations outside the root keep their path.
+ */
+function relativizeIssueLoc(issue: ItemNameIssue, rootDir: string): ItemNameIssue {
+  if (issue.loc === undefined) return issue;
+  const rel = toPosix(relative(rootDir, resolve(issue.loc.file)));
+  if (rel.startsWith("../")) return issue;
+  return { ...issue, loc: { ...issue.loc, file: rel } };
+}
+
+/**
  * Load every TypeScript script module under srcDir, emit .sk files and
  * source maps into outDir. Convention: one TS file = one .sk file with
  * the same relative path and name; a module must export exactly one
@@ -178,18 +190,18 @@ export async function buildProject(opts: {
 
   // Feedback A7: validate literal item type names against the
   // canonical material names while the scripts are in hand. A
-  // near miss is a build error (it would fail at server load);
-  // a name the material list does not know at all is only a
+  // near miss is a build error (it would fail at server load, or
+  // silently do nothing in the engine); anything else is only a
   // warning — it may be a slotted Skript alias (e.g. a potion
-  // name), which the engine cannot resolve but Skript can.
+  // name) or a newer-version block. Both point at the item()
+  // call site when one was captured.
   const warnings: string[] = [];
   for (const entry of loaded) {
     if (entry.prog === null) continue;
     for (const issue of findItemNameIssues(entry.prog)) {
-      if (issue.hard) {
-        throw new Error(formatItemNameIssue(entry.relSource, issue));
-      }
-      warnings.push(formatItemNameIssue(entry.relSource, issue));
+      const message = formatItemNameIssue(entry.relSource, relativizeIssueLoc(issue, rootDir));
+      if (issue.hard) throw new Error(message);
+      warnings.push(message);
     }
   }
 

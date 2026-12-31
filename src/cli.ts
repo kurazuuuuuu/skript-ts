@@ -140,6 +140,8 @@ interface RunResult {
   stages: StageResult[];
   skriptErrors: MappedError[];
   behavior: BehaviorResult[];
+  /** Build warnings (unknown item/block names); never affect `ok`. */
+  warnings: string[];
 }
 
 const USAGE = `usage:
@@ -919,6 +921,7 @@ async function main(): Promise<number> {
 
   // 2. Transpile
   let build: BuildResult | null = null;
+  let buildWarnings: string[] = [];
   await runStage("変換", async (h) => {
     build = await buildProject({
       rootDir,
@@ -927,11 +930,13 @@ async function main(): Promise<number> {
       ignore: ["to-sk-files.ts"],
       onFile: (rel) => h.update(rel),
     });
+    buildWarnings = build.warnings;
     for (const warning of build.warnings) console.error(warning);
     const n = build.scripts.length;
     const skippedNote = build.skipped.length > 0 ? `、${build.skipped.length} 件スキップ` : "";
     const packNote = build.packs.length > 0 ? `、パック ${build.packs.length} 件` : "";
-    return { note: `${n} ファイル${skippedNote}${packNote}` };
+    const warningNote = build.warnings.length > 0 ? `、警告 ${build.warnings.length} 件` : "";
+    return { note: `${n} ファイル${skippedNote}${packNote}${warningNote}` };
   });
 
   // 3. Deploy
@@ -1182,6 +1187,7 @@ async function main(): Promise<number> {
     stages,
     skriptErrors,
     behavior: behaviorResults,
+    warnings: buildWarnings,
   };
 
   if (opts.json) {
