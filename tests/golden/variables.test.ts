@@ -30,6 +30,7 @@ import { varhandlesScript } from "../../examples/varhandles.js";
 import { varindexScript } from "../../examples/varindex.js";
 import { issetScript } from "../../examples/isset.js";
 import { varrestartScript } from "../../examples/varrestart.js";
+import { staleScript } from "../../examples/stale.js";
 import { fixture } from "./fixture.js";
 
 describe("whole sample programs (golden fixtures)", () => {
@@ -50,6 +51,9 @@ describe("whole sample programs (golden fixtures)", () => {
   });
   it("varrestart", () => {
     expect(emit(varrestartScript)).toBe(fixture("varrestart.sk"));
+  });
+  it("stale", () => {
+    expect(emit(staleScript)).toBe(fixture("stale.sk"));
   });
 });
 

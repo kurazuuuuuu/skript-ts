@@ -371,9 +371,9 @@ describe("engine changes", () => {
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe("consolecmd,consolehold");
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("world");
-    // Reached through setHealth as well, which only `state` uses.
+    // Reached through setHealth as well, which only these two use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "state",
+      "stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `teleport` is only in the spawn sample, which has no suite.

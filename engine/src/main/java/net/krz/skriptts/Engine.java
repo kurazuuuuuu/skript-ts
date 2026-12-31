@@ -436,7 +436,7 @@ final class Engine extends Evaluator {
     static Store localStore(Ctx ctx) {
         Map<String, Object> locals = ctx.frame.locals;
         return new Store() {
-            @Override public Object get(String key) { return locals.get(key); }
+            @Override public Object get(String key) { return Variables.connected(locals.get(key)); }
             @Override public void set(String key, Object value) {
                 if (value == null) locals.remove(key);
                 else locals.put(key, value);
