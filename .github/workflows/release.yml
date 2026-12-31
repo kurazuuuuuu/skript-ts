@@ -15,12 +15,13 @@ name: Release
 #   dependency code (install, tests, javac) but holds only a
 #   read-only token with credentials not persisted. The smoke job
 #   executes freshly resolved dependency code on its own runner,
-#   against the already-uploaded tarball; publish needs it, and it
-#   can never alter the artifacts it checks. The publish job
-#   holds the write permissions and runs no repository code at all:
-#   it downloads the built artifacts, verifies their SHA-256 hashes
-#   against the build job's outputs, attests them, and creates the
-#   release with the runner's bundled `gh` CLI.
+#   against the already-uploaded tarball; publish needs it. The
+#   publish job holds the write permissions and runs no repository
+#   code at all: it downloads the built artifacts, requires exactly
+#   the four expected files with the SHA-256 hashes from the build
+#   job's outputs (so a file that smoke replaced or added stops the
+#   release), attests them by exact name, and creates the release
+#   with the runner's bundled `gh` CLI.
 # - All artifacts and their SHA-256 checksum file carry signed
 #   build-provenance attestations; see SECURITY.md for the
 #   `gh attestation verify` commands.
@@ -120,7 +121,11 @@ jobs:
         run: |
           set -eu
           mkdir -p release-assets
-          pack_file="$(npm pack --silent)"
+          # stdout is captured, so show it when packing fails.
+          pack_file="$(npm pack --silent)" || {
+            echo "$pack_file" >&2
+            exit 1
+          }
           mv "$pack_file" "release-assets/$pack_file"
           ls -la release-assets/
           echo "pack_file=$pack_file" >> "$GITHUB_OUTPUT"
@@ -145,7 +150,7 @@ jobs:
           {
             echo "jar_sha256=$(sha256sum skript-ts.jar | cut -d' ' -f1)"
             echo "cli_sha256=$(sha256sum "skript-ts-cli-${GITHUB_REF_NAME}.zip" | cut -d' ' -f1)"
-            echo "tgz_sha256=$(sha256sum skript-ts-*.tgz | cut -d' ' -f1)"
+            echo "tgz_sha256=$(sha256sum "$PACK_FILE" | cut -d' ' -f1)"
             echo "sums_sha256=$(sha256sum "sha256sums-${GITHUB_REF_NAME}.txt" | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
@@ -155,14 +160,14 @@ jobs:
           path: |
             dist/skript-ts.jar
             dist/skript-ts-cli-${{ github.ref_name }}.zip
-            dist/skript-ts-*.tgz
+            dist/${{ steps.pack.outputs.pack_file }}
             dist/sha256sums-${{ github.ref_name }}.txt
           if-no-files-found: error
 
   # Smoke-verify the packed tarball on its own runner: freshly
-  # resolved dependency code executes here, against the sealed
-  # uploaded artifact — never in the build or publish jobs, so
-  # nothing here can alter what gets attested and published.
+  # resolved dependency code executes here, against the uploaded
+  # artifact — never in the build or publish jobs. The publish job
+  # checks names and hashes again, so a change made here is refused.
   smoke:
     name: Verify packed tarball
     needs: build
@@ -180,7 +185,7 @@ jobs:
           path: ${{ runner.temp }}/verify-dist
 
       # Prove the packed tarball installs and runs from an empty
-      # folder, against the downloaded (sealed) artifact.
+      # folder, against the downloaded artifact.
       - name: Verify the packed tarball in a fresh folder
         env:
           TGZ_NAME: ${{ needs.build.outputs.tgz_name }}
@@ -246,7 +251,9 @@ jobs:
           name: release-dist
           path: dist
 
-      - name: Verify artifact checksums against build outputs
+      # The names are checked as well as the hashes: an extra file in
+      # the artifact must stop the release, not travel along with it.
+      - name: Verify artifact names and checksums against build outputs
         env:
           JAR_SHA256: ${{ needs.build.outputs.jar_sha256 }}
           CLI_SHA256: ${{ needs.build.outputs.cli_sha256 }}
@@ -256,6 +263,14 @@ jobs:
         run: |
           set -eu
           cd dist
+          expected="$(printf '%s\n' skript-ts.jar \
+            "skript-ts-cli-${GITHUB_REF_NAME}.zip" "$TGZ_NAME" \
+            "sha256sums-${GITHUB_REF_NAME}.txt" | LC_ALL=C sort)"
+          actual="$(find . -mindepth 1 | sed 's|^\./||' | LC_ALL=C sort)"
+          if [ "$actual" != "$expected" ]; then
+            printf 'unexpected files in the artifact:\n%s\nexpected:\n%s\n' "$actual" "$expected" >&2
+            exit 1
+          fi
           echo "$JAR_SHA256  skript-ts.jar" | sha256sum -c -
           echo "$CLI_SHA256  skript-ts-cli-${GITHUB_REF_NAME}.zip" | sha256sum -c -
           echo "$TGZ_SHA256  $TGZ_NAME" | sha256sum -c -
@@ -267,12 +282,13 @@ jobs:
           subject-path: |
             dist/skript-ts.jar
             dist/skript-ts-cli-${{ github.ref_name }}.zip
-            dist/skript-ts-*.tgz
+            dist/${{ needs.build.outputs.tgz_name }}
             dist/sha256sums-${{ github.ref_name }}.txt
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TGZ_NAME: ${{ needs.build.outputs.tgz_name }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
@@ -281,5 +297,5 @@ jobs:
             --prerelease \
             "dist/skript-ts.jar" \
             "dist/skript-ts-cli-${GITHUB_REF_NAME}.zip" \
-            dist/skript-ts-*.tgz \
+            "dist/$TGZ_NAME" \
             "dist/sha256sums-${GITHUB_REF_NAME}.txt"
