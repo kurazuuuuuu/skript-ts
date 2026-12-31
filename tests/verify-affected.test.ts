@@ -156,6 +156,7 @@ describe("effectOfPath", () => {
     ["README.md", "none"],
     ["tests/fixtures/kit.sk", "none"],
     ["tools/ai-review/src/cli.ts", "none"],
+    ["docker/verify/Dockerfile", "none"],
     [".github/workflows/ci.yml", "none"],
     ["docs/libraries.ja.md", "none"],
     ["src/audio-api.ts", "emit"],

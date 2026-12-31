@@ -128,6 +128,8 @@ const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
 const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^(docs|skills|tests|tools|\.githooks)\//, { kind: "none" }],
   [/^[^/]*\.md$|^LICENSE$|^\.gitignore$/, { kind: "none" }],
+  // The image of `verify --container`, which CI does not use.
+  [/^docker\/verify\//, { kind: "none" }],
   [/^engine\/(tests\/|test\.sh$)/, { kind: "none" }],
   [/^engine\//, { kind: "all", modes: ["engine"] }],
   [/^src\/behavior\.ts$/, { kind: "suites", suites: BOT_SUITES, modes: MODES }],
