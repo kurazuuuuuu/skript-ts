@@ -137,6 +137,11 @@ describe("preview of fillBlocks", () => {
     );
   });
 
+  it("leaves a block that is the same already, and what is around it, alone", () => {
+    const lone = blocks(run([box("oak fence", false)]));
+    expect(blocks(run([box("oak fence", false), box("oak fence")]))).toEqual(lone);
+  });
+
   it("notes what is outside the build height and skips what is over the limit", () => {
     const deep = run([t.fillBlocks(at(0, -70, 0), at(0, -64, 0), stone)]);
     expect(blocks(deep)).toEqual(["0,-64,0 stone"]);

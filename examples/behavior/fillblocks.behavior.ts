@@ -91,6 +91,7 @@ export default defineBehavior(async (t) => {
     await t.sleep(3000);
     await run("fbedge", "loaded", "0", "1", "still not loaded");
     await t.console("forceload remove 9600 1208");
+    await run("fbbeyond", "0", "0");
     await run("fbitem", "0");
     await expectBlock([1204, -60, 1200], null);
   } finally {

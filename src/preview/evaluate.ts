@@ -748,6 +748,7 @@ class Evaluator {
     for (let y = lo[1]; y <= hi[1]; y++) {
       for (let x = lo[0]; x <= hi[0]; x++) {
         for (let z = lo[2]; z <= hi[2]; z++) {
+          if (map.get(x, y, z) === id) continue;
           map.set(x, y, z, id);
           if (stmt.physics) updateConnections(map, x, y, z, false);
         }

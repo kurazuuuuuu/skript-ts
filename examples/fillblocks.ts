@@ -82,6 +82,12 @@ export const fillBlocksScript: Script = script(
     report,
     isLoaded(BEYOND),
   ]),
+  command("fbbeyond", null, [
+    fillBlocks(location(3e9, -60, 0), location(3e9, -60, 0), item("stone")),
+    report,
+    fillBlocks(location(0, -60, -3e9), location(0, -60, -3e9), item("stone"), { physics: false }),
+    report,
+  ]),
   command("fbitem", null, [fillBlocks(LOW, HIGH, item("diamond")), report]),
 
   // Only the part inside the build height counts: the layers -64 to -61.

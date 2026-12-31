@@ -42,7 +42,7 @@ The count is then 0, and the box stays as it was:
 - **A chunk of the box is not loaded.** Loading it here would stop the
   server until it is there. With `physics: true` this includes the chunks
   up to two blocks around the box, because blocks that react look there.
-- A corner has no value, the corners are in different worlds, or the item
+- A corner has no value or lies beyond the edge of the world, the corners are in different worlds, or the item
   is not a block.
 
 The log says the first two once each until the scripts are loaded again.
