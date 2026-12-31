@@ -1,0 +1,71 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "db0d507915e3110a95917b17a37cbe82f4e17ab55c8c73bd7ccd626ca3a16b4a",
+  "summary": "エンジンの種類名の対応表、比較、イベントの絞り込み、spawnEntity の名前解決、ビルド警告、golden・振る舞いテスト・文書を確認しました。`.sk` の生成器と IR は変わらず、golden は追加だけで、テストは緩められていません。Crit に当たる問題は見つかりませんでした。残るのは、item() の名前を変数やリスト経由で比べる場合のエンジンの挙動変化と、警告への格下げが比較以外の用途にも及ぶ点の 2 件で、どちらも minor です。実サーバーでの probe の値は、本文と `## 確認したこと` の記述を前提にしており、この判定では再現していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "item() の名前を変数経由で比べると偽に変わる",
+      "detail": "`writtenTypeName` の読み替えは、`ConditionsFeature.operandsEqual` で相手の IR ノードの kind が `item` のときだけ働きます。変数に入れた名前や、ListsFeature・TextFeature の `valuesEqual` を通る比較には効きません。`zombie horse`、`zombified piglin` などは、直す前は `typeOf` の値と文字列が一致して真でしたが、今は偽になります。PR の本文は Skript 側の値を測っていないと書いており、この違いは `docs/reference/entity-types.md` にもありません。同じ文書の「The engine does the same」はこの場合を確かめていません。Skript で測って合わせるか、文書に書くのが望ましいです。",
+      "failureScenario": "`set(v, item(\"zombie horse\"))` のあと `equals(typeOf(e), v)` で判定するエンジン向けのプログラムは、この変更後、ゾンビホースに対して黙って偽になります。",
+      "file": "engine/src/main/java/net/krz/skriptts/ConditionsFeature.java",
+      "line": 52
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "アイテムとして使う item(\"cow\") もビルドが通る",
+      "detail": "`ENTITY_NAMES` に当たる名前は、`item()` をどこで使っていても `hard: false` になります。格下げの理由は「比較としては関数の中で正しく動く」ことですが、ブロックの設置や GUI のアイテムなど、比較でない位置の `item()` にも同じ扱いが及びます。以前はアイテム名の打ち間違いとして失敗していた `cow` などが、今は通ります。警告文も比較の話だけで、アイテムが要る場所では役に立ちません。",
+      "failureScenario": "アイテムを渡す位置に `item(\"cow\")` のような名前を書くとビルドが通り、サーバーで `.sk` の読み込みに失敗するか、エンジンで何も起きません。",
+      "file": "src/cli/type-names.ts",
+      "line": 79
+    }
+  ],
+  "reused": true,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "durationMs": 0
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "engine",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 707,
+        "files": [
+          "examples/behavior/entitytypes.behavior.ts",
+          "examples/entitytypes.ts",
+          "src/cli/entity-names.ts",
+          "src/cli/type-names.ts",
+          "engine/src/main/java/net/krz/skriptts/ConditionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/EntitiesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "engine/tests/EntityNamesTest.java",
+          "docs/changelog/entity-type-names.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/entity-types.ja.md",
+          "docs/reference/entity-types.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "tests/fixtures/entitytypes.sk",
+          "tests/golden/entities.test.ts",
+          "tests/type-names.test.ts"
+        ]
+      }
+    ]
+  }
+}
