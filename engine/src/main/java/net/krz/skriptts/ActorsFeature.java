@@ -150,6 +150,9 @@ final class ActorsFeature extends Feature implements Listener {
                 logger.warning("skript-ts: actor '" + id + "' ignored: '" + args.get("type") + "' cannot be spawned");
             } else {
                 actors.put(id, new Actor(id, type, args));
+                if (args.get("world") instanceof String world && Bukkit.getWorld(world) == null) {
+                    logger.warning("skript-ts: actor '" + id + "' waits for its world '" + world + "', which is not loaded");
+                }
             }
         }
         for (World world : Bukkit.getWorlds()) removeStrays(world.getEntities());
