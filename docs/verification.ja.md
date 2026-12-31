@@ -31,7 +31,7 @@ README から移設しました。
 bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--engine-jar <path>] [--server-dir server] [--json]
 
 # server/ の使い捨てサンドボックスに対する全検証
-bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--json]
+bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--container] [--json]
 ```
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
@@ -119,6 +119,65 @@ Skript の `variables.csv`、`ops.json`）を消去し、振る舞いテスト�
 除いたファイル名）だけを実行します。知らない名前はエラーになり、
 空（`--suites ""`）なら読み込み確認までで終わります。指定しなければ
 全スイートを実行します。
+
+### コンテナでの検証
+
+`verify --container` は、同じ検証（CLI・Paper・ボット・スタブサーバー）を
+丸ごと1つの Docker コンテナの中で実行します。コンテナを使わない場合、
+1台のマシンで検証を同時に回すと互いに邪魔をします。実行ごとに空いている
+Minecraft のポートと専用のサーバーディレクトリが要り、スイートのスタブ
+サーバーはポートが固定だからです。コンテナの中ではどれもその実行専用で、
+ホストには何も公開しません。CPU とメモリが許すかぎり、いくつでも同時に
+回せます。Docker であれば何でも動き（Docker Desktop、OrbStack、Docker
+Engine）、JDK も `server/` の準備も要りません。
+
+```sh
+bin/skript-ts.mjs verify --container [--engine] [--fast] [--json]
+export SKRIPT_TS_CONTAINER=1   # 既定にする。--no-container で個別に打ち消せる
+```
+
+終了コードと `--json` の結果は、コンテナを使わない場合と同じです。
+違いは次のとおりです。
+
+- **ファイル**: プロジェクトは読み取り専用でマウントし、コンテナ内に
+  コピーして使います（`node_modules`、`.git`、`server/`、`build/`、`.env`
+  の類は除く）。サーバーディレクトリは毎回新しく作り、手元のものには
+  触れません。そのため `--server-dir`、`--java`、`--out`、`--no-fresh` は
+  エラーになります。`--engine` の jar は、いつもどおり先にビルドして
+  ください。使えるのはこのリポジトリのチェックアウトだけで、skript-ts を
+  利用する側のプロジェクトでは使えません。
+- **ログ**: サーバーのログは、実行中から
+  `build/verify-container/<時刻>-<モード>-<pid>/` に出ます。新しい10件を
+  残します。
+- **環境変数**: 渡すのは名前が `SKRIPTTS_` で始まるものだけです
+  （エンジンとスイートが読む変数）。
+- **メモリ**: コンテナの上限は 3 GB です。足りなかったときは実行結果に
+  その旨が出ます。`SKRIPT_TS_CONTAINER_MEMORY=4g` のように増やせます。
+  上限に余裕があるのは、`worldcrash` スイートが2つ目のサーバーを
+  起動するからです。
+- **中断**: Ctrl-C、CLI の強制終了、端末を閉じる、のどれでもコンテナが
+  終わり、その実行のプロセスはすべて消えます。
+
+イメージの中身は Node、JDK、`pnpm-lock.yaml` の npm パッケージだけで、
+プロジェクトのファイルも Minecraft のファイルも入っていません
+（[docker/verify/Dockerfile](../docker/verify/Dockerfile)）。タグはこれらの
+入力のハッシュなので、依存関係が同じチェックアウトは1つのイメージを共有し、
+コードを編集しても作り直しになりません。手元に無いイメージは、
+`ghcr.io/kurazuuuuuu/skript-ts-verify` に公開されていれば取得し、無ければ
+その場でビルドします。`SKRIPT_TS_CONTAINER_IMAGE` で別のイメージ名を指定
+できます。タグ無しなら同じ手順で探してビルドし、タグ付きならそのまま
+使います。サーバーの jar は `.github/scripts/verify-sandbox.sh` が
+バージョンごとに一度だけボリュームへダウンロードして検証し、全実行が
+そこから始まります。
+
+古いバージョンのイメージとボリュームは、消すまで残ります。どちらにも
+`dev.skript-ts.verify` ラベルが付いています。まだ要るものを消しても、次の
+実行で元に戻ります。
+
+```sh
+docker image prune --all --filter label=dev.skript-ts.verify
+docker volume prune --all --filter label=dev.skript-ts.verify
+```
 
 ### 振る舞いテスト
 

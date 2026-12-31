@@ -29,6 +29,11 @@ excuses a failing earlier one.
    restores Skript mode. The two runtimes must never be live at
    once (scripts would run twice).
 
+With Docker, add `--container` to 3 and 4 (or set
+`SKRIPT_TS_CONTAINER=1`): the run then has its own server and
+ports, so it cannot collide with another `verify` on the same
+machine, and needs no JDK and no provisioned `server/`.
+
 `--json` on `verify` prints one machine-readable result to
 stdout (progress moves to stderr); exit code 0 means every
 stage passed.
