@@ -8,17 +8,17 @@
  * shown, with its source position, instead of being guessed.
  */
 import type {
-  CommandArgSpec,
   Cond,
   Expr,
   ExtArgs,
-  FunctionParam,
   Script,
   SourceLoc,
   Stmt,
   TopLevel,
   VariableExpr,
 } from "../ast.js";
+import type { CommandArgSpec } from "../features/commands/ast.js";
+import type { FunctionParam } from "../features/functions/ast.js";
 import { blockColor } from "./colors.js";
 import { updateConnections } from "./connect.js";
 import {

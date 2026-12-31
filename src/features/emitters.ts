@@ -1,0 +1,40 @@
+// The .sk emitters of every feature; src/emit.ts installs them.
+// One line per feature, in alphabetical order: two features added at the
+// same time then meet on a common line only when they are neighbours.
+export { emitters as areas } from "./areas/emit.js";
+export { emitters as audio } from "./audio/emit.js";
+export { emitters as blockEvents } from "./block-events/emit.js";
+export { emitters as bossbars } from "./bossbars/emit.js";
+export { emitters as chunkTags } from "./chunk-tags/emit.js";
+export { emitters as combatEvents } from "./combat-events/emit.js";
+export { emitters as commands } from "./commands/emit.js";
+export { emitters as conditions } from "./conditions/emit.js";
+export { emitters as console } from "./console/emit.js";
+export { emitters as control } from "./control/emit.js";
+export { emitters as enchantments } from "./enchantments/emit.js";
+export { emitters as entities } from "./entities/emit.js";
+export { emitters as eventValues } from "./event-values/emit.js";
+export { emitters as extensions } from "./extensions/emit.js";
+export { emitters as fishing } from "./fishing/emit.js";
+export { emitters as functions } from "./functions/emit.js";
+export { emitters as inventories } from "./inventories/emit.js";
+export { emitters as itemEvents } from "./item-events/emit.js";
+export { emitters as itemTags } from "./item-tags/emit.js";
+export { emitters as items } from "./items/emit.js";
+export { emitters as lists } from "./lists/emit.js";
+export { emitters as math } from "./math/emit.js";
+export { emitters as messages } from "./messages/emit.js";
+export { emitters as paint } from "./paint/emit.js";
+export { emitters as particles } from "./particles/emit.js";
+export { emitters as permissions } from "./permissions/emit.js";
+export { emitters as playerEvents } from "./player-events/emit.js";
+export { emitters as playerState } from "./player-state/emit.js";
+export { emitters as resourcePacks } from "./resource-packs/emit.js";
+export { emitters as sidebars } from "./sidebars/emit.js";
+export { emitters as smelting } from "./smelting/emit.js";
+export { emitters as text } from "./text/emit.js";
+export { emitters as time } from "./time/emit.js";
+export { emitters as titles } from "./titles/emit.js";
+export { emitters as values } from "./values/emit.js";
+export { emitters as variables } from "./variables/emit.js";
+export { emitters as world } from "./world/emit.js";

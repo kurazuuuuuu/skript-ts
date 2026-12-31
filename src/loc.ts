@@ -1,7 +1,20 @@
+import { fileURLToPath } from "node:url";
 import type { SourceLoc } from "./ast.js";
 
 /** Matches the library's own builder files (api / audio-api / loc / extension) in stack frames. */
 const LIB_FILE = /(?:^|[/\\])(?:api|audio-api|loc|extension)\.(?:ts|js)$/;
+
+/**
+ * The library's other builder files. Users have files of these names
+ * too, so they are told apart by their place: as a path, and as the
+ * path of a file:// URL (the same except on Windows).
+ */
+const LIB_BUILDERS: readonly string[] = ["./features/", "./builder.ts", "./builder.js"].flatMap(
+  (name) => {
+    const url = new URL(name, import.meta.url);
+    return [fileURLToPath(url), decodeURIComponent(url.pathname)];
+  },
+);
 
 /**
  * Captures the user source location that called a builder function.
@@ -31,6 +44,7 @@ export function captureLoc(): SourceLoc | undefined {
     }
     if (file.startsWith("node:")) continue;
     if (LIB_FILE.test(file)) continue;
+    if (LIB_BUILDERS.some((p) => file.startsWith(p))) continue;
     return { file, line: Number(m[2]), column: Number(m[3]) };
   }
   return undefined;
