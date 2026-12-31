@@ -84,6 +84,8 @@ export default defineBehavior(async (t) => {
   try {
     await t.console("op MobBot");
     await t.console("gamemode creative MobBot");
+    // An earlier suite may leave the world on peaceful, where the husk is gone at once.
+    await t.console("difficulty easy");
     await t.console("execute in minecraft:overworld run tp MobBot 896.5 -60 910.5 0 0");
     await until("the bot is there", async () => bot.blockNameAt(896, -61, 910) !== null);
     // A closed pen, so that the guard cannot stroll away.
@@ -182,6 +184,7 @@ export default defineBehavior(async (t) => {
     await t.console("forceload remove 1300 900");
     await t.console("fill 894 -61 897 906 -56 912 air");
     await t.console("fill 894 -61 897 906 -61 912 grass_block");
+    await t.console("difficulty peaceful"); // as the suites that follow expect it
     await t.console("deop MobBot");
     bot.disconnect();
   }
