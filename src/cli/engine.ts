@@ -154,7 +154,7 @@ export function installEngine(
 
 /** Put the server back into Skript mode: remove skript-ts.jar, restore Skript.jar. */
 export function uninstallEngine(rootDir: string, serverDir: string): PluginSetResult {
-  rootDir;
+  void rootDir;
   const pluginsDir = join(serverDir, "plugins");
   const changes: string[] = [];
   const engineJar = join(pluginsDir, "skript-ts.jar");
