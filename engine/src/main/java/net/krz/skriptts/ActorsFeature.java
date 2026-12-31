@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import com.destroystokyo.paper.entity.ai.VanillaGoal;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.krz.skriptts.api.Extension;
@@ -8,13 +9,18 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.entity.CopperGolem;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.Parrot;
+import org.bukkit.entity.Silverfish;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityEnterBlockEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -202,7 +208,7 @@ final class ActorsFeature extends Feature implements Listener {
         for (Actor actor : List.copyOf(actors.values())) {
             if (actors.get(actor.id) != actor) continue; // a spawn handler reloaded the scripts
             Entity body = body(actor);
-            if (body != null) body.setPersistent(false); // whatever the program did to it
+            if (body != null) keepOut(body);
             Location home = home(actor);
             if (home == null || actor.dismissed) continue;
             if (body != null) {
@@ -213,6 +219,16 @@ final class ActorsFeature extends Feature implements Listener {
                 actor.pause = PAUSE;
                 appear(actor, home);
             }
+        }
+    }
+
+    /** Keep a body out of the saved data, whatever the program or a new world did to it. */
+    private static void keepOut(Entity body) {
+        body.setPersistent(false);
+        // On a shoulder a tame parrot is part of the player, and no event tells.
+        // It waits five seconds before it goes there, so the next look is in time.
+        if (body instanceof Parrot parrot) {
+            Bukkit.getMobGoals().removeGoal(parrot, VanillaGoal.PARROT_LAND_ON_OWNERS_SHOULDER);
         }
     }
 
@@ -239,7 +255,11 @@ final class ActorsFeature extends Feature implements Listener {
         }
         actor.dismissed = false;
         Location place = at != null ? at : home(actor);
-        if (place != null) appear(actor, place); // else look() does, once the world is there
+        if (place != null) {
+            appear(actor, place);
+        } else {
+            takeAway(actor); // look() brings it back once the world is there
+        }
     }
 
     private void appear(Actor actor, Location at) {
@@ -321,6 +341,21 @@ final class ActorsFeature extends Feature implements Listener {
     @EventHandler
     public void onBucket(PlayerBucketEntityEvent event) {
         if (mark(event.getEntity()) != null) event.setCancelled(true);
+    }
+
+    /** A bee in its hive is saved with the block. */
+    @EventHandler
+    public void onEnterBlock(EntityEnterBlockEvent event) {
+        if (mark(event.getEntity()) != null) event.setCancelled(true);
+    }
+
+    /** Two mobs become a block themselves. A silverfish that calls others out of stone does not. */
+    @EventHandler
+    public void onChangeBlock(EntityChangeBlockEvent event) {
+        Entity entity = event.getEntity();
+        boolean statue = entity instanceof CopperGolem;
+        boolean infested = entity instanceof Silverfish && event.getTo().name().startsWith("INFESTED_");
+        if ((statue || infested) && mark(entity) != null) event.setCancelled(true);
     }
 
     /** A new entity would take the body's place, saved and without its mark. */
