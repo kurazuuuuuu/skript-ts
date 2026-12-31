@@ -111,6 +111,8 @@ typo in a directly-written literal is a compile error:
 | `RelativeDirection`  | 8      | relative directions | Skript's direction type; `front` / `behind` are facing-relative, not `BlockFace` values           |
 | `TimeUnit`           | 3      | wait durations      | —                                                                                                 |
 | `TimespanUnit`       | 8      | timespan units      | — (TimeUnit plus hours/days/weeks/months/years)                                                   |
+| `SoundCategoryName`  | 10     | sound categories    | `org.bukkit.SoundCategory` (`record` is `RECORDS`, `block` `BLOCKS`, `player` `PLAYERS`)          |
+| `NoteBlockName`      | 16     | note block sounds   | the last part of `block.note_block.<name>`                                                        |
 
 The unions only guard values written as literals. Names that
 arrive through a variable are plain `string` to the compiler,
