@@ -41,12 +41,15 @@ gh attestation verify skript-ts.jar \
   --source-ref refs/tags/v2026.11.11
 ```
 
-Replace the file name and the tag with the release you downloaded.
-Pinning the signer workflow and the source ref matters: it proves
-the file was built by this repository's release workflow from that
-tag, not merely attested by someone. Each release also carries a
-`sha256sums-<version>.txt` for plain checksum comparison
-(`sha256sum -c sha256sums-<version>.txt`); the checksum file is
+Replace the file name and the tag with the release you downloaded
+(the jar, the CLI bundle zip, and the npm tarball `.tgz` are all
+attested the same way). Pinning the signer workflow and the source
+ref matters: it proves the file was built by this repository's
+release workflow from that tag, not merely attested by someone.
+Each release also carries a `sha256sums-<version>.txt` covering
+every artifact for plain checksum comparison
+(`sha256sum -c sha256sums-<version>.txt` — add `--ignore-missing`
+if you downloaded only some of the files); the checksum file is
 itself attested the same way, but treat the attestation as the
 primary check — a checksum file sitting next to the artifacts can
 only detect corruption, not substitution.
