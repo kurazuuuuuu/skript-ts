@@ -747,6 +747,7 @@ function scheduleSong(
   options.tracks.forEach((track, index) => {
     inTrack(index, () => {
       const trackVolume = track.volume ?? 1;
+      volumeExpr(trackVolume); // refuses a bad volume here, where the error names the track
       const category = requireCategory(track.category ?? options.category ?? "record");
       const written: { exact: number; tick: number }[] = [];
       for (const p of planned.filter((x) => x.index === index)) {

@@ -333,6 +333,11 @@ describe("songs", () => {
     );
     expect(() => song({ bpm: 0 }, sequence(["C4"], "4n"))).toThrow(/bpm/);
     expect(() => song({}, part([{ time: 0, note: "C4", velocity: 2 }]))).toThrow(/velocity/);
+    expect(() =>
+      defineSong("t", {
+        tracks: [{ instrument: noteBlock("harp"), volume: -1, part: sequence(["C4"], "4n") }],
+      }),
+    ).toThrow(/song "t" track 1: sound volume/);
     expect(() => song({}, part([]))).toThrow(/no notes/);
     expect(() => song({}, part([[0, []]]))).toThrow(/at least one note/);
     expect(() => defineSong("My Song", { tracks: [] })).toThrow(/invalid song name/);
