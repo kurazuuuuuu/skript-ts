@@ -20,9 +20,11 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Actors: entities that belong to the program instead of the world. The
@@ -138,13 +140,16 @@ final class ActorsFeature extends Feature implements Listener {
 
     /** Read the definitions of the new program, and put the actors that have a home there. */
     private void load() {
+        Set<String> ids = new HashSet<>();
         for (Map<String, Object> args : builtins.handlerArgs("defineActor")) {
             String id = String.valueOf(args.get("id"));
             EntityType type = typeOf(String.valueOf(args.get("type")));
-            if (type == null) {
-                logger.warning("skript-ts: actor '" + id + "' ignored: '" + args.get("type") + "' cannot be spawned");
-            } else if (actors.putIfAbsent(id, new Actor(id, type, args)) != null) {
+            if (!ids.add(id)) {
                 logger.warning("skript-ts: actor '" + id + "' is defined twice; the first definition wins");
+            } else if (type == null) {
+                logger.warning("skript-ts: actor '" + id + "' ignored: '" + args.get("type") + "' cannot be spawned");
+            } else {
+                actors.put(id, new Actor(id, type, args));
             }
         }
         for (World world : Bukkit.getWorlds()) removeStrays(world.getEntities());
@@ -224,12 +229,14 @@ final class ActorsFeature extends Feature implements Listener {
         takeAway(actor);
         Entity entity;
         try {
+            at.getChunk(); // loads it: a body in an unloaded chunk would not be there
             // Without the random equipment, age and riders of a natural spawn.
             entity = at.getWorld().spawn(at, actor.type.getEntityClass(), false, body -> prepare(actor, body));
         } catch (IllegalArgumentException e) {
             entity = null; // a type that needs more than a place
         }
         if (entity == null || !entity.isValid()) {
+            if (entity != null) entity.remove();
             if (!actor.refused) {
                 logger.warning("skript-ts: actor '" + actor.id + "' could not appear; the server or a plugin refused it");
             }

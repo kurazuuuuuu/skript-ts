@@ -38,9 +38,17 @@ export default defineBehavior(async (t) => {
       const greeted = bot.waitForMessage(/Smith: What will it be\?/);
       await bot.activateEntityByName("mannequin");
       await greeted;
+
+      // -- Summoned where no chunk is loaded: there at once, and it
+      // stays with the player. --
+      const awaited = bot.waitForMessage(/The hag awaits you/);
+      bot.chat("/haglair");
+      await awaited;
+      await s.settles("summoned far away", HAG, 1);
     } finally {
       bot.disconnect();
     }
+    await s.settles("everyone left the lair", HAG, 0);
 
     // -- /kill: it comes back, and only once. --
     await s.ask(`kill @e[tag=${SMITH}]`, /Killed/);

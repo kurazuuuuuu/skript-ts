@@ -66,6 +66,8 @@ export default script(
 - The server keeps a chunk for some seconds after the last player has
   left. Whoever returns in that time finds the same body, also without a
   home.
+- `summonActor` loads the chunk if need be. With nobody there the actor
+  goes again at once, so send a player there in the same handler.
 - It moves like any other entity of its type. `setAi(self, false)` keeps
   a mob in its place. Mannequins with a home cannot be pushed.
 - Hostile mobs stay in peaceful difficulty, and no actor despawns far

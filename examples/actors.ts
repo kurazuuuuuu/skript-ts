@@ -26,6 +26,7 @@ import {
   item,
   str,
   summonActor,
+  teleport,
   victim,
   when,
 } from "../src/index.js";
@@ -35,7 +36,7 @@ import {
 //
 //   smith   a shopkeeper with a home: there whenever its chunk is loaded
 //   sign    the text over its head, a display entity with a home
-//   hag     no home: a fight that starts with /hag and ends with it
+//   hag     no home: a fight that starts with /hag (or /haglair) and ends with it
 //   porter  a villager, whom lightning would turn into a witch
 //   grump   takes itself away as soon as it appears
 export const actorsScript: Script = script(
@@ -64,6 +65,12 @@ export const actorsScript: Script = script(
     addEntityTag(self, "actor-hag"),
   ]),
   command("hag", null, [summonActor("hag", location(204.5, -60, 200.5))]),
+  // Far away, where no chunk is loaded: she waits there for the player.
+  command("haglair", null, [
+    summonActor("hag", location(3000.5, -60, 3000.5)),
+    when(isSet(actor("hag")), send(player(), str("The hag awaits you."))),
+    teleport(player(), location(3000.5, -60, 3006.5)),
+  ]),
   onDeath([when(isActor(victim(), "hag"), broadcast(str("the hag has fallen")))], {
     victim: "witch",
   }),
