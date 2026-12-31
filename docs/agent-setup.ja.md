@@ -108,9 +108,9 @@ CLI が Java を探す順序は、`--java <path>` フラグ、`SKRIPT_TS_JAVA`
 bin/skript-ts.mjs verify --json
 ```
 
-実行内容: 型チェック → サンプルのトランスパイル → サンドボックスへ
-配置 → Paper 起動 → ロードチェック（初回ロードと
-`skript reload all`）→ mineflayer の振る舞いテスト → 停止。
+実行内容: Type check → サンプルの Transform → サンドボックスへの
+Deploy → Server start → Load check（初回ロードと
+`skript reload all`）→ Behavior tests（mineflayer）→ Stop。
 `--json` では進捗が標準エラーへ出て、結果の JSON が標準出力に
 1つだけ出ます。終了コードが 0 なのは全ステージ合格の時だけです。
 
