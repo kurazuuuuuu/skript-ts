@@ -201,6 +201,16 @@ describe("migrations", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("checks the block names of a computed base", async () => {
+    const run = make(
+      (c) => c.set(0, 0, 0, item("stone")),
+      "x",
+      () => "watr",
+    );
+    await expect(run).rejects.toThrow(/watr.*water/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
   it("notices a damaged, missing or swapped file", async () => {
     for (const y of [0, 1, 2]) await make((c) => c.set(0, y, 0, "stone"), `v${y}`);
     const history = loadHistory(dir);

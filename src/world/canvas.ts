@@ -68,7 +68,7 @@ export interface CanvasOptions {
   /** Lowest and highest drawable y. Default `[-64, 319]`, the overworld. */
   height?: readonly [min: number, max: number];
   /** What a cell nobody drew is taken to hold. Default air. */
-  base?: BlockSpec | ((x: number, y: number, z: number) => BlockSpec);
+  base?: Expr | BlockSpec | ((x: number, y: number, z: number) => Expr | BlockSpec);
 }
 
 /**
@@ -90,11 +90,11 @@ export class WorldCanvas {
   constructor(options: CanvasOptions = {}) {
     [this.minY, this.maxY] = options.height ?? [-64, 319];
     const base = options.base ?? "air";
-    if (typeof base === "string") {
-      const id = this.idOf(base);
-      this.base = () => id;
+    if (typeof base === "function") {
+      this.base = (x, y, z) => this.idOf(blockText(base(x, y, z)));
     } else {
-      this.base = (x, y, z) => this.idOf(base(x, y, z));
+      const id = this.idOf(blockText(base));
+      this.base = () => id;
     }
   }
 
@@ -105,8 +105,13 @@ export class WorldCanvas {
   }
 
   /** Draw one block; null makes the position undrawn again. */
-  set(x: number, y: number, z: number, block: BlockSpec | null): void {
-    this.put(Math.floor(x), Math.floor(y), Math.floor(z), block === null ? 0 : this.idOf(block));
+  set(x: number, y: number, z: number, block: Expr | BlockSpec | null): void {
+    this.put(
+      Math.floor(x),
+      Math.floor(y),
+      Math.floor(z),
+      block === null ? 0 : this.idOf(blockText(block)),
+    );
   }
 
   /**

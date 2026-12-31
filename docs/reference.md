@@ -2023,13 +2023,13 @@ skript-ts world up 1 --server-dir ./server  # back to Ver.1
 skript-ts world status --server-dir ./server
 ```
 
-| `defineWorld` option | Meaning                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------- |
-| `draw(canvas)`       | draws the **whole finished world**, from nothing, every time                                        |
-| `world`              | name of the Minecraft world (default `"world"`)                                                     |
-| `base`               | what an undrawn cell is taken to hold: a block, or `(x, y, z) => block` (default air)               |
-| `height`             | lowest and highest drawable y (default `[-64, 319]`)                                                |
-| `checks`             | functions run on the canvas before `make`; a returned text or a throw stops it, and no Ver. is made |
+| `defineWorld` option | Meaning                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `draw(canvas)`       | draws the **whole finished world**, from nothing, every time                                                 |
+| `world`              | name of the Minecraft world (default `"world"`)                                                              |
+| `base`               | what an undrawn cell is taken to hold: a block, or `(x, y, z) => block` (default air)                        |
+| `height`             | lowest and highest drawable y (default `[-64, 319]`)                                                         |
+| `checks`             | functions run on the canvas before `make`; a returned list of texts or a throw stops it, and no Ver. is made |
 
 | Canvas method                      | Meaning                                                        |
 | ---------------------------------- | -------------------------------------------------------------- |
@@ -2066,7 +2066,7 @@ skript-ts world status --server-dir ./server
 | `world make <name>`     | needs no server; makes nothing when nothing changed                                                               |
 | `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25) |
 | `world status`          | without `--server-dir`, lists the files only                                                                      |
-| `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it                                     |
+| `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it; refused once a Ver. is recorded    |
 
 All take `--file` (default `world.ts`), `--dir` (default:
 the definition's name with `.migrations`) and `--json`.

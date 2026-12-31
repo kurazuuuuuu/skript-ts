@@ -80,6 +80,12 @@ export async function makeWorldVersion(
 
   const canvas = new WorldCanvas(definition);
   await definition.draw(canvas);
+  // Before the checks: this is also when a computed base names its blocks.
+  const migration = diffWorlds(previous, canvas, {
+    version: history.length + 1,
+    name,
+    parent: history[history.length - 1]?.hash ?? "",
+  });
   const problems = blockNameProblems(canvas.palette);
   for (const check of definition.checks ?? []) {
     try {
@@ -92,12 +98,6 @@ export async function makeWorldVersion(
     throw new Error(`checks failed, no Ver. was made:\n  ${problems.join("\n  ")}`);
   }
 
-  const last = history[history.length - 1];
-  const migration = diffWorlds(previous, canvas, {
-    version: history.length + 1,
-    name,
-    parent: last?.hash ?? "",
-  });
   return migration === null ? null : writeMigration(dir, migration);
 }
 
