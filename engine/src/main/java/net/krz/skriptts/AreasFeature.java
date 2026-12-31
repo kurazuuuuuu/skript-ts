@@ -52,7 +52,7 @@ final class AreasFeature extends Feature implements Listener {
         on.condition("inArea", (cond, ctx) -> {
             Location at = asLocation(evalExpr(node(cond.get("target")), ctx));
             Object name = evalExpr(node(cond.get("name")), ctx);
-            return at != null && name != null && areasAround(at, engine.areas()).contains(name.toString());
+            return at != null && name != null && areasAround(at, engine.areas()).contains(Texts.stringify(name));
         });
     }
 

@@ -47,7 +47,7 @@ export function isInArea(
   return { kind: "inArea", target, name: toExpr(name) };
 }
 
-/** Construct a past-event-location expression: the location a move (or area enter/leave) event started from; no value outside those events, and none when a player enters an area by joining. */
+/** Construct a past-event-location expression: the location a move (or area enter/leave) event started from; no value outside those events, and none when the engine did not follow the player before (they have just joined, or a reload brought the first area). */
 export function pastEventLocation(): LocationExpr {
   return { kind: "pastEventLocation" } as LocationExpr;
 }

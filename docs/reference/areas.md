@@ -50,7 +50,9 @@ respawning, a vehicle and a change of world all count.
   server is silent: scripts no longer run when it sends the players away.
 - When a player goes from one area to another, the leave comes first.
 - `eventLocation()` is where the player is now, and `pastEventLocation()`
-  the block they were in before; it has no value when they have just joined.
+  the block they were in before; it has no value when the
+  engine did not follow them before: when they have just joined, and after a
+  reload that brings the first area.
 - A reload keeps who is where. Areas that the new program adds or moves are
   entered and left as if the player had moved; one that is gone fires
   nothing.
