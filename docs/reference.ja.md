@@ -44,6 +44,8 @@
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
 - [ワールド操作と周期イベント](reference/world.ja.md)
+- [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
+  ブロックを変える(エンジン専用)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く

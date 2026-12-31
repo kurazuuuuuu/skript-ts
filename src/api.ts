@@ -21,6 +21,7 @@ export * from "./features/enchantments/api.js";
 export * from "./features/entities/api.js";
 export * from "./features/event-values/api.js";
 export * from "./features/files/api.js";
+export * from "./features/fill-blocks/api.js";
 export * from "./features/fishing/api.js";
 export * from "./features/functions/api.js";
 export * from "./features/http/api.js";

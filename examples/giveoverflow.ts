@@ -1,6 +1,7 @@
 import {
   broadcast,
   command,
+  dropItem,
   giveItem,
   item,
   loopTimes,
@@ -38,6 +39,16 @@ export const giveoverflowScript: Script = script(
   command("giveprize", null, [
     giveItem(player(), item("diamond sword")),
     send(player(), str("giveprize: done")),
+  ]),
+  // More than 99 in one piece cannot be saved, so the engine drops
+  // what does not fit in pieces of 64. dropItem makes one piece.
+  command("givemany", null, [
+    giveItem(player(), withAmount(item("stone"), 150)),
+    send(player(), str("givemany: done")),
+  ]),
+  command("dropmany", null, [
+    dropItem(withAmount(item("stone"), 150), player()),
+    send(player(), str("dropmany: done")),
   ]),
   onPickup([broadcast(str("picked prize"))], { item: "diamond sword" }),
 );

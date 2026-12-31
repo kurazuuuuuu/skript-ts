@@ -45,6 +45,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
 - [World operations and periodical events](reference/world.md)
+- [Filling boxes](reference/fill-blocks.md) — many blocks in one
+  statement (engine-only)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards

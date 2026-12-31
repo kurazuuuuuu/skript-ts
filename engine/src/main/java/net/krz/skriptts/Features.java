@@ -23,6 +23,7 @@ final class Features {
             new EntitiesFeature(engine),
             new EventValuesFeature(engine),
             new ExtensionsFeature(engine),
+            new FillBlocksFeature(engine),
             new FishingFeature(engine),
             new FunctionsFeature(engine),
             new InteractionsFeature(engine),

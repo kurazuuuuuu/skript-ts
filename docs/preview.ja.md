@@ -70,13 +70,13 @@ NOT SHOWN: 4 statements
 
 - すべての形と塗りの `paint`（`replace` を含む）。mix と noise の塗りは
   シードと位置だけで決まるため、エンジンが置くブロックと一致します。
-- `setBlockAt` と、`executeConsoleCommand` の `setblock` / `fill`。
+- `setBlockAt`、`fillBlocks` と、`executeConsoleCommand` の `setblock` / `fill`。
   すべてのモードとブロック状態に対応します。コマンド本体の中では、
   サーバーと同じく、これらは本体の残りが終わってから動きます
   （[コンソールコマンド実行](reference/effects.ja.md)を参照）。
-- フェンス、板ガラス、鉄格子、塀は、`setBlockAt`・`setblock`・`fill`
-  のあとは隣とつながり、`paint` と `strict` のあとは1本ずつの柱の
-  ままです。
+- フェンス、板ガラス、鉄格子、塀は、`setBlockAt`・`fillBlocks`・
+  `setblock`・`fill` のあとは隣とつながり、`paint`・`physics: false`・
+  `strict` のあとは1本ずつの柱のままです。
 - 変数、リスト、計算、文字列、`if`、すべてのループ、関数、そして
   `executeConsoleCommand` で実行したスクリプト自身のコマンド。
 
