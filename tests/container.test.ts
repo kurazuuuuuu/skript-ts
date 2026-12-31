@@ -24,32 +24,34 @@ afterEach(() => {
 });
 
 describe("containerByDefault", () => {
+  const here = { rootDir: packageRootDir(), srcDir: join(packageRootDir(), "examples") };
+
   it("is off unless SKRIPT_TS_CONTAINER is 1", () => {
-    expect(containerByDefault({}, ["--json"], packageRootDir())).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" }, ["--json"], packageRootDir())).toBe(
-      false,
+    expect(containerByDefault({}, ["--json"], here)).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" }, ["--json"], here)).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" }, ["--json"], here)).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, ["--json"], here)).toBe(true);
+    expect(() => containerByDefault({ SKRIPT_TS_CONTAINER: "yes" }, ["--json"], here)).toThrow(
+      /use 1 or 0/,
     );
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" }, ["--json"], packageRootDir())).toBe(
-      false,
-    );
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, ["--json"], packageRootDir())).toBe(
-      true,
-    );
-    expect(() =>
-      containerByDefault({ SKRIPT_TS_CONTAINER: "yes" }, ["--json"], packageRootDir()),
-    ).toThrow(/use 1 or 0/);
   });
 
   it("leaves a project that only uses skript-ts alone", () => {
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [], dir)).toBe(false);
+    expect(
+      containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [], { rootDir: dir, srcDir: dir }),
+    ).toBe(false);
+  });
+
+  it("leaves sources outside the checkout alone", () => {
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [], { ...here, srcDir: dir })).toBe(
+      false,
+    );
   });
 
   // .githooks/gate.sh prepares a server and passes these.
   it("gives way to options that name things on this machine", () => {
     for (const option of ["--server-dir", "--java", "--out", "--no-fresh"]) {
-      expect(
-        containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [option, "x"], packageRootDir()),
-      ).toBe(false);
+      expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [option, "x"], here)).toBe(false);
     }
   });
 });
@@ -82,15 +84,20 @@ describe("containerArgs", () => {
 });
 
 describe("forwardedVariables", () => {
-  it("names only the variables the engine and the suites read", () => {
+  it("names only the variables the engine, the suites and the server read", () => {
     const env = {
       PATH: "/bin",
       GITHUB_TOKEN: "secret",
       SKRIPT_TS_CONTAINER: "1",
+      SKRIPT_TS_SERVER_HEAP: "1G",
       SKRIPTTS_CF_TOKEN: "test-token",
       SKRIPTTS_CF_API_BASE_URL: "http://127.0.0.1:8794",
     };
-    expect(forwardedVariables(env)).toEqual(["SKRIPTTS_CF_API_BASE_URL", "SKRIPTTS_CF_TOKEN"]);
+    expect(forwardedVariables(env)).toEqual([
+      "SKRIPTTS_CF_API_BASE_URL",
+      "SKRIPTTS_CF_TOKEN",
+      "SKRIPT_TS_SERVER_HEAP",
+    ]);
   });
 });
 

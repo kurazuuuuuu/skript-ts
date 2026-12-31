@@ -33,17 +33,22 @@ const HOST_ONLY = ["--server-dir", "--java", "--out", "--no-fresh"];
  * Whether `verify` uses a container when neither flag is given. A default
  * must not break callers that prepare a server of their own, like
  * .githooks/gate.sh, so naming one means a run on this machine. So does
- * a project that only uses skript-ts, where containers do not work.
+ * whatever a container cannot run: a project that only uses skript-ts,
+ * or sources outside this one.
  */
 export function containerByDefault(
   env: NodeJS.ProcessEnv,
   args: readonly string[],
-  rootDir: string,
+  dirs: { rootDir: string; srcDir: string },
 ): boolean {
   const value = env["SKRIPT_TS_CONTAINER"] ?? "";
   if (value === "" || value === "0") return false;
   if (value !== "1") throw new Error(`invalid SKRIPT_TS_CONTAINER: ${value} (use 1 or 0)`);
-  return isCheckout(rootDir) && !args.some((arg) => HOST_ONLY.includes(arg));
+  return isCheckout(dirs.rootDir) && isInside(dirs) && !args.some((arg) => HOST_ONLY.includes(arg));
+}
+
+function isInside(dirs: { rootDir: string; srcDir: string }): boolean {
+  return !relative(dirs.rootDir, dirs.srcDir).startsWith("..");
 }
 
 /** Whether this is a checkout of skript-ts itself, not a project using it. */
@@ -77,13 +82,16 @@ export function containerArgs(args: readonly string[], engineJarMount: string): 
   return out;
 }
 
+/** The memory settings of the server (server.ts). */
+const SERVER_SETTINGS = ["SKRIPT_TS_SERVER_HEAP", "SKRIPT_TS_SERVER_JVM_ARGS"];
+
 /**
  * Names of the variables a run may see: those the engine and the suites
- * read. Everything else, SKRIPT_TS_* included, stays on the host.
+ * read, and the server's settings. Everything else stays on the host.
  */
 export function forwardedVariables(env: NodeJS.ProcessEnv): string[] {
   return Object.keys(env)
-    .filter((name) => name.startsWith("SKRIPTTS_"))
+    .filter((name) => name.startsWith("SKRIPTTS_") || SERVER_SETTINGS.includes(name))
     .sort();
 }
 
@@ -282,7 +290,7 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
       "--container only works in a checkout of the skript-ts repository, started from its root",
     );
   }
-  if (relative(opts.rootDir, opts.srcDir).startsWith("..")) {
+  if (!isInside(opts)) {
     throw new Error("--container needs --src to be inside the project");
   }
   const engineJar = opts.engineJar !== null ? resolve(opts.rootDir, opts.engineJar) : null;

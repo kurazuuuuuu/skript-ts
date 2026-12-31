@@ -151,7 +151,8 @@ What differs:
   `build/verify-container/<time>-<mode>-<pid>/` while it runs; the ten
   newest of ended runs are kept.
 - **Environment.** Only variables whose names start with `SKRIPTTS_`
-  are passed on, which are those the engine and the suites read.
+  are passed on, which are those the engine and the suites read, and
+  the server's memory settings (`SKRIPT_TS_SERVER_*`).
 - **Memory.** The container may use 3 GB. When that is not enough, the
   run says so; `SKRIPT_TS_CONTAINER_MEMORY=4g` allows more. It is this
   much because the suite `worldcrash` starts a second server.
