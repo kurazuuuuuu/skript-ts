@@ -56,11 +56,7 @@ export default defineBehavior(async (t) => {
     await expectClicks(
       "clicks on two blocks",
       ["click main stick", "main stick", "any main", "main stick", "any main"],
-      async () => {
-        const first = bot.rightClick(block, ["main"]);
-        await bot.rightClick({ ...block, x: 659 }, ["main"]);
-        await first;
-      },
+      () => bot.rightClick([block, { ...block, x: 659 }], ["main"]),
     );
 
     // A handler for the off hand sees it after the main hand, too.
@@ -75,23 +71,20 @@ export default defineBehavior(async (t) => {
     // The item in the hand shares the fate of the hand's click, also when
     // something else came first in the tick.
     await t.console("summon pig 660.5 -60 642.5 {NoAI:1b,Tags:[untouchable]}");
-    let kept = false;
-    for (let attempt = 0; attempt < 3 && !kept; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       await t.console("item replace entity HandBot weapon.offhand with snowball 5");
       await t.sleep(500);
       const mark = bot.messages.length;
-      bot.swingArm();
-      const first = bot.rightClick({ entity: "pig" }, ["off"]);
-      await bot.rightClick("air", ["off"]);
-      await first;
+      await bot.rightClick([block, { entity: "pig" }, "air"], ["off"]);
       await t.sleep(300);
       await t.console(
         'execute if items entity HandBot weapon.offhand snowball[count=5] run tellraw HandBot "kept"',
       );
       await t.sleep(300);
-      kept = bot.messages.slice(mark).includes("kept");
+      if (!bot.messages.slice(mark).includes("kept")) {
+        throw new Error("the snowball was thrown after its click was cancelled");
+      }
     }
-    if (!kept) throw new Error("the snowball was thrown after its click was cancelled");
   } finally {
     await t.console("kill @e[type=pig,tag=untouchable]");
     bot.disconnect();

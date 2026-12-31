@@ -54,8 +54,12 @@ export interface BehaviorBot {
    * client does whose main hand has nothing to do there. The target
    * is a block, the nearest entity with a Minecraft name, or the air
    * (straight up). A hand that clicks the air has to hold an item.
+   * Several targets are clicked in turn, still in one tick.
    */
-  rightClick(target: ClickTarget, hands: readonly ("main" | "off")[]): Promise<void>;
+  rightClick(
+    target: ClickTarget | readonly ClickTarget[],
+    hands: readonly ("main" | "off")[],
+  ): Promise<void>;
   /** Swing the main hand without aiming at anything (a left click into the air). */
   swingArm(): void;
   /** Attack the named player once. */
@@ -744,7 +748,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
     await this.bot.activateBlock(block);
   }
 
-  async rightClick(target: ClickTarget, hands: readonly ("main" | "off")[]): Promise<void> {
+  async rightClick(
+    target: ClickTarget | readonly ClickTarget[],
+    hands: readonly ("main" | "off")[],
+  ): Promise<void> {
     const { _client: client, _nextSequence: nextSequence } = this.bot as unknown as {
       _client: {
         write(name: string, data: unknown): void;
@@ -752,18 +759,21 @@ class MineflayerBehaviorBot implements BehaviorBot {
       };
       _nextSequence(): number;
     };
-    const entity =
-      typeof target === "object" && "entity" in target
-        ? this.bot.nearestEntity((e) => e.name === target.entity)
-        : null;
-    if (typeof target === "object" && "entity" in target && entity === null) {
-      throw new Error(`no visible "${target.entity}" entity to click`);
-    }
+    const targets = (Array.isArray(target) ? target : [target]) as readonly ClickTarget[];
+    const clicks = targets.flatMap((one) => {
+      const entity =
+        typeof one === "object" && "entity" in one
+          ? this.bot.nearestEntity((e) => e.name === one.entity)
+          : null;
+      if (typeof one === "object" && "entity" in one && entity === null) {
+        throw new Error(`no visible "${one.entity}" entity to click`);
+      }
+      return hands.map((name) => ({ one, entity, hand: name === "main" ? 0 : 1 }));
+    });
     // In one segment, so that the server reads them in one tick.
     client.socket.cork();
-    for (const name of hands) {
-      const hand = name === "main" ? 0 : 1;
-      if (target === "air") {
+    for (const { one, entity, hand } of clicks) {
+      if (one === "air") {
         client.write("use_item", { hand, sequence: nextSequence(), rotation: { x: 0, y: -90 } });
       } else if (entity !== null) {
         // First where it was hit, then that it was; a client stops
@@ -773,7 +783,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
         if (entity.name !== "armor_stand") client.write("use_entity", { ...click, mouse: 0 });
       } else {
         client.write("block_place", {
-          location: target,
+          location: one,
           direction: 1,
           hand,
           cursorX: 0.5,
