@@ -8,9 +8,13 @@ import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.boss.BossBar;
 import org.bukkit.boss.KeyedBossBar;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -21,9 +25,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -52,6 +59,14 @@ import java.util.logging.Logger;
  * hidden item tags (feedback D) as a raw-key-to-value map —
  * while inventories are runtime-only values and are never
  * written (like data sources).
+ *
+ * Every entry is encoded on its own. A value that cannot be
+ * stored loses only itself: the rest of the store is written as
+ * usual, and the log names the variable once. What is kept
+ * follows the original (measured on Skript 2.17.1 across a
+ * restart): players come back as a reference by UUID, worlds,
+ * blocks, NaN and the infinities come back as they were, and
+ * other entities and inventories do not come back.
  */
 final class Variables {
     private static final String LOCATION_TAG = "__location";
@@ -59,6 +74,14 @@ final class Variables {
     private static final String TIMESPAN_TAG = "__timespan";
     private static final String DATE_TAG = "__date";
     private static final String KEYED_BOSS_BAR_TAG = "__keyedbossbar";
+    private static final String PLAYER_TAG = "__player";
+    private static final String WORLD_TAG = "__world";
+    private static final String BLOCK_TAG = "__block";
+    /** NaN and the infinities, which JSON numbers cannot express. */
+    private static final String NUMBER_TAG = "__number";
+
+    /** At most this many variables are named in warnings, so names built at run time cannot flood the log. */
+    private static final int MAX_WARNED_VARIABLES = 256;
 
     private final Map<String, Object> values = new LinkedHashMap<>();
     private final Path file;
@@ -67,6 +90,8 @@ final class Variables {
     private final Consumer<Runnable> deferrer;
     /** True while a deferred save is pending; guarded by this. */
     private boolean saveScheduled;
+    /** Variables already reported as not kept; guarded by this. */
+    private final Set<String> warnedVariables = new HashSet<>();
 
     Variables(Path file, Logger logger) {
         this(file, logger, null);
@@ -78,8 +103,19 @@ final class Variables {
         this.deferrer = deferrer;
     }
 
+    /**
+     * A stored player reads as the connected player while they are
+     * online, also after a reconnect or a restart; otherwise the
+     * stored value is returned as it is (after a restart, an
+     * offline player).
+     */
     synchronized Object get(String key) {
-        return values.get(key);
+        Object value = values.get(key);
+        if (value instanceof OfflinePlayer stored) {
+            Player online = Bukkit.getPlayer(stored.getUniqueId());
+            if (online != null) return online;
+        }
+        return value;
     }
 
     synchronized void set(String key, Object value) {
@@ -137,7 +173,14 @@ final class Variables {
             Object parsed = Json.parse(text);
             if (parsed instanceof Map<?, ?> map) {
                 for (Map.Entry<?, ?> e : map.entrySet()) {
-                    values.put(String.valueOf(e.getKey()), decode(e.getValue()));
+                    String key = String.valueOf(e.getKey());
+                    try {
+                        Object value = decode(e.getValue());
+                        if (value != null) values.put(key, value);
+                    } catch (RuntimeException ex) {
+                        // One bad entry must not hide the ones after it.
+                        logger.warning("skript-ts: could not load variable {" + key + "}: " + ex);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -255,21 +298,53 @@ final class Variables {
 
     synchronized void save() {
         saveScheduled = false;
-        try {
-            Map<String, Object> out = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> e : values.entrySet()) {
+        StringBuilder out = new StringBuilder("{");
+        for (Map.Entry<String, Object> e : values.entrySet()) {
+            String json;
+            try {
                 Object encoded = encode(e.getValue());
-                // A null encoding means "not persisted" (data sources:
-                // they can carry credentials and are runtime-only).
-                if (encoded != null) out.put(e.getKey(), encoded);
+                if (encoded == null) {
+                    warnNotKept(e.getKey(), describe(e.getValue()));
+                    continue;
+                }
+                json = Json.write(encoded);
+            } catch (RuntimeException ex) {
+                warnNotKept(e.getKey(), describe(e.getValue()) + ": " + ex.getMessage());
+                continue;
             }
+            if (out.length() > 1) out.append(',');
+            out.append(Json.write(e.getKey())).append(':').append(json);
+        }
+        out.append("}\n");
+        try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, Json.write(out) + "\n", StandardCharsets.UTF_8);
+            Files.writeString(file, out, StandardCharsets.UTF_8);
         } catch (IOException e) {
             logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
         }
     }
 
+    /** Warn once per variable; the elements of a list share one warning. */
+    private void warnNotKept(String key, String reason) {
+        int index = key.indexOf("::");
+        String name = index < 0 ? key : key.substring(0, index) + "::*";
+        if (warnedVariables.size() >= MAX_WARNED_VARIABLES || !warnedVariables.add(name)) return;
+        logger.warning("skript-ts: {" + name + "} holds a value that cannot be saved (" + reason
+                + "); it will be lost when the server stops. Other variables are saved as usual.");
+    }
+
+    /** The kind of a value for a warning; never its content (a data source carries credentials). */
+    private static String describe(Object value) {
+        if (value instanceof Entity) return "entity";
+        if (value instanceof Inventory) return "inventory";
+        if (value instanceof BossBar) return "boss bar";
+        if (value instanceof Database.DataSource) return "data source";
+        if (value instanceof Paint.Shape) return "shape";
+        if (value instanceof Paint.Fill) return "fill";
+        return value.getClass().getSimpleName();
+    }
+
+    /** The stored form of a value; null means it is not kept across a restart. */
     private static Object encode(Object value) {
         if (value instanceof Paint.Shape || value instanceof Paint.Fill) {
             // Runtime-only values (world paint family): geometry
@@ -287,6 +362,39 @@ final class Variables {
             // view/container, not data; it is dropped on save like
             // a data source.
             return null;
+        }
+        if (value instanceof OfflinePlayer player) {
+            // Online or not, only who it is: the original stores
+            // an online player as an offline player too.
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put(PLAYER_TAG, Boolean.TRUE);
+            m.put("uuid", player.getUniqueId().toString());
+            return m;
+        }
+        if (value instanceof Entity) {
+            // Not kept, as in the original, even if the entity
+            // itself is still in the world after the restart.
+            return null;
+        }
+        if (value instanceof World world) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put(WORLD_TAG, Boolean.TRUE);
+            m.put("name", world.getName());
+            return m;
+        }
+        if (value instanceof Block block) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put(BLOCK_TAG, Boolean.TRUE);
+            m.put("world", block.getWorld().getName());
+            m.put("x", (double) block.getX());
+            m.put("y", (double) block.getY());
+            m.put("z", (double) block.getZ());
+            return m;
+        }
+        if (value instanceof Number number && !Double.isFinite(number.doubleValue())) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put(NUMBER_TAG, Double.toString(number.doubleValue()));
+            return m;
         }
         if (value instanceof KeyedBossBar keyed) {
             // Keyed boss bars persist by key (phase 24): the bar
@@ -493,6 +601,20 @@ final class Variables {
         if (value instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get(KEYED_BOSS_BAR_TAG))) {
             NamespacedKey nk = NamespacedKey.fromString(String.valueOf(map.get("key")));
             return nk == null ? null : Bukkit.getBossBar(nk);
+        }
+        if (value instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get(PLAYER_TAG))) {
+            return Bukkit.getOfflinePlayer(UUID.fromString(String.valueOf(map.get("uuid"))));
+        }
+        if (value instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get(WORLD_TAG))) {
+            return Bukkit.getWorld(String.valueOf(map.get("name")));
+        }
+        if (value instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get(BLOCK_TAG))) {
+            World world = Bukkit.getWorld(String.valueOf(map.get("world")));
+            return world == null ? null
+                    : world.getBlockAt((int) num(map.get("x")), (int) num(map.get("y")), (int) num(map.get("z")));
+        }
+        if (value instanceof Map<?, ?> map && map.get(NUMBER_TAG) instanceof String number) {
+            return Double.valueOf(number);
         }
         return value;
     }

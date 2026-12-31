@@ -562,6 +562,43 @@ the set of `{name::<index>}` entries in the ordinary variable
 store, so lists persist exactly like scalars (in the engine, as
 individual `name::index` keys in `variables.json`).
 
+**What a variable keeps across a restart** (each kind stored in a
+scalar or a list element of the real Skript 2.17.1, server
+stopped and booted again; the engine does the same):
+
+| Value                                                               | After the restart           |
+| ------------------------------------------------------------------- | --------------------------- |
+| text, number, boolean, item, location, timespan, date, world, block | the same value              |
+| `NaN`, `Infinity`, `-Infinity`                                      | the same value              |
+| player — online, dead, in another world, or never seen              | the player, by UUID (below) |
+| any other entity, alive or dead, dropped items included             | not set                     |
+| inventory                                                           | not set                     |
+
+- **A stored player is a reference by UUID.** While that player is
+  online the variable is that player: it equals them, and messages
+  and health work, also after they reconnect. After a restart, while
+  they are offline, it is an offline player: text and `nameOf` give
+  the name, `locationOf` is where they left, and `healthOf` has no
+  value. For a player the server has never seen, text gives the UUID
+  and `nameOf` has no value. Without a restart, a player who quits
+  stays in the variable as the player object that left (its type is
+  still `player`) until they reconnect.
+- **An entity is lost even if it is still in the world** after the
+  restart. To find it again, store its location or tag it
+  (`addEntityTag`).
+- **Losing one value never affects the others.** Skript warns when
+  a script is loaded ("an entity cannot be saved"), and only where
+  it can see the type; `verify` counts that warning as a failure.
+  The engine warns when it first saves such a value, once per
+  variable name (all elements of a list share one warning). This
+  covers its runtime-only values as well: `dataSource()`, paint
+  shapes and fills, and boss bars without a key. A location with a
+  `NaN` or infinite coordinate is not kept either (not measured on
+  Skript).
+
+`examples/varrestart.ts` stores such values and its behavior suite
+restarts a server in both runtimes.
+
 - **Index identity**: for indices computed by an expression, the
   number `5` and the text `"5"` are the _same_ entry — identity is
   by string form. Variable names and text indices are

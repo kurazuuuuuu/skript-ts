@@ -3599,6 +3599,8 @@ final class Engine {
                 // (30, 70, 30) reads x-coordinate 30.5).
                 if (target instanceof Block b) yield b.getLocation().add(0.5, 0.5, 0.5);
                 if (target instanceof Entity e) yield e.getLocation();
+                // Where they left, as in the original.
+                if (target instanceof OfflinePlayer op) yield op.getLocation();
                 yield null;
             }
             case "blockAt" -> {
@@ -4008,7 +4010,7 @@ final class Engine {
                 Object target = evalExpr(node(expr.get("target")), ctx);
                 if (target instanceof ItemStack stack) yield displayNameOf(stack);
                 if (target instanceof Inventory inv) yield inventoryTitle(inv);
-                if (target instanceof Player p) yield p.getName();
+                if (target instanceof OfflinePlayer op) yield op.getName();
                 yield null;
             }
             case "uuidOf" -> {
@@ -4975,7 +4977,10 @@ final class Engine {
         if (value instanceof List<?> list) return joinList(list);
         if (value instanceof Database.DataSource ds) return ds.display();
         if (value instanceof Player p) return p.getName();
-        if (value instanceof OfflinePlayer op) return op.getName() == null ? "" : op.getName();
+        // A player the server has never seen has no name, only a UUID.
+        if (value instanceof OfflinePlayer op) {
+            return op.getName() == null ? op.getUniqueId().toString() : op.getName();
+        }
         if (value instanceof Block block) {
             // A block prints in Skript's own form (probed phase
             // 18): '<type>' at <center x>, <center y>, <center z>
