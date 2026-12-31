@@ -226,6 +226,59 @@ export type EngineSources = ReadonlyMap<string, string>;
 /** A class that registers the handlers of a feature's node kinds (listed in Features.java). */
 const isFeature = (name: string): boolean => /^\w+Feature$/.test(name);
 
+/**
+ * The members of the one type that a file declares; null if it declares
+ * more, as others could use the second without naming the file.
+ */
+function membersOf(tokens: readonly string[]): string[][] | null {
+  const members: string[][] = [];
+  let member: string[] = [];
+  let types = 0;
+  let depth = 0;
+  for (const token of tokens) {
+    if (/^[)}\]]$/.test(token)) depth--;
+    if (depth > 0) member.push(token);
+    if (depth === 0 && token === "{") {
+      types++;
+      member = [];
+    }
+    if (/^[({[]$/.test(token)) depth++;
+    // A block ends a member, unless it belongs to the value of a field.
+    if (depth === 1 && (token === ";" || (token === "}" && valueOf(member) === null))) {
+      members.push(member);
+      member = [];
+    }
+  }
+  return types === 1 ? members : null;
+}
+
+/** The value that a member of a class gives to a field; null if it is not such a field. */
+function valueOf(member: readonly string[]): string | null {
+  let depth = 0; // in the parentheses of an annotation or a method
+  for (const [i, token] of member.entries()) {
+    if (token === "(") depth++;
+    if (token === ")") depth--;
+    if (depth === 0 && token === "{") return null;
+    if (depth === 0 && token === "=") return member.slice(i + 1).join(" ");
+  }
+  return null;
+}
+
+const LITERAL = String.raw`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:- )?\d\w*(?: \. \w+)?|true|false|null)`;
+
+/** Values that do nothing but exist: literals, collections of them and empty collections. */
+const QUIET_VALUE = new RegExp(
+  `^(?:${LITERAL}|(?:List|Map|Set) \\. of \\( (?:${LITERAL}(?: , ${LITERAL})* )?\\)` +
+    `|new (?:(?:Concurrent|Linked|Weak)?HashMap|(?:Linked)?HashSet|Tree(?:Map|Set)|Array(?:List|Deque)) < [^()]*> \\( \\)) ;$`,
+);
+
+/** Does creating the class run code of its own, whatever the program? */
+const actsAtStart = (member: readonly string[]): boolean => {
+  if (member[0] === "{" || (member[0] === "static" && member[1] === "{")) return true;
+  const value = valueOf(member);
+  return value !== null && !QUIET_VALUE.test(value);
+};
+
 interface FeatureClass {
   /** The code that each node kind is registered with. */
   handlers: Map<string, string>;
@@ -234,12 +287,13 @@ interface FeatureClass {
 }
 
 /**
- * Take `class XFeature` apart; null if it looks unfamiliar. Its
- * constructor must do nothing, and `register` nothing but
- * `on.statement("kind", ...);` and the like.
+ * Take `class XFeature` apart; null if it looks unfamiliar. It must be
+ * alone in its file, creating it must do nothing, and `register` nothing
+ * but `on.statement("kind", ...);` and the like.
  */
 function readFeature(name: string, source: string): FeatureClass | null {
   const tokens = javaTokens(source);
+  if (membersOf(tokens)?.some(actsAtStart) !== false) return null;
   const find = (code: string): number => {
     const wanted = javaTokens(code);
     const at = tokens.findIndex((_, i) => wanted.every((token, j) => tokens[i + j] === token));
@@ -362,6 +416,9 @@ export function changedKinds(
     }
   } else {
     if (users.size === 0 || ![...users].every(isFeature)) return null;
+    for (const source of [before, after]) {
+      if (source !== undefined && membersOf(javaTokens(source)) === null) return null;
+    }
     for (const user of users) {
       const others = sides.flatMap((sources) => usersOf(user, sources));
       if (others.some((other) => other !== "Features")) return null;

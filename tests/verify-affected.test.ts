@@ -311,6 +311,29 @@ describe("engine changes", () => {
     expect(changedKinds("DemoFeature", demo, cut)).toBeNull();
   });
 
+  // This code runs in every program, not only in those with its kinds.
+  it("gives up on a feature class that acts when it is created", () => {
+    const field = (code: string): string[] | null =>
+      edited("private int helper", `${code} private int helper`);
+    expect(field("private final Object task = start(engine);")).toBeNull();
+    expect(field("private final Object task = new Task() { void run() { a(); } };")).toBeNull();
+    expect(field("static final Set<String> NAMES = Set.of(load());")).toBeNull();
+    expect(field('@SuppressWarnings("unused") Object task = start();')).toBeNull();
+    expect(field("{ hook(); }")).toBeNull();
+    expect(field("static { hook(); }")).toBeNull();
+    expect(field("private int count;")).toEqual(ALL);
+    expect(field("private static final double STEP = -1.5;")).toEqual(ALL);
+    expect(field('static final Set<String> NAMES = Set.of("a;", "b(");')).toEqual(ALL);
+    expect(field("private final Map<UUID, List<int[]>> open = new HashMap<>();")).toEqual(ALL);
+    expect(field("private static void clear() { x = start(); }")).toEqual(ALL);
+  });
+
+  it("gives up on a second class in a file, which others can use unnoticed", () => {
+    expect(edited("final class", "class Aside {} final class")).toBeNull();
+    const twice = `${javaSource("ChunkTags")} final class Aside {}`;
+    expect(changedKinds("ChunkTags", engine, engineWith({ ChunkTags: twice }))).toBeNull();
+  });
+
   it("gives up on a feature class that others use", () => {
     const used = new Map(demo).set("Engine", "class Engine { DemoFeature demo; }");
     expect(changedKinds("DemoFeature", used, demo)).toBeNull();
