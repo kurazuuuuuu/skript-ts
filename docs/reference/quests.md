@@ -89,9 +89,10 @@ piece: more than 99 would be lost when the chunk is unloaded.
 - Only what an empty inventory could hold is waited for. A variable
   without a value, or with something that is no item, gives nothing,
   and more than 36 slots of an item is dropped at once; the quest ends
-  either way.
+  either way. (The engine takes a text that names an item, such as
+  `"diamond"`, for that item; Skript does not.)
 - What is wrong for certain is an error when the script is built: air,
-  an amount below 1, a text instead of an item.
+  an amount that is not a whole number of at least 1, a text instead of an item.
 - These items are worked out before the rest of `reward` runs. An item
   from a variable that `reward` sets first is an error; build it in
   place instead, as in
