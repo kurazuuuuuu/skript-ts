@@ -1,0 +1,52 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "039f669806a25036535d8ecd413f2a7ed3542ca4d502dad9552374cd228454a6",
+  "summary": "エンジンの WorldMigrations (建て済みかの調査、要求の取り出し、記録を書く順序)、CLI の案内文と `--from-scratch`、canvas の高さの検査、seed の端の扱い、テストと文書を周りのコードと合わせて確認しました。Crit・Major に当たる問題は見つかりませんでした。`.sk` の出力と golden は変わっておらず、テストの関所を緩める変更もありません。調査中は記録を書かないこと、途中の Ver. がある場合は調査を飛ばすことをコードで確認し、worldcrash は新しい平らなワールドなので新しい確認に止められないと読みました。seed の期待値はエンジンを動かして確かめてはいません。既存の問題として、`seedOf` は NaN を受けると `BigInt` が例外を投げますが、Java の `(long)` は 0 にするので、この点は食い違ったままです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "失敗後の再実行で sample の up が built になる",
+      "detail": "worldmap.behavior.ts の最初の up は、前回の失敗で残ったブロックに備えて `fromScratch: true` を付けています。一方、sample の `await up([sample], 1)` (288 行付近) は付けていません。sample を適用した後、Ver.0 に戻す前 (baseline の確認の途中など) で失敗すると、sample の描画がサンドボックスに残ります。",
+      "failureScenario": "同じサンドボックスで worldmap を再実行すると、記録がないため建て済みと判定されて `built` で断られ、本来の失敗と関係のないところで落ちます。",
+      "file": "examples/behavior/worldmap.behavior.ts",
+      "line": 288
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 202771,
+    "outputTokens": 5730,
+    "durationMs": 43470
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "src",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 398,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java",
+          "examples/behavior/worldmap.behavior.ts",
+          "src/cli/world.ts",
+          "src/world/canvas.ts",
+          "src/world/pattern.ts",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/world-migration.md",
+          "tests/world.test.ts"
+        ]
+      }
+    ]
+  }
+}
