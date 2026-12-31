@@ -2,6 +2,7 @@ import type { EntityExpr, PlayerExpr, Stmt, TextExprInput, TopLevel } from "../a
 import { equals, type CondLike } from "../builder.js";
 import { actor, defineActor, isActor, type ActorOptions } from "../features/actors/api.js";
 import { clickedEntity, onRightClick } from "../features/block-events/api.js";
+import { cancelEvent } from "../features/event-values/api.js";
 import { choiceKey, onChoice, sendChoices } from "../features/choices/api.js";
 import { and, not } from "../features/conditions/api.js";
 import { ifElse, stopIf, wait, when } from "../features/control/api.js";
@@ -203,7 +204,16 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
       ...(onSpawn?.(self) ?? []),
     ]),
     onRightClick(
-      [when(isActor(clickedEntity(), own), ...start, stopIf(not(isSet(next))), ...begin, ...goOn)],
+      [
+        when(
+          isActor(clickedEntity(), own), // Not even a name tag is used on it.
+          cancelEvent(),
+          ...start,
+          stopIf(not(isSet(next))),
+          ...begin,
+          ...goOn,
+        ),
+      ],
       { entity: "mannequin" },
     ),
   ];

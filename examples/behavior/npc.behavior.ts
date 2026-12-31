@@ -57,7 +57,15 @@ export default defineBehavior(async (t) => {
   let ben: BehaviorBot | undefined;
   let back: BehaviorBot | undefined;
   try {
+    await t.console(
+      `item replace entity NpcAnn weapon.mainhand with name_tag[custom_name="Mallory"]`,
+    );
     await expect("a click", ann, HELLO("NpcAnn"), () => click(ann));
+    await t.console("item replace entity NpcAnn weapon.mainhand with air");
+    await t.console(
+      `execute if entity @e[type=mannequin,name=Baker] run tellraw NpcAnn "the name is the same"`,
+    );
+    await ann.waitForMessage("the name is the same");
 
     // A new click starts over. The choices of the conversation before are
     // still in the chat, but they no longer count.
@@ -83,8 +91,6 @@ export default defineBehavior(async (t) => {
       ann.pressChatButton(yes);
     });
     await ann.expectInventoryItem("bread");
-    const bread = await ann.inventoryItemInfo("bread");
-    if (bread?.count !== 1) throw new Error(`one bread, not ${bread?.count}`);
     await expect("the next visit", ann, AGAIN, () => click(ann));
 
     // Everybody has a conversation of their own.

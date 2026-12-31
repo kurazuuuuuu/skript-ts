@@ -73,6 +73,7 @@ body, without a value while its chunk is not loaded. It is the actor
   [actors](actors.md#when-it-is-there). Choices already in the chat still work
   after the chunk was unloaded. Lines not yet said are dropped when the body
   has appeared anew by then.
+- A click on the NPC does not use the item in the player's hand on it.
 - The NPC cannot be pushed, and only creative players, `/kill` and the void can
   hurt it.
 - Nothing checks that the player is still near when they click a choice. If it
