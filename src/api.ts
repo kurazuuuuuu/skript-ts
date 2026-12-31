@@ -3,6 +3,7 @@
 // same time then meet on a common line only when they are neighbours.
 export type { CondLike, EventBody, EventOptions, TypeNameFilter, Value } from "./builder.js";
 export { equals } from "./builder.js";
+export * from "./features/actors/api.js";
 export * from "./features/areas/api.js";
 export * from "./features/audio/api.js";
 export * from "./features/block-changes/api.js";
@@ -22,6 +23,7 @@ export * from "./features/enchantments/api.js";
 export * from "./features/entities/api.js";
 export * from "./features/event-values/api.js";
 export * from "./features/files/api.js";
+export * from "./features/fill-blocks/api.js";
 export * from "./features/fishing/api.js";
 export * from "./features/functions/api.js";
 export * from "./features/http/api.js";
@@ -44,6 +46,7 @@ export * from "./features/resource-packs/api.js";
 export * from "./features/script/api.js";
 export * from "./features/sidebars/api.js";
 export * from "./features/smelting/api.js";
+export * from "./features/terrain/api.js";
 export * from "./features/text/api.js";
 export * from "./features/time/api.js";
 export * from "./features/timers/api.js";

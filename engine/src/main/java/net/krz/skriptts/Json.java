@@ -199,7 +199,9 @@ public final class Json {
                 if (d == 0.0) {
                     sb.append(Double.doubleToRawLongBits(d) < 0 ? "-0" : "0");
                 } else {
-                    sb.append(String.format(Locale.ROOT, "%.0f", d));
+                    // Exact below 2^53, and many times faster than a format.
+                    if (Math.abs(d) < 0x1p53) sb.append((long) d);
+                    else sb.append(String.format(Locale.ROOT, "%.0f", d));
                 }
             } else {
                 String s = number.toString();

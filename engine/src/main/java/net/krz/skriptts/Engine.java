@@ -2,6 +2,7 @@ package net.krz.skriptts;
 
 import net.krz.skriptts.Commands.ArgMatcher;
 import net.krz.skriptts.Texts.ColorState;
+import net.krz.skriptts.api.Extension;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -409,6 +410,11 @@ final class Engine extends Evaluator {
         return features.stream().filter(Listener.class::isInstance).map(Listener.class::cast).toList();
     }
 
+    /** Register what the features add as builtin extension constructs (called by the plugin on enable). */
+    void registerBuiltins(Extension on) {
+        for (Feature feature : features) feature.registerBuiltins(on);
+    }
+
     /** Tell every feature that a player joins. */
     void playerJoins(Player player) {
         tellFeatures("playerJoins", feature -> feature.playerJoins(player));
@@ -814,10 +820,9 @@ final class Engine extends Evaluator {
         String actual = typeNameOf(value);
         if (actual == null) return false;
         for (Object name : names) {
-            if (name instanceof String s
-                    && s.trim().toLowerCase(Locale.ROOT).replace('_', ' ').equals(actual)) {
-                return true;
-            }
+            if (!(name instanceof String s)) continue;
+            String written = s.trim().replace('_', ' ');
+            if (written.equalsIgnoreCase(actual) || isEntityNamed(value, written)) return true;
         }
         return false;
     }

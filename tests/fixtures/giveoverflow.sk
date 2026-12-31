@@ -9,5 +9,15 @@ command /giveprize:
         give diamond sword to player
         send "giveprize: done" to player
 
+command /givemany:
+    trigger:
+        give 150 of stone to player
+        send "givemany: done" to player
+
+command /dropmany:
+    trigger:
+        drop 150 of stone at player
+        send "dropmany: done" to player
+
 on pick up of diamond sword:
     broadcast "picked prize"

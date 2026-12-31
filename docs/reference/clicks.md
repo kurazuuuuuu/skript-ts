@@ -86,7 +86,10 @@ onRightClick([cancelEvent()], { item: "golden axe", hand: "off" });
 ```
 
 Cancelling the main hand's event also stops the off hand, so a handler with
-`hand: "off"` does not run then.
+`hand: "off"` does not run then. This holds when the main hand's click is the
+player's first of the tick. After another click in the same tick, a left
+click for example, the off hand goes on its own: `hand: "main"` alone does
+not protect a block, `hand: "any"` does.
 
 `examples/clicks.ts` (both runtimes) and `examples/clickhands.ts` (engine)
 show all of this, and the suites of the same names test it.

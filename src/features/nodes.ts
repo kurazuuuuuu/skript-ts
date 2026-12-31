@@ -19,6 +19,7 @@ export type FeatureNodes =
   | import("./entities/ast.js").Nodes
   | import("./event-values/ast.js").Nodes
   | import("./extensions/ast.js").Nodes
+  | import("./fill-blocks/ast.js").Nodes
   | import("./fishing/ast.js").Nodes
   | import("./functions/ast.js").Nodes
   | import("./interactions/ast.js").Nodes
@@ -38,6 +39,7 @@ export type FeatureNodes =
   | import("./resource-packs/ast.js").Nodes
   | import("./sidebars/ast.js").Nodes
   | import("./smelting/ast.js").Nodes
+  | import("./terrain/ast.js").Nodes
   | import("./text/ast.js").Nodes
   | import("./time/ast.js").Nodes
   | import("./titles/ast.js").Nodes

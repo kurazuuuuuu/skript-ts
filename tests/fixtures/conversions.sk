@@ -54,7 +54,7 @@ command /cvitems:
         broadcast "cv chest %{_slot}%, %amount of dirt in block at location(626, -60, 620)%"
         broadcast "cv cow %amount of dirt in {_cow}%, nothing %amount of dirt in {_nothing}%"
         set {_chest} to block at location(626, -60, 620)
-        broadcast "cv amount %amount of {_chest}%"
+        broadcast "cv amount %amount of {_chest}%, item %amount of diamond%"
         set {_air} to block above block at location(626, -60, 620)
         broadcast "cv air %amount of {_air}%"
 

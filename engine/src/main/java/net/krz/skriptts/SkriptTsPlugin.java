@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -45,6 +47,7 @@ import java.util.stream.Stream;
 public final class SkriptTsPlugin extends JavaPlugin implements Listener {
 
     private Variables variables;
+    private ExecutorService variablesWriter;
     private Engine engine;
     private Extensions extensions;
     private net.krz.skriptts.api.Extension builtins;
@@ -159,11 +162,13 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 r2ClassBLimit = Math.max(0L, limitB.longValue());
             }
         }
-        // One write per tick at most (see Variables): mutations
-        // coalesce into a save on the next server tick, and
-        // onDisable saves whatever is still pending.
+        // One write at a time, off the server thread (see
+        // Variables): mutations coalesce into a save on the next
+        // server tick, and onDisable saves whatever is still pending.
+        variablesWriter = Executors.newSingleThreadExecutor(
+                Thread.ofPlatform().daemon().name("skript-ts variables").factory());
         variables = new Variables(dataDir.resolve("variables.json"), getLogger(),
-                task -> getServer().getScheduler().runTask(this, task));
+                task -> getServer().getScheduler().runTask(this, task), variablesWriter);
         variables.load();
         if (playerKeysUseUuid) {
             migrateVariableKeysToUuid();
@@ -196,6 +201,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // The builtin slices that run on the extension mechanism
         // (namespace "skript-ts") register onto this one handle.
         builtins = extensions.registerBuiltins(this, "builtin");
+        engine.registerBuiltins(builtins);
         websockets = new WebSockets(new WebSockets.Events() {
             @Override
             public void onOpen(String id) {
@@ -323,6 +329,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         if (cloudflare != null) stop("Cloudflare.shutdown", cloudflare::shutdown);
         if (websockets != null) stop("WebSockets.closeAll", websockets::closeAll);
         if (variables != null) stop("Variables.save", variables::save);
+        if (variablesWriter != null) stop("variablesWriter.shutdown", variablesWriter::shutdown);
     }
 
     private void stop(String name, Runnable step) {

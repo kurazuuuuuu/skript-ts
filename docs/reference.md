@@ -39,12 +39,20 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
+- [Entity type names](reference/entity-types.md) — what `typeOf` says for
+  each kind, and how to compare it
 - [Display entities](reference/displays.md) — floating texts, block and
   item models, their animation
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
+- [Actors](reference/actors.md) (engine-only) — entities the engine
+  puts into the world and takes out again, such as shopkeepers
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
+- [Reading the terrain](reference/terrain.md) — the height of the ground,
+  biomes
 - [World operations and periodical events](reference/world.md)
+- [Filling boxes](reference/fill-blocks.md) — many blocks in one
+  statement (engine-only)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards

@@ -8,6 +8,7 @@ final class Features {
 
     static Feature[] all(Engine engine) {
         return new Feature[] {
+            new ActorsFeature(engine),
             new AreasFeature(engine),
             new AudioFeature(engine),
             new BlockEventsFeature(engine),
@@ -24,6 +25,7 @@ final class Features {
             new EntitiesFeature(engine),
             new EventValuesFeature(engine),
             new ExtensionsFeature(engine),
+            new FillBlocksFeature(engine),
             new FishingFeature(engine),
             new FunctionsFeature(engine),
             new InteractionsFeature(engine),
@@ -43,6 +45,7 @@ final class Features {
             new ResourcePacksFeature(engine),
             new SidebarsFeature(engine),
             new SmeltingFeature(engine),
+            new TerrainFeature(engine),
             new TextFeature(engine),
             new TimeFeature(engine),
             new TitlesFeature(engine),

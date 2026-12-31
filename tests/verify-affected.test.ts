@@ -461,15 +461,20 @@ describe("engine changes", () => {
   it("takes every real feature class apart", () => {
     expect(features.length).toBeGreaterThan(30);
     for (const name of features) {
+      expect(javaSource("Features")).toContain(`new ${name}(engine),`);
+      const around = engineWith({ [name]: `${javaSource(name)};` });
+      if (/void register\(Kinds on\) \{\s*\}/.test(javaSource(name))) {
+        // Only builtins: no kind can tell who uses it.
+        expect(changedKinds(name, engine, around), name).toBeNull();
+        continue;
+      }
       const handler = /^ {8}on\.\w+\((?:"\w+"|List\.of\([^)]*\)),\s+\(\w+, \w+(?:, \w+)?\) ->/m;
       expect(javaSource(name), name).toMatch(handler);
       const inside = javaSource(name).replace(handler, "$& probe +");
       const kinds = changedKinds(name, engine, engineWith({ [name]: inside }));
       expect(kinds?.length, name).toBeGreaterThan(0);
-      const around = engineWith({ [name]: `${javaSource(name)};` });
       if (hasOtherWaysIn(name)) expect(changedKinds(name, engine, around), name).toBeNull();
       else expect(changedKinds(name, engine, around), name).toEqual(expect.arrayContaining(kinds!));
-      expect(javaSource("Features")).toContain(`new ${name}(engine),`);
     }
     expect(features.some(hasOtherWaysIn)).toBe(true);
     expect(features.every(hasOtherWaysIn)).toBe(false);
@@ -485,7 +490,13 @@ describe("engine changes", () => {
           .map((method) => method[2] as string)
           .filter((method) => method !== name), // the constructor
     );
-    expect(overridable).toEqual(["register", "playerJoins", "playerQuits", "programEnds"]);
+    expect(overridable).toEqual([
+      "register",
+      "playerJoins",
+      "playerQuits",
+      "registerBuiltins",
+      "programEnds",
+    ]);
     expect(code("Evaluator")).toMatch(/^abstract class Evaluator \{$/m);
     expect(code("Feature")).toMatch(/^abstract class Feature extends Evaluator \{$/m);
     for (const name of features) {
@@ -513,7 +524,9 @@ describe("engine changes", () => {
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
       "consolecmd,consolehold,mobcontrol",
     );
-    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("blockchanges,conversions,world");
+    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe(
+      "blockchanges,conversions,terrain,world",
+    );
     // Reached through healthOf as well, which only these four use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
       "conversions,mobcontrol,stale,state",

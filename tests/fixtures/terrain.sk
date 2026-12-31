@@ -1,0 +1,52 @@
+command /trtop:
+    trigger:
+        set {_y} to (((y-coordinate of highest block at location(x-coordinate of player, 0, z-coordinate of player, world of player)) + 0.5) if chunk at location(x-coordinate of player, 0, z-coordinate of player, world of player) is loaded else {_skript-ts-nothing})
+        if {_y} is set:
+            teleport player to location(x-coordinate of player, {_y}, z-coordinate of player, world of player)
+        set {_value} to {_y}
+        send "terrain top: %{_value}%" to player
+
+command /trheight <number> <number>:
+    trigger:
+        set {_value} to (((y-coordinate of highest block at location(arg-1, 0, arg-2)) + 0.5) if chunk at location(arg-1, 0, arg-2) is loaded else {_skript-ts-nothing})
+        send "terrain height: %{_value}%" to player
+        set {_value} to ((((y-coordinate of highest block at location(arg-1, 0, arg-2)) + 0.5) if chunk at location(arg-1, 0, arg-2) is loaded else {_skript-ts-nothing}) + 3)
+        send "terrain height above: %{_value}%" to player
+
+command /trbiome:
+    trigger:
+        set {_value} to (concat(biome at player) if world of player is set else {_skript-ts-nothing})
+        send "terrain biome: %{_value}%" to player
+        set {_value} to (concat(biome at block at location of player) if world of block at location of player is set else {_skript-ts-nothing})
+        send "terrain biome at the block: %{_value}%" to player
+        if (concat(biome at player) if world of player is set else {_skript-ts-nothing}) is "Desert":
+            set {_value} to (concat(biome at player) if world of player is set else {_skript-ts-nothing})
+            send "terrain dry: %{_value}%" to player
+        if (concat(biome at player) if world of player is set else {_skript-ts-nothing}) contains "forest":
+            set {_value} to (concat(biome at player) if world of player is set else {_skript-ts-nothing})
+            send "terrain trees: %{_value}%" to player
+
+command /trfar:
+    trigger:
+        set {_value} to (((y-coordinate of highest block at location(20000, 0, 20000)) + 0.5) if chunk at location(20000, 0, 20000) is loaded else {_skript-ts-nothing})
+        send "terrain far height: %{_value}%" to player
+        set {_value} to (concat(biome at location(20000, 64, 20000)) if world of location(20000, 64, 20000) is set else {_skript-ts-nothing})
+        send "terrain far biome: %{_value}%" to player
+        if chunk at location(20000, 0, 20000) is loaded:
+            set {_value} to player
+            send "terrain far is loaded: %{_value}%" to player
+        else:
+            send "terrain far: not loaded" to player
+
+command /trnothing:
+    trigger:
+        set {_value} to (((y-coordinate of highest block at location({_nothing}, 0, 0)) + 0.5) if chunk at location({_nothing}, 0, 0) is loaded else {_skript-ts-nothing})
+        send "terrain no number: %{_value}%" to player
+        set {_value} to (((y-coordinate of highest block at location(0, 0, 0, world "nowhere")) + 0.5) if chunk at location(0, 0, 0, world "nowhere") is loaded else {_skript-ts-nothing})
+        send "terrain no world: %{_value}%" to player
+        set {_value} to (concat(biome at {_nothing}) if world of {_nothing} is set else {_skript-ts-nothing})
+        send "terrain no place: %{_value}%" to player
+        set {_value} to (concat(biome at location(0, 0, 0, world "nowhere")) if world of location(0, 0, 0, world "nowhere") is set else {_skript-ts-nothing})
+        send "terrain no place's world: %{_value}%" to player
+        set {_value} to (((y-coordinate of highest block at location(3000000000, 0, 0)) + 0.5) if chunk at location(3000000000, 0, 0) is loaded else {_skript-ts-nothing})
+        send "terrain beyond the edge: %{_value}%" to player

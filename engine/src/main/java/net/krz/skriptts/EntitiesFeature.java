@@ -213,6 +213,8 @@ final class EntitiesFeature extends Feature {
 
     /** An entity type from its Skript type name ("cave spider" -> CAVE_SPIDER), or null when unknown. */
     private EntityType resolveEntityType(String typeName) {
+        EntityType known = skriptEntityType(typeName);
+        if (known != null) return known;
         try {
             return EntityType.valueOf(typeName.toUpperCase(Locale.ROOT).replace(' ', '_'));
         } catch (IllegalArgumentException e) {

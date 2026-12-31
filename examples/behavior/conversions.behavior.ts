@@ -60,7 +60,7 @@ export default defineBehavior(async (t) => {
       "hands iron sword, shield",
       "chest 2 dirts, 2",
       "cow 0, nothing 0",
-      "amount 1",
+      "amount 1, item 1",
       // In Skript it changes with the server start.
       t.mode === "engine" ? "air 1" : /^air [01]$/,
     ]);

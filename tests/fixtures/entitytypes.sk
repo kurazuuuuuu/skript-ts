@@ -1,0 +1,85 @@
+function etCompare(mob: entity):
+    if type of {_mob} is undead horse:
+        broadcast "et type undead horse"
+    if type of {_mob} is zombie horse:
+        broadcast "et type zombie horse"
+    if type of {_mob} is trader llama:
+        broadcast "et type trader llama"
+    if {_mob} is zombie horse:
+        broadcast "et is zombie horse"
+    if {_mob} is llama:
+        broadcast "et is llama"
+    if {_mob} is trader llama:
+        broadcast "et is trader llama"
+
+command /ettypes:
+    trigger:
+        spawn chest minecart at location(660, -58, 620)
+        broadcast "et chest minecart: %type of last spawned entity%"
+        spawn command block minecart at location(660, -58, 620)
+        broadcast "et command block minecart: %type of last spawned entity%"
+        spawn furnace minecart at location(660, -58, 620)
+        broadcast "et furnace minecart: %type of last spawned entity%"
+        spawn hopper minecart at location(660, -58, 620)
+        broadcast "et hopper minecart: %type of last spawned entity%"
+        spawn spawner minecart at location(660, -58, 620)
+        broadcast "et spawner minecart: %type of last spawned entity%"
+        spawn tnt minecart at location(660, -58, 620)
+        broadcast "et tnt minecart: %type of last spawned entity%"
+        spawn end crystal at location(660, -58, 620)
+        broadcast "et end crystal: %type of last spawned entity%"
+        spawn ender crystal at location(660, -58, 620)
+        broadcast "et ender crystal: %type of last spawned entity%"
+        spawn experience bottle at location(660, -58, 620)
+        broadcast "et experience bottle: %type of last spawned entity%"
+        spawn bottle of enchanting at location(660, -58, 620)
+        broadcast "et bottle of enchanting: %type of last spawned entity%"
+        spawn eye of ender at location(660, -58, 620)
+        broadcast "et eye of ender: %type of last spawned entity%"
+        spawn ender eye at location(660, -58, 620)
+        broadcast "et ender eye: %type of last spawned entity%"
+        spawn large fireball at location(660, -58, 620)
+        broadcast "et large fireball: %type of last spawned entity%"
+        spawn leash hitch at location(660, -58, 620)
+        broadcast "et leash hitch: %type of last spawned entity%"
+        spawn lingering potion at location(660, -58, 620)
+        broadcast "et lingering potion: %type of last spawned entity%"
+        spawn splash potion at location(660, -58, 620)
+        broadcast "et splash potion: %type of last spawned entity%"
+        spawn thrown potion at location(660, -58, 620)
+        broadcast "et thrown potion: %type of last spawned entity%"
+        spawn pufferfish at location(660, -58, 620)
+        broadcast "et pufferfish: %type of last spawned entity%"
+        spawn puffer fish at location(660, -58, 620)
+        broadcast "et puffer fish: %type of last spawned entity%"
+        spawn tnt at location(660, -58, 620)
+        broadcast "et tnt: %type of last spawned entity%"
+        spawn trader llama at location(660, -58, 620)
+        broadcast "et trader llama: %type of last spawned entity%"
+        spawn llama at location(660, -58, 620)
+        broadcast "et llama: %type of last spawned entity%"
+        spawn zombie horse at location(660, -58, 620)
+        broadcast "et zombie horse: %type of last spawned entity%"
+        spawn undead horse at location(660, -58, 620)
+        broadcast "et undead horse: %type of last spawned entity%"
+        spawn zombified piglin at location(660, -58, 620)
+        broadcast "et zombified piglin: %type of last spawned entity%"
+        spawn zombie pigman at location(660, -58, 620)
+        broadcast "et zombie pigman: %type of last spawned entity%"
+        spawn zombie at location(660, -58, 620)
+        broadcast "et zombie: %type of last spawned entity%"
+
+command /etsame:
+    trigger:
+        spawn zombie horse at location(660, -58, 620)
+        set {_mob} to last spawned entity
+        etCompare({_mob})
+        spawn trader llama at location(660, -58, 620)
+        set {_mob} to last spawned entity
+        etCompare({_mob})
+
+on damage of llama:
+    broadcast "ethurt llama %type of victim%"
+
+on damage of trader llama:
+    broadcast "ethurt trader llama"

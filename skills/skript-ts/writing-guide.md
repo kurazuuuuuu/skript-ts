@@ -215,9 +215,11 @@ a complete program that doubles as a golden-test fixture:
 | Items and chest GUIs                           | `examples/gui.ts`                                                            |
 | World operations, periodical triggers          | `examples/world.ts`                                                          |
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
+| The height of the ground, biomes               | `examples/terrain.ts`                                                        |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
+| Filling and clearing boxes of blocks (engine)  | `examples/fillblocks.ts`                                                     |
 | Conversations, yes / no in the chat (engine)   | `examples/choices.ts`                                                        |
 | Sound effects, instruments, songs              | `examples/music.ts`                                                          |
 | Titles, action bars, boss bars                 | `examples/display.ts`, `examples/bossbar.ts`                                 |

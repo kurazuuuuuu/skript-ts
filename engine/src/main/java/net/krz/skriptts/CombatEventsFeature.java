@@ -23,19 +23,22 @@ final class CombatEventsFeature extends Feature implements Listener {
     @Override
     void register(Kinds on) {
         on.statement("setDamage", (stmt, ctx, cont) -> {
-            // The damage expression is settable in Skript; the
+            // In hearts, like all health in Skript: half the server's
+            // points (probed). The damage expression is settable; the
             // write lands on the live event, so later reads of
             // damageAmount() in the same handler see it and the
             // victim takes the rewritten amount.
             Object v = evalExpr(node(stmt.get("value")), ctx);
             if (ctx.damageEvent != null && v instanceof Number n) {
-                ctx.damageEvent.setDamage(n.doubleValue());
+                ctx.damageEvent.setDamage(n.doubleValue() * 2.0);
             }
             cont.run();
         });
         on.expression("victim", (expr, ctx) -> ctx.victim);
         on.expression("attacker", (expr, ctx) -> ctx.attacker);
-        on.expression("damageAmount", (expr, ctx) -> ctx.damageEvent == null ? null : ctx.damageEvent.getDamage());
+        on.expression("damageAmount", (expr, ctx) -> ctx.damageEvent == null
+                ? null
+                : ctx.damageEvent.getDamage() / 2.0);
         on.expression("damageCause", (expr, ctx) -> ctx.damageEvent == null
                 ? null
                 : damageCauseName(ctx.damageEvent.getCause()));
