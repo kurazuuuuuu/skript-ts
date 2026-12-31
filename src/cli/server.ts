@@ -37,21 +37,6 @@ export interface SandboxServerOptions {
 export const DEFAULT_SERVER_HEAP = "512m";
 
 /**
- * JVM arguments for the sandbox server: every way the CLI boots a
- * server (verify, the probe host) goes through SandboxServer, so the
- * memory limits live here in one place. SerialGC (single-threaded,
- * no GC thread stacks) plus explicit caps on the off-heap areas that
- * otherwise sit on top of -Xmx keep the footprint close to the heap.
- * Thread stacks stay at 1m (the Linux x64 JVM default) instead of
- * going lower, so recursive scripts get close to production headroom.
- * The code cache is sized generously (192m reserved; only touched
- * pages count) so the JVM does not flush it mid-run — a flush is a
- * Full GC pause long enough to disturb timing-sensitive suites.
- * MaxNewSize caps SerialGC's young generation (3/16 of the heap,
- * 96m at the default) so post-startup allocation-failure Full GCs
- * stay rarer.
- */
-/**
  * Young-generation cap derived from the heap (3/16 of it, so the
  * 512m default lands on 96m): a fixed 96m would silently stay
  * small when SKRIPT_TS_SERVER_HEAP raises the heap for a heavier
@@ -74,12 +59,33 @@ function maxNewSizeArg(heap: string): string {
   return `-XX:MaxNewSize=${Math.max(32, Math.round((mb * 3) / 16))}m`;
 }
 
+/**
+ * JVM arguments for the sandbox server: every way the CLI boots a
+ * server (verify, the probe host) goes through SandboxServer, so the
+ * memory limits live here in one place. SerialGC (single-threaded,
+ * no GC thread stacks) plus explicit caps on the off-heap areas that
+ * otherwise sit on top of -Xmx keep the footprint close to the heap.
+ * Thread stacks stay at 1m (the Linux x64 JVM default) instead of
+ * going lower, so recursive scripts get close to production headroom.
+ * The code cache is sized generously (192m reserved; only touched
+ * pages count) so the JVM does not flush it mid-run — a flush is a
+ * Full GC pause long enough to disturb timing-sensitive suites.
+ * MaxNewSize caps SerialGC's young generation (3/16 of the heap,
+ * 96m at the default) so post-startup allocation-failure Full GCs
+ * stay rarer.
+ */
 export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {}): string[] {
   const heap =
     [opts.maxHeap, process.env["SKRIPT_TS_SERVER_HEAP"]].map((v) => v?.trim()).find((v) => v) ??
     DEFAULT_SERVER_HEAP;
   const extra =
     opts.jvmArgs ?? (process.env["SKRIPT_TS_SERVER_JVM_ARGS"] ?? "").split(/\s+/).filter(Boolean);
+  // A trailing -Xmx in the extra args wins over the heap above, so
+  // derive the young-generation cap from the effective heap.
+  const extraHeap = [...extra]
+    .reverse()
+    .find((a) => a.startsWith("-Xmx"))
+    ?.slice(4);
   return [
     `-Xms32m`,
     `-Xmx${heap}`,
@@ -87,7 +93,7 @@ export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {
     "-XX:MaxMetaspaceSize=192m",
     "-XX:ReservedCodeCacheSize=192m",
     "-XX:MaxDirectMemorySize=64m",
-    maxNewSizeArg(heap),
+    maxNewSizeArg(extraHeap ?? heap),
     "-Xss1m",
     "-XX:TieredStopAtLevel=1",
     ...extra,

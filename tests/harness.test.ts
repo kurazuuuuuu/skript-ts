@@ -231,6 +231,9 @@ describe("serverJvmArgs", () => {
     expect(serverJvmArgs({ maxHeap: "1G" })).toContain("-XX:MaxNewSize=192m");
     expect(serverJvmArgs({ maxHeap: "2G" })).toContain("-XX:MaxNewSize=384m");
     expect(serverJvmArgs({ maxHeap: "67108864" })).toContain("-XX:MaxNewSize=32m");
+    // A trailing -Xmx in the extra args is the effective heap.
+    expect(serverJvmArgs({ jvmArgs: ["-Xmx2G"] })).toContain("-XX:MaxNewSize=384m");
+    expect(serverJvmArgs({ jvmArgs: ["-Xmx768m", "-Xmx1G"] })).toContain("-XX:MaxNewSize=192m");
   });
 
   it("heap precedence is option, then env, then default; blank values are skipped", () => {

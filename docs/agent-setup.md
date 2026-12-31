@@ -136,7 +136,8 @@ The sandbox server is booted with capped JVM memory settings
 `-Xms`, SerialGC, and explicit caps on metaspace (192m), the code
 cache (192m reserved — only touched pages count; sized so it is
 not flushed mid-run), direct memory (64m), the young generation
-(`MaxNewSize=96m`, so post-startup Full GC pauses stay rare) and
+(`MaxNewSize` at 3/16 of the heap — 96m at the 512m default, so
+post-startup Full GC pauses stay rare) and
 thread stacks (1m —
 the Linux x64 JVM default, kept so recursive scripts still have
 production-like stack headroom), with C2 compilation off. Together
