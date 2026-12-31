@@ -21,7 +21,14 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
   `plugins/skript-ts/variables.json`. Changes are written once per
   server tick (all changes made during a tick share one write) and
   on shutdown, so a hard crash can lose at most the last tick's
-  changes.
+  changes. A save writes `variables.json.tmp` and puts it in place of
+  the file, so a server killed meanwhile keeps the previous version.
+  (A file that cannot be replaced, such as one mounted into a
+  container, is written directly; if that is cut short, the next
+  start restores the variables from `variables.json.tmp`.)
+  A file that cannot be read at startup is kept as
+  `variables.json.unreadable` (`-2`, `-3`, … if that exists) with an
+  error in the log, and its variables are not set.
 - `/skript-ts reload` re-reads the IR folder; every load logs
   `Loaded N script(s), M top-level structure(s)` (per-file failures
   are logged as `Failed to load <file>: ...`).

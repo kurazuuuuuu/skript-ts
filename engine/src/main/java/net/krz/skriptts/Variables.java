@@ -22,10 +22,13 @@ import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +70,14 @@ import java.util.logging.Logger;
  * restart): players come back as a reference by UUID, worlds,
  * blocks, NaN and the infinities come back as they were, and
  * other entities and inventories do not come back.
+ *
+ * Nothing is lost because it could not be read. An entry whose
+ * world is not loaded, or that is damaged, reads as not set and
+ * goes back into the file as it was; a file that cannot be read
+ * at all is set aside before anything is written. (The original
+ * deletes such entries: measured on Skript 2.17.1.) A save
+ * replaces the file in one step, so a server killed meanwhile
+ * leaves the previous one.
  */
 final class Variables {
     private static final String LOCATION_TAG = "__location";
@@ -84,12 +95,22 @@ final class Variables {
     private static final int MAX_WARNED_VARIABLES = 256;
 
     private final Map<String, Object> values = new LinkedHashMap<>();
+    /** Entries that could not be read, as parsed from the file; never a key of {@link #values}. */
+    private final Map<String, Object> unread = new LinkedHashMap<>();
+    /**
+     * The last stored form of each location. A location does not
+     * keep its world alive, so once that world is unloaded it may
+     * no longer know the world's name.
+     */
+    private Map<Location, String> savedLocations = new IdentityHashMap<>();
     private final Path file;
     private final Logger logger;
     /** Runs a task later (the next server tick); null = save synchronously. */
     private final Consumer<Runnable> deferrer;
     /** True while a deferred save is pending; guarded by this. */
     private boolean saveScheduled;
+    /** The unreadable file could not be kept elsewhere, so it must not be overwritten; guarded by this. */
+    private boolean saveBlocked;
     /** Variables already reported as not kept; guarded by this. */
     private final Set<String> warnedVariables = new HashSet<>();
 
@@ -118,7 +139,13 @@ final class Variables {
         return value;
     }
 
+    /** Whether the file has an entry for a key that could not be read (and so is not set). */
+    synchronized boolean isUnread(String key) {
+        return unread.containsKey(key);
+    }
+
     synchronized void set(String key, Object value) {
+        unread.remove(key);
         if (value == null) {
             values.remove(key);
         } else {
@@ -132,6 +159,7 @@ final class Variables {
         Object cur = values.get(key);
         double base = cur instanceof Number n ? n.doubleValue() : 0.0;
         double next = base + delta;
+        unread.remove(key);
         values.put(key, next);
         requestSave();
         return next;
@@ -141,6 +169,7 @@ final class Variables {
     synchronized void setAll(Map<String, Object> entries) {
         for (Map.Entry<String, Object> e : entries.entrySet()) {
             Object value = e.getValue();
+            unread.remove(e.getKey());
             if (value == null) {
                 values.remove(e.getKey());
             } else {
@@ -162,29 +191,120 @@ final class Variables {
     /** Remove every key starting with the given prefix and save once. */
     synchronized void removePrefix(String prefix) {
         values.keySet().removeIf(k -> k.startsWith(prefix));
+        unread.keySet().removeIf(k -> k.startsWith(prefix));
         requestSave();
     }
 
     synchronized void load() {
         values.clear();
+        unread.clear();
+        savedLocations.clear();
+        saveBlocked = false;
         if (!Files.exists(file)) return;
+        Map<?, ?> entries;
+        boolean restored = false;
         try {
-            String text = Files.readString(file, StandardCharsets.UTF_8);
-            Object parsed = Json.parse(text);
-            if (parsed instanceof Map<?, ?> map) {
-                for (Map.Entry<?, ?> e : map.entrySet()) {
-                    String key = String.valueOf(e.getKey());
-                    try {
-                        Object value = decode(e.getValue());
-                        if (value != null) values.put(key, value);
-                    } catch (RuntimeException ex) {
-                        // One bad entry must not hide the ones after it.
-                        logger.warning("skript-ts: could not load variable {" + key + "}: " + ex);
-                    }
-                }
+            entries = read(file);
+        } catch (IOException | RuntimeException e) {
+            setAside(e);
+            entries = restore();
+            restored = true;
+            if (entries == null) return;
+        }
+        if (!restored) dropTemporary();
+        for (Map.Entry<?, ?> e : entries.entrySet()) {
+            String key = String.valueOf(e.getKey());
+            Object raw = e.getValue();
+            Object value;
+            try {
+                value = decode(raw);
+            } catch (RuntimeException ex) {
+                value = null;
             }
-        } catch (Exception e) {
-            logger.warning("skript-ts: could not load variables from " + file + ": " + e.getMessage());
+            if (value != null) {
+                values.put(key, value);
+                if (value instanceof Location loc) savedLocations.put(loc, Json.write(raw));
+            } else if (!(raw instanceof Map<?, ?> map && map.containsKey(KEYED_BOSS_BAR_TAG))) {
+                // Bars are the exception: the server has loaded all
+                // of its bars by now, so a missing one was deleted.
+                unread.put(key, raw);
+            }
+        }
+        if (!unread.isEmpty()) {
+            List<String> examples = unread.keySet().stream().limit(5).map(key -> "{" + key + "}").toList();
+            logger.warning("skript-ts: " + unread.size() + " stored variable(s) could not be read, because"
+                    + " the world is not loaded or the entry is damaged (for example: "
+                    + String.join(", ", examples) + "). They read as not set and stay in "
+                    + file.getFileName() + " unchanged until a script sets or deletes them.");
+        }
+    }
+
+    private static Map<?, ?> read(Path path) throws IOException {
+        if (Json.parse(Files.readString(path, StandardCharsets.UTF_8)) instanceof Map<?, ?> map) return map;
+        throw new IOException("not a JSON object");
+    }
+
+    /** The file itself, behind a symbolic link if it is one: a save must not replace the link. */
+    private Path target() throws IOException {
+        return Files.exists(file) ? file.toRealPath() : file;
+    }
+
+    private static Path temporary(Path path) {
+        return path.resolveSibling(path.getFileName() + ".tmp");
+    }
+
+    /** A copy left next to a readable file is older or no better; it must not be restored later. */
+    private void dropTemporary() {
+        try {
+            Files.deleteIfExists(temporary(target()));
+        } catch (IOException e) {
+            // The next save replaces it.
+        }
+    }
+
+    /**
+     * The entries of the complete copy that a server killed while
+     * it wrote the file directly has left (see replaceFile), or
+     * null. The copy stays until the file is whole again.
+     */
+    private Map<?, ?> restore() {
+        Path tmp;
+        Map<?, ?> entries;
+        try {
+            tmp = temporary(target());
+            entries = read(tmp);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        logger.warning("skript-ts: the variables were restored from the complete copy in " + tmp.getFileName() + ".");
+        try {
+            if (!saveBlocked) Files.write(file, Files.readAllBytes(tmp));
+        } catch (IOException e) {
+            logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
+        }
+        return entries;
+    }
+
+    /** Keep a file that cannot be read under another name before a save replaces it. */
+    private void setAside(Exception cause) {
+        String name = file.getFileName() + ".unreadable";
+        Path aside = file.resolveSibling(name);
+        for (int i = 2; Files.exists(aside); i++) aside = file.resolveSibling(name + "-" + i);
+        String problem = "skript-ts: could not load variables from " + file + ": " + cause.getMessage();
+        try {
+            try {
+                // A copy: a file mounted into a container cannot be moved.
+                Files.copy(file, aside);
+            } catch (IOException e) {
+                // Without the right to read it, moving may still work.
+                Files.move(file, aside);
+            }
+            logger.severe(problem + ". It was kept as " + aside.getFileName() + "; to use a repaired copy,"
+                    + " stop the server and put it back as " + file.getFileName() + ".");
+        } catch (IOException e) {
+            saveBlocked = true;
+            logger.severe(problem + ". It could not be kept under another name either (" + e + "), so"
+                    + " variables are NOT saved until the server is restarted with a readable file.");
         }
     }
 
@@ -225,7 +345,9 @@ final class Variables {
         // First pass: the candidate keys — every entry with an
         // index segment that a known player's name would rewrite.
         List<String> candidates = new ArrayList<>();
-        for (String key : values.keySet()) {
+        List<String> keys = new ArrayList<>(values.keySet());
+        keys.addAll(unread.keySet());
+        for (String key : keys) {
             String[] segments = key.split("::", -1);
             for (int i = 1; i < segments.length; i++) {
                 String uuid = nameToUuid.get(segments[i]);
@@ -252,7 +374,7 @@ final class Variables {
         }
         int moved = 0;
         int conflicts = 0;
-        for (String key : new ArrayList<>(values.keySet())) {
+        for (String key : keys) {
             String[] segments = key.split("::", -1);
             boolean changed = false;
             for (int i = 1; i < segments.length; i++) {
@@ -264,11 +386,15 @@ final class Variables {
             }
             if (!changed) continue;
             String newKey = String.join("::", segments);
-            if (values.containsKey(newKey)) {
+            if (values.containsKey(newKey) || unread.containsKey(newKey)) {
                 conflicts++;
                 continue;
             }
-            values.put(newKey, values.remove(key));
+            if (unread.containsKey(key)) {
+                unread.put(newKey, unread.remove(key));
+            } else {
+                values.put(newKey, values.remove(key));
+            }
             moved++;
         }
         if (moved > 0) requestSave();
@@ -298,6 +424,8 @@ final class Variables {
 
     synchronized void save() {
         saveScheduled = false;
+        if (saveBlocked) return;
+        Map<Location, String> locations = new IdentityHashMap<>();
         StringBuilder out = new StringBuilder("{");
         for (Map.Entry<String, Object> e : values.entrySet()) {
             String json;
@@ -309,18 +437,65 @@ final class Variables {
                 }
                 json = Json.write(encoded);
             } catch (RuntimeException ex) {
-                warnNotKept(e.getKey(), describe(e.getValue()) + ": " + ex.getMessage());
-                continue;
+                json = e.getValue() instanceof Location loc ? savedLocations.get(loc) : null;
+                if (json == null) {
+                    warnNotKept(e.getKey(), describe(e.getValue()) + ": " + ex.getMessage());
+                    continue;
+                }
             }
-            if (out.length() > 1) out.append(',');
-            out.append(Json.write(e.getKey())).append(':').append(json);
+            if (e.getValue() instanceof Location loc) locations.put(loc, json);
+            appendEntry(out, e.getKey(), json);
+        }
+        savedLocations = locations;
+        for (Map.Entry<String, Object> e : unread.entrySet()) {
+            appendEntry(out, e.getKey(), Json.write(e.getValue()));
         }
         out.append("}\n");
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, out, StandardCharsets.UTF_8);
+            replaceFile(out);
         } catch (IOException e) {
             logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
+        }
+    }
+
+    private static void appendEntry(StringBuilder out, String key, String json) {
+        if (out.length() > 1) out.append(',');
+        out.append(Json.write(key)).append(':').append(json);
+    }
+
+    /**
+     * Write next to the file, then put the result in its place. A
+     * process killed at any point leaves the old file or the new
+     * one, never a part. It is not forced to the disk: this runs on
+     * the server thread, up to once per tick, and only a crash of
+     * the whole machine could tell the difference.
+     */
+    private void replaceFile(CharSequence content) throws IOException {
+        Path target = target();
+        Path tmp = temporary(target);
+        try {
+            Files.deleteIfExists(tmp);
+            Files.createFile(tmp);
+        } catch (AccessDeniedException e) {
+            // The folder is read-only, the file may not be. (On any
+            // other failure, a full disk above all, the old content
+            // is worth more than an attempt.)
+            Files.writeString(target, content, StandardCharsets.UTF_8);
+            return;
+        }
+        if (Files.exists(target) && Files.getFileStore(target).supportsFileAttributeView("posix")) {
+            Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(target));
+        }
+        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        try {
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            // Some files cannot be replaced, only written to (a
+            // file mounted into a container). The complete copy stays
+            // until that is done; load() goes back to it.
+            Files.writeString(target, content, StandardCharsets.UTF_8);
+            Files.deleteIfExists(tmp);
         }
     }
 

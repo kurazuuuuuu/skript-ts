@@ -450,6 +450,8 @@ final class Engine {
         void set(String key, Object value);
         List<String> keysWithPrefix(String prefix);
         void removePrefix(String prefix);
+        /** Whether a key that is not set still has a stored value that must not be overwritten by chance. */
+        default boolean isReserved(String key) { return false; }
     }
 
     /** The store of the persistent global variables. */
@@ -459,6 +461,7 @@ final class Engine {
             @Override public void set(String key, Object value) { variables.set(key, value); }
             @Override public List<String> keysWithPrefix(String prefix) { return variables.keysWithPrefix(prefix); }
             @Override public void removePrefix(String prefix) { variables.removePrefix(prefix); }
+            @Override public boolean isReserved(String key) { return variables.isUnread(key); }
         };
     }
 
@@ -3430,6 +3433,10 @@ final class Engine {
             return ia.getType() == ib.getType() && ia.getAmount() == ib.getAmount()
                     && metaCompatible(ia, ib);
         }
+        // The same person, connected or not (measured on Skript 2.17.1).
+        if (a instanceof OfflinePlayer pa && b instanceof OfflinePlayer pb) {
+            return pa.getUniqueId().equals(pb.getUniqueId());
+        }
         if (a.getClass() != b.getClass()) return false;
         return a.equals(b);
     }
@@ -5274,7 +5281,7 @@ final class Engine {
             if (entry.getKey() instanceof Number n) used.add(n.doubleValue());
         }
         int i = 1;
-        while (used.contains((double) i)) i++;
+        while (used.contains((double) i) || store.isReserved(listBase(rawName) + "::" + i)) i++;
         return i;
     }
 
