@@ -27,6 +27,7 @@ import {
   featuresOf,
   MODES,
   ModePlan,
+  needsComparison,
   planDependencies,
   planEmitted,
   planJava,
@@ -121,9 +122,7 @@ function planPullRequest(plans: Plans): void {
       for (const mode of effect.modes) plans[mode].addSuites(suites, `${path} changed`);
     }
   }
-  const undecided = [...effects.values()].some(({ kind }) =>
-    ["emit", "java", "dependencies"].includes(kind),
-  );
+  const undecided = [...effects.values()].some(needsComparison);
   if (undecided && MODES.some((mode) => plans[mode].all.length === 0)) compare(effects, plans);
 }
 

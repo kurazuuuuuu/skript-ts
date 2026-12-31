@@ -91,6 +91,7 @@ export const BOT_SUITES: readonly string[] = [
   "gameplay",
   "gui2",
   "move",
+  "music",
   "packdist",
   "state",
   "welcome",
@@ -109,7 +110,8 @@ export type Effect =
   | { kind: "dependencies" }
   /** Judged by comparing the Java sources. */
   | { kind: "java"; name: string }
-  | { kind: "suites"; suites: readonly string[]; modes: readonly Mode[] }
+  /** `emit`: judged by what the build emits as well. */
+  | { kind: "suites"; suites: readonly string[]; modes: readonly Mode[]; emit?: true }
   | { kind: "all"; modes: readonly Mode[] };
 
 const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
@@ -121,13 +123,15 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^engine\/(tests\/|test\.sh$)/, { kind: "none" }],
   [/^engine\//, { kind: "all", modes: ["engine"] }],
   [/^src\/behavior\.ts$/, { kind: "suites", suites: BOT_SUITES, modes: MODES }],
-  // What `verify` runs besides the build. The build runs the other
-  // commands' modules too, as far as loading them goes.
+  // `verify` does not pass through these, but the build may.
+  [/^src\/cli\/(material-names|probe|probe-host|skills|type-names|watch)\.ts$/, { kind: "emit" }],
+  // The rest of the CLI runs both the build and `verify`. Which suites
+  // --suites selects is up to the unit tests: no run would show it.
   [
-    /^src\/(cli|cli\/(ansi|behavior-select|engine|progress|project|server|skript-log|toolchain))\.ts$/,
-    { kind: "suites", suites: SMOKE_SUITES, modes: MODES },
+    /^(bin\/|src\/cli(\.ts$|\/))/,
+    { kind: "suites", suites: SMOKE_SUITES, modes: MODES, emit: true },
   ],
-  [/^(src|bin|examples)\//, { kind: "emit" }],
+  [/^(src|examples)\//, { kind: "emit" }],
   [/^(fontchar|resourcepack)-registry\.json$|^tsconfig\.json$/, { kind: "emit" }],
   [/^(tsconfig\.build\.json|vite\.config\.ts)$/, { kind: "none" }],
   [/^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/, { kind: "dependencies" }],
@@ -155,6 +159,10 @@ export function effectOfPath(path: string): Effect {
   }
   return PATH_RULES.find(([pattern]) => pattern.test(path))?.[1] ?? { kind: "all", modes: MODES };
 }
+
+/** Does it take both sides, built, to judge the effect? */
+export const needsComparison = (effect: Effect): boolean =>
+  effect.kind === "suites" ? effect.emit === true : !["none", "all"].includes(effect.kind);
 
 // --- emitted files ----------------------------------------------------------
 

@@ -11,6 +11,7 @@ import {
   featuresOf,
   MODES,
   ModePlan,
+  needsComparison,
   MODULE_FEATURES,
   PACK_SUITES,
   planDependencies,
@@ -107,6 +108,8 @@ describe("effectOfPath", () => {
     ["tests/fixtures/kit.sk", "none"],
     ["tools/ai-review/src/cli.ts", "none"],
     [".github/workflows/ci.yml", "none"],
+    ["docs/libraries.ja.md", "none"],
+    ["src/audio-api.ts", "emit"],
     ["engine/tests/VariablesSaveTest.java", "none"],
     ["src/emit.ts", "emit"],
     ["src/cli/watch.ts", "emit"],
@@ -127,9 +130,22 @@ describe("effectOfPath", () => {
     });
   });
 
-  it("runs a few suites for the CLI and the bot library", () => {
-    expect(effectOfPath("src/cli.ts")).toMatchObject({ suites: SMOKE_SUITES, modes: MODES });
-    expect(effectOfPath("src/cli/server.ts")).toMatchObject({ suites: SMOKE_SUITES });
+  it("compares the output for every file of the CLI, on top of the suites", () => {
+    const files = readdirSync(join(root, "src/cli")).map((name) => `src/cli/${name}`);
+    for (const file of ["src/cli.ts", "bin/skript-ts.mjs", "src/cli/new.ts", ...files]) {
+      expect(needsComparison(effectOfPath(file)), file).toBe(true);
+    }
+    for (const file of [
+      "src/cli.ts",
+      "src/cli/project.ts",
+      "src/cli/server.ts",
+      "src/cli/new.ts",
+    ]) {
+      expect(effectOfPath(file)).toMatchObject({ suites: SMOKE_SUITES, modes: MODES });
+    }
+  });
+
+  it("runs a set of suites for the bot library", () => {
     expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: BOT_SUITES, modes: MODES });
   });
 
