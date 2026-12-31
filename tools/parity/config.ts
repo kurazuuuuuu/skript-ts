@@ -172,6 +172,7 @@ export const FIXED: Readonly<Record<string, string>> = {
   "offsetLoc.dy": "2.5",
   "offsetLoc.dz": "3",
   "substring.to": "3",
+  "surfaceY.world": "world",
 };
 
 /** Values that a field does not get, by "kind.field"; it gets no value in their place. */

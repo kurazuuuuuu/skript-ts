@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createBot } from "mineflayer";
 import { installEngine, uninstallEngine } from "../../src/cli/engine.js";
 import { SandboxServer } from "../../src/cli/server.js";
@@ -155,8 +156,12 @@ class Client {
     const dropped = new Promise<void>((resolve) => {
       this.waiting = { mark: "@dropped", resolve };
     });
-    const [item] = this.bot.inventory.items();
-    if (item === undefined) throw new Error("the bot has nothing to drop");
+    let [item] = this.bot.inventory.items();
+    for (let i = 0; i < 200 && item === undefined; i++) {
+      await sleep(100);
+      [item] = this.bot.inventory.items();
+    }
+    if (item === undefined) throw new Error("the bot was not given anything to drop");
     await this.bot.tossStack(item);
     await this.orFailure(dropped);
     this.waiting = null;
@@ -237,7 +242,7 @@ export async function runMode(options: Options, mode: Mode, program: Program): P
   const since = (): string => `${((Date.now() - started) / 1000).toFixed(0)}s`;
   const console = async (...commands: string[]): Promise<void> => {
     for (const command of commands) server.sendCommand(command);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sleep(500);
   };
   try {
     server.start();
@@ -265,7 +270,7 @@ export async function runMode(options: Options, mode: Mode, program: Program): P
     const setup = await client.run("paritysetup Nobody");
     if (!setup.includes("@ready")) throw new Error(`${mode}: could not prepare the values`);
     await console("kill @e[type=pig]");
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await sleep(2_000);
     const passes: Results[] = [];
     for (let pass = 0; pass < 2; pass++) {
       const results: Results = {};
