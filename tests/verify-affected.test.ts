@@ -321,6 +321,8 @@ describe("engine changes", () => {
     expect(field('@SuppressWarnings("unused") Object task = start();')).toBeNull();
     expect(field("{ hook(); }")).toBeNull();
     expect(field("static { hook(); }")).toBeNull();
+    expect(edited("(cond, ctx) -> helper() == 1", "load(engine)")).toBeNull();
+    expect(edited("(cond, ctx) -> helper() == 1", "this::check")).toEqual(["isOp"]);
     expect(field("private int count;")).toEqual(ALL);
     expect(field("private static final double STEP = -1.5;")).toEqual(ALL);
     expect(field('static final Set<String> NAMES = Set.of("a;", "b(");')).toEqual(ALL);

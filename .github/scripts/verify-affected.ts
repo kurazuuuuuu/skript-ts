@@ -325,7 +325,10 @@ function readFeature(name: string, source: string): FeatureClass | null {
       if (/^[({[]$/.test(token)) depth++;
       if (/^[)}\]]$/.test(token)) depth--;
     }
-    const code = `${kindOf} ${tokens.slice(from, i - 1).join(" ")}`;
+    const handler = tokens.slice(from, i - 1).join(" ");
+    // Anything but a lambda or a method reference would run at once.
+    if (!/^\([\w ,]*\) ->|^\w+ : : \w+$/.test(handler)) return null;
+    const code = `${kindOf} ${handler}`;
     if (!next(";")) return null;
     for (const kind of kinds) handlers.set(kind, `${handlers.get(kind) ?? ""}\n${code}`);
   }
