@@ -24,6 +24,8 @@ export interface Comparison {
   /** Results that changed between the two passes of one runtime. */
   unstable: Difference[];
   known: Map<Known, Difference[]>;
+  /** Probes that ended the script too often, and where that was. */
+  stopped: string[];
   /** What Skript could not read: these have nothing to compare with. */
   unread: Map<string, string[]>;
 }
@@ -89,14 +91,30 @@ export function compare(
     differences: [],
     unstable: [],
     known: new Map(knownDifferences.map((known) => [known, []])),
+    stopped: [],
     unread: unread.lines,
   };
   program.probes.forEach((probe, index) => {
     if (unread.cells.has(`${index}:*`)) return;
     const volatile = VOLATILE[probe.kind];
+    /** The first cell that some run did not come to. */
+    let end: readonly [number, number] = [Infinity, 0];
+    for (const [mode, { passes }] of Object.entries(outcomes)) {
+      for (const results of passes) {
+        const at = results[`${index}:stopped`]?.split(":").map(Number) as
+          | [number, number]
+          | undefined;
+        if (at === undefined) continue;
+        if (at[0] < end[0] || (at[0] === end[0] && at[1] < end[1])) end = at;
+        const place = `row ${at[0]} of ${probe.rows.length}, column ${at[1]} of ${probe.columns.length}`;
+        const line = `${probe.name}, ${probe.form}: ${mode}, ${place}`;
+        if (!comparison.stopped.includes(line)) comparison.stopped.push(line);
+      }
+    }
     probe.rows.forEach((row, r) => {
       probe.columns.forEach((column, c) => {
         if (unread.cells.has(`${index}:${c + 1}`)) return;
+        if (r + 1 > end[0] || (r + 1 === end[0] && c + 1 >= end[1])) return;
         if (volatile?.values?.includes(column) === true) return;
         const key = cell(index, r + 1, c + 1);
         const read = (results: Readonly<Record<string, string>>): string => {

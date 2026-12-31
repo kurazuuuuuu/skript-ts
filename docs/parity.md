@@ -13,7 +13,8 @@ SKRIPT_TS_JAVA=/path/to/jdk21/bin/java pnpm exec tsx tools/parity/run.ts
 
 It needs Java 21 and the engine jar, and takes about a minute and a half.
 It makes a server of its own in `server/parity`, starts it once for each
-runtime on a free port, and stops it.
+runtime on a free port, and stops it. The world, the scripts and the
+variables in there are deleted at every start.
 
 | Option                   | Meaning                                                    |
 | ------------------------ | ---------------------------------------------------------- |
@@ -21,7 +22,7 @@ runtime on a free port, and stops it.
 | `--examples 5`           | examples for each group of differences (3)                 |
 | `--json out.json`        | also write every new difference to a file                  |
 | `--fresh`                | ask Skript again; its answers to the same program are kept |
-| `--java`, `--server-dir` | the Java to use, and the folder of the server              |
+| `--java /path/to/java`   | the Java to use                                            |
 
 The exit code is 1 when there are new differences.
 
@@ -46,6 +47,8 @@ is compared.
 - **New differences**, by node, and in it by what became of what.
 - **Known differences**: those in `tools/parity/known.ts`. Each names the
   document that tells users about it.
+- **Given up**, only if there are any: the script ended more than 60 times
+  in one probe, and the rest of it was not compared.
 - **Not readable for Skript**: Skript refuses the line while loading, so
   there is nothing to compare. The engine often gives a result there.
 - **Not called**: the nodes that need an event, for example, with the

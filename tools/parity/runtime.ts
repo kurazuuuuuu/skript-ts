@@ -213,7 +213,7 @@ async function runProbe(client: Client, index: number, probe: Probe, into: Resul
       column = 0;
     }
     if (aborts >= MAX_ABORTS) {
-      into[`${index}:stopped`] = `after ${aborts} aborts, at row ${row + 1}, column ${column + 1}`;
+      into[`${index}:stopped`] = `${row + 1}:${column + 1}`;
       return;
     }
   }

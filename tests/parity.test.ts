@@ -91,6 +91,18 @@ describe("parity: the comparison", () => {
     expect([...unread.keys()]).toEqual(["healthOf(target), variable"]);
   });
 
+  it("says what it gave up on, and does not compare the rest", () => {
+    const skript = outcome({ "0:stopped": "1:3" });
+    const engine = outcome({ [cell(0, 1, 2)]: health("1"), [cell(0, 1, 3)]: health("1") });
+    const { differences, stopped } = compare(program, source, { skript, engine }, []);
+    const inFirst = differences.filter(({ probe }) => probe === program.probes[0]);
+    expect(inFirst).toHaveLength(1);
+    const columns = program.probes[0]?.columns.length;
+    expect(stopped).toEqual([
+      `healthOf(target), variable: skript, row 1 of 1, column 3 of ${columns}`,
+    ]);
+  });
+
   it("puts a result into words", () => {
     expect(readable("-", "expr")).toBe("no value");
     expect(readable("-", "cond")).toBe("false");

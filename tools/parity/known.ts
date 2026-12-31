@@ -12,7 +12,12 @@ export const KNOWN: readonly Known[] = [
   {
     doc: "docs/reference/value-conversions.md",
     says: "inside `fmt()` it prints `<lang:entity.minecraft.cow>`",
-    matches: (d) => of(d, "nameOf") && /<lang:(entity|block|item)\./.test(d.skript),
+    // Compared as words: <lang:entity.minecraft.armor_stand> and "Armor Stand".
+    matches: (d) =>
+      of(d, "nameOf") &&
+      text(d.skript)
+        .replace(/<lang:(?:entity|block|item)\.minecraft\.(\w+)>/, "$1")
+        .replaceAll("_", " ") === text(d.engine).toLowerCase(),
   },
   {
     doc: "docs/reference/entities.md",
@@ -25,6 +30,11 @@ export const KNOWN: readonly Known[] = [
     doc: "docs/reference/expressions.md",
     says: "literals and command arguments are doubles under the engine",
     matches: (d) =>
-      of(d, "math") && d.probe.name.includes('"round"') && d.inputs["args#2"] === "-2",
+      of(d, "math") &&
+      d.probe.name.includes('"round"') &&
+      d.inputs["args#2"] === "-2" &&
+      // Skript leaves a whole number as it is; the engine rounds it to hundreds.
+      text(d.skript) === d.inputs["args#1"] &&
+      text(d.engine) === "0",
   },
 ];

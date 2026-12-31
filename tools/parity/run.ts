@@ -3,7 +3,7 @@
  * and lists where they differ (docs/parity.md).
  *
  *   pnpm exec tsx tools/parity/run.ts [--only <kind,...>] [--java <path>]
- *       [--server-dir <dir>] [--examples <n>] [--fresh] [--json <file>]
+ *       [--examples <n>] [--fresh] [--json <file>]
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,13 +21,13 @@ const { values: args } = parseArgs({
   options: {
     only: { type: "string" },
     java: { type: "string", default: process.env["SKRIPT_TS_JAVA"] ?? "java" },
-    "server-dir": { type: "string", default: join(rootDir, "server/parity") },
     examples: { type: "string", default: "3" },
     fresh: { type: "boolean", default: false },
     json: { type: "string" },
   },
 });
-const serverDir = resolve(args["server-dir"]);
+// Its world, scripts and variables are deleted at every start, so it is not for the user to choose.
+const serverDir = join(rootDir, "server/parity");
 const log = (line: string): void => console.error(line);
 
 const catalog = readCatalog(rootDir);
@@ -100,6 +100,10 @@ console.log(`\n== New differences: ${result.differences.length}`);
 list(result.differences);
 console.log(`\n== Not the same twice in one runtime: ${result.unstable.length}`);
 list(result.unstable);
+if (result.stopped.length > 0) {
+  console.log("\n== Given up, as the script kept ending there: nothing after it was compared");
+  for (const line of result.stopped) console.log(line);
+}
 console.log("\n== Known differences");
 for (const [{ doc, says }, found] of result.known) {
   // With all kinds run, an entry that matches nothing has been fixed.
