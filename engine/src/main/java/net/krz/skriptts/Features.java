@@ -1,0 +1,49 @@
+package net.krz.skriptts;
+
+/** Every feature of the engine: one line each, in alphabetical order. */
+final class Features {
+
+    private Features() {
+    }
+
+    static Feature[] all(Engine engine) {
+        return new Feature[] {
+            new AreasFeature(engine),
+            new AudioFeature(engine),
+            new BlockEventsFeature(engine),
+            new BossbarsFeature(engine),
+            new ChunkTagsFeature(engine),
+            new CombatEventsFeature(engine),
+            new ConditionsFeature(engine),
+            new ConsoleFeature(engine),
+            new ControlFeature(engine),
+            new EnchantmentsFeature(engine),
+            new EntitiesFeature(engine),
+            new EventValuesFeature(engine),
+            new ExtensionsFeature(engine),
+            new FishingFeature(engine),
+            new FunctionsFeature(engine),
+            new InventoriesFeature(engine),
+            new ItemEventsFeature(engine),
+            new ItemTagsFeature(engine),
+            new ItemsFeature(engine),
+            new ListsFeature(engine),
+            new MathFeature(engine),
+            new MessagesFeature(engine),
+            new PaintFeature(engine),
+            new ParticlesFeature(engine),
+            new PermissionsFeature(engine),
+            new PlayerEventsFeature(engine),
+            new PlayerStateFeature(engine),
+            new ResourcePacksFeature(engine),
+            new SidebarsFeature(engine),
+            new SmeltingFeature(engine),
+            new TextFeature(engine),
+            new TimeFeature(engine),
+            new TitlesFeature(engine),
+            new ValuesFeature(engine),
+            new VariablesFeature(engine),
+            new WorldFeature(engine),
+        };
+    }
+}

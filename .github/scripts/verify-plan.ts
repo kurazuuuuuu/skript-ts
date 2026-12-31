@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
   effectOfPath,
+  ENGINE_SOURCES,
   featuresOf,
   MODES,
   ModePlan,
@@ -31,6 +32,7 @@ import {
   planDependencies,
   planEmitted,
   planJava,
+  type EngineSources,
   type Mode,
 } from "./verify-affected.ts";
 
@@ -39,8 +41,16 @@ type Plans = Record<Mode, ModePlan>;
 const git = (...args: string[]): string =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 
-const readOrNull = (file: string): string | null =>
-  existsSync(file) ? readFileSync(file, "utf8") : null;
+/** The engine classes of a checkout, those in a subfolder as "api/Call". */
+const engineSources = (tree: string): EngineSources =>
+  new Map(
+    readdirSync(join(tree, ENGINE_SOURCES), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".java"))
+      .map((file) => [
+        file.slice(0, -".java".length).replaceAll("\\", "/"),
+        readFileSync(join(tree, ENGINE_SOURCES, file), "utf8"),
+      ]),
+  );
 
 /** Build examples/ of a checkout and return the emitted files. */
 function emit(tree: string, out: string): Map<string, Buffer> {
@@ -92,10 +102,10 @@ function compare(effects: Map<string, ReturnType<typeof effectOfPath>>, plans: P
           featuresOf(JSON.parse(text.toString("utf8"))),
         ]),
     );
-    for (const [path, effect] of effects) {
+    const [engineBase, engineHead] = [engineSources(baseTree), engineSources(".")];
+    for (const effect of effects.values()) {
       if (effect.kind !== "java") continue;
-      const [before, after] = [readOrNull(join(baseTree, path)), readOrNull(path)];
-      planJava(effect.name, before, after, programs, suites, plans.engine);
+      planJava(effect.name, engineBase, engineHead, programs, suites, plans.engine);
     }
   } finally {
     git("worktree", "remove", "--force", baseTree);
