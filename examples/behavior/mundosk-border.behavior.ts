@@ -1,6 +1,7 @@
 import { defineBehavior } from "../../src/behavior.js";
 
-// World-border slice of mundosk.ts (engine-only, phase 6): /border
+// The world border in mundosk.ts, which is engine-only for its
+// WebSockets (worldborder.ts covers both modes): /border
 // <size> sets the world border size of the player's world and the
 // script reports the size back by reading the border size expression,
 // so the assertion covers both the set effect and the read-back.
