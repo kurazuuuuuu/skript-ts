@@ -625,15 +625,13 @@ final class Engine extends Evaluator {
      * handlers. Matching handlers run in handler-priority order —
      * lowest, low, normal (the undeclared default), high, highest,
      * monitor — with declaration order inside one level (the sort
-     * is stable), and once the event is cancelled NO later handler
-     * runs at all, monitor included. Both rules are the contract
+     * is stable). A level that begins while the event is cancelled
+     * does not run, and neither do the ones after it, monitor
+     * included; inside a level every handler runs, also after one
+     * of them has cancelled the event. These rules are the contract
      * the transpiled .sk files have under Skript, probed against
-     * the real Skript 2.17.1 (six one-level handlers around a
-     * cancelling lowest handler): a handler only ever starts
-     * while the event is un-cancelled, which is also why the
-     * eventCancelled condition can only read true after the
-     * running handler's own cancel (a click into the air is the
-     * exception, see isCancelled).
+     * the real Skript 2.17.1. A click into the air is cancelled from
+     * the start and runs all the same, see isCancelled.
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
         List<Map<String, Object>> handlers = new ArrayList<>();
@@ -644,8 +642,11 @@ final class Engine extends Evaluator {
             if (match && filterMatches(top, ctx)) handlers.add(top);
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
+        int slot = -1;
         for (Map<String, Object> top : handlers) {
-            if (isCancelled(ctx.cancellable)) break;
+            int rank = priorityRank(top);
+            if (rank != slot && isCancelled(ctx.cancellable)) break;
+            slot = rank;
             execBlock(list(top.get("body")), ctx);
         }
     }

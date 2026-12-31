@@ -5,9 +5,9 @@ import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 // bots and asserted on the EXACT broadcast sequence, under both
 // runtimes. The probed contract (real Skript 2.17.1): handlers
 // run lowest → monitor (declaration order inside a level), and
-// once the event is cancelled no later handler runs at all.
+// once the event is cancelled no later level runs at all.
 // GuardBot's hit is cancelled by the low-priority guard, so its
-// sequence stops after the guard's own read-back; FreeBot's hit
+// sequence stops after the guard's own level; FreeBot's hit
 // is never cancelled and runs the full ladder.
 async function prioLines(bot: BehaviorBot, mark: number): Promise<string[]> {
   return bot.messages.slice(mark).filter((m) => m.startsWith("[prio]"));
@@ -67,11 +67,11 @@ export default defineBehavior(async (t) => {
     await t.sleep(800);
 
     // --- GuardBot: the low-priority guard cancels; nothing after
-    // the guard may run (no normal, no XP, no monitor), and the
+    // the guard's level may run (no normal, no XP, no monitor), and the
     // bot keeps full health.
     let m = observer.messages.length;
     await t.console("damage GuardBot 3");
-    await waitForPrio(observer, m, "[prio] guard confirms cancelled for GuardBot");
+    await waitForPrio(observer, m, "[prio] low-2 saw cancelled for GuardBot");
     await t.sleep(1500); // any wrongly-dispatched later handler would land here
     expectSequence(
       await prioLines(observer, m),
@@ -79,6 +79,7 @@ export default defineBehavior(async (t) => {
         "[prio] lowest ran for GuardBot",
         "[prio] guard cancelled for GuardBot",
         "[prio] guard confirms cancelled for GuardBot",
+        "[prio] low-2 saw cancelled for GuardBot",
       ],
       "guarded hit",
     );
@@ -100,6 +101,7 @@ export default defineBehavior(async (t) => {
       await prioLines(observer, m),
       [
         "[prio] lowest ran for FreeBot",
+        "[prio] low-2 ran for FreeBot",
         "[prio] normal-1 ran for FreeBot",
         "[prio] normal-2 ran for FreeBot",
         "[prio] legacy ran for FreeBot",

@@ -3,6 +3,10 @@ import {
   broadcast,
   emit,
   isEngineOnlyScript,
+  isInArea,
+  onJoin,
+  player,
+  when,
   toIr,
   location,
   num,
@@ -11,6 +15,7 @@ import {
   defineArea,
   script,
   str,
+  variable,
 } from "../../src/index.js";
 import { moveScript } from "../../examples/move.js";
 import { areasScript } from "../../examples/areas.js";
@@ -39,5 +44,17 @@ describe("more events (feedback D)", () => {
     expect(() =>
       defineArea("  ", location(num(0), num(0), num(0)), location(num(1), num(1), num(1))),
     ).toThrow(RangeError);
+  });
+  it("isInArea is engine-only and takes a computed name", () => {
+    const ask = (name: Parameters<typeof isInArea>[1]) =>
+      script(onJoin([when(isInArea(player(), name), broadcast("x"))]));
+    expect(isEngineOnlyScript(ask("feed"))).toBe(true);
+    expect(() => emit(ask("feed"))).toThrow(/'inArea' is an engine-only builtin/);
+    expect(toIr(ask("feed"))).toEqual(toIr(ask(str("feed"))));
+    expect(isInArea(player(), variable("claim"))).toEqual({
+      kind: "inArea",
+      target: { kind: "player" },
+      name: variable("claim"),
+    });
   });
 });

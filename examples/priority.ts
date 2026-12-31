@@ -17,7 +17,7 @@ import {
 // handler at an early priority cancels damage to GuardBot; the
 // XP handler sits at a late priority, so under the probed
 // dispatch contract — handlers run slot by slot from lowest to
-// monitor, and once the event is cancelled no later handler
+// monitor, and once the event is cancelled no later slot
 // runs at all — the XP handler simply never runs for a guarded
 // hit. The handlers are declared OUT of priority order on
 // purpose: the dispatch order must come from the priorities,
@@ -61,8 +61,7 @@ export const priorityScript: Script = script(
   ),
   onDamage([broadcast(fmt("[prio] normal-1 ran for ", victim()))], { priority: "normal" }),
   // The guard: cancels hits on GuardBot, then reads the state
-  // back inside the same handler — the one place the cancelled
-  // condition can read true on entry-free logic.
+  // back inside the same handler.
   onDamage(
     [
       ifElse(equals(fmt(victim()), str("GuardBot")), [
@@ -74,6 +73,18 @@ export const priorityScript: Script = script(
           [broadcast(fmt("[prio] guard FAILED to cancel for ", victim()))],
         ),
       ]),
+    ],
+    { priority: "low" },
+  ),
+  // The same slot as the guard: it runs although the guard has
+  // cancelled the hit, and can tell.
+  onDamage(
+    [
+      ifElse(
+        eventCancelled(),
+        [broadcast(fmt("[prio] low-2 saw cancelled for ", victim()))],
+        [broadcast(fmt("[prio] low-2 ran for ", victim()))],
+      ),
     ],
     { priority: "low" },
   ),
