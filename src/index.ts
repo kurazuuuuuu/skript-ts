@@ -2,6 +2,7 @@
 export * from "./ast.js";
 export * from "./api.js";
 export * from "./audio-api.js";
+export type { ItemName } from "./item-names.js";
 export * from "./chain.js";
 export {
   defineExtension,

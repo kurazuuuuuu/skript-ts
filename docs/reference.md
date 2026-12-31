@@ -195,7 +195,26 @@ A leading `/` is accepted (the original's own examples
 write `"/stop"`); the engine strips exactly one leading
 slash before dispatching. A missing or empty command is a
 no-op, and an unknown command does not stop the trigger
-(all probed against the real Skript 2.17.1). The probed
+(all probed against the real Skript 2.17.1). A malformed
+known command does not stop the trigger either (probed
+with `setworldspawn 0 61 133 180`, which Paper rejects as
+incomplete — `Incomplete (expected 2 coordinates)`):
+Skript logs `Failed to execute command: …` at INFO and
+execution continues with the next statement. A plugin
+command whose executor throws (probed with a throwaway
+plugin throwing both a `RuntimeException` and a
+`CommandException`) likewise leaves the following
+statements running, with Paper itself logging the
+exception. The engine mirrors this: it catches
+`Exception` (never `Error`) around the dispatch only —
+never around the following statements — logs one warning
+naming the command and the root cause, and continues. For a
+malformed command that line is all; for any other failure the
+engine logs the exception with its stack trace too, because
+Paper does not always log it: probed on the engine, a
+throwing plugin command run from a periodical left no trace
+of Paper's own, while one run from a command was logged by
+Paper itself (other events were not probed). The probed
 syntax family: `execute console command %text%` (the form
 this builder emits), `make console execute [command]
 %text%` and bare `execute command %text%` all parse and
@@ -206,9 +225,11 @@ console execution only, and the console forms stand alone
 without it. No `as op` suffix parses on any of these
 forms in 2.17.1 (probed on the console and player forms
 alike). `examples/consolecmd.ts`
-exercises the fixed, slashed and argument-built forms, and
-`examples/behavior/consolecmd.behavior.ts` asserts the
-identical console `say` broadcasts under both runtimes.
+exercises the fixed, slashed and argument-built forms,
+plus a malformed command followed by another statement,
+and `examples/behavior/consolecmd.behavior.ts` asserts the
+identical console `say` broadcasts and the continuation
+after the malformed command under both runtimes.
 
 ## Expressions
 
@@ -1380,18 +1401,38 @@ engine jar. Every semantic below was probed against the
 real Skript 2.17.1 (console probes plus a mineflayer bot
 clicking through a live GUI; see the development log):
 
-- **Type-name validation (feedback A7)**: the CLI checks
-  every `item("...")` string literal at build time against
-  the canonical Bukkit material names (the list in
-  `src/cli/material-names.ts`, generated from the Paper
-  API jar). A near miss (edit distance at most 2 after
-  normalization) fails the build with did-you-mean
-  suggestions — it would otherwise only fail when the
-  server loads the script. A name the material list does
-  not know at all is a printed warning, never an error:
-  it may be a slotted Skript alias (e.g. a potion name),
-  which Skript resolves but the engine (material names
-  only) does not.
+- **Type-name validation (feedback A7)**: `item(name)`
+  takes `ItemName | (string & {})` — the canonical spaced
+  lowercase names (the `ItemName` type in
+  `src/item-names.ts`, generated from the Paper API
+  material list) are offered as editor completions, but
+  any string stays legal. At build/verify time the CLI
+  checks every `item("...")` (and `give(...)`) literal
+  against the canonical Bukkit material names (the list
+  in `src/cli/material-names.ts`, generated from the
+  Paper API jar). Normalization folds case, underscores
+  vs spaces, surrounding whitespace, a leading amount
+  (`3 stone`) and a `minecraft:` namespace. A **near miss**
+  (edit distance at most 2 after normalization) in `item()`
+  is a **build error** that prints the TypeScript call-site location
+  recorded by `item()` and a did-you-mean suggestion
+  (`"stnoe"` → `"stone"`). In `give()`, or behind a leading
+  amount (`3 stones`), a near miss is only a warning with the
+  same suggestion. Any other unknown name is a
+  **warning only** (the build still exits 0 and the warnings
+  ride along in the `--json` result), because Skript resolves
+  aliases this list does not know and newer Minecraft versions
+  add blocks. A known name with a leading amount also warns:
+  Skript reads `3 stone` as a stack of 3, but the engine does
+  not resolve it — use `withAmount()`, or the amount argument
+  of `give()`. A name Skript would
+  resolve can still be a silent no-op under the engine, which
+  knows material names only. The engine therefore also logs
+  **one warning per distinct name** when a name in a
+  paint fill, the paint `replace` option, or
+  `setBlockAt` resolves to no material (for the first 256
+  names; later ones stay silent) — the operation
+  itself stays the documented no-op.
 
 - **Item construction** composes suffixes over any
   item-valued expression: `withName(item, nameText)`,
@@ -1925,7 +1966,10 @@ position of the shape; `paint(shape, fill,
 holding the replace item's material — and a replace
 item that resolves to no material makes the whole
 statement a no-op rather than degrading into an
-unrestricted paint. Blocks already holding the
+unrestricted paint. An item name in a fill or in
+`replace` that resolves to no material logs one engine
+warning per distinct name (never per block) and otherwise
+changes nothing. Blocks already holding the
 picked material are left untouched, and writes
 apply **no physics updates** (placed gravel does
 not fall, water does not flow from the write).

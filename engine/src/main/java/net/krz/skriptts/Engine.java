@@ -333,6 +333,8 @@ final class Engine {
 
     private final Variables variables;
     private final Logger logger;
+    /** Once-per-name warnings for item names resolving to no material (paint fills, replace, setBlock). */
+    private final MaterialWarnings materialWarnings;
     private List<Map<String, Object>> topLevels = List.of();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     private Map<String, List<Map<String, Object>>> functions = Map.of();
@@ -405,6 +407,7 @@ final class Engine {
     Engine(Variables variables, Logger logger) {
         this.variables = variables;
         this.logger = logger;
+        this.materialWarnings = new MaterialWarnings(logger);
     }
 
     /** Select the variable key form for player indices (called by the plugin on enable). */
@@ -1426,11 +1429,45 @@ final class Engine {
                 // dispatchCommand expects no slash, so exactly
                 // one leading slash is stripped. A missing or
                 // empty command (or a bare "/") is a no-op.
+                //
+                // A command Bukkit throws on (a malformed known
+                // command such as an incomplete vanilla one, or a
+                // plugin command whose executor throws) must not
+                // abort the trigger: probed against the real
+                // Skript 2.17.1, the original logs the failure
+                // and the following statements still run. So the
+                // dispatch alone is wrapped — never cont.run(),
+                // whose own exceptions belong to later statements
+                // and must neither be swallowed nor run twice —
+                // and only Exception is caught, never Error. The
+                // warning names the command and the root cause. A
+                // malformed command needs no more than that; for
+                // any other failure the exception is logged too,
+                // so its stack trace is not lost.
                 String command = renderText(node(stmt.get("command")), ctx);
                 if (command != null) {
                     if (command.startsWith("/")) command = command.substring(1);
                     if (!command.isEmpty()) {
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                        try {
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                        } catch (Exception e) {
+                            Throwable cause = e;
+                            while (cause.getCause() != null && cause.getCause() != cause) {
+                                cause = cause.getCause();
+                            }
+                            String detail = cause.getMessage() != null
+                                    ? cause.getMessage()
+                                    : e.getMessage() != null ? e.getMessage() : String.valueOf(cause);
+                            String warning = "skript-ts: console command '" + command + "' failed: " + detail;
+                            // Compared by name: Brigadier is not on
+                            // the engine's compile classpath.
+                            if (cause.getClass().getName()
+                                    .equals("com.mojang.brigadier.exceptions.CommandSyntaxException")) {
+                                logger.warning(warning);
+                            } else {
+                                logger.log(java.util.logging.Level.WARNING, warning, e);
+                            }
+                        }
                     }
                 }
                 cont.run();
@@ -5981,10 +6018,21 @@ final class Engine {
         return value instanceof Number n ? (long) n.doubleValue() : 0;
     }
 
-    /** The material an item-ish value names, for setBlock: a stack's type, a type name, or a block's type. */
-    private static Material materialOf(Object value) {
+    /**
+     * The material an item-ish value names, for setBlock and the
+     * paint fills: a stack's type, a type name, or a block's type.
+     * A type name resolving to no material logs one warning per
+     * distinct name (see {@link MaterialWarnings}) and still
+     * yields null, so the operation stays the documented no-op.
+     * Non-text values (a missing value above all) never warn.
+     */
+    Material materialOf(Object value) {
         if (value instanceof ItemStack stack) return stack.getType();
-        if (value instanceof String name) return resolveMaterial(name);
+        if (value instanceof String name) {
+            Material material = resolveMaterial(name);
+            if (material == null) materialWarnings.warnOnce(name);
+            return material;
+        }
         if (value instanceof Block block) return block.getType();
         return null;
     }

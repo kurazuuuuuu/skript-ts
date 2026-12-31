@@ -42,6 +42,7 @@
 | ------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `send(target, message)`                           | `send "<text>" to <target>`（任意の式。テキストは引用符つき、それ以外は素の値） |
 | `broadcast(message)`                              | `broadcast "<text>"`（任意の式）                                                |
+| `executeConsoleCommand(command)`                  | `execute console command "<text>"`（任意の式。下記参照）                        |
 | `give(target, itemName, amount)`                  | `give <amount> <item> to <target>`                                              |
 | `teleport(target, location)`                      | `teleport <target> to <location>`                                               |
 | `set(variable, value)`                            | `set {var} to <value>`                                                          |
@@ -64,6 +65,35 @@
 | `setDamage(value)`                                | `set damage to <value>`（`onDamage` 内）                                        |
 | `replaceAllIn(var, find, repl, caseSensitive?)`   | `replace all <find> in {var} with <repl>`（指定時は `with case sensitivity`）   |
 | `replaceFirstIn(var, find, repl, caseSensitive?)` | `replace first <find> in {var} with <repl>`                                     |
+
+**コンソールコマンド実行**（`executeConsoleCommand`）:
+コマンド文字列をサーバーコンソールとして実行します。
+これはサブセットの**最終手段**であり、専用ビルダーの
+代替ではありません。**完全なコンソール権限**で実行さ
+れるため、プレイヤーが影響できる文字列（コマンド引数、
+チャット、変数）はそのまま権限チェックなしのコンソー
+ルコマンドになります。フィードバックはプレイヤーでは
+なくコンソール／サーバーログに行き、結果値はありませ
+ん。先頭の `/` は許容され、エンジンはディスパッチ前に
+ちょうど1つ取り除きます。欠けた／空のコマンドは
+no-op で、未知のコマンドがトリガーを止めることは
+ありません（いずれも本家 Skript 2.17.1 で裏取り済み）。
+引数が不完全な既知のコマンドもトリガーを止めません
+（`setworldspawn 0 61 133 180` は Paper が
+`Incomplete (expected 2 coordinates)` として拒否します
+が、Skript は `Failed to execute command: …` を INFO
+に記録し、次の文へ続行します。実行側が例外を投げる
+プラグインコマンドでも後続の文は実行され、例外自体
+は Paper が記録します）。エンジンはこれに合わせて、
+ディスパッチの周りでのみ `Error` ではなく `Exception`
+を捕捉し、コマンド名と根本原因を含む警告を1件記録
+して続行します（後続の文は捕捉の外にあるため、二重
+実行も握り潰しも起こりません）。引数が不完全なコマン
+ドはこの1行だけですが、それ以外の失敗では例外のスタッ
+クトレースも記録します。Paper が例外を記録するとは限ら
+ないためです（エンジンで実測: 定期処理から実行した場合
+は Paper の記録が無く、コマンドから実行した場合は Paper
+自身が記録しました。ほかのイベントは未確認です）。
 
 ## 式
 
@@ -748,6 +778,33 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
 （コンソールプローブ＋mineflayer ボットによる実 GUI
 クリック）で裏取り済みです（開発ログ参照）。
 
+- **タイプ名の検証（フィードバック A7）**: `item(name)` は
+  `ItemName | (string & {})` を受け取ります。正規のスペース区切り
+  小文字名（`src/item-names.ts` の `ItemName` 型。Paper API の
+  マテリアル一覧から生成）がエディタ補完の候補として出ますが、
+  文字列であれば何でも受け付けます。build / verify 時、CLI は
+  すべての `item("...")`（および `give(...)`）リテラルを正規の
+  Bukkit マテリアル名（`src/cli/material-names.ts`）と照合します。
+  照合前の正規化では大文字小文字・アンダースコアとスペース・
+  前後の空白・先頭の個数（`3 stone`）・`minecraft:` 名前空間を
+  吸収します。`item()` の**近い誤字**（正規化後の編集距離が 2 以内）は
+  **ビルドエラー**で、`item()` が記録した TypeScript の呼び出し
+  位置と「did you mean」候補（`"stnoe"` → `"stone"`）を出します。
+  `give()` の名前や先頭に個数が付いた名前（`3 stones`）の近い
+  誤字は、同じ候補つきの警告にとどめます。
+  それ以外の未知の名前は**警告のみ**です（ビルドは成功し、警告は
+  `--json` の結果にも含まれます）。本家 Skript がこの一覧にない
+  別名を解決でき、新しい Minecraft バージョンでブロックが増える
+  ためです。先頭に個数を付けた既知の名前にも警告を出します。
+  Skript は `3 stone` を 3 個のスタックと読みますが、エンジンは
+  解決できないので `withAmount()`（`give()` なら個数の引数）を
+  使ってください。
+  エンジンはマテリアル名しか解決できないので、paint の塗り・
+  `replace` オプション・`setBlockAt` で素材に解決できない名前に
+  ついては、名前ごとに1回だけ警告をログに出します（最初の
+  256 個の名前まで。それ以降は出しません）。動作自体は
+  従来の no-op のままです。
+
 - **アイテム生成**は、任意のアイテム式への接尾辞の合成です。
   `withName(item, nameText)`、`withLore(item, ...lines)`、
   `withAmount(item, countExpr)` — `<item> named <text>`、
@@ -1127,7 +1184,9 @@ item })` は、現在そのアイテムの素材を持って
 いる位置だけを書き込みます——そして replace の
 アイテムが素材に解決できない場合、制限なしの
 paint に劣化するのではなく、文全体が何もしなく
-なります。既に選ばれた素材を持っているブロック
+なります。塗りや `replace` のアイテム名が素材に
+解決できない場合、名前ごとに1回だけエンジンが警告を
+ログに出し、それ以外は変わりません。既に選ばれた素材を持っているブロック
 はそのまま残り、書き込みには**物理更新を適用
 しません**（置いた砂利は落ちず、水は書き込み
 自体では流れません）。位置のブロックを読むと、
