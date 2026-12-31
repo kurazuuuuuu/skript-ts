@@ -29,6 +29,7 @@ export type FeatureNodes =
   | import("./lists/ast.js").Nodes
   | import("./math/ast.js").Nodes
   | import("./messages/ast.js").Nodes
+  | import("./mob-control/ast.js").Nodes
   | import("./paint/ast.js").Nodes
   | import("./particles/ast.js").Nodes
   | import("./permissions/ast.js").Nodes
