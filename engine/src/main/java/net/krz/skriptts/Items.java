@@ -75,10 +75,22 @@ final class Items {
         if (value instanceof ItemStack stack) return stack.clone();
         if (value instanceof String name) {
             Material mat = resolveMaterial(name);
-            return mat == null ? null : new ItemStack(mat, 1);
+            return mat == null ? null : oneOf(mat);
         }
-        if (value instanceof Block block) return new ItemStack(block.getType(), 1);
+        if (value instanceof Block block) return oneOf(block.getType());
         return null;
+    }
+
+    private static ItemStack oneOf(Material material) {
+        return material.isAir() ? new AirItemStack() : new ItemStack(material, 1);
+    }
+
+    /**
+     * An item's new amount: the original leaves off the fraction,
+     * and has nothing below 0 (probed).
+     */
+    static int itemAmount(Number amount) {
+        return Math.max(0, (int) amount.doubleValue());
     }
 
     /** Write a display name (a §-coded string) onto a stack's meta. */
