@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "fce0cc6b47e8377ebf68873d76ac0a0f14309048c3fa4c9fa6d16d30df1d52f1",
+  "summary": "`src/features/particles/api.ts` の警告追加、`tests/particles.test.ts`、英日のリファレンスと libraries の差分を確認しました。生成される AST ノードは変わらず、形状ビルダーは警告しない内部の `spawnParticlesNode` を使うので二重警告は起きません。呼び出し元の位置の取得 (`captureLoc`) にも影響はなく、golden や既存テストを緩める変更もありません。Crit に当たる問題はありません。ただし合意した文書の訂正が「出力を小さく保つ / Keeping output small」の節に反映されておらず、本文の「そろえています」という記述とも合っていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "「出力を小さく保つ」節に訂正前の記述が残っている",
+      "detail": "合意は「点数を増やしてもファイルは小さいまま」という記述を、点数に比例して増える実測 (約157バイト/点) に直すことです。PR の本文は「Keeping output small」もそろえたと書いていますが、この差分はその節を変えていません。`docs/libraries.md` 1032〜1035 行は「cap the sample count (30 in the recipe) for the tick cost, not the file size」のままです。`docs/libraries.ja.md` 1042〜1044 行も「サンプル数を抑えるのはティック負荷のためであり、ファイルサイズのためではありません」のままです。同じ PR で直した Limits の節 (点数に比例してファイルが増える) やリファレンスの総点数の予算と食い違います。",
+      "failureScenario": "利用者やエージェントがこの節を読み、点数はファイルサイズに影響しないと考えてサンプル数の多い演出やフレーム数の多いアニメーションを作ると、出力の IR が点数に比例して大きくなります。",
+      "file": "docs/libraries.md",
+      "line": 1035
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "予算定数のコメントが直接呼び出しに触れていない",
+      "detail": "`MAX_PARTICLES_PER_TICK` と `MAX_TOTAL_POINTS` の説明コメントは「particleShape/animateParticles warn」のままです。この PR で `spawnParticles` の直接呼び出しも同じ定数で警告するようになりました。",
+      "failureScenario": "後で定数や警告を直す人が、`spawnParticles` への影響を見落とす可能性があります。",
+      "file": "src/features/particles/api.ts",
+      "line": 377
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 150695,
+    "outputTokens": 3455,
+    "durationMs": 25511
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 88,
+        "files": [
+          "tests/particles.test.ts",
+          "docs/libraries.ja.md",
+          "docs/libraries.md",
+          "docs/reference/particles.ja.md",
+          "docs/reference/particles.md",
+          "src/features/particles/api.ts"
+        ]
+      }
+    ]
+  }
+}
