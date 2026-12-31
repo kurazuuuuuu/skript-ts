@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "196c83e44d69ac2e7b6247b954cca184dc5073fb8d443bcefaf9b54c7414c620",
+  "summary": "型補完 (`ItemName | (string & {})`)、ビルド時の名前検査、`item()` の呼び出し位置の記録、エンジンの素材名警告、テスト、文書を確認し、Crit に当たる問題は見つかりませんでした。`item()` に増えた `loc` は `src/ir.ts` で IR から除かれ、エンジンの素材解決の結果も変わらないため、`.sk` とエンジンの挙動の食い違いは見当たりません。テストは期待値が変わっていますが、PR 本文の説明と対応しています。指摘は、エンジン変更に対する verify の結果が本文に無い点の 1 件です。`src/item-names.ts` は差分で全体を見ましたが、`MATERIAL_NAMES` との一致は自分では照合せず、追加されたドリフトテストに任せています。補完候補のすべての名前を Skript 2.17.1 が読めるかは確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "エンジン変更に verify --engine の結果が無い",
+      "detail": "`engine/` の `Engine.materialOf` を static からインスタンスメソッドに変え、`MaterialWarnings` を追加しています。しかし本文の「確認したこと」には「`verify` / `verify --engine` はローカルでは実行していない。CI の Verify ジョブが回す」とあるだけで、結果がありません。手順書の「検証の抜け」に当たります。`.github/workflows/verify.yml` は存在して両モードを回す定義になっているので、この PR の head でその実行が成功していれば解消済みです。",
+      "failureScenario": "Verify ジョブが未完了か失敗のままマージされると、paint や setBlockAt の実サーバーでの回帰が確認されないまま入ります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Engine.java",
+      "line": 5916
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 350265,
+    "outputTokens": 7751,
+    "durationMs": 56127
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 2402,
+        "files": [
+          "src/api.ts",
+          "src/ast.ts",
+          "src/cli.ts",
+          "src/cli/project.ts",
+          "src/cli/type-names.ts",
+          "src/index.ts",
+          "src/item-names.ts",
+          "tests/type-names.test.ts",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/MaterialWarnings.java",
+          "engine/test.sh",
+          "engine/tests/MaterialWarningsTest.java",
+          "docs/reference.ja.md",
+          "docs/reference.md"
+        ]
+      }
+    ]
+  }
+}
