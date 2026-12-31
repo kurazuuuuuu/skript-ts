@@ -1,22 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { questScript, trial } from "../examples/quest.js";
 import {
+  asItem,
   asPlayer,
   attacker,
   defineQuest,
   emit,
   eventPlayer,
+  fmt,
   give,
   giveItem,
   ifElse,
-  isOp,
   isEngineOnlyScript,
+  isOp,
   item,
+  localVar,
   onJoin,
   player,
   script,
   send,
+  set,
+  variable,
+  when,
+  whileLoop,
   withAmount,
+  withName,
 } from "../src/index.js";
 import type { PlayerExpr, Quest, Stmt } from "../src/index.js";
 import { fixture } from "./golden/fixture.js";
@@ -66,6 +74,17 @@ describe("defineQuest: output", () => {
     expect(finish((p) => [giveItem(p, withAmount(item("dirt"), 2))])).toContain("can't hold");
   });
 
+  it("leaves items for somebody else alone", () => {
+    const other = asPlayer(variable("partner"));
+    const finish = body(
+      sk(simple({ reward: () => [give(other, "dirt", 1), giveItem(other, item("stone"))] })),
+      "quest_errand_finish",
+    );
+    expect(finish).toContain("give 1 dirt to {partner}");
+    expect(finish).toContain("give stone to {partner}");
+    expect(finish).not.toContain("can't hold");
+  });
+
   it("creates only the functions that are used", () => {
     const plain = defineQuest("walk", {
       title: "Walk",
@@ -73,7 +92,7 @@ describe("defineQuest: output", () => {
       stages: { go: { goal: "Go", next: "done" } },
       reward,
     });
-    expect(sk(plain)).not.toMatch(/function quest_walk_(progress|entered)/);
+    expect(sk(plain)).not.toMatch(/function quest_walk_(progress|entered|stage)/);
   });
 
   it("points at the line that called defineQuest", () => {
@@ -175,6 +194,14 @@ describe("defineQuest: mistakes found when the script is built", () => {
     ).toThrow('renamed: "b" must be a name that is no longer a stage');
   });
 
+  it("rejects an item the reward has yet to make", () => {
+    const sword = localVar("sword");
+    expect(() =>
+      simple({ reward: (p) => [set(sword, item("diamond sword")), giveItem(p, asItem(sword))] }),
+    ).toThrow("cannot come from a local variable");
+    simple({ reward: (p) => [giveItem(p, withName(item("diamond sword"), fmt("Of ", p)))] });
+  });
+
   it("rejects player() in a callback, where there is no event", () => {
     expect(() => simple({ reward: () => [give(player(), "dirt", 1)] })).toThrow(
       'quest "errand": reward must use the player it is given, not player()',
@@ -184,9 +211,12 @@ describe("defineQuest: mistakes found when the script is built", () => {
 });
 
 describe("defineQuest: use", () => {
-  it("treats an old stage name as the stage it is now", () => {
-    const text = emit(script(onJoin([ifElse(trial.is(player(), "hunt"), [send(player(), "x")])])));
-    expect(text).toContain('is "hunt"');
-    expect(text).toContain('is "slay"');
+  it("asks for a stage in one comparison, also when it was renamed", () => {
+    const wait = (quest: { is: typeof trial.is }): string =>
+      emit(script(onJoin([whileLoop(quest.is(player(), "report"), [send(player(), "x")])])));
+    expect(wait(trial)).toContain('while quest_smith_trial_stage(player) is "report":');
+    expect(
+      emit(script(onJoin([when(simple().is(player(), "report"), send(player(), "x"))]))),
+    ).toContain('if {quest_errand::%uuid of player%} is "report":');
   });
 });

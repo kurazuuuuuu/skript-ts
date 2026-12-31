@@ -11,7 +11,7 @@ import type {
   VariableExpr,
 } from "../ast.js";
 import { equals } from "../builder.js";
-import { and, not, or } from "../features/conditions/api.js";
+import { and, not } from "../features/conditions/api.js";
 import { ifElse, stopIf, unless, when } from "../features/control/api.js";
 import { dropItem } from "../features/entities/api.js";
 import {
@@ -53,9 +53,10 @@ export interface QuestOptions<S extends Record<string, QuestStage>> {
   /** Every stage by name. Names are what is saved for a player: see `renamed`. */
   stages: S & { [K in keyof S]: QuestStage<Key<NoInfer<S>>> };
   /**
-   * Runs once, when the quest is finished. Items given here (`give` and
-   * `giveItem`, not inside another statement) are checked first: a player
-   * without room for them stays in the last stage and `noRoom` runs.
+   * Runs once, when the quest is finished. Items given to the player here
+   * (`give` and `giveItem`, not inside another statement) are worked out
+   * and checked first: without room for them the player stays in the last
+   * stage and `noRoom` runs.
    */
   reward: (player: PlayerExpr) => readonly Stmt[];
   /** Runs instead of `reward` while the items do not fit. */
@@ -89,6 +90,8 @@ export interface Quest<S> {
 }
 
 const DONE = "done";
+/** The parameter of every function that holds the player. */
+const PLAYER = "p";
 /** Text equality and variable names ignore case, so names that differ only by case would be one. */
 const NAME = /^[a-z][a-z0-9_]*$/;
 
@@ -174,16 +177,15 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   // By UUID in both runtimes, whatever key Skript is set to use for a player.
   const stageOf = (p: PlayerExprInput): VariableExpr => variable(`quest_${id}`, uuidOf(p));
   const countOf = (p: PlayerExprInput): VariableExpr => variable(`questcount_${id}`, uuidOf(p));
-  const oldNames = (stage: string): string[] =>
-    Object.keys(renamed).filter((old) => renamed[old] === stage);
-  const is = (p: PlayerExprInput, stage: string): Cond => {
-    const names = [stage, ...oldNames(stage)].map((name) => equals(stageOf(p), name));
-    return names.length === 1 ? (names[0] as Cond) : or(...names);
-  };
+  // With old names, a function translates them: the condition stays one
+  // comparison, as whileLoop() needs it.
+  const translates = Object.keys(renamed).length > 0;
+  const is = (p: PlayerExprInput, stage: string): Cond =>
+    equals(translates ? call(name("stage"), p) : stageOf(p), stage);
 
   // --- the functions ------------------------------------------------------
 
-  const p = asPlayer(localVar("p"));
+  const p = asPlayer(localVar(PLAYER));
   const name = (verb: string): string => `quest_${id}_${verb}`;
   /** Nothing can happen without a player, for example when a skeleton made the kill. */
   const prepare: readonly Stmt[] = [
@@ -212,6 +214,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
     const paid = requireOwnPlayer(id, "reward", reward(p)).map((stmt): Stmt => {
       const value = givenItem(stmt);
       if (value === null) return stmt;
+      requireKnownItem(id, value);
       const local = localVar(`quest_item${items.length + 1}`);
       items.push({ local, value });
       // Several items can each fit on their own but not together. Skript
@@ -236,24 +239,24 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   };
 
   const definitions: TopLevel[] = [
-    defineFunction(name("goal"), [param("p", "player")], "text", [
+    defineFunction(name("goal"), [param(PLAYER, "player")], "text", [
       ...prepare,
       ...Object.entries(stages).map(([stage, def]) =>
         when(equals(stageOf(p), stage), returnValue(goalText(def))),
       ),
     ]),
-    defineFunction(name("start"), [param("p", "player")], null, [
+    defineFunction(name("start"), [param(PLAYER, "player")], null, [
       stopIf(not(isSet(p))),
       unless(isSet(stageOf(p)), ...enter(first)),
     ]),
-    defineFunction(name("advance"), [param("p", "player"), param("from", "text")], null, [
+    defineFunction(name("advance"), [param(PLAYER, "player"), param("from", "text")], null, [
       ...prepare,
       ...Object.entries(stages).map(([stage, { next }]) =>
         when(and(equals(localVar("from"), stage), equals(stageOf(p), stage)), ...enter(next)),
       ),
     ]),
-    defineFunction(name("finish"), [param("p", "player")], null, finish()),
-    defineFunction(name("reset"), [param("p", "player")], null, [
+    defineFunction(name("finish"), [param(PLAYER, "player")], null, finish()),
+    defineFunction(name("reset"), [param(PLAYER, "player")], null, [
       stopIf(not(isSet(p))),
       deleteVar(stageOf(p)),
       deleteVar(countOf(p)),
@@ -266,7 +269,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
     definitions.push(
       defineFunction(
         name("progress"),
-        [param("p", "player"), param("stage", "text"), param("by", "number")],
+        [param(PLAYER, "player"), param("stage", "text"), param("by", "number")],
         null,
         [
           ...prepare,
@@ -282,11 +285,19 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
       ),
     );
   }
+  if (translates) {
+    definitions.push(
+      defineFunction(name("stage"), [param(PLAYER, "player")], "text", [
+        ...prepare,
+        returnValue(stageOf(p)),
+      ]),
+    );
+  }
   if (onStage !== undefined) {
     definitions.push(
       defineFunction(
         name("entered"),
-        [param("p", "player"), param("goal", "text")],
+        [param(PLAYER, "player"), param("goal", "text")],
         null,
         requireOwnPlayer(id, "onStage", onStage(p, asText(localVar("goal")))),
       ),
@@ -321,9 +332,32 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   };
 }
 
-/** The item a statement of the reward gives, or null for any other statement. */
+const isLocal = (value: unknown, name?: string): boolean => {
+  const { kind, name: actual } = value as { kind?: unknown; name?: unknown };
+  return kind === "localVariable" && (name === undefined || actual === name);
+};
+
+/** The item a statement of the reward gives to the player of the quest, or null for any other statement. */
 function givenItem(stmt: Stmt): ItemExpr | null {
-  if (stmt.kind === "give") return withAmount(item(stmt.itemName), stmt.amount);
-  if (stmt.kind === "giveItem") return stmt.item as ItemExpr;
-  return null;
+  if ((stmt.kind !== "give" && stmt.kind !== "giveItem") || !isLocal(stmt.target, PLAYER)) {
+    return null;
+  }
+  return stmt.kind === "give"
+    ? withAmount(item(stmt.itemName), stmt.amount)
+    : (stmt.item as ItemExpr);
+}
+
+/** Items are worked out before the reward runs, so a local variable the reward sets is still empty. */
+function requireKnownItem(id: string, given: ItemExpr): void {
+  const visit = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return;
+    if (isLocal(value) && !isLocal(value, PLAYER)) {
+      throw new RangeError(
+        `quest "${id}": an item of the reward cannot come from a local variable; ` +
+          "build it in place, for example with withName()",
+      );
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(given);
 }

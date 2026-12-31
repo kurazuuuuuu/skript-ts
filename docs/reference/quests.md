@@ -78,13 +78,18 @@ Everything else can be used in any script.
 
 ## Reward and room
 
-`give` and `giveItem` written directly in `reward` are checked before
-the quest is finished. If one of them does not fit, the player stays in
+`give` and `giveItem` to the player, written directly in `reward`, are
+checked before the quest is finished. If one of them does not fit, the player stays in
 the last stage and `noRoom` runs; the next `advance` or `progress`
 tries again. Items that fit one by one but not together are paid, and
-those left over are dropped at the player's feet. Items inside another
-statement, such as `when`, are not checked, and Skript destroys what
-does not fit.
+those left over are dropped at the player's feet.
+
+- These items are worked out before the rest of `reward` runs. An item
+  from a local variable is an error; build it in place instead, as in
+  `giveItem(p, withName(item("diamond sword"), str("Oath")))`.
+- Items for somebody else, and items inside another statement such as
+  `when`, are not checked. What does not fit is destroyed, except by
+  `giveItem` under the engine, which drops it.
 
 ## What is saved
 

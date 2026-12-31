@@ -72,6 +72,13 @@ function quest_smith_trial_progress(p: player, stage: text, by: number):
                 set {questcount_smith_trial::%uuid of {_p}%} to 0
                 quest_smith_trial_entered({_p}, quest_smith_trial_goal({_p}))
 
+function quest_smith_trial_stage(p: player) :: text:
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is "slay":
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+    return {quest_smith_trial::%uuid of {_p}%}
+
 function quest_smith_trial_entered(p: player, goal: text):
     send "&6次の目標: &f%{_goal}%" to {_p}
 
@@ -92,11 +99,8 @@ command /quest [<text>]:
         if arg-1 is "status":
             if {quest_smith_trial::%uuid of player%} is not set:
                 send "試練: まだ受けていない" to player
-            if {quest_smith_trial::%uuid of player%} is "hunt":
+            if quest_smith_trial_stage(player) is "hunt":
                 send "試練: 狩りの途中" to player
-            else:
-                if {quest_smith_trial::%uuid of player%} is "slay":
-                    send "試練: 狩りの途中" to player
-            if {quest_smith_trial::%uuid of player%} is "done":
+            if quest_smith_trial_stage(player) is "done":
                 send "試練: 終えた" to player
             send "試練の目標: %quest_smith_trial_goal(player)%" to player
