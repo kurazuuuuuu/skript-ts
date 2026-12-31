@@ -120,7 +120,9 @@ on a sibling checkout of this repository (`file:../skript-ts`; clone it
 beside the project and build it once — see the init output). Its
 `watch` script deploys into a server that is already running in
 `./server` with the engine jar placed (provision one there first);
-`build` needs no server.
+`build` needs no server. Behavior tests (`verify`) additionally need
+the optional `mineflayer` peer dependency (`pnpm add -D mineflayer`);
+production installs skip it.
 
 Sample programs live in [`examples/`](examples/): 28 programs covering
 the welcome flow, kit / spawn / custom commands, a chat-log relay, a

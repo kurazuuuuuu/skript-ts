@@ -37,15 +37,23 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "mineflayer": "^4.39.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "mineflayer": "^4.39.1",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "^1.12.0",
     "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "mineflayer": "^4.39.1"
+  },
+  "peerDependenciesMeta": {
+    "mineflayer": {
+      "optional": true
+    }
   },
   "overrides": {
     "vite": "$vite"

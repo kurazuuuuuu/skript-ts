@@ -50,11 +50,16 @@ and build it once there). Swap it for a local pack (`npm pack`
 tarball) when working offline.
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
-compiler) from the skript-ts package itself, and the behavior-test
-bot library loads lazily only for `verify`'s behavior stage — a
-project that merely consumes skript-ts (for example as a git
-submodule) needs no tsx / TypeScript / mineflayer installation of
-its own. The engine jar is resolved in this order: an explicit
+compiler) from the skript-ts package itself — a project that merely
+consumes skript-ts (for example as a git submodule) needs no tsx /
+TypeScript installation of its own. The behavior-test bot library
+(mineflayer, most of whose install size is the `minecraft-data`
+tree) is an optional peer dependency: it loads lazily only for
+`verify`'s behavior stage, and production installs skip it
+entirely (measured: ~592 MB with it, ~49 MB without). If a behavior
+run finds it missing, it stops and prints the install command
+(`pnpm add -D mineflayer`); `build` and `verify --no-behavior`
+work without it. The engine jar is resolved in this order: an explicit
 `--engine-jar <path>`, then `<project>/engine/build/skript-ts.jar`,
 then the jar built inside the skript-ts package — so a submodule
 consumer needs no bridge copy of the jar at the project root. The

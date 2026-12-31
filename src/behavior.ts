@@ -1285,8 +1285,26 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
       // is loaded by the CLI for every command, and an eager import
       // forced a full dependency install of the skript-ts package
       // even for build / watch, which never connect a bot
-      // (feedback A2).
-      const { createBot } = await import("mineflayer");
+      // (feedback A2). It is also an OPTIONAL peer dependency now:
+      // the ~500 MB minecraft-data tree only serves behavior tests,
+      // so production installs skip it entirely (measured: ~592 MB
+      // with it, ~46 MB without). Missing here means the caller is
+      // running behavior tests without it — say how to fix that
+      // instead of dying with a bare module-not-found.
+      let createBot: typeof import("mineflayer").createBot;
+      try {
+        ({ createBot } = await import("mineflayer"));
+      } catch (err) {
+        const code = (err as { code?: unknown } | null)?.code;
+        if (code === "ERR_MODULE_NOT_FOUND") {
+          throw new Error(
+            "mineflayer is not installed, and behavior tests need it. " +
+              "Install it with: pnpm add -D mineflayer  (npm: npm install -D mineflayer)",
+            { cause: err },
+          );
+        }
+        throw err;
+      }
       const bot = createBot({
         host: opts.host,
         port: opts.port,
