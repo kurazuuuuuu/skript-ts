@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2dcb4b2a3d428772a99566534cf44b80e00b2232c0b5cc34f091efd10940d456",
+  "summary": "曲線サンプリング (`curves.ts`)、ビルダー (`api.ts`・`ast.ts`)、エンジンの `spawnParticle`、テスト、サンプル、文書を確認した。Crit・Major・Minor に当たる問題は見つからなかった。`spawnParticle` は引き続きエンジン専用で `.sk` の出力には影響せず、追加した IR の4項目はエンジン側が読んでおり、文書の英語版と日本語版もそろって更新されている。多数の文を1ティックで実行してもエンジンの `execRange` はスタックを積まない作りで、既存テストの変更もサンプルにコマンドが増えたことに合わせたもので、関所を緩めるものではないと判断した。テストと verify は自分では実行できないため、本文の「確認したこと」の結果は未検証。指摘は端の一貫性に関する nit が1件だけ。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "関数の曲線の closed が両ビルダーで無視される",
+      "detail": "`curves.ts` の `curveClosed` は `typeof curve === \"function\"` の `closed` も認めるが、`api.ts` の `shapeClosed` は object だけを見る。`resolveShape` は `closed: false` を明示して `sampleCurve` に渡すため、`closed` を持つ関数では `sampleCurve` を直接呼んだ場合と結果が変わる。判定を `curveClosed` にそろえるとよい。",
+      "failureScenario": "`Object.assign((t) => point, { closed: true })` を `particleShape` に渡すと開曲線としてサンプルされ、始点と終点の粒が重なる。",
+      "file": "src/features/particles/api.ts",
+      "line": 323
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 188428,
+    "outputTokens": 6093,
+    "durationMs": 42801
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "tests",
+          "examples",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 2083,
+        "files": [
+          "src/features/particles/api.ts",
+          "src/features/particles/ast.ts",
+          "src/features/particles/curves.ts",
+          "docs/changelog/particles.md",
+          "docs/libraries.ja.md",
+          "docs/libraries.md",
+          "docs/reference.ja.md",
+          "docs/reference/particles.ja.md",
+          "docs/reference/particles.md",
+          "tests/particles.test.ts",
+          "examples/behavior/particles.behavior.ts",
+          "examples/particles.ts",
+          "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java"
+        ]
+      }
+    ]
+  }
+}
