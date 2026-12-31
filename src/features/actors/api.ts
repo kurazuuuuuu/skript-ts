@@ -34,6 +34,8 @@ export interface ActorOptions {
   skin?: string | { texture: string; signature?: string };
   /** Whether only creative players, `/kill` and the void can hurt it (default false). */
   invulnerable?: boolean;
+  /** Whether it turns to the nearest player within 8 blocks (default false). */
+  lookAtPlayers?: boolean;
 }
 
 const actors = defineBuiltins({
@@ -62,6 +64,7 @@ const actors = defineBuiltins({
         texture: "textLiteral?",
         signature: "textLiteral?",
         invulnerable: "booleanLiteral",
+        lookAtPlayers: "booleanLiteral?",
       },
     },
   },
@@ -86,7 +89,7 @@ export function defineActor(
   options: ActorOptions,
   onSpawn: readonly Stmt[] | ((self: EntityExpr) => readonly Stmt[]) = [],
 ): TopLevel {
-  const { at, world, skin, invulnerable = false } = options;
+  const { at, world, skin, invulnerable = false, lookAtPlayers } = options;
   const type = requireEntityType(options.type ?? "mannequin");
   if (
     at !== undefined &&
@@ -122,6 +125,7 @@ export function defineActor(
       texture: typeof skin === "string" ? undefined : skin?.texture,
       signature: typeof skin === "string" ? undefined : skin?.signature,
       invulnerable,
+      lookAtPlayers,
     },
     typeof onSpawn === "function" ? onSpawn(actor(id)) : onSpawn,
   );

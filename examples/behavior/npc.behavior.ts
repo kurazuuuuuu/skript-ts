@@ -87,6 +87,23 @@ export default defineBehavior(async (t) => {
       await click(ann);
     });
 
+    // The baker turns to whoever is near, and back once nobody is.
+    const faces = async (what: string, yaw: number): Promise<void> => {
+      const seen = `the baker turned ${what}`;
+      const deadline = Date.now() + 10_000;
+      while (!ann.messages.includes(seen)) {
+        if (Date.now() >= deadline) throw new Error(`the baker must turn ${what}`);
+        await t.console(
+          `execute if entity @e[type=mannequin,name=Baker,y_rotation=${yaw - 1}..${yaw + 1}] run tellraw NpcAnn "${seen}"`,
+        );
+      }
+    };
+    await t.console("tp NpcAnn -297.5 -60 300.5");
+    await faces("east", -90);
+    await t.console("tp NpcAnn -300.5 -60 280.5");
+    await faces("back", 180);
+    await t.console("tp NpcAnn -300.5 -60 297.5 0 0");
+
     // "No" ends it; the next click finds nothing changed.
     await expect("after a no", ann, HELLO("NpcAnn"), async () => {
       ann.pressChatButton(choice(ann, "[No, thanks]"));

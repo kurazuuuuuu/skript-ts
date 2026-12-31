@@ -29,13 +29,14 @@ export default script(
 | `actor(id)`                          | its entity; no value while it is not in the world                               |
 | `isActor(entity, id)`                | condition: is this entity that actor                                            |
 
-| Option         | Default          | Meaning                                                                         |
-| -------------- | ---------------- | ------------------------------------------------------------------------------- |
-| `type`         | `"mannequin"`    | the entity type, as in `spawnEntity`; a mannequin is a player-shaped body       |
-| `at`           | none             | its home: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                |
-| `world`        | the main world   | the world of `at`                                                               |
-| `skin`         | the default skin | mannequins only: a player name, or `{ texture, signature }` from a skin service |
-| `invulnerable` | `false`          | only creative players, `/kill` and the void can hurt it                         |
+| Option          | Default          | Meaning                                                                         |
+| --------------- | ---------------- | ------------------------------------------------------------------------------- |
+| `type`          | `"mannequin"`    | the entity type, as in `spawnEntity`; a mannequin is a player-shaped body       |
+| `at`            | none             | its home: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                |
+| `world`         | the main world   | the world of `at`                                                               |
+| `skin`          | the default skin | mannequins only: a player name, or `{ texture, signature }` from a skin service |
+| `invulnerable`  | `false`          | only creative players, `/kill` and the void can hurt it                         |
+| `lookAtPlayers` | `false`          | it turns to the nearest player within 8 blocks, and back when nobody is near    |
 
 - An id is made of lower-case letters, digits and `_`, and starts with a
   letter. If two scripts define the same id, the first one wins and the
@@ -73,6 +74,10 @@ export default script(
   place. Mannequins with a home cannot be pushed.
 - A mob that has just appeared does not obey `moveTo` yet. In `onSpawn`,
   put `wait(2, "ticks")` before it.
+- `lookAtPlayers` turns the whole body of a mannequin and of a mob without
+  AI, for everybody alike, and leaves spectators out. A mob with AI turns
+  its head as with [`lookAt`](mob-control.md#lookat), goes on for up to five
+  seconds after the player has left, and does not attack meanwhile.
 - Hostile mobs stay in peaceful difficulty, and no actor despawns far
   from players or turns into another entity. Nor does it get into a
   bucket, onto a shoulder (parrots), into a hive (bees) or into stone

@@ -54,6 +54,10 @@ describe("defineNpc", () => {
     expect(nodesOf(ir)).toContainEqual(expect.objectContaining({ invulnerable: true }));
     expect(textsOf(ir)).toContain("&6Smith&r: ");
     expect(textsOf(ir)).toContain("npc_smith");
+    expect(nodesOf(ir).filter((node) => "lookAtPlayers" in node)).toEqual([]);
+    expect(nodesOf(JSON.parse(emitIr(npcScript)))).toContainEqual(
+      expect.objectContaining({ lookAtPlayers: true }),
+    );
   });
 
   it("waits between the lines only", () => {
