@@ -81,11 +81,30 @@ export default defineBehavior(async (t) => {
 
     // Sweep other suites' dropped items, so that any item
     // entity the bot sees from here on is the prize.
-    await t.console("kill @e[type=minecraft:item]");
-    const sweepDeadline = Date.now() + 10_000;
-    while (bot.countEntities("item") > 0) {
-      if (Date.now() >= sweepDeadline) throw new Error("could not sweep the dropped items");
-      await t.sleep(100);
+    const sweep = async (): Promise<void> => {
+      await t.console("kill @e[type=minecraft:item]");
+      const deadline = Date.now() + 10_000;
+      while (bot.countEntities("item") > 0) {
+        if (Date.now() >= deadline) throw new Error("could not sweep the dropped items");
+        await t.sleep(100);
+      }
+    };
+    await sweep();
+
+    // 150 stones in one piece could not be saved (more than 99),
+    // so the engine's giveItem drops 64, 64 and 22. Skript's drops
+    // nothing. dropItem makes one piece in both runtimes.
+    for (const [command, pieces] of [
+      ["givemany", t.mode === "engine" ? 3 : 0],
+      ["dropmany", 1],
+    ] as const) {
+      bot.chat(`/${command}`);
+      await bot.waitForMessage(`${command}: done`);
+      for (let i = 0; i < 100 && bot.countEntities("item") < pieces; i++) await t.sleep(50);
+      await t.sleep(300); // one too many would come now
+      const seen = bot.countEntities("item");
+      if (seen !== pieces) throw new Error(`/${command} must drop ${pieces} piece(s), saw ${seen}`);
+      await sweep();
     }
 
     // The prize cannot fit. While the bags stay full it must

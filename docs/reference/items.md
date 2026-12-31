@@ -90,7 +90,8 @@ clicking through a live GUI; see the development log):
   part that does not fit drops naturally at the
   player's feet, so it can be picked back up once
   space exists (the engine drops exactly the un-fitted
-  remainder reported by the inventory add). Under
+  remainder reported by the inventory add, in pieces of
+  at most 64). Under
   Skript, an item given to a full inventory
   **vanishes** (probed on Skript 2.17.1; `examples/giveoverflow.ts` and
   `examples/behavior/giveoverflow.behavior.ts` pin

@@ -26,6 +26,9 @@ final class ItemsFeature extends Feature {
         super(engine);
     }
 
+    /** The most that giveItem drops in one piece. */
+    private static final int DROP_LIMIT = 64;
+
     @Override
     void register(Kinds on) {
         on.statement("give", (stmt, ctx, cont) -> {
@@ -72,7 +75,11 @@ final class ItemsFeature extends Feature {
                                 if (overflow != null
                                         && !overflow.getType().isAir()
                                         && overflow.getAmount() > 0) {
-                                    world.dropItemNaturally(loc, overflow);
+                                    // More than 99 in one piece cannot be saved and
+                                    // would be gone once the chunk unloads (measured).
+                                    for (int left = overflow.getAmount(); left > 0; left -= DROP_LIMIT) {
+                                        world.dropItemNaturally(loc, overflow.asQuantity(Math.min(left, DROP_LIMIT)));
+                                    }
                                 }
                             }
                         }

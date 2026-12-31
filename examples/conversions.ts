@@ -147,7 +147,7 @@ export const conversionsScript: Script = script(
       itemCountIn(localVar("nothing"), item("dirt")),
     ),
     set(localVar("chest"), chest),
-    say("amount ", amountOf(localVar("chest"))),
+    say("amount ", amountOf(localVar("chest")), ", item ", amountOf(item("diamond"))),
     set(localVar("air"), relativeBlock(chest, "above")),
     say("air ", amountOf(localVar("air"))),
   ]),
