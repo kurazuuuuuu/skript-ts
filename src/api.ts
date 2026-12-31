@@ -17,7 +17,7 @@ import type {
   BlockExprInput,
   ItemExprInput,
   LocationExprInput,
-  NumExprInput,
+  NumArg,
   BoolExprInput,
   TextExprInput,
   WorldExprInput,
@@ -172,6 +172,15 @@ function toExpr(v: Value): Expr {
   if (typeof v === "number") return { kind: "number", value: v };
   if (typeof v === "boolean") return { kind: "boolean", value: v };
   return v;
+}
+
+/**
+ * Normalize a NumArg to an Expr: a plain number becomes the same
+ * `{ kind: "number", value }` node num() builds, so a builder taking
+ * a plain number emits exactly the AST of its num() form.
+ */
+function toNumExpr(v: NumArg): Expr {
+  return typeof v === "number" ? { kind: "number", value: v } : v;
 }
 
 /** Construct an item expression. */
@@ -441,8 +450,8 @@ export function randomInteger(min: Value, max: Value): NumExpr {
  * succeeds; a missing or non-number value never does. Every
  * check draws again.
  */
-export function chance(value: NumExprInput): Cond {
-  return { kind: "chance", value };
+export function chance(value: NumArg): Cond {
+  return { kind: "chance", value: toNumExpr(value) };
 }
 
 /**
@@ -939,13 +948,13 @@ export function loopList(list: Expr, body: readonly Stmt[]): Stmt {
 }
 
 /** Construct a counted loop: runs the body count times with loopValue() as the 1-based counter. */
-export function loopTimes(count: NumExprInput, body: readonly Stmt[]): Stmt {
-  return withLoc({ kind: "loopTimes", count, body });
+export function loopTimes(count: NumArg, body: readonly Stmt[]): Stmt {
+  return withLoc({ kind: "loopTimes", count: toNumExpr(count), body });
 }
 
 /** Construct a numeric range loop: loopValue() runs from `from` to `to`, step 1, in either direction. */
-export function loopRange(from: NumExprInput, to: NumExprInput, body: readonly Stmt[]): Stmt {
-  return withLoc({ kind: "loopRange", from, to, body });
+export function loopRange(from: NumArg, to: NumArg, body: readonly Stmt[]): Stmt {
+  return withLoc({ kind: "loopRange", from: toNumExpr(from), to: toNumExpr(to), body });
 }
 
 const WHILE_LEAF_KINDS: ReadonlySet<Cond["kind"]> = new Set([
@@ -1011,8 +1020,8 @@ export function whileLoop(cond: CondLike, body: readonly Stmt[]): Stmt {
 }
 
 /** Construct a wait statement: suspend the rest of the trigger for the given duration. */
-export function wait(amount: NumExprInput, unit: TimeUnit): Stmt {
-  return withLoc({ kind: "wait", amount, unit });
+export function wait(amount: NumArg, unit: TimeUnit): Stmt {
+  return withLoc({ kind: "wait", amount: toNumExpr(amount), unit });
 }
 
 // ---------------------------------------------------------------------------
@@ -1166,7 +1175,9 @@ export function callStmt(name: string, ...args: Value[]): Stmt {
  * (normalized to num() / str() / bool() at runtime), an Expr for
  * every other singular type, and — for a plural type (its name
  * ends in "s") — one Expr or an array of Exprs, flattened into
- * the call's argument list at runtime. The value-kind types
+ * the call's argument list at runtime ("numbers" also accepts
+ * plain JS numbers, normalized like the singular "number").
+ * The value-kind types
  * ("player", "entity", "block", "item", "location" and their
  * plurals) accept only expressions branded with that kind
  * (feedback T1): an entity expression cannot fill a player
@@ -1183,7 +1194,7 @@ export type FnArg<T extends FunctionTypeName> = T extends "players"
         : T extends "locations"
           ? LocationExpr | readonly LocationExpr[]
           : T extends "numbers"
-            ? NumExprInput | readonly NumExprInput[]
+            ? NumArg | readonly NumArg[]
             : T extends "texts"
               ? TextExprInput | readonly TextExprInput[]
               : T extends "booleans"
@@ -1191,7 +1202,7 @@ export type FnArg<T extends FunctionTypeName> = T extends "players"
                 : T extends `${string}s`
                   ? Expr | readonly Expr[]
                   : T extends "number"
-                    ? number | NumExprInput
+                    ? NumArg
                     : T extends "text"
                       ? string | TextExprInput
                       : T extends "boolean"
@@ -1316,17 +1327,27 @@ function isFnHandle(value: unknown): value is { definition: TopLevel } {
 /** Normalize one handle argument to the expression(s) it contributes to the call. */
 function normalizeFnArg(fnName: string, paramDef: FunctionParam, arg: unknown): Expr[] {
   if (isPluralType(paramDef.type)) {
+    // A "numbers" plural takes plain JS numbers too, normalized to
+    // num() exactly like the singular "number" below.
+    const element = (value: unknown): Expr | undefined => {
+      if (paramDef.type === "numbers" && typeof value === "number") return num(value);
+      return isExprValue(value) ? value : undefined;
+    };
     if (Array.isArray(arg)) {
-      for (const element of arg) {
-        if (!isExprValue(element)) {
+      const out: Expr[] = [];
+      for (const entry of arg) {
+        const expr = element(entry);
+        if (expr === undefined) {
           throw new RangeError(
             `function ${fnName}: argument "${paramDef.name}" (${paramDef.type}) must be expressions`,
           );
         }
+        out.push(expr);
       }
-      return [...arg];
+      return out;
     }
-    if (isExprValue(arg)) return [arg];
+    const single = element(arg);
+    if (single !== undefined) return [single];
     throw new RangeError(
       `function ${fnName}: argument "${paramDef.name}" (${paramDef.type}) must be an expression or an array of expressions`,
     );
@@ -3008,8 +3029,8 @@ export function borderCenter(world: WorldExprInput): LocationExpr {
 }
 
 /** Construct a set-border-size statement (engine builtin). */
-export function setBorderSize(world: WorldExprInput, size: NumExprInput): Stmt {
-  return mundo.setBorderSize({ world, size });
+export function setBorderSize(world: WorldExprInput, size: NumArg): Stmt {
+  return mundo.setBorderSize({ world, size: toNumExpr(size) });
 }
 
 /** Construct a set-border-center statement (engine builtin). */
@@ -3061,8 +3082,8 @@ const timers = defineBuiltins({
 });
 
 /** Construct a timer-create statement (engine builtin): start a named countdown of the given seconds. */
-export function timerCreate(id: string, seconds: NumExprInput): Stmt {
-  return timers.timerCreate({ id: requireTimerId(id), seconds });
+export function timerCreate(id: string, seconds: NumArg): Stmt {
+  return timers.timerCreate({ id: requireTimerId(id), seconds: toNumExpr(seconds) });
 }
 
 /** Construct a timer-stop statement (engine builtin): remove a timer without firing its complete event. */
@@ -3240,8 +3261,8 @@ export function fileContents(path: TextExpr): TextExpr {
 }
 
 /** Construct a file-line expression (engine builtin): the 1-based line of a file, or no value when out of range / missing. */
-export function fileLine(path: TextExpr, line: NumExprInput): TextExpr {
-  return fileCore.fileLine({ path, line });
+export function fileLine(path: TextExpr, line: NumArg): TextExpr {
+  return fileCore.fileLine({ path, line: toNumExpr(line) });
 }
 
 /** Construct a file-line-count expression (engine builtin): the number of lines in a file, or no value when it is missing. */
@@ -3402,23 +3423,23 @@ export function textLength(target: TextExprInput): NumExpr {
 }
 
 /** Construct a substring expression: characters `from`..`to` of a text, 1-based and inclusive. */
-export function substring(target: TextExprInput, from: NumExprInput, to: NumExprInput): TextExpr {
-  return { kind: "substring", target, from, to } as TextExpr;
+export function substring(target: TextExprInput, from: NumArg, to: NumArg): TextExpr {
+  return { kind: "substring", target, from: toNumExpr(from), to: toNumExpr(to) } as TextExpr;
 }
 
 /** Construct a first-characters expression: the first `count` characters of a text. */
-export function firstChars(target: TextExprInput, count: NumExprInput): TextExpr {
-  return { kind: "firstChars", target, count } as TextExpr;
+export function firstChars(target: TextExprInput, count: NumArg): TextExpr {
+  return { kind: "firstChars", target, count: toNumExpr(count) } as TextExpr;
 }
 
 /** Construct a last-characters expression: the last `count` characters of a text. */
-export function lastChars(target: TextExprInput, count: NumExprInput): TextExpr {
-  return { kind: "lastChars", target, count } as TextExpr;
+export function lastChars(target: TextExprInput, count: NumArg): TextExpr {
+  return { kind: "lastChars", target, count: toNumExpr(count) } as TextExpr;
 }
 
 /** Construct a character-at expression: the character at a 1-based index of a text. */
-export function charAt(target: TextExprInput, index: NumExprInput): TextExpr {
-  return { kind: "charAt", target, index } as TextExpr;
+export function charAt(target: TextExprInput, index: NumArg): TextExpr {
+  return { kind: "charAt", target, index: toNumExpr(index) } as TextExpr;
 }
 
 /** Construct an uppercase expression: a text converted to upper case. */
@@ -3597,8 +3618,8 @@ export function withLore(base: ItemExprInput, ...lines: Expr[]): ItemExpr {
 }
 
 /** Construct a counted-item expression: a stack of the item (`<count> of <item>`). */
-export function withAmount(base: ItemExprInput, amount: NumExprInput): ItemExpr {
-  return { kind: "itemWithAmount", base, amount } as ItemExpr;
+export function withAmount(base: ItemExprInput, amount: NumArg): ItemExpr {
+  return { kind: "itemWithAmount", base, amount: toNumExpr(amount) } as ItemExpr;
 }
 
 // ---------------------------------------------------------------------------
@@ -3712,10 +3733,11 @@ export function offHandToolOf(target: EntityExprInput): ItemExpr {
 }
 
 /** Construct a chest-inventory expression: a fresh virtual chest inventory with the given rows (1..6) and optional title. */
-export function chestInventory(rows: Expr, title?: Expr): InventoryExpr {
+export function chestInventory(rows: NumArg, title?: Expr): InventoryExpr {
+  const rowsExpr = toNumExpr(rows);
   return title === undefined
-    ? ({ kind: "chestInventory", rows } as InventoryExpr)
-    : ({ kind: "chestInventory", rows, title } as InventoryExpr);
+    ? ({ kind: "chestInventory", rows: rowsExpr } as InventoryExpr)
+    : ({ kind: "chestInventory", rows: rowsExpr, title } as InventoryExpr);
 }
 
 /** Construct a current-inventory expression: the inventory the player is currently viewing. */
@@ -3729,8 +3751,8 @@ export function eventInventory(): InventoryExpr {
 }
 
 /** Construct a slot-item expression: the item in a 0-based slot of an inventory (a player means their own inventory). */
-export function slotItem(inventory: InventoryExprInput, slot: NumExprInput): ItemExpr {
-  return { kind: "slotItem", inventory, slot } as ItemExpr;
+export function slotItem(inventory: InventoryExprInput, slot: NumArg): ItemExpr {
+  return { kind: "slotItem", inventory, slot: toNumExpr(slot) } as ItemExpr;
 }
 
 /** Construct a clicked-slot-index expression: the clicked slot's index within its own inventory (inventory click events). */
@@ -3760,8 +3782,8 @@ export function setItemLore(target: ScalarVarExpr, ...lines: Expr[]): Stmt {
 }
 
 /** Construct a set-item-amount statement: resize the stack a scalar variable holds. */
-export function setItemAmount(target: ScalarVarExpr, amount: Expr): Stmt {
-  return withLoc({ kind: "setItemAmount", target, amount });
+export function setItemAmount(target: ScalarVarExpr, amount: NumArg): Stmt {
+  return withLoc({ kind: "setItemAmount", target, amount: toNumExpr(amount) });
 }
 
 // ---------------------------------------------------------------------------
@@ -3982,10 +4004,10 @@ export function hasSidebar(target: PlayerExprInput): Cond {
 /** Construct a set-slot statement: write an item into a 0-based slot of an inventory (a player means their own inventory). */
 export function setSlot(
   inventory: InventoryExprInput,
-  slot: NumExprInput,
+  slot: NumArg,
   itemValue: ItemExprInput,
 ): Stmt {
-  return withLoc({ kind: "setSlot", inventory, slot, item: itemValue });
+  return withLoc({ kind: "setSlot", inventory, slot: toNumExpr(slot), item: itemValue });
 }
 
 /** Construct an open-inventory statement: show an inventory value to a player. */
@@ -4059,19 +4081,20 @@ export function guiHandle(id: string): GuiHandle {
  */
 export function openGui(
   target: PlayerExprInput,
-  rows: NumExprInput,
+  rows: NumArg,
   title?: Expr,
   gui?: GuiHandle,
 ): Stmt {
+  const rowsExpr = toNumExpr(rows);
   if (gui !== undefined) {
     const guiId = requireGuiId(gui?.id);
     return title === undefined
-      ? withLoc({ kind: "openGuiTagged", target, rows, guiId })
-      : withLoc({ kind: "openGuiTagged", target, rows, title, guiId });
+      ? withLoc({ kind: "openGuiTagged", target, rows: rowsExpr, guiId })
+      : withLoc({ kind: "openGuiTagged", target, rows: rowsExpr, title, guiId });
   }
   return title === undefined
-    ? withLoc({ kind: "openGui", target, rows })
-    : withLoc({ kind: "openGui", target, rows, title });
+    ? withLoc({ kind: "openGui", target, rows: rowsExpr })
+    : withLoc({ kind: "openGui", target, rows: rowsExpr, title });
 }
 
 /**
@@ -4317,19 +4340,19 @@ export function eventCursor(): ItemExpr {
 /** Construct an add-to-slot statement: add an item into a 0-based slot of an inventory, merging with a similar stack; whatever does not fit or match is silently dropped. */
 export function addToSlot(
   inventory: InventoryExprInput,
-  slot: NumExprInput,
+  slot: NumArg,
   itemValue: ItemExprInput,
 ): Stmt {
-  return withLoc({ kind: "addToSlot", inventory, slot, item: itemValue });
+  return withLoc({ kind: "addToSlot", inventory, slot: toNumExpr(slot), item: itemValue });
 }
 
 /** Construct a remove-from-slot statement: subtract an item from a 0-based slot of an inventory, matching by type only. */
 export function removeFromSlot(
   inventory: InventoryExprInput,
-  slot: NumExprInput,
+  slot: NumArg,
   itemValue: ItemExprInput,
 ): Stmt {
-  return withLoc({ kind: "removeFromSlot", inventory, slot, item: itemValue });
+  return withLoc({ kind: "removeFromSlot", inventory, slot: toNumExpr(slot), item: itemValue });
 }
 
 /** Construct an add-to-inventory statement: add an item to an inventory (merge similar partial stacks, then empty slots); the rest is silently dropped. */
@@ -4353,14 +4376,14 @@ export function enchantItem(target: ScalarVarExpr, enchant: string, level: numbe
 /** Construct an enchant-slot statement: apply an enchantment at a literal level to the item in a 0-based slot of an inventory. */
 export function enchantSlot(
   inventory: InventoryExprInput,
-  slot: NumExprInput,
+  slot: NumArg,
   enchant: string,
   level: number,
 ): Stmt {
   if (!Number.isInteger(level) || level < 0) {
     throw new RangeError("enchantSlot: level must be a non-negative integer");
   }
-  return withLoc({ kind: "enchantSlot", inventory, slot, enchant, level });
+  return withLoc({ kind: "enchantSlot", inventory, slot: toNumExpr(slot), enchant, level });
 }
 
 /** Construct a set-cursor-item statement: replace the item on a player's cursor. Engine-only: the original has no cursor syntax. */
@@ -4443,15 +4466,13 @@ export function blockAt(location: LocationExprInput): BlockExpr {
  * world; pass a world expression as the fourth argument to build
  * it in a specific world.
  */
-export function location(
-  x: NumExprInput,
-  y: NumExprInput,
-  z: NumExprInput,
-  world?: WorldExprInput,
-): LocationExpr {
+export function location(x: NumArg, y: NumArg, z: NumArg, world?: WorldExprInput): LocationExpr {
+  const xExpr = toNumExpr(x);
+  const yExpr = toNumExpr(y);
+  const zExpr = toNumExpr(z);
   return world === undefined
-    ? ({ kind: "locationAt", x, y, z } as LocationExpr)
-    : ({ kind: "locationAt", x, y, z, world } as LocationExpr);
+    ? ({ kind: "locationAt", x: xExpr, y: yExpr, z: zExpr } as LocationExpr)
+    : ({ kind: "locationAt", x: xExpr, y: yExpr, z: zExpr, world } as LocationExpr);
 }
 
 /** Construct an x-coordinate expression: the x coordinate of a location. */
@@ -4472,11 +4493,17 @@ export function zOf(target: LocationExprInput | EntityExprInput | BlockExprInput
 /** Construct an offset-location expression: a location shifted by the given vector components (`<loc> ~ vector(<dx>, <dy>, <dz>)`). */
 export function offsetLocation(
   location: LocationExprInput,
-  dx: NumExprInput,
-  dy: NumExprInput,
-  dz: NumExprInput,
+  dx: NumArg,
+  dy: NumArg,
+  dz: NumArg,
 ): LocationExpr {
-  return { kind: "offsetLoc", location, dx, dy, dz } as LocationExpr;
+  return {
+    kind: "offsetLoc",
+    location,
+    dx: toNumExpr(dx),
+    dy: toNumExpr(dy),
+    dz: toNumExpr(dz),
+  } as LocationExpr;
 }
 
 const RELATIVE_DIRECTIONS: ReadonlySet<string> = new Set([
@@ -4504,6 +4531,11 @@ export function relativeBlock(
   if (!RELATIVE_DIRECTIONS.has(direction)) {
     throw new RangeError(`invalid relative direction: ${String(direction)}`);
   }
+  // The amount stays a builder-level plain number (validated here):
+  // accepting a number *expression* would open an unverified path —
+  // the engine reads a missing/non-number amount as 1, while the
+  // .sk form with an unset variable has no value, so the two
+  // runtimes could diverge. Expression amounts wait for a probe.
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
     throw new RangeError("relative block amount must be a positive number");
   }
@@ -4583,13 +4615,18 @@ export function cuboid(from: Expr, to: Expr): Expr {
 }
 
 /** Construct a sphere shape: every block whose integer offset from the center location's block satisfies dx²+dy²+dz² ≤ radius². */
-export function sphere(center: Expr, radius: Expr): Expr {
-  return { kind: "sphereShape", center, radius };
+export function sphere(center: Expr, radius: NumArg): Expr {
+  return { kind: "sphereShape", center, radius: toNumExpr(radius) };
 }
 
 /** Construct a cylinder shape: the vertical cylinder over the center location's block (dx²+dz² ≤ radius²), rising `height` layers from the center's Y (a layer count, at least 1). */
-export function cylinder(center: Expr, radius: Expr, height: Expr): Expr {
-  return { kind: "cylinderShape", center, radius, height };
+export function cylinder(center: Expr, radius: NumArg, height: NumArg): Expr {
+  return {
+    kind: "cylinderShape",
+    center,
+    radius: toNumExpr(radius),
+    height: toNumExpr(height),
+  };
 }
 
 /** Construct a line shape: the blocks on the segment between two locations, stepped along the dominant axis so the line stays connected. */
@@ -4934,13 +4971,13 @@ export function lastSpawnedEntity(): EntityExpr {
 }
 
 /** Construct a set-health statement (`set health of <target> to <value>`), in hearts; clamps to the maximum, 0 kills. */
-export function setHealth(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setHealth", target, value });
+export function setHealth(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setHealth", target, value: toNumExpr(value) });
 }
 
 /** Construct a set-max-health statement (`set max health of <target> to <value>`), in hearts; rewrites the attribute base, current health untouched. */
-export function setMaxHealth(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setMaxHealth", target, value });
+export function setMaxHealth(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setMaxHealth", target, value: toNumExpr(value) });
 }
 
 // ---------------------------------------------------------------------------
@@ -5117,13 +5154,13 @@ export function attributeOf(target: EntityExprInput, attribute: AttributeName): 
 export function setAttribute(
   target: EntityExprInput,
   attribute: AttributeName,
-  value: NumExprInput,
+  value: NumArg,
 ): Stmt {
   return withLoc({
     kind: "setAttribute",
     target,
     attribute: requireAttributeName(attribute),
-    value,
+    value: toNumExpr(value),
   });
 }
 
@@ -5136,23 +5173,24 @@ export function velocityComponentOf(target: EntityExprInput, axis: "x" | "y" | "
 }
 
 /** Construct a set-velocity statement: replace an entity's velocity with the given x / y / z components, in blocks per tick (the knockback / launch write). */
-export function setVelocity(
-  target: EntityExprInput,
-  x: NumExprInput,
-  y: NumExprInput,
-  z: NumExprInput,
-): Stmt {
-  return withLoc({ kind: "setVelocity", target, x, y, z });
+export function setVelocity(target: EntityExprInput, x: NumArg, y: NumArg, z: NumArg): Stmt {
+  return withLoc({
+    kind: "setVelocity",
+    target,
+    x: toNumExpr(x),
+    y: toNumExpr(y),
+    z: toNumExpr(z),
+  });
 }
 
 /** Construct a set-food-level statement (`set food level of <target> to <value>`), in drumsticks; rounds to whole food points. */
-export function setFoodLevel(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setFoodLevel", target, value });
+export function setFoodLevel(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setFoodLevel", target, value: toNumExpr(value) });
 }
 
 /** Construct a set-saturation statement (`set saturation of <target> to <value>`), unscaled; not clamped to the food level. */
-export function setSaturation(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setSaturation", target, value });
+export function setSaturation(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setSaturation", target, value: toNumExpr(value) });
 }
 
 /** Construct a set-game-mode statement (`set gamemode of <target> to creative`): the mode is a literal name. */
@@ -5164,20 +5202,20 @@ export function setGameMode(target: PlayerExprInput, name: GameModeName): Stmt {
 }
 
 /** Construct a set-experience statement (`set experience of <target> to <value>`): sets the total points exactly; level and progress are re-derived. */
-export function setExperience(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setExperience", target, value });
+export function setExperience(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setExperience", target, value: toNumExpr(value) });
 }
 
 /** Construct a set-level statement (`set level of <target> to <value>`): sets the experience level, keeping the progress fraction. */
-export function setLevel(target: EntityExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setLevel", target, value });
+export function setLevel(target: EntityExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setLevel", target, value: toNumExpr(value) });
 }
 
 /** Construct a heal statement (`heal <target>` or `heal <target> by <amount>`): without an amount, refills to full; with one, heals that many hearts. */
-export function heal(target: EntityExprInput, amount?: NumExprInput): Stmt {
+export function heal(target: EntityExprInput, amount?: NumArg): Stmt {
   return amount === undefined
     ? withLoc({ kind: "heal", target })
-    : withLoc({ kind: "heal", target, amount });
+    : withLoc({ kind: "heal", target, amount: toNumExpr(amount) });
 }
 
 const ADDABLE_STATE_KINDS: ReadonlySet<string> = new Set([
@@ -5197,13 +5235,21 @@ function requireStateExpr(builder: string, expr: Expr): Expr {
 }
 
 /** Construct an add-to-state statement (`add <value> to health of <target>`): Skript's generic add changer over a numeric state expression. */
-export function addTo(expr: Expr, value: Expr): Stmt {
-  return withLoc({ kind: "addToExpr", expr: requireStateExpr("addTo", expr), value });
+export function addTo(expr: Expr, value: NumArg): Stmt {
+  return withLoc({
+    kind: "addToExpr",
+    expr: requireStateExpr("addTo", expr),
+    value: toNumExpr(value),
+  });
 }
 
 /** Construct a remove-from-state statement (`remove <value> from food level of <target>`): Skript's generic remove changer over a numeric state expression. */
-export function removeFrom(expr: Expr, value: Expr): Stmt {
-  return withLoc({ kind: "removeFromExpr", expr: requireStateExpr("removeFrom", expr), value });
+export function removeFrom(expr: Expr, value: NumArg): Stmt {
+  return withLoc({
+    kind: "removeFromExpr",
+    expr: requireStateExpr("removeFrom", expr),
+    value: toNumExpr(value),
+  });
 }
 
 /**
@@ -5556,8 +5602,8 @@ export function setBossBarColor(bar: BossBarExprInput, name: BossBarColorName): 
 }
 
 /** Construct a set-boss-bar-progress statement (`set progress of <bar> to <value>`): the value is a fraction (1 is full); the original clamps it to 0..1. */
-export function setBossBarProgress(bar: BossBarExprInput, value: NumExprInput): Stmt {
-  return withLoc({ kind: "setBossBarProgress", bar, value });
+export function setBossBarProgress(bar: BossBarExprInput, value: NumArg): Stmt {
+  return withLoc({ kind: "setBossBarProgress", bar, value: toNumExpr(value) });
 }
 
 /** Construct an add-boss-bar-viewer statement (`add <viewer> to viewers of <bar>`): show the bar to a player. */
@@ -5765,8 +5811,12 @@ export function setFishingBiteTime(value: TimespanExprInput): Stmt {
 }
 
 /** Sets the current fishing hook's approach-angle bound (phase 23). */
-export function setFishingApproachAngle(bound: "min" | "max", value: NumExprInput): Stmt {
-  return withLoc({ kind: "setFishingApproachAngle", bound: requireFishingBound(bound), value });
+export function setFishingApproachAngle(bound: "min" | "max", value: NumArg): Stmt {
+  return withLoc({
+    kind: "setFishingApproachAngle",
+    bound: requireFishingBound(bound),
+    value: toNumExpr(value),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -5806,8 +5856,8 @@ export function unixTimestamp(date: DateExprInput): NumExpr {
 }
 
 /** The date at the given number of seconds since the unix epoch (feedback C3); a non-number operand has no value. */
-export function dateFromUnix(seconds: NumExprInput): DateExpr {
-  return { kind: "dateFromUnix", seconds } as DateExpr;
+export function dateFromUnix(seconds: NumArg): DateExpr {
+  return { kind: "dateFromUnix", seconds: toNumExpr(seconds) } as DateExpr;
 }
 
 /** The absolute difference between two dates (a timespan), two timespans, or two numbers (feedback C3); other pairings have no value. */
