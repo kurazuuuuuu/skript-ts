@@ -26,6 +26,8 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
   (A file that cannot be replaced, such as one mounted into a
   container, is written directly; if that is cut short, the next
   start restores the variables from `variables.json.tmp`.)
+  Variables whose name starts with `-` (`memoryVar`, `memoryList`)
+  are never written, as in Skript.
   A file that cannot be read at startup is kept as
   `variables.json.unreadable` (`-2`, `-3`, … if that exists) with an
   error in the log, and its variables are not set.
