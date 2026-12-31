@@ -36,7 +36,9 @@ const commit = (cwd: string, message: string): string => {
 beforeEach(() => {
   temp = mkdtempSync(join(tmpdir(), "skript-ts-hook-"));
   // Neither the user's settings nor what a hook running this test set.
-  env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/.test(name)));
+  env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  );
   Object.assign(env, { GIT_CONFIG_GLOBAL: join(temp, "gitconfig"), GIT_CONFIG_NOSYSTEM: "1" });
   writeFileSync(join(temp, "gitconfig"), "[user]\nname = t\nemail = t@example.invalid\n");
   clone = join(temp, "clone");
