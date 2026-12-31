@@ -218,9 +218,11 @@ export default defineBehavior(async (t) => {
     await t.console("kill @e[type=minecraft:zombie]");
 
     // A zombie taking fall damage matches the non-player victim
-    // filter.
+    // filter. IsBaby is set because a summon without data may
+    // make a baby riding a chicken, which takes no fall damage
+    // (16 of 6000 did).
     m = bot.messages.length;
-    await t.console(`summon zombie 202 -45 200`);
+    await t.console("summon zombie 202 -45 200 {IsBaby:0b}");
     await waitNew(bot, m, "zombie victim (fall)", 15_000);
     await t.console("kill @e[type=minecraft:zombie]");
     await t.console("difficulty peaceful");
