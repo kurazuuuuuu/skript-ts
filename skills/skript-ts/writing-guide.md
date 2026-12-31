@@ -214,9 +214,11 @@ a complete program that doubles as a golden-test fixture:
 | Gameplay events and filters                    | `examples/gameplay.ts`, `examples/events2.ts`, `examples/events3.ts`         |
 | Items and chest GUIs                           | `examples/gui.ts`                                                            |
 | World operations, periodical triggers          | `examples/world.ts`                                                          |
+| Loading chunks in the background (engine)      | `examples/loadchunk.ts`                                                      |
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
 | The height of the ground, biomes               | `examples/terrain.ts`                                                        |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
+| World borders, also moving over a time         | `examples/worldborder.ts`                                                    |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
 | Filling and clearing boxes of blocks (engine)  | `examples/fillblocks.ts`                                                     |

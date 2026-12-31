@@ -1,6 +1,7 @@
 import type {
   Cond,
   Expr,
+  MaybeNumExpr,
   NumArg,
   NumExpr,
   ScalarVarExpr,
@@ -86,6 +87,14 @@ export function upperCase(target: TextExprInput): TextExpr {
 /** Construct a lowercase expression: a text converted to lower case. */
 export function lowerCase(target: TextExprInput): TextExpr {
   return { kind: "lowerCase", target } as TextExpr;
+}
+
+/**
+ * Construct a parse-number expression: the number that a text is, for example "12", "-3.5", "1e3" or "50%"
+ * (0.5). No value when the text is anything else, also with a space around the number: test it with isSet().
+ */
+export function parseNumber(target: TextExprInput): MaybeNumExpr {
+  return { kind: "parseNumber", target } as Expr as MaybeNumExpr;
 }
 
 /**

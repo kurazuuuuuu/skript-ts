@@ -1,15 +1,6 @@
-import type {
-  LocationExpr,
-  LocationExprInput,
-  NumArg,
-  NumExpr,
-  Stmt,
-  TextExpr,
-  TopLevel,
-  WorldExprInput,
-} from "../../ast.js";
+import type { Stmt, TextExpr, TopLevel } from "../../ast.js";
 import type { EventBody } from "../../builder.js";
-import { bodyOf, toNumExpr } from "../../builder.js";
+import { bodyOf } from "../../builder.js";
 import { defineBuiltins } from "../../extension.js";
 
 /** The context of the websocket open / close events. */
@@ -28,7 +19,7 @@ const wsMessageCtx: WsMessageCtx = { wsId: () => wsId(), wsMessage: () => wsMess
 
 // ---------------------------------------------------------------------------
 // Engine builtins (MundoSK slice, phase 6): WebSocket client
-// connections and world borders
+// connections
 //
 // These are builtin extension constructs (namespace "skript-ts", see
 // docs/extensions.md): the engine registers their handlers itself,
@@ -48,16 +39,12 @@ const mundo = defineBuiltins({
     wsConnect: { args: { id: "textLiteral", url: "text" } },
     wsSend: { args: { id: "textLiteral", message: "text" } },
     wsDisconnect: { args: { id: "textLiteral" } },
-    setBorderSize: { args: { world: "world", size: "number" } },
-    setBorderCenter: { args: { world: "world", center: "location" } },
   },
   expressions: {
     // The received text is "wsText": construct names are unique per
     // namespace, and "wsMessage" is the event.
     wsText: { args: {}, returns: "text" },
     wsId: { args: {}, returns: "text" },
-    borderSize: { args: { world: "world" }, returns: "number" },
-    borderCenter: { args: { world: "world" }, returns: "location" },
   },
   events: {
     wsOpen: { args: {} },
@@ -116,27 +103,4 @@ export function wsMessage(): TextExpr {
 /** Construct a websocket-id expression: the connection id, inside websocket events. */
 export function wsId(): TextExpr {
   return mundo.wsId();
-}
-
-// worldOf moved to the core language in phase 18 — see the
-// phase-18 section at the end of this file.
-
-/** Construct a border-size expression (engine builtin): the current size of a world's border. */
-export function borderSize(world: WorldExprInput): NumExpr {
-  return mundo.borderSize({ world });
-}
-
-/** Construct a border-center expression (engine builtin): the center location of a world's border. */
-export function borderCenter(world: WorldExprInput): LocationExpr {
-  return mundo.borderCenter({ world });
-}
-
-/** Construct a set-border-size statement (engine builtin). */
-export function setBorderSize(world: WorldExprInput, size: NumArg): Stmt {
-  return mundo.setBorderSize({ world, size: toNumExpr(size) });
-}
-
-/** Construct a set-border-center statement (engine builtin). */
-export function setBorderCenter(world: WorldExprInput, center: LocationExprInput): Stmt {
-  return mundo.setBorderCenter({ world, center });
 }

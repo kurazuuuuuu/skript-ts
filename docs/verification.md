@@ -222,6 +222,18 @@ functions, gameplay, events, text, GUIs, world, player state, display,
 timespans, boss bars, command definitions, HTTP) plus the engine
 builtins.
 
+The suites share one server, so `verify` keeps its world still
+(`src/cli/test-world.ts`): no mobs spawn by themselves, time and
+weather stand still, and there are no random ticks (nothing grows).
+Before each suite it sets peaceful difficulty, morning and a clear
+sky, and removes every entity but players from the loaded chunks. A
+suite that needs night or hostile mobs asks for them itself, with
+`t.console("difficulty easy")` for example.
+
+The game rules stay in the world of `server/` after the run. To probe
+something that depends on them, set them back first, for example
+`gamerule spawn_mobs true` and `gamerule advance_time true`.
+
 ## CI and releases
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on
@@ -315,7 +327,7 @@ and the hook alike, and logs the reason for each. The rules are in
 | the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript`                                                                                                                           | both modes: five quick suites that each depend on something the CLI sets up; for the CLI the output is compared as well, as for the library                                                                                                                                         |
 | world migrations: `src/world/`, `src/cli/world.ts`, `src/cli/block-states.ts`, `examples/worldmap.ts`                                                                                                 | engine mode: `worldmap` and `worldcrash`, as the build emits nothing for them                                                                                                                                                                                                       |
 | the bot library `src/behavior.ts`                                                                                                                                                                     | both modes: a set of suites that together call everything in it that any suite uses                                                                                                                                                                                                 |
-| mineflayer and its dependencies, the Paper and Skript builds                                                                                                                                          | everything                                                                                                                                                                                                                                                                          |
+| mineflayer and its dependencies, the Paper and Skript builds, `src/cli/test-world.ts`                                                                                                                 | everything                                                                                                                                                                                                                                                                          |
 | documents, unit tests, other workflows, development tools                                                                                                                                             | nothing                                                                                                                                                                                                                                                                             |
 | an unknown path, or a comparison that fails                                                                                                                                                           | everything                                                                                                                                                                                                                                                                          |
 

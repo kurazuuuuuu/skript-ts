@@ -111,6 +111,15 @@ export default defineBehavior(async (t) => {
     await chat("/wstat");
     await waitMsg(mark, /weather=thunder/);
 
+    // Clear once more: the suite starts with a clear sky, so the first
+    // /wcalm shows nothing by itself.
+    mark = bot.messages.length;
+    await chat("/wcalm");
+    await waitMsg(mark, /calm/);
+    mark = bot.messages.length;
+    await chat("/wstat");
+    await waitMsg(mark, /weather=clear/);
+
     // -- Blocks: /wbuild places stone + gold east of the bot. --
     // The bot stands at (300.5, -60, 300.5); the sample builds
     // at the block two east of the player's location and on top
@@ -144,8 +153,6 @@ export default defineBehavior(async (t) => {
     await waitBlock(302, -60, 300, null);
     await waitBlock(302, -59, 300, null);
 
-    // Leave the sandbox as it was found.
-    await chat("/wcalm");
     await t.console("difficulty easy");
   } finally {
     bot.disconnect();

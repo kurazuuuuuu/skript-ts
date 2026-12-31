@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { type BehaviorContext, createBehaviorContext } from "../../src/behavior.js";
 import { SandboxServer } from "../../src/cli/server.js";
 
-// For the suites of examples/actors.ts. They restart and kill the
+// For the suites of examples/actors.ts and examples/actormobs.ts. They restart and kill the
 // server, so each boots one of its own next to the sandbox: same jars, a
 // temporary folder, a free port. The chunk of the actors is loaded and
 // unloaded with /forceload; nobody is online.
@@ -36,7 +36,7 @@ const freePort = (): Promise<number> =>
     });
   });
 
-export async function actorServer(t: BehaviorContext) {
+export async function actorServer(t: BehaviorContext, sample = "actors", at = 6008) {
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-actors-"));
   const scripts = join("plugins", "skript-ts", "scripts");
   mkdirSync(join(dir, scripts), { recursive: true });
@@ -48,7 +48,7 @@ export async function actorServer(t: BehaviorContext) {
   const installEngine = (): void =>
     copyFileSync(join(t.serverDir, engineJar), join(dir, engineJar));
   installEngine();
-  const program = join(scripts, "actors.ir.json");
+  const program = join(scripts, `${sample}.ir.json`);
   const installProgram = (): void => copyFileSync(join(t.serverDir, program), join(dir, program));
   installProgram();
   const port = await freePort();
@@ -109,9 +109,9 @@ export async function actorServer(t: BehaviorContext) {
     if (got !== want) throw new Error(`${when}: ${tag} must stay at ${want}, got ${got}`);
   };
   const loadChunk = async (on: boolean): Promise<void> => {
-    server.sendCommand(`forceload ${on ? "add" : "remove"} 6008 6008`);
+    server.sendCommand(`forceload ${on ? "add" : "remove"} ${at} ${at}`);
     await until(`the chunk is ${on ? "loaded" : "unloaded"}`, async () =>
-      (await ask("execute if loaded 6008 -60 6008", /Test (passed|failed)/)).endsWith(
+      (await ask(`execute if loaded ${at} -60 ${at}`, /Test (passed|failed)/)).endsWith(
         on ? "passed" : "failed",
       ),
     );
@@ -129,6 +129,9 @@ export async function actorServer(t: BehaviorContext) {
     await loadChunk(true);
   };
   const reload = (): Promise<string> => ask("skript-ts reload", /Loaded \d+ script\(s\)/);
+  /** How often a line of the log had this text since `mark`. */
+  const logged = (text: string, mark: number): number =>
+    server.logLines.slice(mark).filter((line) => line.includes(text)).length;
   /** Does actor(id) have a value? */
   const here = async (id: string): Promise<boolean> => {
     const mark = server.mark();
@@ -157,6 +160,8 @@ export async function actorServer(t: BehaviorContext) {
     blink,
     loadAnew,
     reload,
+    logged,
+    mark: (): number => server.mark(),
     here,
     send: (command: string): void => server.sendCommand(command),
     stop: (): Promise<void> => server.stop(),

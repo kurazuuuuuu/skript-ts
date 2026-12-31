@@ -223,6 +223,17 @@ docker volume prune --all --filter label=dev.skript-ts.verify
 状態、表示、タイムスパン、ボスバー、コマンド定義、HTTP）と
 エンジン内蔵機能をカバーします。
 
+スイートは1つのサーバーを共有するので、`verify` はワールドを固定します
+（`src/cli/test-world.ts`）。モブは自然に湧かず、時刻と天気は進まず、
+ランダムティックもありません（作物などは育ちません）。さらに各スイートの
+前に、難易度をピースフル、時刻を朝、天気を晴れに戻し、読み込まれている
+チャンクからプレイヤー以外のエンティティを消します。夜や敵が必要な
+スイートは、`t.console("difficulty easy")` のように自分で設定します。
+
+ゲームルールは、終わったあとも `server/` のワールドに残ります。これに
+左右される動作をプローブで調べるときは、先に `gamerule spawn_mobs true` や
+`gamerule advance_time true` などで戻してください。
+
 ## CI とリリース
 
 GitHub Actions（`.github/workflows/ci.yml`）は pull request と `main` への
@@ -313,7 +324,7 @@ PR を `main` と比べて、モードごとに実行するスイートを選び
 | CLI のうち `verify` を動かす部分、`verify.yml`、`tsx` と `typescript`                                                                                                                        | 両モード: CLI が用意するものにそれぞれ依存する、短いスイート5つ。CLI の変更では、ライブラリと同じく出力も比べる                                                                                                                                                                   |
 | ワールドの差分適用: `src/world/`、`src/cli/world.ts`、`src/cli/block-states.ts`、`examples/worldmap.ts`                                                                                      | エンジンモード: `worldmap` と `worldcrash`（ビルドが何も出力しないため、パスで選ぶ）                                                                                                                                                                                              |
 | ボットのライブラリ `src/behavior.ts`                                                                                                                                                         | 両モード: スイートが使う機能をすべて呼ぶ組み合わせ                                                                                                                                                                                                                                |
-| mineflayer とその依存関係、Paper と Skript の版                                                                                                                                              | 全スイート                                                                                                                                                                                                                                                                        |
+| mineflayer とその依存関係、Paper と Skript の版、`src/cli/test-world.ts`                                                                                                                     | 全スイート                                                                                                                                                                                                                                                                        |
 | 文書、単体テスト、ほかのワークフロー、開発ツール                                                                                                                                             | なし                                                                                                                                                                                                                                                                              |
 | 知らないパス、比較に失敗したとき                                                                                                                                                             | 全スイート                                                                                                                                                                                                                                                                        |
 

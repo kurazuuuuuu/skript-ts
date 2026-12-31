@@ -16,6 +16,8 @@
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
   投射物の命中、スニーク、精錬、移動などは
   [英語版](reference/events.md)だけにあります
+- [入れ物の中身](reference/containers.ja.md) — エンダーチェスト、
+  インベントリのアイテムの一覧、バンドルとシュルカーボックス
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定
@@ -30,6 +32,7 @@
 - [メソッドチェーン](reference/method-chains.md)（英語）
 - [カスタム関数](reference/functions.ja.md)
 - [テキスト操作](reference/text.ja.md) — 文字列のエスケープも
+- [文字から数へ](reference/parse-number.ja.md) — プレイヤーが打った文字を数にする
 - [時間](reference/time.ja.md) — タイムスパン、日付、現在時刻
 - [アイテム・インベントリ・GUI](reference/items.ja.md)
 - [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
@@ -48,8 +51,11 @@
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
 - [ワールド操作と周期イベント](reference/world.ja.md)
+- [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに
+  裏で読み込む(エンジン専用)
 - [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
   ブロックを変える(エンジン専用)
+- [ワールドボーダー](reference/world-border.ja.md) — 大きさと中心、時間をかけた変更
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
