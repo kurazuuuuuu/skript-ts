@@ -14,11 +14,11 @@ export default defineBehavior(async (t) => {
 
     // -- A saved copy of a body, from a structure for example, does not
     // stay. Other entities do. --
-    s.send("summon villager 204 -60 196 {NoAI:1b,Tags:[bystander],PersistenceRequired:1b}");
+    s.send("summon villager 6012 -60 6004 {NoAI:1b,Tags:[bystander],PersistenceRequired:1b}");
     await s.until("the bystander is there", async () => (await s.count("@e[tag=bystander]")) === 1);
 
     s.send(
-      `summon zombie 204 -60 197 {NoAI:1b,Tags:[copy],PersistenceRequired:1b,BukkitValues:{"skript-ts:actor":"smith"}}`,
+      `summon zombie 6012 -60 6005 {NoAI:1b,Tags:[copy],PersistenceRequired:1b,BukkitValues:{"skript-ts:actor":"smith"}}`,
     );
     await s.until("the copy is there", async () => (await s.count("@e[tag=copy]")) === 1);
     await s.loadAnew();

@@ -42,7 +42,7 @@ import {
 export const actorsScript: Script = script(
   defineActor(
     "smith",
-    { at: [200.5, -60, 200.5, 180], skin: "jeb_", invulnerable: true },
+    { at: [6008.5, -60, 6008.5, 180], skin: "jeb_", invulnerable: true },
     (self) => [
       setCustomName(self, str("&6Smith")),
       setCustomNameVisible(self, true),
@@ -51,7 +51,7 @@ export const actorsScript: Script = script(
       broadcast(str("smith appeared")),
     ],
   ),
-  defineActor("sign", { type: "text display", at: [200.5, -57.5, 200.5] }, (self) => [
+  defineActor("sign", { type: "text display", at: [6008.5, -57.5, 6008.5] }, (self) => [
     setDisplay(self, { text: "Open all day", billboard: "center" }),
     addEntityTag(self, "actor-sign"),
   ]),
@@ -64,7 +64,7 @@ export const actorsScript: Script = script(
     setAi(self, false),
     addEntityTag(self, "actor-hag"),
   ]),
-  command("hag", null, [summonActor("hag", location(204.5, -60, 200.5))]),
+  command("hag", null, [summonActor("hag", location(6012.5, -60, 6008.5))]),
   // Far away, where no chunk is loaded: she waits there for the player.
   command("haglair", null, [
     summonActor("hag", location(3000.5, -60, 3000.5)),
@@ -75,10 +75,10 @@ export const actorsScript: Script = script(
     victim: "witch",
   }),
 
-  defineActor("porter", { type: "villager", at: [196.5, -60, 196.5] }, (self) => [
+  defineActor("porter", { type: "villager", at: [6004.5, -60, 6004.5] }, (self) => [
     addEntityTag(self, "actor-porter"),
   ]),
-  defineActor("grump", { type: "villager", at: [200.5, -60, 204.5] }, (self) => [
+  defineActor("grump", { type: "villager", at: [6008.5, -60, 6012.5] }, (self) => [
     addEntityTag(self, "actor-grump"),
     removeActor("grump"),
   ]),

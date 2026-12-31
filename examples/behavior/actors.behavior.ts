@@ -16,7 +16,7 @@ export default defineBehavior(async (t) => {
     await s.settles("the chunk is loaded", SMITH, 1);
     expect("actor(id) finds it", await s.here("smith"), true);
     expect("the display actor", await s.count("@e[type=text_display,tag=actor-sign]"), 1);
-    const at = "@e[type=mannequin,x=200.5,y=-60,z=200.5,distance=..0.01,y_rotation=180]";
+    const at = "@e[type=mannequin,x=6008.5,y=-60,z=6008.5,distance=..0.01,y_rotation=180]";
     expect("place and direction", await s.count(at), 1);
     const data = await s.ask(
       `data get entity @e[tag=${SMITH},limit=1]`,
@@ -38,7 +38,7 @@ export default defineBehavior(async (t) => {
     const bot = await own.connect("ActorBot");
     try {
       await own.console("gamemode creative ActorBot");
-      await own.console("tp ActorBot 201.5 -60 202.5");
+      await own.console("tp ActorBot 6009.5 -60 6010.5");
       const greeted = bot.waitForMessage(/Smith: What will it be\?/);
       await bot.activateEntityByName("mannequin");
       await greeted;

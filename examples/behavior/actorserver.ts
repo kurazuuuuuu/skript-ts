@@ -109,9 +109,9 @@ export async function actorServer(t: BehaviorContext) {
     if (got !== want) throw new Error(`${when}: ${tag} must stay at ${want}, got ${got}`);
   };
   const loadChunk = async (on: boolean): Promise<void> => {
-    server.sendCommand(`forceload ${on ? "add" : "remove"} 200 200`);
+    server.sendCommand(`forceload ${on ? "add" : "remove"} 6008 6008`);
     await until(`the chunk is ${on ? "loaded" : "unloaded"}`, async () =>
-      (await ask("execute if loaded 200 -60 200", /Test (passed|failed)/)).endsWith(
+      (await ask("execute if loaded 6008 -60 6008", /Test (passed|failed)/)).endsWith(
         on ? "passed" : "failed",
       ),
     );
