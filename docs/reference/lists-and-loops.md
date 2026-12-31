@@ -55,6 +55,34 @@ stopped and booted again; the engine does the same):
 `examples/varrestart.ts` stores such values and its behavior suite
 restarts a server in both runtimes.
 
+**A variable that holds an entity that is gone** (measured on the
+real Skript 2.17.1 without a restart; the engine does the same). An
+entity is gone when it was killed or removed, or when its chunk was
+unloaded:
+
+- **The variable stays set, and `healthOf` reads `0`.** `isSet` is
+  therefore no check for a living entity; compare `healthOf` with 0.
+  Type, maximum health, location, names, tags, attributes and
+  equipment still read as they last were.
+- **Nothing written reaches the world.** Health stays 0; other values
+  can be read back through the variable, and that is all. The one
+  exception is a player who is dead and has not respawned: they are
+  still connected, so a health written or healed is stored on them,
+  although `healthOf` keeps reading `0` until they respawn.
+- **A chunk that is loaded again brings a new entity.** It does not
+  equal the one in the variable, which stays gone. To find an entity
+  again, tag it (`addEntityTag`) and look for the tag.
+- **An entity that moved to another world is not gone**: the variable
+  still reads and changes it.
+- **A player who left** reads the same way (health `0`), but only
+  until they reconnect: a variable or a list, global or local, then
+  holds the connected player, also in a trigger that was waiting.
+  `player()` and a `loopValue()` from before the wait stay the player
+  who left. After a `wait`, use a variable.
+
+`examples/stale.ts` and its behavior suite cover the health and the
+reconnect in both runtimes.
+
 - **Index identity**: for indices computed by an expression, the
   number `5` and the text `"5"` are the _same_ entry — identity is
   by string form. Variable names and text indices are

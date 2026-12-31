@@ -1,0 +1,46 @@
+command /stalespawn:
+    trigger:
+        spawn cow at location(8008, -60, 8008, world "world")
+        set {_cow} to last spawned entity
+        set artificial intelligence of {_cow} to false
+        add "stalecow" to scoreboard tags of {_cow}
+        set health of {_cow} to 4
+        set {stalecow} to {_cow}
+        broadcast "stale spawned: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+
+command /staleread:
+    trigger:
+        broadcast "stale read: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+
+command /stalewrite:
+    trigger:
+        set health of {stalecow} to 3
+        broadcast "stale set: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+        heal {stalecow} by 1
+        broadcast "stale healed by 1: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+        heal {stalecow}
+        broadcast "stale healed: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+        remove 1 from health of {stalecow}
+        broadcast "stale lowered by 1: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+
+command /stalewait:
+    trigger:
+        delete {stalego}
+        set {staleplayer} to player
+        set {_me} to player
+        add player to {_all::*}
+        send "stale: waiting" to player
+        while {stalego} is not set:
+            wait 1 ticks
+        broadcast "stale back: %name of {_me}% %health of {_me}%"
+        send "stale: hello from the local variable" to {_me}
+        loop {_all::*}:
+            send "stale: hello from the local list" to loop-value
+
+command /staleplayer:
+    trigger:
+        broadcast "stale player: %health of {staleplayer}%"
+
+command /stalego:
+    trigger:
+        set {stalego} to 1
