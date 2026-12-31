@@ -215,7 +215,7 @@ export type SoundTarget =
 
 /** The settings of Instrument.triggerAttack. */
 export type TriggerOptions = SoundTarget & {
-  volume?: number;
+  volume?: NumArg;
   category?: SoundCategoryName;
 };
 
@@ -506,10 +506,12 @@ function planNote(at: number, event: NoteEvent, clock: Clock): PlannedNote {
   if (!(velocity >= 0 && velocity <= 1)) {
     throw new RangeError(`velocity must be within 0–1: ${String(velocity)}`);
   }
+  const notes = typeof event.note === "string" ? [event.note] : event.note;
+  if (notes.length === 0) throw new RangeError("a chord needs at least one note (a rest is null)");
   return {
     at,
     held: event.duration === undefined ? 0 : toQuarters(event.duration, clock),
-    notes: typeof event.note === "string" ? [event.note] : event.note,
+    notes,
     velocity,
   };
 }

@@ -321,6 +321,7 @@ describe("songs", () => {
     expect(() => song({ bpm: 0 }, sequence(["C4"], "4n"))).toThrow(/bpm/);
     expect(() => song({}, part([{ time: 0, note: "C4", velocity: 2 }]))).toThrow(/velocity/);
     expect(() => song({}, part([]))).toThrow(/no notes/);
+    expect(() => song({}, part([[0, []]]))).toThrow(/at least one note/);
     expect(() => defineSong("My Song", { tracks: [] })).toThrow(/invalid song name/);
   });
   it("targets a player or a named place", () => {
