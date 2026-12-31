@@ -1,0 +1,78 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4e903cffe4fac4cb2d8a6c3fcb68f16ac66a7081ce54306a3b9a585e605ad335",
+  "summary": "エンジンの位置・インベントリへの変換、名前・UUID・手持ち・個数の読み取り、`relativeBlock` の向き、新しい `clearCustomName` (AST・エミッタ・エンジン・型・文書)、テストと文書の差分を確認し、指摘はありません。型テスト 1 件と `verify-affected` の期待値の変更は理由が説明できるもので、テストを緩める変更は見当たりません。名前のないエンティティの `nameOf`、テキストの `amountOf`、ダブルチェストへの追加・削除などに両モードの差が残りますが、本文と `docs/reference/value-conversions.md` に明記されています。Skript 側の測定値と verify の成功は本文の記載を前提にしており、この判定では再実行していません。本文にある `quest` スイートの失敗は、この PR が触っていない既存の問題とされています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 386447,
+    "outputTokens": 9779,
+    "durationMs": 67708
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs",
+          "tests",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 1259,
+        "files": [
+          "examples/behavior/conversions.behavior.ts",
+          "examples/behavior/stale.behavior.ts",
+          "examples/conversions.ts",
+          "examples/stale.ts",
+          "engine/src/main/java/net/krz/skriptts/EntitiesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Feature.java",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PermissionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerStateFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "docs/changelog/value-conversions.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/entities.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/lists-and-loops.ja.md",
+          "docs/reference/lists-and-loops.md",
+          "docs/reference/value-conversions.ja.md",
+          "docs/reference/value-conversions.md",
+          "docs/reference/variables.ja.md",
+          "docs/reference/variables.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "tests/entity.test.ts",
+          "tests/fixtures/conversions.sk",
+          "tests/fixtures/stale.sk",
+          "tests/golden/entities.test.ts",
+          "tests/plainnumbers.test.ts",
+          "tests/verify-affected.test.ts",
+          "src/ast.ts",
+          "src/audio-api.ts",
+          "src/behavior.ts",
+          "src/features/entities/api.ts",
+          "src/features/entities/ast.ts",
+          "src/features/entities/emit.ts",
+          "src/features/inventories/api.ts",
+          "src/features/items/api.ts",
+          "src/features/permissions/api.ts",
+          "src/features/world/api.ts"
+        ]
+      }
+    ]
+  }
+}
