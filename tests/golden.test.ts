@@ -312,6 +312,7 @@ import { inventoryScript } from "../examples/inventory.js";
 import { giveoverflowScript } from "../examples/giveoverflow.js";
 import { literalsScript } from "../examples/literals.js";
 import { issetScript } from "../examples/isset.js";
+import { varrestartScript } from "../examples/varrestart.js";
 import { sortedScript } from "../examples/sorted.js";
 import { loadorder1Script } from "../examples/loadorder1.js";
 import { loadorder2Script } from "../examples/loadorder2.js";
@@ -442,6 +443,9 @@ describe("whole sample programs (golden fixtures)", () => {
   });
   it("isset", () => {
     expect(emit(issetScript)).toBe(fixture("isset.sk"));
+  });
+  it("varrestart", () => {
+    expect(emit(varrestartScript)).toBe(fixture("varrestart.sk"));
   });
   it("sorted", () => {
     expect(emit(sortedScript)).toBe(fixture("sorted.sk"));

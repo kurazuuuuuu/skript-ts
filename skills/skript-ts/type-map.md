@@ -87,7 +87,8 @@ Values that come back from the variable store, custom-function
 return values, `argument(n)` and loop values carry no static
 value type, on purpose (Skript compatibility). The engine
 persists variables with type tags (`__location`, `__item`,
-`__timespan`, `__date`, `__keyedbossbar` in `Variables.java`) and
+`__timespan`, `__date`, `__keyedbossbar`, `__player`, `__world`,
+`__block`, `__number` in `Variables.java`) and
 restores the Java type at runtime — but on the TypeScript side
 a variable expression does not know what it holds. A function
 call whose argument type mismatches the declared parameter
