@@ -82,6 +82,20 @@ limits are in the repository's `docs/preview.md`.
   the specification both runtimes must satisfy; a semantic
   change without a behavior test proving it is unfinished.
 
+## Writing a behavior suite
+
+- Wait for what you expect; a fixed `sleep` is either too short on a
+  slow machine or wasted time.
+- Look only at what arrived after the action: `bot.run(command,
+  ...replies)`, or `bot.mark()` before it and `bot.waitNew(mark, ...)`
+  after. `waitForMessage` accepts messages from before.
+- `bot.expectNone(mark, ...)` proves that something did not happen, up
+  to now. Let time pass first for scripts that wait.
+- `bot.clickChat`, `bot.visibleEntities`, `t.waitForEntity`,
+  `t.waitForNoEntity` and `t.waitUntil` cover clickable chat, mobs and
+  everything else. `docs/verification.md` has an example.
+- Break the script on purpose once and see the suite fail.
+
 ## Probing unknown semantics
 
 When the reference does not state a behavior, measure it:
