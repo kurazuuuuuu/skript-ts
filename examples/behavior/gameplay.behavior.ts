@@ -48,12 +48,12 @@ function expectHealth(bot: BehaviorBot, min: number, max: number, what: string):
 
 // Wait for a "<victim> was hurt by <attacker>: <amt> damage
 // (attack)" message after the mark and return the amount. The
-// amount itself is the server's own computation (a fist hit is 1
-// only at full attack charge; a recently teleported / logged-in
-// attacker reads lower, e.g. 0.5) — identical under both runtimes
+// amount itself is the server's own computation, in hearts (a fist
+// hit is 0.5 only at full attack charge; a recently teleported /
+// logged-in attacker reads lower) — identical under both runtimes
 // because the engine reads the same Bukkit event — so the test
 // pins the amount's CONSISTENCY with the health the victim
-// actually lost, not a literal 1.
+// actually lost, not a literal 0.5.
 async function waitHurt(
   bot: BehaviorBot,
   mark: number,
@@ -306,7 +306,7 @@ export default defineBehavior(async (t) => {
   const attacker = await t.connect("AttackBot");
   try {
     // Bare fists only: the welcome sample's wooden sword would
-    // change the damage amount (a sword hit is not 1).
+    // change the damage amount (a sword hit is not 0.5).
     await t.console("clear AttackBot");
     // Fight on the test platform, away from spawn's wildlife.
     await t.console("tp AttackBot 200.5 -60 200.5");
@@ -320,9 +320,15 @@ export default defineBehavior(async (t) => {
       const m = plain.messages.length;
       await attacker.attackPlayer("PlainBot");
       const amt = await waitHurt(plain, m, "PlainBot", "AttackBot");
-      if (!(amt > 0 && amt <= 1)) throw new Error(`fist damage amount out of range: ${amt}`);
+      if (!(amt > 0 && amt <= 0.5)) throw new Error(`fist damage amount out of range: ${amt}`);
       await t.sleep(300);
-      expectHealth(plain, 20 - amt - 1.5, 20 - amt + 0.01, "PlainBot after one fist hit");
+      expectHealth(plain, 20 - amt * 2 - 1.5, 20 - amt * 2 + 0.01, "PlainBot after one fist hit");
+      // In hearts: a number that is known beforehand.
+      await t.sleep(700);
+      const m5 = plain.messages.length;
+      await t.console("damage PlainBot 5 minecraft:generic");
+      const five = await waitHurtCause(plain, m5, "PlainBot", "<none>", "[a-z]+");
+      if (five !== 2.5) throw new Error(`5 points of damage read ${five}, not 2.5 hearts`);
     } finally {
       plain.disconnect();
     }
@@ -355,9 +361,18 @@ export default defineBehavior(async (t) => {
       const m = half.messages.length;
       await attacker.attackPlayer("HalfBot");
       const amt = await waitHurt(half, m, "HalfBot", "AttackBot");
-      if (!(amt > 0 && amt <= 1)) throw new Error(`fist damage amount out of range: ${amt}`);
+      if (!(amt > 0 && amt <= 0.5)) throw new Error(`fist damage amount out of range: ${amt}`);
       await t.sleep(300);
-      expectHealth(half, 20 - amt / 2 - 1.5, 20 - amt / 2 + 0.01, "HalfBot after a halved hit");
+      expectHealth(half, 20 - amt - 1.5, 20 - amt + 0.01, "HalfBot after a halved hit");
+      // 8 points are 4 hearts, and 2 of them are taken.
+      await t.sleep(700);
+      const before = half.health();
+      const m8 = half.messages.length;
+      await t.console("damage HalfBot 8 minecraft:generic");
+      const eight = await waitHurtCause(half, m8, "HalfBot", "<none>", "[a-z]+");
+      if (eight !== 4) throw new Error(`8 points of damage read ${eight}, not 4 hearts`);
+      await t.sleep(300);
+      expectHealth(half, before - 4, before - 4 + 1.5, "HalfBot after 8 points, halved");
     } finally {
       half.disconnect();
     }
