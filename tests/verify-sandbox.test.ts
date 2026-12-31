@@ -47,7 +47,10 @@ describe("verify-sandbox.sh", () => {
         "printf 'dummy jar\\n' > \"$out\"",
       ].join("\n"),
     );
-    stub("sha256sum", 'echo "dummy: OK"');
+    // Consume stdin first: the script pipes the checksum line into
+    // `sha256sum -c -` under pipefail, so exiting without reading
+    // makes the writer die with SIGPIPE (141) intermittently.
+    stub("sha256sum", 'cat >/dev/null\necho "dummy: OK"');
 
     const result = spawnSync("bash", [scriptPath], {
       cwd: work,

@@ -37,6 +37,29 @@ export interface SandboxServerOptions {
 export const DEFAULT_SERVER_HEAP = "512m";
 
 /**
+ * Young-generation cap derived from the heap (3/16 of it, so the
+ * 512m default lands on 96m): a fixed 96m would silently stay
+ * small when SKRIPT_TS_SERVER_HEAP raises the heap for a heavier
+ * server. Unparseable sizes fall back to 96m (the JVM rejects
+ * such a heap size at startup regardless).
+ */
+function maxNewSizeArg(heap: string): string {
+  const m = /^(\d+(?:\.\d+)?)([kKmMgG]?)$/.exec(heap.trim());
+  if (m === null) return "-XX:MaxNewSize=96m";
+  const value = Number(m[1]);
+  const suffix = (m[2] ?? "").toLowerCase();
+  const mb =
+    suffix === "g"
+      ? value * 1024
+      : suffix === "m"
+        ? value
+        : suffix === "k"
+          ? value / 1024
+          : value / (1024 * 1024);
+  return `-XX:MaxNewSize=${Math.max(32, Math.round((mb * 3) / 16))}m`;
+}
+
+/**
  * JVM arguments for the sandbox server: every way the CLI boots a
  * server (verify, the probe host) goes through SandboxServer, so the
  * memory limits live here in one place. SerialGC (single-threaded,
@@ -47,6 +70,9 @@ export const DEFAULT_SERVER_HEAP = "512m";
  * The code cache is sized generously (192m reserved; only touched
  * pages count) so the JVM does not flush it mid-run — a flush is a
  * Full GC pause long enough to disturb timing-sensitive suites.
+ * MaxNewSize caps SerialGC's young generation (3/16 of the heap,
+ * 96m at the default) so post-startup allocation-failure Full GCs
+ * stay rarer.
  */
 export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {}): string[] {
   const heap =
@@ -54,6 +80,12 @@ export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {
     DEFAULT_SERVER_HEAP;
   const extra =
     opts.jvmArgs ?? (process.env["SKRIPT_TS_SERVER_JVM_ARGS"] ?? "").split(/\s+/).filter(Boolean);
+  // A trailing -Xmx in the extra args wins over the heap above, so
+  // derive the young-generation cap from the effective heap.
+  const extraHeap = [...extra]
+    .reverse()
+    .find((a) => a.startsWith("-Xmx"))
+    ?.slice(4);
   return [
     `-Xms32m`,
     `-Xmx${heap}`,
@@ -61,6 +93,7 @@ export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {
     "-XX:MaxMetaspaceSize=192m",
     "-XX:ReservedCodeCacheSize=192m",
     "-XX:MaxDirectMemorySize=64m",
+    maxNewSizeArg(extraHeap ?? heap),
     "-Xss1m",
     "-XX:TieredStopAtLevel=1",
     ...extra,

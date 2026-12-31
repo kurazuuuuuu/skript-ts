@@ -284,8 +284,39 @@ export default defineBehavior(async (t) => {
     must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
-    // A new world: no record, and none of the drawing in it.
+    // A new world: no record, and none of the drawing in it. A
+    // failed earlier run may have left the drawing standing, so
+    // clear its bounding box first and let the up take the normal
+    // survey path a fresh world takes.
     rmSync(record);
+    const sampleCanvas = new Canvas(example);
+    await example.draw(sampleCanvas);
+    const bounds = {
+      minX: Infinity,
+      maxX: -Infinity,
+      minY: Infinity,
+      maxY: -Infinity,
+      minZ: Infinity,
+      maxZ: -Infinity,
+    };
+    sampleCanvas.forEach((x, y, z) => {
+      bounds.minX = Math.min(bounds.minX, x);
+      bounds.maxX = Math.max(bounds.maxX, x);
+      bounds.minY = Math.min(bounds.minY, y);
+      bounds.maxY = Math.max(bounds.maxY, y);
+      bounds.minZ = Math.min(bounds.minZ, z);
+      bounds.maxZ = Math.max(bounds.maxZ, z);
+    });
+    // /fill refuses unloaded positions and t.console does not check
+    // the result, so force-load the drawing's chunks first (the
+    // bot is not necessarily near them) and release them after.
+    await t.console(`forceload add ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
+    await t.sleep(500);
+    await t.console(
+      `fill ${bounds.minX} ${bounds.minY} ${bounds.minZ} ${bounds.maxX} ${bounds.maxY} ${bounds.maxZ} air`,
+    );
+    await t.sleep(500);
+    await t.console(`forceload remove ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
     await up([sample], 1);
     await matches(example, "sample");
 

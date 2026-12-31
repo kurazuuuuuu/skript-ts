@@ -209,7 +209,11 @@ async function main(): Promise<void> {
       if (shuttingDown) break;
     }
   }, 100);
-  timer.unref();
+  // Deliberately not unref'd: after the server dies, this timer may
+  // be the only handle left, and an unref'd timer would let the
+  // event loop empty and the host exit 0 before the monitor above
+  // records the unexpected exit in stopped.json. Every exit path
+  // here goes through process.exit, so keeping the loop alive is safe.
 }
 
 main().catch((err: unknown) => {
