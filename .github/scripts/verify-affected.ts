@@ -40,6 +40,7 @@ export class ModePlan {
  * sample or suite that fits neither fails tests/verify-affected.test.ts.
  */
 export const SUITES_OF_SAMPLE: Readonly<Record<string, readonly string[]>> = {
+  actors: ["actors", "actorsrestart"],
   env: ["http"], // the http suite drives /envshow
   events3: ["events3", "fishing", "fishing2"],
   loadorder2: ["loadorder1"], // one suite for the pair

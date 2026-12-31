@@ -42,6 +42,8 @@
 - [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
   アイテムの模型、その動き
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
+- [配置エンティティ](reference/actors.ja.md)（エンジン専用）— 店主や
+  ボスなど、エンジンが出し入れするエンティティ
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [ワールド操作と周期イベント](reference/world.ja.md)

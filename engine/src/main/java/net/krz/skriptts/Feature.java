@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.api.Extension;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
@@ -28,6 +29,10 @@ abstract class Feature extends Evaluator {
 
     /** A player leaves; the scripts' quit handlers run after this. */
     void playerQuits(Player player) {
+    }
+
+    /** Adds what is reached through the extension mechanism instead of a node kind (docs/extensions.md). */
+    void registerBuiltins(Extension on) {
     }
 
     /** The loaded program ends: a reload replaces it, or the plugin stops. Runs before the first load, too. */

@@ -2,6 +2,7 @@ package net.krz.skriptts;
 
 import net.krz.skriptts.Commands.ArgMatcher;
 import net.krz.skriptts.Texts.ColorState;
+import net.krz.skriptts.api.Extension;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -404,6 +405,11 @@ final class Engine extends Evaluator {
     /** The features that listen to server events. */
     List<Listener> listeners() {
         return features.stream().filter(Listener.class::isInstance).map(Listener.class::cast).toList();
+    }
+
+    /** Register what the features add as builtin extension constructs (called by the plugin on enable). */
+    void registerBuiltins(Extension on) {
+        for (Feature feature : features) feature.registerBuiltins(on);
     }
 
     /** Tell every feature that a player joins. */
