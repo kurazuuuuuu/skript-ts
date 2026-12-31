@@ -172,7 +172,10 @@ export default defineBehavior(async (t) => {
     // Entity pickup: a loot-enabled zombie takes wheat at
     // its feet — the entity form fires with the zombie as
     // event-entity, and the bare form (player-only) does not.
+    // Clear the floor first: a zombie that has picked up what an
+    // earlier one dropped leaves the wheat alone.
     // ---------------------------------------------------------
+    await t.console("kill @e[type=minecraft:item]");
     await t.console("difficulty easy");
     await t.console("summon zombie 217.5 -60 219.5 {CanPickUpLoot:1b,NoAI:1b}");
     await t.sleep(500);

@@ -21,21 +21,35 @@ import { defineBehavior } from "../../src/behavior.js";
 export default defineBehavior(async (t) => {
   if (t.mode !== "engine") return; // engine-only feature; see header comment
   const bot = await t.connect("SidebarBot");
+  // Send a command and wait for its replies. Only messages newer than the
+  // command count: the same text may have arrived before, and
+  // waitForMessage would take that for the answer.
+  const ask = async (command: string, ...replies: string[]): Promise<void> => {
+    const from = bot.messages.length;
+    bot.chat(command);
+    for (const reply of replies) {
+      const deadline = Date.now() + 15_000;
+      while (!bot.messages.slice(from).includes(reply)) {
+        if (Date.now() >= deadline) {
+          const fresh = bot.messages.slice(from).join(" | ") || "(none)";
+          throw new Error(`no "${reply}" after ${command}; fresh messages: ${fresh}`);
+        }
+        await t.sleep(50);
+      }
+    }
+  };
   try {
-    bot.chat("/sbread");
-    await bot.waitForMessage("sbread: has=no");
-    bot.chat("/sbset");
-    await bot.waitForMessage("sbset: done");
-    bot.chat("/sbread");
-    await bot.waitForMessage("sbread: has=yes");
-    await bot.waitForMessage("sbread: title=My Server count=4");
-    await bot.waitForMessage("sbread: lines=Welcome!||Welcome!|Online: 3");
-    await bot.waitForMessage(/sbread: line9=<none>/);
-    bot.chat("/sbclear");
-    await bot.waitForMessage("sbclear: done");
-    bot.chat("/sbread");
-    await bot.waitForMessage("sbread: has=no");
-    await bot.waitForMessage(/sbread: title=<none> count=<none>/);
+    await ask("/sbread", "sbread: has=no");
+    await ask("/sbset", "sbset: done");
+    await ask(
+      "/sbread",
+      "sbread: has=yes",
+      "sbread: title=My Server count=4",
+      "sbread: lines=Welcome!||Welcome!|Online: 3",
+      "sbread: line9=<none>",
+    );
+    await ask("/sbclear", "sbclear: done");
+    await ask("/sbread", "sbread: has=no", "sbread: title=<none> count=<none>");
   } finally {
     bot.disconnect();
   }
