@@ -1,0 +1,35 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "550a0712a8aef5f5e0124cda0787123341a8c2985b84e5ec55c29ff70a53efc8",
+  "summary": "6 つのワークフローで `actions/setup-node` を v7.1.0 から v7.2.0 に、`actions/setup-java` を v6.2.0 から v6.3.0 に上げる変更で、差分はコミット SHA と版コメントの更新だけです。SHA は PR 本文のリリース情報にあるコミットと対応しており、SHA 固定の形と `with` の入力は変わらず、テストの関所・権限・秘密の扱いにも変更はありません。setup-java v6.3.0 では problem matcher が既定で無効になりますが、本文の説明では PR 差分上の注釈が出なくなるだけで、コンパイルエラーは引き続きビルドを失敗させます。`.github` 以外に旧 SHA やこれらのアクションを参照する箇所は見つからず、指摘はありません。上流アクションの中身はこの環境では確認していません。\n\nPR の本文に `## 概要`・`## 合意したこと`・`## 確認したこと` の節が無い。判定は本文の合意を前提にするので、次からは 3 節 (`## 概要` `## 合意したこと` `## 確認したこと`) を書く。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 52336,
+    "outputTokens": 767,
+    "durationMs": 7060
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 22,
+        "files": [
+          ".github/workflows/ai-review-followup.yml",
+          ".github/workflows/ai-review.yml",
+          ".github/workflows/audit.yml",
+          ".github/workflows/ci.yml",
+          ".github/workflows/release.yml",
+          ".github/workflows/verify.yml"
+        ]
+      }
+    ]
+  }
+}
