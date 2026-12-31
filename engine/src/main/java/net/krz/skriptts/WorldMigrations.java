@@ -11,14 +11,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -50,6 +53,10 @@ final class WorldMigrations {
     private static final int CHUNK_WINDOW = 48;
     private static final int DEFAULT_BUDGET_MS = 25;
     private static final int STATUS_INTERVAL_TICKS = 5;
+    /** Chunks looked at, spread over the drawing, to tell whether it is built already. */
+    private static final int SURVEY_CHUNKS = 64;
+    /** Percentage of the surveyed blocks in place from which a drawing counts as built. */
+    private static final int BUILT_PERCENT = 25;
 
     private final JavaPlugin plugin;
     private final Path dir;
@@ -211,11 +218,19 @@ final class WorldMigrations {
         private final String id;
         private final World world;
         private final boolean up;
+        private final boolean fromScratch;
         private final long budgetNanos;
         private final long startedAt = System.nanoTime();
 
         private WorldPatch patch;
+        private State from;
         private State target;
+        /** The chunks to go through: a sample while surveying, then all of them. */
+        private List<WorldPatch.ChunkPart> chunks;
+        /** While surveying, the runs that tell a built drawing from bare terrain; else null. */
+        private boolean[] telling;
+        private long surveyed;
+        private long inPlace;
         /** Block to write per run id; index 0 (leave alone) stays null. */
         private BlockData[] blocks;
         private int nextChunk;
@@ -244,6 +259,7 @@ final class WorldMigrations {
             this.id = id;
             this.world = world;
             this.up = !"down".equals(request.get("direction"));
+            this.fromScratch = Boolean.TRUE.equals(request.get("fromScratch"));
             int budget = request.get("budgetMs") instanceof Number n ? n.intValue() : DEFAULT_BUDGET_MS;
             this.budgetNanos = Math.max(1, Math.min(1000, budget)) * 1_000_000L;
         }
@@ -297,11 +313,12 @@ final class WorldMigrations {
             });
         }
 
-        /** Every check that can refuse the migration; the last step is the first write. */
+        /** Every check that can refuse the migration without looking at the world's blocks. */
         private void begin(WorldPatch decoded) {
             patch = decoded;
             try {
                 State state = State.read(world);
+                from = state;
                 boolean fits = state.pendingVersion != 0
                         ? state.pendingVersion == patch.version() && state.pendingHash.equals(patch.hash())
                         : up
@@ -331,7 +348,11 @@ final class WorldMigrations {
                 target = up
                         ? new State(patch.version(), patch.hash(), 0, "")
                         : new State(patch.version() - 1, patch.parent(), 0, "");
-                new State(state.version, state.hash, patch.version(), patch.hash()).write(world);
+                if (up && !fromScratch && !Files.exists(State.path(world))) {
+                    survey(palette);
+                } else {
+                    startWriting();
+                }
             } catch (Refused e) {
                 fail(e.code, e.getMessage());
                 return;
@@ -339,9 +360,54 @@ final class WorldMigrations {
                 fail("state", "cannot record the world's Ver.: " + e);
                 return;
             }
+            task = Bukkit.getScheduler().runTaskTimer(plugin, () -> guarded(this::tick), 1L, 1L);
+        }
+
+        /**
+         * A world without a record is either new, or was built before it
+         * had one. Starting over in the latter would undo what players
+         * changed, so look at a sample of the drawing first. Air, and
+         * blocks that only repeat the base, say nothing either way.
+         */
+        private void survey(BlockData[] palette) {
+            telling = new boolean[blocks.length];
+            for (int i = 1; i < blocks.length; i++) {
+                Material before = palette[patch.pairs()[i - 1][0]].getMaterial();
+                Material after = blocks[i].getMaterial();
+                telling[i] = !after.isAir() && after != before;
+            }
+            List<WorldPatch.ChunkPart> all = patch.chunks();
+            int count = Math.min(SURVEY_CHUNKS, all.size());
+            chunks = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) chunks.add(all.get((int) ((long) i * all.size() / count)));
+        }
+
+        private void surveySection(Loaded loaded) {
+            int baseY = loaded.in.signed() * 16;
+            for (int cell = 0; cell < WorldPatch.SECTION_CELLS;) {
+                int run = loaded.in.varint();
+                int end = cell + loaded.in.varint();
+                if (telling[run]) {
+                    Material wanted = blocks[run].getMaterial();
+                    surveyed += end - cell;
+                    for (int c = cell; c < end; c++) {
+                        // States may differ: neighbours and players change them.
+                        if (loaded.chunk.getBlock(c & 15, baseY + (c >> 8), (c >> 4) & 15).getType() == wanted) {
+                            inPlace++;
+                        }
+                    }
+                }
+                cell = end;
+            }
+        }
+
+        private void startWriting() throws IOException {
+            telling = null;
+            chunks = patch.chunks();
+            nextChunk = 0;
+            new State(from.version, from.hash, patch.version(), patch.hash()).write(world);
             plugin.getLogger().info("world migration: Ver." + patch.version() + (up ? " up" : " down")
                     + " on " + world.getName() + ", " + patch.changed() + " block(s)");
-            task = Bukkit.getScheduler().runTaskTimer(plugin, () -> guarded(this::tick), 1L, 1L);
         }
 
         private void tick() throws IOException {
@@ -351,7 +417,8 @@ final class WorldMigrations {
             while (!ready.isEmpty() && System.nanoTime() < deadline) {
                 Loaded loaded = ready.peek();
                 if (loaded.sections > 0) {
-                    writeSection(loaded);
+                    if (telling != null) surveySection(loaded);
+                    else writeSection(loaded);
                     loaded.sections--;
                 }
                 if (loaded.sections == 0) {
@@ -359,13 +426,23 @@ final class WorldMigrations {
                     release(loaded.chunk);
                 }
             }
-            if (held == 0 && nextChunk == patch.chunks().size()) finish();
-            else if (++ticks % STATUS_INTERVAL_TICKS == 0) report("applying");
+            if (held == 0 && nextChunk == chunks.size()) {
+                if (telling == null) {
+                    finish();
+                } else if (surveyed > 0 && inPlace * 100 >= surveyed * BUILT_PERCENT) {
+                    fail("built", "the world has no recorded Ver., but " + inPlace * 100 / surveyed
+                            + "% of the blocks looked at are already as in Ver." + patch.version());
+                } else {
+                    startWriting();
+                }
+            } else if (++ticks % STATUS_INTERVAL_TICKS == 0) {
+                report(telling == null ? "applying" : "checking");
+            }
         }
 
         private void requestChunks() {
-            while (!ended && held < CHUNK_WINDOW && nextChunk < patch.chunks().size()) {
-                WorldPatch.ChunkPart part = patch.chunks().get(nextChunk++);
+            while (!ended && held < CHUNK_WINDOW && nextChunk < chunks.size()) {
+                WorldPatch.ChunkPart part = chunks.get(nextChunk++);
                 held++;
                 // Completes on the main thread, at once when the chunk is loaded.
                 world.getChunkAtAsync(part.x(), part.z(), true).whenComplete((chunk, error) -> guarded(() -> {

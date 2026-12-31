@@ -17,6 +17,7 @@ import {
   makeWorldVersion,
   readWorldState,
   requestWorld,
+  runWorldCommand,
   worldUp,
 } from "../../src/cli/world.js";
 import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
@@ -113,8 +114,9 @@ export default defineBehavior(async (t) => {
     must((await makeWorldVersion(second, dir, "同じ")) === null, "no difference, no Ver.");
     const history = [one, two];
 
-    // -- Up from nothing, then on to Ver.2. --
-    await up(history, 1);
+    // -- Up from nothing, then on to Ver.2. A failed run may have left its
+    // blocks in the sandbox world, hence "from scratch". --
+    await worldUp({ serverDir, world: "world", history, target: 1, fromScratch: true });
     await matches(first, "Ver.1");
     // A player's blocks: one far from any drawing, one on a drawn floor.
     // The bot stands there, so the chunks are loaded and in its view.
@@ -279,6 +281,8 @@ export default defineBehavior(async (t) => {
     must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
+    // A new world: no record, and none of the drawing in it.
+    rmSync(record);
     await up([sample], 1);
     await matches(example, "sample");
 
@@ -293,6 +297,18 @@ export default defineBehavior(async (t) => {
     await t.console(`forceload add ${px} ${pz}`);
     await t.sleep(500);
     await t.console(`setblock ${px} ${py} ${pz} gold_block`);
+    await t.console("save-all flush");
+    await t.sleep(1500);
+    // Going up instead would undo the player's block, so it is refused.
+    const stopped = up([sample], 1);
+    await refused("built", stopped);
+    const wayOut = String(await stopped.catch(String));
+    must(
+      wayOut.includes("world baseline") && wayOut.includes("--from-scratch"),
+      `both ways out must be named: ${wayOut}`,
+    );
+    must(!existsSync(record), "a refused start must leave no record");
+    must(openWorld(worldDir)(px, py, pz) === "gold_block", "a refused start must write nothing");
     const baseline = { action: "baseline", world: "world", version: 1, hash: sample.hash };
     const { world: recorded } = await requestWorld(serverDir, baseline);
     must(
@@ -303,8 +319,23 @@ export default defineBehavior(async (t) => {
     await t.console("save-all flush");
     await t.sleep(1500);
     must(openWorld(worldDir)(px, py, pz) === "gold_block", "baseline must not write blocks");
+    rmSync(record);
+    await worldUp({ serverDir, world: "world", history: [sample], fromScratch: true });
+    await matches(example, "from scratch");
+    // Through the command line, and on from there: back to Ver.0 below.
+    rmSync(record);
+    const code = await runWorldCommand(
+      ["baseline", "Ver.1", "--file", "examples/worldmap.ts", "--dir", sampleDir].concat(
+        "--server-dir",
+        serverDir,
+      ),
+      process.cwd(),
+    );
+    const { version: from, hash } = await readWorldState(serverDir, "world");
+    must(code === 0 && from === 1 && hash === sample.hash, `world baseline: Ver.${from}, ${hash}`);
     await t.console(`forceload remove ${px} ${pz}`);
     await up([sample], 0);
+    must(sameBlock(openWorld(worldDir)(px, py, pz), "air"), "going down from a baseline must work");
     must(readdirSync(requests).length === 0, "files left");
   } finally {
     bot.disconnect();

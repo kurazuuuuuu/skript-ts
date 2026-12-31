@@ -42,7 +42,7 @@ two CLIs cannot mix up answers:
 
 - `<id>.request.json` — `{ "action", "world", ... }`, renamed into place.
   `status` asks for the Ver.; `apply` takes `direction` (`up` / `down`)
-  and `budgetMs`, with the migration beside it as `<id>.stsworld`;
+  and `budgetMs`, and `fromScratch: true` to skip the look described below, with the migration beside it as `<id>.stsworld`;
   `baseline` takes `version` and `hash`. The engine looks every 10 ticks.
 - `<id>.status.json` — replaced atomically by the engine. `state` is
   `checking`, `applying`, `saving`, `done` or `failed`. It carries `done` /
@@ -69,6 +69,11 @@ that keep each dimension in a folder of its own, that is
 ```json
 { "version": 1, "hash": "…", "pending": { "version": 2, "hash": "…" } }
 ```
+
+Going up to Ver.1 on a world without a record, it also compares the block
+types in up to 64 chunks spread over the drawing. If 25% or more of the
+blocks that are neither air nor the base are in place, the world was built
+before it had a record, and the request fails with the code `built`.
 
 1. Write `pending`: this migration is under way.
 2. Load up to 48 chunks at a time (plugin tickets, which do not outlive
