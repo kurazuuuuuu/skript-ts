@@ -125,7 +125,7 @@ public final class ExtensionsTest {
         }
         check(threw, "declaring a construct twice throws");
 
-        Plugin engine = plugin("skript-ts");
+        Plugin engine = new NamedPlugin("skript-ts");
         ext.registerBuiltins(engine, "builtin").statement("timerCreate", call -> { });
         check(ext.checkScript(script(null, Map.of("kind", "event", "event", "join",
                 "body", List.of(stmt("skript-ts:timerCreate"))))) == null,
