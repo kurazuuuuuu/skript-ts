@@ -1435,36 +1435,49 @@ export interface BehaviorContextOptions {
   javaPath: string;
 }
 
+/**
+ * Load mineflayer, saying how to install it when it is missing.
+ * It is imported lazily, never at module load: this module is
+ * loaded by the CLI for every command, and an eager import forced
+ * a full dependency install of the skript-ts package even for
+ * build / watch, which never connect a bot (feedback A2). It is
+ * also an OPTIONAL peer dependency now: the ~500 MB
+ * minecraft-data tree only serves behavior tests, so production
+ * installs skip it entirely (measured: ~592 MB with it, ~46 MB
+ * without).
+ */
+export async function loadMineflayer(): Promise<typeof import("mineflayer")> {
+  try {
+    return await import("mineflayer");
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code === "ERR_MODULE_NOT_FOUND") {
+      throw new Error(
+        "mineflayer is not installed, and behavior tests need it. " +
+          "Install it with: pnpm add -D mineflayer  (npm: npm install -D mineflayer)",
+        { cause: err },
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fail now if mineflayer cannot be loaded, so a missing install
+ * stops `verify` before the server boots instead of failing every
+ * behavior suite in turn, after the server already started.
+ */
+export async function assertMineflayerAvailable(): Promise<void> {
+  await loadMineflayer();
+}
+
 export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorContext {
   return {
     mode: opts.mode ?? "skript",
     serverDir: opts.serverDir,
     javaPath: opts.javaPath,
     async connect(username, { respawn = true } = {}): Promise<BehaviorBot> {
-      // mineflayer is imported lazily, at first connect: this module
-      // is loaded by the CLI for every command, and an eager import
-      // forced a full dependency install of the skript-ts package
-      // even for build / watch, which never connect a bot
-      // (feedback A2). It is also an OPTIONAL peer dependency now:
-      // the ~500 MB minecraft-data tree only serves behavior tests,
-      // so production installs skip it entirely (measured: ~592 MB
-      // with it, ~46 MB without). Missing here means the caller is
-      // running behavior tests without it — say how to fix that
-      // instead of dying with a bare module-not-found.
-      let createBot: typeof import("mineflayer").createBot;
-      try {
-        ({ createBot } = await import("mineflayer"));
-      } catch (err) {
-        const code = (err as { code?: unknown } | null)?.code;
-        if (code === "ERR_MODULE_NOT_FOUND") {
-          throw new Error(
-            "mineflayer is not installed, and behavior tests need it. " +
-              "Install it with: pnpm add -D mineflayer  (npm: npm install -D mineflayer)",
-            { cause: err },
-          );
-        }
-        throw err;
-      }
+      const { createBot } = await loadMineflayer();
       const bot = createBot({
         host: opts.host,
         port: opts.port,

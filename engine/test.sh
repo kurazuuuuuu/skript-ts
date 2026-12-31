@@ -1,17 +1,46 @@
 #!/bin/sh
 # Run the engine's plain main-based unit checks (engine/tests/).
 #
-# Same JDK and compile-classpath rules as build.sh: the jars in
-# engine/libs/ verified by their committed .sha512 pins. The
-# checks are compiled together with the engine sources into a
-# scratch directory (never into build/, so the shipped jar is
-# unaffected) and run with a bare JVM.
+# Compile-classpath rules as build.sh: the jars in engine/libs/
+# verified by their committed .sha512 pins. The checks are
+# compiled together with the engine sources into a scratch
+# directory (never into build/, so the shipped jar is unaffected)
+# and run with a bare JVM.
+#
+# JDK resolution order: $SKRIPT_TS_JDK (when set it is
+# authoritative), then a JDK 21 bundled at
+# ~/workspace/tools/jdk-21.0.13+9 (the default this script used
+# before, kept ahead of the looser fallbacks), then $JAVA_HOME
+# when its javac is version 21 or newer, then the macOS java_home
+# for 21, then javac on PATH when it is version 21 or newer. So
+# this script finds a JDK 21 on its own instead of requiring
+# SKRIPT_TS_JDK to be set by hand.
 set -eu
 cd "$(dirname "$0")"
 
-JDK="${SKRIPT_TS_JDK:-$HOME/workspace/tools/jdk-21.0.13+9}"
-if [ ! -x "$JDK/bin/javac" ]; then
-    echo "javac not found under $JDK (set SKRIPT_TS_JDK)" >&2
+# True when $1/bin/javac reports version 21 or newer.
+is_jdk21_or_newer() {
+    major="$("$1/bin/javac" -version 2>&1 | grep -oE '[0-9]+' | head -n 1)"
+    [ -n "$major" ] && [ "$major" -ge 21 ]
+}
+
+JDK=""
+if [ -n "${SKRIPT_TS_JDK:-}" ]; then
+    JDK="$SKRIPT_TS_JDK"
+elif [ -n "${HOME:-}" ] && [ -x "$HOME/workspace/tools/jdk-21.0.13+9/bin/javac" ]; then
+    JDK="$HOME/workspace/tools/jdk-21.0.13+9"
+elif [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/javac" ] && is_jdk21_or_newer "$JAVA_HOME"; then
+    JDK="$JAVA_HOME"
+elif [ -x /usr/libexec/java_home ] && JDK21="$(/usr/libexec/java_home -v 21 2>/dev/null)" && [ -x "$JDK21/bin/javac" ]; then
+    JDK="$JDK21"
+elif command -v javac >/dev/null 2>&1; then
+    CANDIDATE="$(dirname "$(dirname "$(command -v javac)")")"
+    if [ -x "$CANDIDATE/bin/javac" ] && is_jdk21_or_newer "$CANDIDATE"; then
+        JDK="$CANDIDATE"
+    fi
+fi
+if [ -z "$JDK" ] || [ ! -x "$JDK/bin/javac" ] || [ ! -x "$JDK/bin/java" ]; then
+    echo "javac not found (set SKRIPT_TS_JDK to a JDK 21, or put javac on PATH)" >&2
     exit 1
 fi
 
