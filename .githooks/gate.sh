@@ -63,15 +63,23 @@ until mkdir "$cache/lock" 2>/dev/null; do
     sleep 10
 done
 echo $$ >"$cache/lock/pid"
-# Stop a process and everything it started (the CLI, its servers).
-kill_tree() {
+# A process and everything it started (the CLI, its servers).
+tree_of() {
     local child
-    for child in $(pgrep -P "$1" || true); do kill_tree "$child"; done
-    kill "$1" 2>/dev/null || true
+    for child in $(pgrep -P "$1" || true); do tree_of "$child"; done
+    echo "$1"
 }
+# Leave no server behind, and keep the lock until the ports are free.
 cleanup() {
-    local job
-    for job in $(jobs -p); do kill_tree "$job"; done
+    local job pid running
+    running="$(for job in $(jobs -p); do tree_of "$job"; done)"
+    for pid in $running; do kill "$pid" 2>/dev/null || true; done
+    for _ in $(seq 60); do
+        running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
+        [ -n "$running" ] || break
+        sleep 0.5
+    done
+    for pid in $running; do kill -9 "$pid" 2>/dev/null || true; done
     rm -rf "$cache/lock"
 }
 trap cleanup EXIT
