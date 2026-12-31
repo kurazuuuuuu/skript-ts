@@ -148,8 +148,8 @@ Skript 2.17.1 で裏取り済みです。ヘッダの形はプローブ
 
 - `onBlockBreak(body, { block })` / `onBlockPlace` —
   `of` スロット： `on block break of stone or cobblestone:`。
-  フィルタが無ければ、バケツ、額縁、絵画でも動きます。値の
-  いくつかは無くなります（[掘らず、置かずに変わるブロック](block-changes.ja.md)）
+  どちらも、フィルタが無いとき、またはその名前を書いたときに、
+  バケツ、額縁、絵画でも動きます。値のいくつかは無くなります（[掘らず、置かずに変わるブロック](block-changes.ja.md)）
 - `onDamage(body, { victim, attacker })` — `of` と `by`：
   `on damage of player by zombie:`。片側だけのフィルタも
   可能で、`by` のみ（`on damage by zombie:`）がパース
