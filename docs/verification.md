@@ -124,11 +124,18 @@ always reports the combined result. `pnpm check`
 is the Vite+ toolchain check: Oxfmt format check, Oxlint, and the
 tsgolint type check in one pass (see `vite.config.ts`). The server-backed
 `verify` above has its own workflow, `.github/workflows/verify.yml`:
-on every pull request and every push to `main` it boots a real Paper
-server and runs `verify` (Skript mode), then `verify --engine`. The
-Cloudflare suites run against their local stubs there, so no
+it boots a real Paper server and runs `verify` (Skript mode) and
+`verify --engine` as two parallel jobs. A pull request runs only the
+modes it can affect (`.github/scripts/verify-plan.sh`): engine changes
+run engine mode, harness, behavior suite and dependency changes run
+both, and a change to the library or the samples runs the modes whose
+emitted files (`.sk` or `.ir.json`) it changes. Merging does not run
+them again; a daily run covers `main` when it has moved, and the
+workflow can be started by hand. The `Verify (Skript + engine)` job
+always reports the combined result. The Cloudflare suites run against their local stubs there, so no
 credentials are needed. When a run fails, the server logs and the
-`--json` results are attached to it as the `verify-logs` artifact.
+`--json` results are attached to it as a
+`verify-logs-<mode>` artifact.
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 re-runs the fast gates and the dependency audit, builds
 `skript-ts.jar`, and publishes a GitHub Release (as a prerelease)

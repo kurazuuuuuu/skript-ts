@@ -1,8 +1,8 @@
 name: CI
 
 # The server-backed behavior verification (`bin/skript-ts.mjs verify`,
-# which boots a real Paper server and drives mineflayer bots) runs on
-# every pull request too, but as its own workflow: see verify.yml.
+# which boots a real Paper server and drives mineflayer bots) is its
+# own workflow, run when a change can affect it: see verify.yml.
 # CI covers the fast gates and the engine jar build.
 #
 # Plan looks at the changed paths and skips the jobs they cannot

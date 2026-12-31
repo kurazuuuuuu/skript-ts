@@ -2,33 +2,70 @@ name: Verify
 
 # Server-backed behavior verification: `bin/skript-ts.mjs verify` boots
 # a real Paper server and drives mineflayer bots against it, once with
-# the Skript plugin and once with the engine jar instead. The two runs
-# share server/ and the second one switches its plugin set, so they are
-# steps of one job, in this order.
+# the Skript plugin and once with the engine jar instead, as two jobs
+# side by side.
+#
+# A mode takes about ten minutes, so Plan runs only those whose inputs
+# the pull request changes (see verify-plan.sh), and merging does not
+# run them again. The daily run catches what two pull requests that
+# passed on their own break together.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 # A new push to a pull request stops that pull request's older run.
-# Runs on main each get a group of their own, so none is cancelled.
+# Other runs each get a group of their own, so none is cancelled.
 concurrency:
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify (Skript + engine)
+  plan:
+    name: Plan verification
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      modes: ${{ steps.plan.outputs.modes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents, for verify-plan.sh.
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - id: plan
+        run: bash .github/scripts/verify-plan.sh
+
+  verify:
+    name: Verify ${{ matrix.mode }}
+    needs: plan
+    if: needs.plan.outputs.modes != '[]'
+    strategy:
+      # One run reports both modes.
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(needs.plan.outputs.modes) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,31 +90,35 @@ jobs:
         run: bash .github/scripts/verify-sandbox.sh
 
       # fetch-libs.sh verifies restored jars against the same pins.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: matrix.mode == 'engine'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: engine/libs/*.jar
           key: engine-libs-${{ hashFiles('engine/libs/*.sha512') }}
 
       - name: Fetch engine libraries (SHA-512 verified)
+        if: matrix.mode == 'engine'
         run: sh engine/fetch-libs.sh
 
       - name: Build skript-ts.jar
+        if: matrix.mode == 'engine'
         run: sh engine/build.sh
         env:
           SKRIPT_TS_JDK: ${{ env.JAVA_HOME }}
 
       - name: Verify (Skript mode)
-        id: skript
+        if: matrix.mode == 'skript'
         timeout-minutes: 25
         run: |
           mkdir -p verify-results
           bin/skript-ts.mjs verify --json >verify-results/skript.json
 
-      # Also runs when Skript mode failed, so one run reports both.
       - name: Verify (engine mode)
-        if: ${{ !cancelled() && steps.skript.outcome != 'skipped' }}
+        if: matrix.mode == 'engine'
         timeout-minutes: 25
-        run: bin/skript-ts.mjs verify --engine --json >verify-results/engine.json
+        run: |
+          mkdir -p verify-results
+          bin/skript-ts.mjs verify --engine --json >verify-results/engine.json
         env:
           # Dummy values: they point the engine at the stubs that the
           # cloudflare, cfjournal and packdist suites start on loopback.
@@ -104,48 +145,67 @@ jobs:
       # file that is missing or not valid JSON is reported as such
       # and printed raw, never skipped silently.
       - name: Results
-        if: ${{ !cancelled() && steps.skript.outcome != 'skipped' }}
+        if: ${{ !cancelled() && hashFiles('verify-results/*.json') != '' }}
+        env:
+          mode: ${{ matrix.mode }}
         run: |
-          for mode in skript engine; do
-            file="verify-results/$mode.json"
-            echo "== $mode"
-            if [ ! -s "$file" ]; then
-              echo "::error title=verify $mode::$file is missing or empty"
-              continue
+          file="verify-results/$mode.json"
+          echo "== $mode"
+          if [ ! -s "$file" ]; then
+            echo "::error title=verify $mode::$file is missing or empty"
+            exit 0
+          fi
+          if ! jq -e . "$file" >/dev/null 2>&1; then
+            # Show what got in front of the JSON, then try the
+            # document from its first top-level "{" line on.
+            echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
+            sed -n '/^{$/q;p' "$file"
+            sed -n '/^{$/,$p' "$file" >"$file.recovered"
+            if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
+              echo "-- no JSON document could be recovered; raw content:"
+              cat "$file"
+              exit 0
             fi
-            if ! jq -e . "$file" >/dev/null 2>&1; then
-              # Show what got in front of the JSON, then try the
-              # document from its first top-level "{" line on.
-              echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
-              sed -n '/^{$/q;p' "$file"
-              sed -n '/^{$/,$p' "$file" >"$file.recovered"
-              if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
-                echo "-- no JSON document could be recovered; raw content:"
-                cat "$file"
-                continue
-              fi
-              file="$file.recovered"
-            fi
-            jq -r '
-              "ok=\(.ok) total=\(.durationMs / 1000 | floor)s",
-              (.stages[] | "\(.status) \(.name) \(.durationMs / 1000 | floor)s \(.note // "")\(.errors // [] | map("\n" + .) | add // "")"),
-              (.skriptErrors[] | tojson),
-              (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
-            ' "$file"
-            jq -r --arg mode "$mode" '
-              def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
-              (.stages[] | select(.status == "failed")
-                | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
-              (.behavior[] | select(.status == "failed")
-                | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
-            ' "$file"
-          done
+            file="$file.recovered"
+          fi
+          jq -r '
+            "ok=\(.ok) total=\(.durationMs / 1000 | floor)s",
+            (.stages[] | "\(.status) \(.name) \(.durationMs / 1000 | floor)s \(.note // "")\(.errors // [] | map("\n" + .) | add // "")"),
+            (.skriptErrors[] | tojson),
+            (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
+          ' "$file"
+          jq -r --arg mode "$mode" '
+            def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+            (.stages[] | select(.status == "failed")
+              | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
+            (.behavior[] | select(.status == "failed")
+              | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
+          ' "$file"
 
       - name: Upload server logs and results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-logs
+          name: verify-logs-${{ matrix.mode }}
           path: |
             server/logs/
             verify-results/
+
+  # The required check. Keep the name: branch protection refers to it.
+  # A mode Plan left out counts as passed.
+  gate:
+    name: Verify (Skript + engine)
+    if: always()
+    needs: [plan, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODES: ${{ needs.plan.outputs.modes }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          echo "plan: $PLAN, modes: $MODES, verify: $VERIFY"
+          [ "$PLAN" = success ]
+          [ "$VERIFY" = success ] || { [ "$MODES" = '[]' ] && [ "$VERIFY" = skipped ]; }

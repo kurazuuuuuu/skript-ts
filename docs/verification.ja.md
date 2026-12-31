@@ -123,11 +123,17 @@ push のたびに、`pnpm check`、`pnpm test`、エンジン jar のビルド�
 Vite+ のツールチェーン検査で、Oxfmt のフォーマットチェック、Oxlint、
 tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照）。上記のサーバーを
 使う `verify` は別のワークフロー `.github/workflows/verify.yml` です。
-pull request と `main` への push のたびに実 Paper サーバーを起動し、
-`verify`（Skript モード）、`verify --engine` の順に実行します。
+実 Paper サーバーを起動し、`verify`（Skript モード）と
+`verify --engine` を並列のジョブで実行します。pull request では、
+変更が影響するモードだけを実行します（`.github/scripts/verify-plan.sh`）。
+エンジンの変更ならエンジンモード、ハーネス・振る舞いスイート・依存関係の
+変更なら両方、ライブラリやサンプルの変更なら、生成物（`.sk` か
+`.ir.json`）が変わるモードです。マージ後に実行し直すことはなく、`main` が
+動いた日だけ1日1回実行します。手動でも起動できます。全体の結果は
+`Verify (Skript + engine)` ジョブが必ず報告します。
 Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
 要りません。失敗した実行には、サーバーログと `--json` の結果が
-`verify-logs` という artifact として付きます。
+`verify-logs-<モード>` という artifact として付きます。
 `v*` タグを push すると `.github/workflows/release.yml` が走り、
 fast gates と依存関係監査を再実行して `skript-ts.jar` をビルドし、
 jar と CLI 一式の zip と SHA-256 チェックサムファイルを添付した
