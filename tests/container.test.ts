@@ -12,6 +12,7 @@ import {
   forwardedVariables,
   resolveImage,
 } from "../src/cli/container.js";
+import { wanted } from "../src/cli/container-entry.js";
 import { verifyImageTag } from "../src/cli/container-image.js";
 import { packageRootDir } from "../src/cli/toolchain.js";
 
@@ -21,6 +22,39 @@ beforeEach(() => {
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe("wanted", () => {
+  const copied = (path: string): boolean => wanted(join("/host/project", path));
+
+  it("keeps secrets and what belongs to the host out of the copy", () => {
+    for (const path of [
+      ".env",
+      ".env.local",
+      "examples/.env",
+      ".git",
+      "node_modules",
+      "tools/ai-review/node_modules",
+      "server",
+      "build",
+      "engine/build/classes",
+    ]) {
+      expect(copied(path), path).toBe(false);
+    }
+  });
+
+  it("copies the sources and the engine jar", () => {
+    for (const path of [
+      "",
+      "src/cli.ts",
+      "examples/behavior",
+      ".github/scripts/verify-sandbox.sh",
+      "engine/build/libs/engine.jar",
+      "src/server/index.ts",
+    ]) {
+      expect(copied(path), path).toBe(true);
+    }
+  });
 });
 
 describe("containerByDefault", () => {

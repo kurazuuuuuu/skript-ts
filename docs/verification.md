@@ -144,15 +144,17 @@ What differs:
   gets a new server directory and never touches yours, so
   `--server-dir`, `--java`, `--out` and `--no-fresh` cannot be combined
   with `--container`; under `SKRIPT_TS_CONTAINER=1` they mean a run
-  without a container. For
-  `--engine`, build the jar first as usual. It works in a checkout of
-  this repository only, not in a project that uses skript-ts.
+  without a container. The emitted `build/` is gone with the container;
+  run `skript-ts build` to look at it. For `--engine`, build the jar
+  first as usual. It works in a checkout of this repository only, not in
+  a project that uses skript-ts.
 - **Logs.** The server's logs go to
   `build/verify-container/<time>-<mode>-<pid>/` while it runs; the ten
   newest of ended runs are kept.
 - **Environment.** Only variables whose names start with `SKRIPTTS_`
   are passed on, which are those the engine and the suites read, and
-  the server's memory settings (`SKRIPT_TS_SERVER_*`).
+  the server's memory settings (`SKRIPT_TS_SERVER_*`). A script that
+  reads another one with `env()` does not see it.
 - **Memory.** The container may use 3 GB. When that is not enough, the
   run says so; `SKRIPT_TS_CONTAINER_MEMORY=4g` allows more. It is this
   much because the suite `worldcrash` starts a second server.

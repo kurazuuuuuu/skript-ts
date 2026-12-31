@@ -21,6 +21,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { basename, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const PROJECT_MOUNT = "/host/project";
 const REPORTS_MOUNT = "/host/reports";
@@ -30,8 +31,8 @@ const IMAGE_NODE_MODULES = "/opt/skript-ts-deps/node_modules";
 /** Files `verify` updates in the project; the copy's changes are lost with it. */
 const REGISTRIES = ["resourcepack-registry.json", "fontchar-registry.json"];
 
-/** Built or installed on the host, private to it, or not needed. */
-function wanted(path: string): boolean {
+/** False for what is built or installed on the host, private to it, or not needed. */
+export function wanted(path: string): boolean {
   const rel = relative(PROJECT_MOUNT, path);
   if (rel === "server" || rel === "build" || rel === join("engine", "build", "classes")) {
     return false;
@@ -138,7 +139,10 @@ async function main(): Promise<void> {
   leave(code);
 }
 
-main().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  leave(2);
-});
+// Not when a test imports this file.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((err: unknown) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    leave(2);
+  });
+}
