@@ -106,6 +106,9 @@ export type ItemExprInput = ItemExpr | UnbrandedExpr;
 /** The location counterpart of {@link PlayerExprInput}. */
 export type LocationExprInput = LocationExpr | UnbrandedExpr;
 
+/** Where something is: a location, or an entity or a block, which mean where they are. */
+export type PlaceExprInput = LocationExprInput | EntityExprInput | BlockExprInput;
+
 /** The number counterpart of {@link PlayerExprInput}. */
 export type NumExprInput = NumExpr | UnbrandedExpr;
 
@@ -127,12 +130,15 @@ export type BoolExprInput = BoolExpr | UnbrandedExpr;
 export type WorldExprInput = WorldExpr | UnbrandedExpr;
 
 /**
- * The inventory counterpart of {@link PlayerExprInput}, plus a player:
- * in this subset a player used as an inventory means their own
- * inventory (the setSlot / openInventory semantics), so a
- * PlayerExpr is a legitimate inventory position value.
+ * The inventory counterpart of {@link PlayerExprInput}, plus what has
+ * an inventory: a player means their own, an entity (a villager, a
+ * minecart with a chest) or a block (a chest) theirs. One without an
+ * inventory acts like an expression with no value.
  */
-export type InventoryExprInput = InventoryExpr | PlayerExpr | UnbrandedExpr;
+export type InventoryExprInput = InventoryExpr | EntityExpr | BlockExpr | UnbrandedExpr;
+
+/** An inventory to add items to or remove them from: an inventory value or a player. Skript does nothing for other entities and most blocks there; setSlot works for them. */
+export type ChangeableInventoryExprInput = InventoryExpr | PlayerExpr | UnbrandedExpr;
 
 /** The boss-bar counterpart of {@link PlayerExprInput}. */
 export type BossBarExprInput = BossBarExpr | UnbrandedExpr;

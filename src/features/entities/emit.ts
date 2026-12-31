@@ -51,6 +51,15 @@ export const emitters: Emitters<Nodes> = {
         s.loc,
       ),
     ],
+    // For a variable, Skript mostly ignores a plain `delete custom name
+    // of {_e}` (probed). `random entity out of` gives it the type.
+    clearCustomName: (s, prefix, path) => [
+      own(
+        `${prefix}delete custom name of random entity out of ${emitValue(s.target)}`,
+        path,
+        s.loc,
+      ),
+    ],
     setCustomNameVisible: (s, prefix, path) => {
       // The original has no "set ... visibility" form
       // (probed); its toggles are the show / hide effects.

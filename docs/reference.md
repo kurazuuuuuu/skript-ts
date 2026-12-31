@@ -31,6 +31,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Text operations](reference/text.md) — and string escaping
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
+- [Entities, blocks and players as other values](reference/value-conversions.md) —
+  what converts to a location or an inventory, names
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity

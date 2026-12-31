@@ -1,0 +1,55 @@
+# Entities, blocks and players as other values
+
+Part of the [supported subset](../reference.md).
+
+Skript turns a value into the kind an expression needs. All of this was
+measured on the real Skript 2.17.1, and the engine does the same.
+
+**Where a location is expected**, an entity means where it is, a block
+its center, and an offline player where they left (no value if the
+server never saw them). This holds for `xOf` / `yOf` / `zOf`,
+`locationOf`, `worldOf`, `blockAt`, `setBlockAt`, `offsetLocation`,
+`relativeBlock`, the destination of `teleport`, `spawnEntity`,
+`dropItem` and `playSound`. Without a place, a write does nothing;
+`lastSpawnedEntity()` then has no value.
+
+**Where an inventory is expected**, a player, an entity that has one (a
+villager, a minecart with a chest, a horse) and a block that has one (a
+chest, a barrel) mean theirs. Both halves of a double chest are one
+inventory.
+
+- `slotItem`, `setSlot`, `addToSlot`, `itemCountIn`, `hasItem` and
+  `canHoldItem` work with all of them, and `openInventory` with those
+  that have a screen (a villager's own inventory has none).
+- `addToInventory`, `removeItem`, `removeAllItems` and
+  `removeFromInventory` only work with an inventory value or a player.
+  Skript does nothing for an entity or a single chest there, so the
+  types do not accept them; use `setSlot`.
+- A player who left has no inventory. `itemCountIn` is `0` whenever
+  there is no inventory or no item, and never without a value.
+
+**Names, UUIDs and hands**
+
+| Target                    | `nameOf`     | `customNameOf` | `uuidOf` |
+| ------------------------- | ------------ | -------------- | -------- |
+| player                    | account name | display name   | theirs   |
+| entity with a custom name | that name    | that name      | its own  |
+| entity without one        | see below    | no value       | its own  |
+| item with a name          | that name    | that name      | no value |
+| world                     | its name     | no value       | its own  |
+
+- **`nameOf` an entity without a custom name** is `Cow` in the engine.
+  In Skript it is a value that reads `Cow` only when it is sent alone;
+  inside `fmt()` it prints `<lang:entity.minecraft.cow>`, and it does
+  not equal `"Cow"`. To tell kinds apart, use `typeOf`.
+- `toolOf` and `offHandToolOf` work with every living entity.
+- `amountOf` a block, or an item without an amount, is `1`.
+- `isOp` also works for an offline player.
+
+**An offline player that is connected** (an `offlinePlayer` argument) is
+the connected player once it is in a variable, a list or a function
+parameter: health, items and messages work. Offline, those have no
+value.
+
+`examples/conversions.ts` and its behavior suite cover this in both
+runtimes.

@@ -39,8 +39,10 @@ development log):
 - **Worlds**: `world("name")` is a world by name (no
   value for an unknown name). `worldOf(target)` —
   core since this phase; it was an engine builtin in
-  the MundoSK slice — reads the world of a player,
-  location or block.
+  the MundoSK slice — reads the world of an entity,
+  location or block. Where a location is expected, an entity
+  or a block works, too
+  ([details](value-conversions.md)).
 - **World clock**: `worldTime(world)` reads the
   world's clock as an `H:MM` text (`time in %world%`):
   0 ticks reads `6:00`, 6000 `12:00`, 18000 `0:00`.

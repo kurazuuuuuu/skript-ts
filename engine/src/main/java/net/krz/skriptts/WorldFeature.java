@@ -3,11 +3,9 @@ package net.krz.skriptts;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 import java.util.List;
@@ -24,8 +22,8 @@ final class WorldFeature extends Feature {
     void register(Kinds on) {
         on.statement("teleport", (stmt, ctx, cont) -> {
             Object target = evalExpr(node(stmt.get("target")), ctx);
-            Object loc = evalExpr(node(stmt.get("location")), ctx);
-            if (target instanceof Entity e && loc instanceof Location l) {
+            Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
+            if (target instanceof Entity e && l != null) {
                 e.teleport(l);
             }
             cont.run();
@@ -34,8 +32,8 @@ final class WorldFeature extends Feature {
             // Write an item value's material at a location
             // (phase 18). An air item clears the block; a
             // value with no material leaves it standing.
-            Object loc = evalExpr(node(stmt.get("location")), ctx);
-            if (loc instanceof Location l && l.getWorld() != null) {
+            Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
+            if (l != null && l.getWorld() != null) {
                 Material mat = engine.materialOf(evalExpr(node(stmt.get("item")), ctx));
                 if (mat != null) l.getBlock().setType(mat);
             }
@@ -74,21 +72,10 @@ final class WorldFeature extends Feature {
             }
             cont.run();
         });
-        on.expression("locationOf", (expr, ctx) -> {
-            Object target = evalExpr(node(expr.get("target")), ctx);
-            if (target instanceof Player p) return p.getLocation();
-            // A block's location is its CENTER in Skript
-            // (probed phase 18: `location of` a block at
-            // (30, 70, 30) reads x-coordinate 30.5).
-            if (target instanceof Block b) return b.getLocation().add(0.5, 0.5, 0.5);
-            if (target instanceof Entity e) return e.getLocation();
-            // Where they left, as in the original.
-            if (target instanceof OfflinePlayer op) return op.getLocation();
-            return null;
-        });
+        on.expression("locationOf", (expr, ctx) -> asLocation(evalExpr(node(expr.get("target")), ctx)));
         on.expression("blockAt", (expr, ctx) -> {
-            Object loc = evalExpr(node(expr.get("location")), ctx);
-            return loc instanceof Location l && l.getWorld() != null ? l.getBlock() : null;
+            Location l = asLocation(evalExpr(node(expr.get("location")), ctx));
+            return l != null && l.getWorld() != null ? l.getBlock() : null;
         });
         on.expression("locationAt", (expr, ctx) -> {
             Object x = evalExpr(node(expr.get("x")), ctx);
@@ -113,8 +100,8 @@ final class WorldFeature extends Feature {
             return new Location(w, nx.doubleValue(), ny.doubleValue(), nz.doubleValue());
         });
         on.expression(List.of("xOf", "yOf", "zOf"), (expr, ctx) -> {
-            Object target = evalExpr(node(expr.get("target")), ctx);
-            if (!(target instanceof Location l)) return null;
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            if (l == null) return null;
             return switch (kind(expr)) {
                 case "xOf" -> l.getX();
                 case "yOf" -> l.getY();
@@ -122,11 +109,11 @@ final class WorldFeature extends Feature {
             };
         });
         on.expression("offsetLoc", (expr, ctx) -> {
-            Object loc = evalExpr(node(expr.get("location")), ctx);
+            Location l = asLocation(evalExpr(node(expr.get("location")), ctx));
             Object dx = evalExpr(node(expr.get("dx")), ctx);
             Object dy = evalExpr(node(expr.get("dy")), ctx);
             Object dz = evalExpr(node(expr.get("dz")), ctx);
-            if (!(loc instanceof Location l)
+            if (l == null
                     || !(dx instanceof Number nx) || !(dy instanceof Number ny) || !(dz instanceof Number nz)) {
                 return null;
             }
@@ -154,12 +141,8 @@ final class WorldFeature extends Feature {
             // Core language since phase 18 (`world of ...`
             // is plain Skript, probed for player, location
             // and block targets).
-            Object target = evalExpr(node(expr.get("target")), ctx);
-            if (target instanceof Player p) return p.getWorld();
-            if (target instanceof Location l) return l.getWorld();
-            if (target instanceof Block b) return b.getWorld();
-            if (target instanceof Entity e) return e.getWorld();
-            return null;
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            return l == null ? null : l.getWorld();
         });
     }
 
@@ -167,12 +150,11 @@ final class WorldFeature extends Feature {
     // World operations (phase 18)
     // ------------------------------------------------------------------
 
-    /** The block a relative-block target addresses: itself, its location's block, or an entity's block. */
+    /** The block a relative-block target addresses: itself, or the block where the target is. */
     private static Block baseBlock(Object target) {
         if (target instanceof Block b) return b;
-        if (target instanceof Location l) return l.getWorld() == null ? null : l.getBlock();
-        if (target instanceof Entity e) return e.getLocation().getBlock();
-        return null;
+        Location l = asLocation(target);
+        return l == null || l.getWorld() == null ? null : l.getBlock();
     }
 
     /**

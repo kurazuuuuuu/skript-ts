@@ -5,7 +5,7 @@ import type {
   Expr,
   ItemExprInput,
   LocationExpr,
-  LocationExprInput,
+  PlaceExprInput,
   NumArg,
   NumExpr,
   Stmt,
@@ -26,7 +26,7 @@ export function locationOf(target: Expr): LocationExpr {
 }
 
 /** Construct a teleport statement. */
-export function teleport(target: EntityExprInput, location: LocationExprInput): Stmt {
+export function teleport(target: EntityExprInput, location: PlaceExprInput): Stmt {
   return withLoc({ kind: "teleport", target, location });
 }
 
@@ -79,8 +79,8 @@ export function teleport(target: EntityExprInput, location: LocationExprInput): 
 //   interpolate the variable instead, as the world sample does.
 // ---------------------------------------------------------------------------
 
-/** Construct a block-at expression: the block at a location (`block at %location%`). */
-export function blockAt(location: LocationExprInput): BlockExpr {
+/** Construct a block-at expression: the block at a location, or where an entity is (`block at %location%`). */
+export function blockAt(location: PlaceExprInput): BlockExpr {
   return { kind: "blockAt", location } as BlockExpr;
 }
 
@@ -99,24 +99,24 @@ export function location(x: NumArg, y: NumArg, z: NumArg, world?: WorldExprInput
     : ({ kind: "locationAt", x: xExpr, y: yExpr, z: zExpr, world } as LocationExpr);
 }
 
-/** Construct an x-coordinate expression: the x coordinate of a location. */
-export function xOf(target: LocationExprInput | EntityExprInput | BlockExprInput): NumExpr {
+/** Construct an x-coordinate expression: the x coordinate of a location, an entity or a block. */
+export function xOf(target: PlaceExprInput): NumExpr {
   return { kind: "xOf", target } as NumExpr;
 }
 
-/** Construct a y-coordinate expression: the y coordinate of a location. */
-export function yOf(target: LocationExprInput | EntityExprInput | BlockExprInput): NumExpr {
+/** Construct a y-coordinate expression: the y coordinate of a location, an entity or a block. */
+export function yOf(target: PlaceExprInput): NumExpr {
   return { kind: "yOf", target } as NumExpr;
 }
 
-/** Construct a z-coordinate expression: the z coordinate of a location. */
-export function zOf(target: LocationExprInput | EntityExprInput | BlockExprInput): NumExpr {
+/** Construct a z-coordinate expression: the z coordinate of a location, an entity or a block. */
+export function zOf(target: PlaceExprInput): NumExpr {
   return { kind: "zOf", target } as NumExpr;
 }
 
 /** Construct an offset-location expression: a location shifted by the given vector components (`<loc> ~ vector(<dx>, <dy>, <dz>)`). */
 export function offsetLocation(
-  location: LocationExprInput,
+  location: PlaceExprInput,
   dx: NumArg,
   dy: NumArg,
   dz: NumArg,
@@ -143,12 +143,12 @@ const RELATIVE_DIRECTIONS: ReadonlySet<string> = new Set([
 
 /**
  * Construct a relative-block expression: the block `amount`
- * blocks (default 1) in `direction` from a block or location.
+ * blocks (default 1) in `direction` from a block, a location or an entity.
  * front / behind follow the target location's facing direction;
  * the other directions are absolute.
  */
 export function relativeBlock(
-  target: BlockExprInput | LocationExprInput,
+  target: PlaceExprInput,
   direction: RelativeDirection,
   amount = 1,
 ): BlockExpr {
@@ -175,7 +175,7 @@ export function world(name: string): WorldExpr {
 }
 
 /** Construct a world-of expression: the world of a player / location / block expression (core language since phase 18; an engine builtin in phase 6). */
-export function worldOf(target: EntityExprInput | LocationExprInput | BlockExprInput): WorldExpr {
+export function worldOf(target: PlaceExprInput): WorldExpr {
   return { kind: "worldOf", target } as WorldExpr;
 }
 
@@ -219,7 +219,7 @@ export function weatherType(name: WeatherName): Expr {
 }
 
 /** Construct a set-block statement: write an item's material at a location (`set block at <loc> to <item>`); an air item clears the block. */
-export function setBlockAt(location: LocationExprInput, itemValue: ItemExprInput): Stmt {
+export function setBlockAt(location: PlaceExprInput, itemValue: ItemExprInput): Stmt {
   return withLoc({ kind: "setBlock", location, item: itemValue });
 }
 

@@ -310,8 +310,12 @@ export interface BehaviorContext {
   readonly serverDir: string;
   /** The Java executable the sandbox runs on. */
   readonly javaPath: string;
-  /** Connect a bot with the given offline-mode username and wait until it has spawned. */
-  connect(username: string): Promise<BehaviorBot>;
+  /**
+   * Connect a bot with the given offline-mode username and wait
+   * until it has spawned. It respawns by itself when it dies, unless
+   * `respawn` is false.
+   */
+  connect(username: string, options?: { respawn?: boolean }): Promise<BehaviorBot>;
   /** Run a command on the server console (e.g. `op SomeBot`). Resolves after a short settle delay. */
   console(command: string): Promise<void>;
   sleep(ms: number): Promise<void>;
@@ -1436,7 +1440,7 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
     mode: opts.mode ?? "skript",
     serverDir: opts.serverDir,
     javaPath: opts.javaPath,
-    async connect(username: string): Promise<BehaviorBot> {
+    async connect(username, { respawn = true } = {}): Promise<BehaviorBot> {
       // mineflayer is imported lazily, at first connect: this module
       // is loaded by the CLI for every command, and an eager import
       // forced a full dependency install of the skript-ts package
@@ -1467,6 +1471,7 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
         username,
         version: opts.version,
         auth: "offline",
+        respawn,
         // mineflayer's own error logger prints with console.log,
         // i.e. to stdout, where `verify --json` writes its result.
         // Silence it and log bot errors to stderr ourselves.

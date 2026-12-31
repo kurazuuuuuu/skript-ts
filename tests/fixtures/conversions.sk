@@ -1,0 +1,144 @@
+function cvReport(who: player):
+    broadcast "cv argument %health of {_who}% %gamemode of {_who}%"
+
+command /cvplace:
+    trigger:
+        spawn zombie at location(620, -60, 620)
+        set {_zombie} to last spawned entity
+        spawn cow at location(623, -60, 620)
+        set {_cow} to last spawned entity
+        set artificial intelligence of {_zombie} to false
+        set artificial intelligence of {_cow} to false
+        add "cv" to scoreboard tags of {_zombie}
+        add "cv" to scoreboard tags of {_cow}
+        broadcast "cv cow at %x-coordinate of {_cow}% %y-coordinate of {_cow}% %z-coordinate of {_cow}%"
+        set {_chest} to block at location(626, -60, 620)
+        broadcast "cv chest at %x-coordinate of {_chest}% %y-coordinate of {_chest}% %z-coordinate of {_chest}%"
+        set {_shifted} to {_cow} ~ vector(1, 0, 0)
+        broadcast "cv shifted %x-coordinate of {_shifted}%"
+        set block at {_cow} to glass
+        broadcast "cv block %type of block at {_cow}%, above %type of block above {_cow}%"
+        set block at {_cow} to air
+        teleport {_zombie} to {_cow}
+        broadcast "cv zombie to cow %x-coordinate of {_zombie}%"
+        teleport {_zombie} to block at location(626, -60, 620)
+        broadcast "cv zombie to chest %x-coordinate of {_zombie}% in %world of {_zombie}%"
+        spawn cow at {_nowhere}
+        if last spawned entity is set:
+            broadcast "cv spawned"
+        else:
+            broadcast "cv not spawned"
+
+command /cvitems:
+    trigger:
+        spawn zombie at location(620, -60, 620)
+        set {_zombie} to last spawned entity
+        spawn cow at location(623, -60, 620)
+        set {_cow} to last spawned entity
+        set artificial intelligence of {_zombie} to false
+        set artificial intelligence of {_cow} to false
+        add "cv" to scoreboard tags of {_zombie}
+        add "cv" to scoreboard tags of {_cow}
+        set tool of {_zombie} to iron sword
+        set offhand tool of {_zombie} to shield
+        broadcast "cv hands %tool of {_zombie}%, %offhand tool of {_zombie}%"
+        apply speed to {_zombie} for 60 seconds
+        set block at block at location(626, -60, 620) to chest
+        set slot 3 of block at location(626, -60, 620) to 2 of dirt
+        set {_slot} to slot 3 of block at location(626, -60, 620)
+        broadcast "cv chest %{_slot}%, %amount of dirt in block at location(626, -60, 620)%"
+        broadcast "cv cow %amount of dirt in {_cow}%, nothing %amount of dirt in {_nothing}%"
+        set {_chest} to block at location(626, -60, 620)
+        broadcast "cv amount %amount of {_chest}%"
+
+command /cvopen:
+    trigger:
+        open block at location(626, -60, 620) to player
+
+command /cvnames:
+    trigger:
+        spawn zombie at location(620, -60, 620)
+        set {_zombie} to last spawned entity
+        spawn cow at location(623, -60, 620)
+        set {_cow} to last spawned entity
+        set artificial intelligence of {_zombie} to false
+        set artificial intelligence of {_cow} to false
+        add "cv" to scoreboard tags of {_zombie}
+        add "cv" to scoreboard tags of {_cow}
+        set custom name of {_zombie} to "Boss"
+        if custom name of {_zombie} is set:
+            broadcast "cv named <%custom name of {_zombie}%>"
+        else:
+            broadcast "cv named none"
+        if {_zombie}'s custom name is visible:
+            broadcast "cv named visible"
+        else:
+            broadcast "cv named hidden"
+        broadcast "cv name %name of {_zombie}%"
+        set custom name of {_zombie} to ""
+        if custom name of {_zombie} is set:
+            broadcast "cv empty <%custom name of {_zombie}%>"
+        else:
+            broadcast "cv empty none"
+        if {_zombie}'s custom name is visible:
+            broadcast "cv empty visible"
+        else:
+            broadcast "cv empty hidden"
+        delete custom name of random entity out of {_zombie}
+        if custom name of {_zombie} is set:
+            broadcast "cv cleared <%custom name of {_zombie}%>"
+        else:
+            broadcast "cv cleared none"
+        if {_zombie}'s custom name is visible:
+            broadcast "cv cleared visible"
+        else:
+            broadcast "cv cleared hidden"
+        broadcast "cv cow is %name of {_cow}%"
+        set custom name of last spawned entity to "Bessie"
+        set custom name of last spawned entity to {_nothing}
+        if custom name of {_cow} is set:
+            broadcast "cv no value <%custom name of {_cow}%>"
+        else:
+            broadcast "cv no value none"
+        if {_cow}'s custom name is visible:
+            broadcast "cv no value visible"
+        else:
+            broadcast "cv no value hidden"
+        set {_uuid} to uuid of {_cow}
+        broadcast "cv uuid %length of {_uuid}%"
+        set {_world} to world "world"
+        broadcast "cv world %name of {_world}%"
+        broadcast "cv player %custom name of player%"
+        set custom name of player to "Nick"
+        broadcast "cv player %custom name of player%, account %name of player%"
+        set {_me} to player
+        delete custom name of random entity out of {_me}
+        broadcast "cv player %custom name of player%"
+        set custom name of player to name of player
+        broadcast "cv player %custom name of player%"
+
+command /cvplayer <offline player>:
+    trigger:
+        spawn zombie at location(620, -60, 620)
+        set {_zombie} to last spawned entity
+        spawn cow at location(623, -60, 620)
+        set {_cow} to last spawned entity
+        set artificial intelligence of {_zombie} to false
+        set artificial intelligence of {_cow} to false
+        add "cv" to scoreboard tags of {_zombie}
+        add "cv" to scoreboard tags of {_cow}
+        set {_who} to arg-1
+        broadcast "cv place %x-coordinate of {_who}% in %world of {_who}%"
+        broadcast "cv health %health of {_who}%, dirt %amount of dirt in {_who}%"
+        cvReport({_who})
+        if {_who} is op:
+            broadcast "cv op"
+        else:
+            broadcast "cv no op"
+        teleport {_zombie} to {_who}
+        broadcast "cv zombie %x-coordinate of {_zombie}%"
+        set block at {_who} to glass
+        broadcast "cv block %type of block at {_who}%"
+        set block at {_who} to air
+        send "cv hello" to {_who}
+        broadcast "cv done"

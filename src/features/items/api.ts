@@ -88,12 +88,12 @@ export function withAmount(base: ItemExprInput, amount: NumArg): ItemExpr {
   return { kind: "itemWithAmount", base, amount: toNumExpr(amount) } as ItemExpr;
 }
 
-/** Construct a name-of expression: an item's custom name, an inventory's title, or a player's name. */
+/** Construct a name-of expression: an item's custom name, an inventory's title, a player's or a world's name, or an entity's custom name. For an entity without one, the engine gives the name of its type (`Cow`), but Skript a value that only reads well when sent alone; use typeOf to tell kinds apart. */
 export function nameOf(target: Expr): TextExpr {
   return { kind: "nameOf", target } as TextExpr;
 }
 
-/** Construct a uuid-of expression: a player's UUID as text (feedback B6-3). Emits `uuid of %player%` under Skript; the engine reads the player's UUID directly. A non-player target has no value. */
+/** Construct a uuid-of expression: the UUID of a player, another entity or a world as text (feedback B6-3), `uuid of %target%` under Skript. Anything else has no value. */
 export function uuidOf(target: Expr): TextExpr {
   return { kind: "uuidOf", target } as TextExpr;
 }
@@ -103,17 +103,17 @@ export function loreOf(target: Expr): Expr {
   return { kind: "loreOf", target };
 }
 
-/** Construct an amount-of expression: a stack's size (or a list's size). */
+/** Construct an amount-of expression: a stack's size (or a list's size; 1 for a block). */
 export function amountOf(target: Expr): NumExpr {
   return { kind: "amountOf", target } as NumExpr;
 }
 
-/** Construct a tool-of expression: the item in the player's main hand (`tool of %player%`). An empty hand reads as an air item, exactly like Skript's tool expression; only a non-player target has no value. In a block break this is the digging tool — eventItem() there is the broken block in item form, not the tool. */
+/** Construct a tool-of expression: the item in the main hand of a player or another living entity (`tool of %entity%`). An empty hand reads as an air item, exactly like Skript's tool expression; only a target that is not a living entity has no value. In a block break this is the digging tool — eventItem() there is the broken block in item form, not the tool. */
 export function toolOf(target: EntityExprInput): ItemExpr {
   return { kind: "toolOf", target } as ItemExpr;
 }
 
-/** Construct an off-hand tool-of expression: the item in the player's off hand (`offhand tool of %player%`). The same value rules as toolOf: an empty off hand reads as an air item, and only a non-player target has no value. This is the typed read that replaces scanning slot 40 of the inventory by hand. */
+/** Construct an off-hand tool-of expression: the item in the off hand of a player or another living entity (`offhand tool of %entity%`). The same value rules as toolOf: an empty off hand reads as an air item, and only a target that is not a living entity has no value. This is the typed read that replaces scanning slot 40 of the inventory by hand. */
 export function offHandToolOf(target: EntityExprInput): ItemExpr {
   return { kind: "offHandToolOf", target } as ItemExpr;
 }

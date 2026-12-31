@@ -1,9 +1,12 @@
 package net.krz.skriptts;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -13,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static net.krz.skriptts.Items.*;
+import static net.krz.skriptts.Texts.LEGACY;
 import static net.krz.skriptts.Values.*;
 
 /** Items: the handlers of its node kinds, and what only they use. */
@@ -127,13 +131,13 @@ final class ItemsFeature extends Feature {
         // the hand is normalized to a plain air stack here
         // (type, equality and item-parameter binding keep
         // working exactly as probed; only the amount-0
-        // artifact goes away). Only a non-player target has
+        // artifact goes away). Only a target that is not alive has
         // no value. As with event items the stack is live;
         // the meta writers clone before rewriting.
         on.expression("toolOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
-            return target instanceof Player p
-                    ? normalizeHand(p.getInventory().getItemInMainHand())
+            return target instanceof LivingEntity le && le.getEquipment() != null
+                    ? normalizeHand(le.getEquipment().getItemInMainHand())
                     : null;
         });
         // The OFF hand's stack, under exactly the toolOf
@@ -141,8 +145,8 @@ final class ItemsFeature extends Feature {
         // too, normalized the same way.
         on.expression("offHandToolOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
-            return target instanceof Player p
-                    ? normalizeHand(p.getInventory().getItemInOffHand())
+            return target instanceof LivingEntity le && le.getEquipment() != null
+                    ? normalizeHand(le.getEquipment().getItemInOffHand())
                     : null;
         });
         on.expression("itemWithName", (expr, ctx) -> {
@@ -179,15 +183,24 @@ final class ItemsFeature extends Feature {
             if (target instanceof ItemStack stack) return displayNameOf(stack);
             if (target instanceof Inventory inv) return inventoryTitle(inv);
             if (target instanceof OfflinePlayer op) return op.getName();
+            if (target instanceof World world) return world.getName();
+            if (target instanceof Entity e) {
+                // The original's value for an unnamed entity is a
+                // translatable component: "Cow" when sent alone, but
+                // "<lang:entity.minecraft.cow>" inside a text. Here
+                // it is the English name everywhere.
+                Component name = e.customName();
+                return name == null ? e.getName() : LEGACY.serialize(name);
+            }
             return null;
         });
         on.expression("uuidOf", (expr, ctx) -> {
-            // Feedback B6-3: a player's UUID as text; a
-            // non-player target has no value, like nameOf.
-            // Player is an OfflinePlayer, so one check covers
-            // both (an offline player value keys the same way).
+            // Feedback B6-3: the UUID of a player, connected or
+            // not, another entity, or a world, as text.
             Object target = evalExpr(node(expr.get("target")), ctx);
-            return target instanceof OfflinePlayer op ? op.getUniqueId().toString() : null;
+            if (target instanceof OfflinePlayer op) return op.getUniqueId().toString();
+            if (target instanceof Entity e) return e.getUniqueId().toString();
+            return target instanceof World world ? world.getUID().toString() : null;
         });
         on.expression("loreOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
@@ -195,9 +208,10 @@ final class ItemsFeature extends Feature {
         });
         on.expression("amountOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
-            if (target instanceof ItemStack stack) return (double) stack.getAmount();
             if (target instanceof List<?> listValue) return (double) listValue.size();
-            return null;
+            // Also an item without meta, held as its name, and a block: 1.
+            ItemStack stack = toItemStack(target);
+            return stack == null ? null : (double) stack.getAmount();
         });
     }
 
