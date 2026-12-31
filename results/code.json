@@ -1,0 +1,66 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "59eef88cc71947597ebba81bd2ec7ba411b8c429f3b813d5cbecc89ffa31bbe2",
+  "summary": "エンジンの `FillBlocksFeature`、AST・エミッタ・builder、プレビュー、テスト、文書を確認し、マージを止める問題は見つかりませんでした。`fillBlocks` と `lastFillCount` はエミッタで engine-only になり、エンジンには対応する解釈があります。上限と engine-only の扱いは、コード・プレビュー・英日の文書で一致しています。既存の golden やテストの期待値を緩める変更はなく、クリーンルームとセキュリティの問題も見当たりません。指摘は、接続した状態を持つブロックを塗り直したときの端のケース 1 件だけで、実サーバーでは確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "接続したフェンスの塗り直しで数が増え、接続が欠ける恐れ",
+      "detail": "`holds` は今のブロックの状態を `material.createBlockData()` の既定の状態と比べます。そのため、隣とつながったフェンス・板ガラス・塀などは「違う」と判定され、接続の無い既定の状態で書き直されて、変えた数に入ります。置いたブロック自身は接続を計算し直さず、隣がすでに接続済みなら状態が変わらないので、更新が返ってきません。その結果、片側だけ接続が欠ける可能性があります。プレビューの `updateConnections(..., false)` も同じ順で処理します。`docs/reference/fill-blocks.md` の「Blocks that were already the same do not count」からは、同じ範囲を 2 回塗れば 0 になると読めます。動作テストで確かめているのは石の 0 個と、階段の向き違いだけです。コードからの推定で、実サーバーでは確かめていません。",
+      "failureScenario": "`fillBlocks(a, b, item(\"oak fence\"))` を同じ範囲に 2 回実行すると、2 回目も `lastFillCount()` が 0 にならず、柵の一部の接続が切れた形で残る恐れがあります。",
+      "file": "engine/src/main/java/net/krz/skriptts/FillBlocksFeature.java",
+      "line": 108
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 242978,
+    "outputTokens": 6159,
+    "durationMs": 43882
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "src",
+          "engine",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 673,
+        "files": [
+          "examples/behavior/fillblocks.behavior.ts",
+          "examples/fillblocks.ts",
+          "docs/changelog/fill-blocks.md",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/fill-blocks.ja.md",
+          "docs/reference/fill-blocks.md",
+          "src/api.ts",
+          "src/features/emitters.ts",
+          "src/features/fill-blocks/api.ts",
+          "src/features/fill-blocks/ast.ts",
+          "src/features/fill-blocks/emit.ts",
+          "src/features/nodes.ts",
+          "src/preview/evaluate.ts",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/FillBlocksFeature.java",
+          "tests/fill-blocks.test.ts",
+          "tests/preview.test.ts",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
