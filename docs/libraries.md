@@ -827,6 +827,10 @@ Limits:
   vanilla instrument of the same number. Re-save such songs with a
   current Note Block Studio first.
 - Fine pitch (detune, in cents) and panning are ignored.
+- Tempo changes inside a song are ignored: the whole song plays at the
+  tempo it starts with. Note Block Studio writes a Tempo Changer as a
+  custom instrument, so the build-time warning only counts it as a
+  skipped note.
 - Every note is rounded to a game tick (50 ms), so it can sound up to
   25 ms off; `fanfare.timing` tells how much at build time.
 - The song becomes at least one statement per note. A song with
