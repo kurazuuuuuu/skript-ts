@@ -1,0 +1,112 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "606c8636da358ab5cd893965ad49d1c8fb952ff91be5e41b9ea26ae9a41d323f",
+  "summary": "**tests・docs・skills・root**: tests・docs・skills・root の 14 ファイルに、Crit に当たる問題はありません。テストは新規追加だけで、既存の golden の書き換え、テストの削除・skip、verify の緩和は見当たりません。preview の文書 (日英)、CHANGELOG、skills の記述は、cli.ts・evaluate.ts・console.ts と主な点を照らした範囲で食い違いがありません。reference.md に足したコンソールコマンドの保留は、本文に Skript 2.17.1 とエンジンでの実測が書かれていますが、振る舞いテストでは固定されていません。テストの実行と fixture のハッシュの再計算はしていません。\n\n**src**: src/cli.ts の変更は preview の登録だけで、API・エミッター・エンジンには触れていないため、.sk の出力や .sk とエンジンの一致を壊す変更は見当たりません。評価器、CLI、読み込み、コンソールコマンド、変数ストア、値、形と塗り、接続、テクスチャ、HTML 出力を読み、Paint の適用順と丸めはエンジンと照らしましたが、Crit はありません。指摘は、描けない呼び出しが報告されずに消える経路 1 件と、--run の引数省略の扱い 1 件です。camera.ts・render.ts・viewer.ts・colors.ts・looks.ts は中身を精読しておらず (shapes.ts は冒頭のみ)、ここに指摘が無いことは確認済みを意味しません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "未知の関数を呼ぶだけのエントリが黙って省かれる",
+      "detail": "`runEntry` は `matters(entry.body)` が false だと本体を実行しません。`shows()` は、プレビュー対象に定義が無い関数の呼び出し (`callStmt`・`functionCall`) を false とします (evaluate.ts 981-983 行)。`matters()` はその場合 `anything` が true でも `relevant.size > 0` のときだけ true を返します。描画に関係するグローバル変数が無いスクリプトでは、本体に一度も入りません。そのため `call()` にある「no function ... in the previewed files」の NOT SHOWN が出ません。これは docs/preview.md の「Each case that applies is reported」と、PR 本文の「描けない文は NOT SHOWN に並べる」に食い違います。",
+      "failureScenario": "関数はファイルをまたいで呼べるので、`/roof` の本体が別ファイルの `buildRoof()` を呼ぶだけのスクリプトを 1 ファイル指定で preview すると、ほかの建築だけが描かれます。屋根が欠けていることはどこにも表示されません。",
+      "file": "src/preview/evaluate.ts",
+      "line": 381
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "コマンド保留の挙動を固定する振る舞いテストが無い",
+      "detail": "docs/reference.md と docs/reference.ja.md に、`command()` の本体から出したコンソールコマンドは、本体が終わるか `wait` に達するまで保留されるという意味を追加しています。しかし examples/behavior/ に、これを確かめるシナリオは追加されていません (本文でも未対応と書かれています)。tests/preview.test.ts の「runs them after a command's own body, but at once elsewhere」が固定するのはプレビュー側の順番だけで、実サーバーの Skript とエンジンの挙動は固定されません。",
+      "failureScenario": "エンジンや対象の Paper の版を変えてコマンドの実行順が変わっても verify は通り、reference.md の記述とプレビューの描画が実サーバーと食い違ったまま残ります。",
+      "file": "docs/reference.md",
+      "line": 234
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "--run で引数を省くと「値なし」でなく不明になる",
+      "detail": "`commandArguments` は語が 0 個だと null を返し、`chooseEntries` はそれをそのまま `ctx.args` にします。そのため省略した optional 引数は「実行時にしか分からない」扱いになります。サーバーでは省略した引数は値なしで、`runOwnCommand` のほうは `?? entry.args.map(() => null)` で値なしにしており、2 つの経路が食い違います。",
+      "failureScenario": "optional の高さ引数を持つ `/tower` を `--run /tower` で実行し、本体が未指定なら既定の高さにする場合、その条件は不明扱いで両方の分岐が描かれるか、引数を使う文が NOT SHOWN になります。",
+      "file": "src/preview/evaluate.ts",
+      "line": 347
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "CLI のテストが古い dist を使うことがある",
+      "detail": "tests/preview-render.test.ts の `skript-ts preview` のテストは bin/skript-ts.mjs を起動します。bin は dist/cli.js があればそれを優先するため、手元に古いビルドがあると、現在の src ではないコードを検査します (本文でも未対応と書かれています)。src/cli.ts を tsx で直接起動すれば避けられます。",
+      "failureScenario": "古い dist が残った手元で `pnpm test` を回すと、src の変更が CLI のテストに反映されず、誤って成功または失敗します。",
+      "file": "tests/preview-render.test.ts",
+      "line": 262
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 1272192,
+    "outputTokens": 20099,
+    "durationMs": 98016
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "skills",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 1918,
+        "files": [
+          "tests/fixtures/preview-server.json",
+          "tests/preview-build.ts",
+          "tests/preview-record.ts",
+          "tests/preview-render.test.ts",
+          "tests/preview.test.ts",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "skills/skript-ts/SKILL.md",
+          "skills/skript-ts/verification.md",
+          "CHANGELOG.md",
+          "README.ja.md",
+          "README.md"
+        ]
+      },
+      {
+        "units": [
+          "src"
+        ],
+        "mode": "stat",
+        "lines": 6389,
+        "files": [
+          "src/cli.ts",
+          "src/preview/camera.ts",
+          "src/preview/cli.ts",
+          "src/preview/colors.ts",
+          "src/preview/connect.ts",
+          "src/preview/console.ts",
+          "src/preview/evaluate.ts",
+          "src/preview/fill.ts",
+          "src/preview/html.ts",
+          "src/preview/load.ts",
+          "src/preview/looks.ts",
+          "src/preview/png.ts",
+          "src/preview/region.ts",
+          "src/preview/render.ts",
+          "src/preview/shapes.ts",
+          "src/preview/store.ts",
+          "src/preview/textures.ts",
+          "src/preview/values.ts",
+          "src/preview/viewer.ts",
+          "src/preview/voxels.ts"
+        ]
+      }
+    ]
+  }
+}
