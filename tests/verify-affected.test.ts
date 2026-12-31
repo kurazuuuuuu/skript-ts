@@ -89,14 +89,41 @@ describe("samples and suites", () => {
 
   it("covers the bot library as far as suites use it", () => {
     const library = readFileSync(join(root, "src/behavior.ts"), "utf8");
-    const from = library.indexOf("export interface BehaviorBot {");
-    const api = library.slice(from, library.indexOf("\n}", from));
-    const methods = [...api.matchAll(/^ {2}(?:readonly )?(\w+)[(:]/gm)].map((m) => m[1] as string);
-    expect(methods).toContain("waitForMessage");
-    const usedBy = (names: Iterable<string>): string[] => {
-      const text = [...names].map(suiteSource).join("\n");
-      return methods.filter((method) => new RegExp(`\\.${method}\\b`).test(text));
+    const interfaces = new Map(
+      [...library.matchAll(/^export interface (\w+) \{\n([^]*?)^\}/gm)].map((m) => [
+        m[1] as string,
+        (m[2] as string).replace(/\/\*\*[^]*?\*\/|\/\/.*/g, ""),
+      ]),
+    );
+    const membersOf = (body: string): RegExpMatchArray[] => [
+      ...body.matchAll(/^ {2}(?:readonly )?(\w+)(?:\([^]*?\))?: ([^]*?);$/gm),
+    ];
+    // Each method, and each part of what it returns: two methods that
+    // return the same type fill it in with code of their own.
+    const parts: string[][] = [];
+    for (const [, method, type] of membersOf(interfaces.get("BehaviorBot") ?? "") as string[][]) {
+      parts.push([method as string]);
+      const fields = [...(type as string).matchAll(/(\w+): /g)].map((m) => m[1] as string);
+      for (const [name, body] of interfaces) {
+        if (!new RegExp(`\\b${name}\\b`).test(type as string)) continue;
+        fields.push(...membersOf(body).map((m) => m[1] as string));
+      }
+      parts.push(...fields.map((field) => [method as string, field]));
+    }
+    const names = parts.map((part) => part.join("."));
+    for (const name of ["waitForMessage", "position.x", "windowSlotItem.lore", "cursorItem.lore"]) {
+      expect(names).toContain(name);
+    }
+    // As far as the text of a suite tells: it names both.
+    const usedBy = (among: Iterable<string>): string[] => {
+      const texts = [...among].map(suiteSource);
+      return parts
+        .filter((part) =>
+          texts.some((text) => part.every((name) => new RegExp(`\\.${name}\\b`).test(text))),
+        )
+        .map((part) => part.join("."));
     };
+    expect(usedBy(suites)).toContain("windowSlotItem.lore");
     expect(usedBy(BOT_SUITES)).toEqual(usedBy(suites));
   });
 });

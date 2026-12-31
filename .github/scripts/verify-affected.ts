@@ -89,6 +89,7 @@ export const BOT_SUITES: readonly string[] = [
   "fishing",
   "fontui",
   "gameplay",
+  "gui",
   "gui2",
   "move",
   "music",
