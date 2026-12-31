@@ -1,0 +1,119 @@
+command /mcspawn:
+    trigger:
+        spawn husk at location(900.5, -60, 900.5)
+        add "mc-guard" to scoreboard tags of last spawned entity
+        set {-mobcontrol.guard} to last spawned entity
+        spawn cow at location(903.5, -60, 900.5)
+        set artificial intelligence of last spawned entity to false
+        add "mc-cow" to scoreboard tags of last spawned entity
+        set {-mobcontrol.cow} to last spawned entity
+        spawn cow at location(897.5, -60, 900.5)
+        set artificial intelligence of last spawned entity to false
+        add "mc-other" to scoreboard tags of last spawned entity
+        set {-mobcontrol.other} to last spawned entity
+        send "mcspawn: done" to player
+
+command /mcfar:
+    trigger:
+        spawn cow at location(1300.5, -60, 900.5)
+        set artificial intelligence of last spawned entity to false
+        add "mc-far" to scoreboard tags of last spawned entity
+        set {-mobcontrol.far} to last spawned entity
+        send "mcfar: done" to player
+
+command /mclook:
+    trigger:
+        make {-mobcontrol.guard} look at location(910.5, -50, 900.5)
+        make {-mobcontrol.cow} look at location(910.5, -50, 900.5)
+        wait 80 ticks
+        send "mclook: 80 ticks" to player
+        wait 60 ticks
+        send "mclook: 140 ticks" to player
+
+command /mcwatch:
+    trigger:
+        loop 2 times:
+            make {-mobcontrol.guard} look at {-mobcontrol.cow}
+            wait 80 ticks
+        send "mcwatch: done" to player
+
+command /mcturn:
+    trigger:
+        make player look at location(910.5, -60, 900.5)
+        send "mcturn: done" to player
+
+command /mcgo:
+    trigger:
+        loop 15 times:
+            if distance between {-mobcontrol.guard} and location(900.5, -60, 908.5) is greater than 1.5:
+                make {-mobcontrol.guard} pathfind towards location(900.5, -60, 908.5) at speed {_unset}
+                wait 1 seconds
+        send "mcgo: done" to player
+
+command /mcattack:
+    trigger:
+        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        set target of {-mobcontrol.guard} to {-mobcontrol.other}
+        send "mcattack: done" to player
+
+command /mcpeace:
+    trigger:
+        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        clear target of {-mobcontrol.guard}
+        send "mcpeace: done" to player
+
+command /mchits:
+    trigger:
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        set {_soon} to health of {-mobcontrol.cow}
+        set invulnerability time of {-mobcontrol.cow} to 0 ticks
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        set {_open} to health of {-mobcontrol.cow}
+        set {_long} to 40
+        set invulnerability time of {-mobcontrol.cow} to ({_long} * 1 ticks)
+        wait 15 ticks
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        send "mchits: %{_soon}% %{_open}% %health of {-mobcontrol.cow}%" to player
+
+command /mcdistance:
+    trigger:
+        if distance between {-mobcontrol.cow} and location(900.5, -60, 900.5) is less than 3.5:
+            send "mcdistance: near" to player
+        if distance between {-mobcontrol.cow} and {_unset} is not set:
+            send "mcdistance: none to nothing" to player
+        send "mcdistance: %distance between {-mobcontrol.cow} and location(900.5, -60, 900.5)% %distance between location(900.5, -60, 900.5) and location(900.5, -60, 908.5)% %(distance between {-mobcontrol.cow} and {-mobcontrol.other} + 1)% %(10 - distance between {-mobcontrol.cow} and {-mobcontrol.other})%" to player
+
+command /mcnobody:
+    trigger:
+        set {_text} to "guard"
+        make {_unset} pathfind towards location(900.5, -60, 900.5) at speed 1
+        set target of {_unset} to {-mobcontrol.cow}
+        make {_text} pathfind towards location(900.5, -60, 900.5) at speed 1
+        set target of {_text} to {-mobcontrol.cow}
+        make player pathfind towards location(900.5, -60, 900.5) at speed 1
+        set target of player to {-mobcontrol.cow}
+        make {_unset} look at location(900.5, -60, 900.5)
+        set invulnerability time of {_unset} to 40 ticks
+        make {-mobcontrol.guard} look at {_unset}
+        make {-mobcontrol.guard} pathfind towards {_unset} at speed 1
+        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        set target of {-mobcontrol.guard} to {_unset}
+        send "mcnobody: done" to player
+
+command /mcunloaded:
+    trigger:
+        make {-mobcontrol.far} look at location(900.5, -60, 900.5)
+        make {-mobcontrol.far} pathfind towards location(900.5, -60, 900.5) at speed 1
+        set target of {-mobcontrol.far} to {-mobcontrol.cow}
+        set invulnerability time of {-mobcontrol.far} to 40 ticks
+        set target of {-mobcontrol.guard} to {-mobcontrol.far}
+        make {-mobcontrol.guard} pathfind towards {-mobcontrol.far} at speed 1
+        make {-mobcontrol.guard} look at {-mobcontrol.far}
+        if {-mobcontrol.far} is set:
+            if distance between {-mobcontrol.far} and location(900.5, -60, 900.5) is greater than 399:
+                send "mcunloaded: %distance between {-mobcontrol.far} and location(900.5, -60, 900.5)%" to player

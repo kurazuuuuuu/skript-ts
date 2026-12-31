@@ -32,6 +32,7 @@ export * from "./features/items/api.js";
 export * from "./features/lists/api.js";
 export * from "./features/math/api.js";
 export * from "./features/messages/api.js";
+export * from "./features/mob-control/api.js";
 export * from "./features/paint/api.js";
 export * from "./features/particles/api.js";
 export * from "./features/permissions/api.js";
