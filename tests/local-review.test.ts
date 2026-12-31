@@ -46,11 +46,18 @@ describe("relayObjection", () => {
   const local: Status = {
     context: "local/ai-review",
     state: "success",
-    description: `${judgedHash(pull.title, "## 概要")} no Crit, Major or Minor`,
+    description: `base abc ${judgedHash(pull.title, "## 概要")} no Crit, Major or Minor`,
     creator: { login: "owner" },
   };
   const judge = (change: Partial<RelayInput>): string | null =>
-    relayObjection({ pull, statuses: [local], owner: "owner", needsHuman: false, ...change });
+    relayObjection({
+      pull,
+      statuses: [local],
+      owner: "owner",
+      main: "abc",
+      needsHuman: false,
+      ...change,
+    });
   const github = (state: string): Status => ({
     context: "ai-review",
     state,
@@ -72,7 +79,14 @@ describe("relayObjection", () => {
   it("needs the title and body that were judged", () => {
     expect(judge({ pull: { ...pull, title: "other" } })).toMatch(/another title or body/);
     expect(judge({ pull: { ...pull, body: null } })).toMatch(/another title or body/);
-    expect(judge({ statuses: [{ ...local, description: "no Crit" }] })).toMatch(/another title/);
+    expect(judge({ statuses: [{ ...local, description: "base abc no Crit" }] })).toMatch(
+      /another title/,
+    );
+  });
+
+  it("needs the main it was judged on", () => {
+    expect(judge({ main: "def" })).toMatch(/main has moved/);
+    expect(judge({ statuses: [{ ...local, description: null }] })).toMatch(/main has moved/);
   });
 
   it("never overrides GitHub or a person", () => {

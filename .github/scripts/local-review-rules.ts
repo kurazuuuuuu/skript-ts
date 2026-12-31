@@ -35,17 +35,28 @@ export interface RelayInput {
   /** The commit statuses of the head, newest first. */
   statuses: Status[];
   owner: string;
+  /** The commit main is at. */
+  main: string;
   /** Changes a path that waits for a human, or that cannot be told. */
   needsHuman: boolean;
 }
 
 /** Why the review has to run on GitHub, or null when the local one will do. */
-export function relayObjection({ pull, statuses, owner, needsHuman }: RelayInput): string | null {
+export function relayObjection({
+  pull,
+  statuses,
+  owner,
+  main,
+  needsHuman,
+}: RelayInput): string | null {
   const local = statuses.find(
     (status) => status.context === "local/ai-review" && status.creator?.login === owner,
   );
   if (local?.state !== "success") return "no local review by the owner";
-  if (local.description?.split(" ")[0] !== judgedHash(pull.title, pull.body ?? "")) {
+  // "base <main> <hash> ...", see gate.sh and local-review.ts.
+  const [, base, hash] = local.description?.split(" ") ?? [];
+  if (base !== main) return "main has moved since the local review";
+  if (hash !== judgedHash(pull.title, pull.body ?? "")) {
     return "the local review judged another title or body";
   }
   if (needsHuman) return "a human has to look";

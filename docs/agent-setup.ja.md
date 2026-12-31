@@ -91,8 +91,8 @@ Paper サーバーを起動します。初回だけ用意してください。
 
 `.github/scripts/verify-sandbox.sh` は CI が使うスクリプトで、ビルドを
 固定した jar の取得を含む上の手順をすべて行います。Cloudflare 系の
-スイートは、`.github/workflows/verify.yml` が設定するスタブ用の環境変数が
-あるときだけ実際に動きます（無ければ何もせず合格になります）。
+スイートは、`.github/scripts/verify-engine.env` にあるスタブ用の環境変数を
+設定したときだけ実際に動きます（無ければ何もせず合格になります）。
 
 CLI が Java を探す順序は、`--java <path>` フラグ、`SKRIPT_TS_JAVA`
 環境変数、`~/workspace/tools/jdk-21.0.13+9` に JDK が置かれていれば

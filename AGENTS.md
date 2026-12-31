@@ -78,11 +78,19 @@ a real server is not done.
 
 ### The pre-push hook
 
-`git config core.hooksPath .githooks` turns it on (once per clone).
-Pushing a branch then runs these gates and the AI review here, on
+Install it once per clone; it covers the linked worktrees, too:
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+Never set `core.hooksPath` to `.githooks`, and unset it where it is
+set (`git config --unset core.hooksPath`): with it, checking out
+someone's branch runs the hooks that branch brings. The installed hook
+always runs the scripts of `origin/main`. Pushing a branch then runs these gates and the AI review here, on
 the commit merged into `main`, and records the pass on GitHub; CI
-and the AI review accept that record and do not run again. Only the
-repository owner's records count. The tests of `tools/ai-review` run
+and the AI review accept that record and do not run again, unless
+`main` has moved in between. Only the repository owner's records count. The tests of `tools/ai-review` run
 on GitHub in any case. Notes for agents:
 
 - `verify` runs only the suites the change can affect, chosen by

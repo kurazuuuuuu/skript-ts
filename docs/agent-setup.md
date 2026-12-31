@@ -93,7 +93,7 @@ directory (gitignored). Provision it once:
 `.github/scripts/verify-sandbox.sh`, the script CI uses, does all of
 the above, including fetching pinned builds of both jars. The
 Cloudflare suites exercise anything only when the stub environment
-variables set in `.github/workflows/verify.yml` are present; without
+variables in `.github/scripts/verify-engine.env` are set; without
 them they pass without running.
 
 The CLI finds Java in this order: the `--java <path>` flag, the

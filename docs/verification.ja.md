@@ -137,11 +137,28 @@ tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照
 Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
 要りません。失敗した実行には、サーバーログと `--json` の結果が
 `verify-logs-<モード>` という artifact として付きます。
-pre-push フックを有効にすると（`git config core.hooksPath .githooks`）、
+日次実行が失敗すると Issue を立て、開いたままの Issue があればそこに
+コメントします。次に合格した実行が Issue を閉じます。
+
+同じことを push の前に手元で済ませる pre-push フックもあります。
+クローンごとに1回、次のコマンドで入れます。
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+共有の `.git/hooks` に入るので、リンクされた worktree でも働きます。
+何をチェックアウトしていても、`origin/main` のスクリプトを実行します。
+代わりに `core.hooksPath` を `.githooks` にしてはいけません。設定済みなら
+外してください（`git config --unset core.hooksPath`）。他人のブランチを
+チェックアウトしただけで、そのブランチのフックが自分の権限で動いて
+しまいます。
+
+フックを入れると、
 ブランチを push する前に同じゲートと AI レビューを手元で実行し
 （`.githooks/gate.sh`）、合格をコミットステータス `local/gate`
-（`ci.yml` のチェック）、`local/verify`、`local/ai-review` に記録します。
-リポジトリのオーナーが付けた記録があれば、対応するワークフローは
+（`ci.yml` のチェック）、`local/verify`、`local/ai-review` に、どの `main` で試したかと一緒に記録します。
+リポジトリのオーナーが付けた記録があり、`main` がそのときのままなら、対応するワークフローは
 同じものを実行し直しません。ただし、次の2つは GitHub でも実行します。
 
 - AI レビューのハーネスのジョブ。隔離のテストが Linux でしか動かない

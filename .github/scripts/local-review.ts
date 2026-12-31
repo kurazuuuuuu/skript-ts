@@ -58,8 +58,13 @@ if (command === "record" && args.length === 3) {
 } else if (command === "relay" && args.length === 2) {
   const [pr, sha] = args as [string, string];
   const repo = process.env.REPO ?? "";
+  const pull = JSON.parse(api(`repos/${repo}/pulls/${pr}`)) as RelayInput["pull"] & {
+    base: { ref: string };
+  };
+  const main = JSON.parse(api(`repos/${repo}/commits/${pull.base.ref}`)) as { sha: string };
   const objection = relayObjection({
-    pull: JSON.parse(api(`repos/${repo}/pulls/${pr}`)) as RelayInput["pull"],
+    pull,
+    main: main.sha,
     statuses: list<Status>(`repos/${repo}/commits/${sha}/statuses`),
     owner: repo.split("/")[0] ?? "",
     needsHuman: needsHuman(pr, repo),

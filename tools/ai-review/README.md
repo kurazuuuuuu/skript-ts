@@ -23,6 +23,7 @@ pre-push フック (`.githooks/gate.sh`) も push の前にこれを回す。Cri
 
 次の PR も省かず、CI で判定する (`.github/scripts/local-review-rules.ts`)。
 
+- 手元で判定したあとに `main` が進んだ
 - 題名か本文が、手元で判定したものと違う
 - `human-review-paths.yml` に当たる
 - そのコミットの `ai-review` がすでに失敗している

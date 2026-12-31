@@ -138,12 +138,29 @@ reports the combined result. The Cloudflare suites run against their
 local stubs there, so no credentials are needed. When a run fails, the server logs and the
 `--json` results are attached to it as a
 `verify-logs-<mode>` artifact.
-With the pre-push hook on (`git config core.hooksPath .githooks`),
+A failed daily run opens an issue, or comments on the one that is
+still open; the next run that passes closes it.
+
+A pre-push hook can do this work before the push. Install it once per
+clone:
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+It goes into the shared `.git/hooks`, so it covers linked worktrees,
+and it runs the scripts of `origin/main`, whatever is checked out. Do
+not set `core.hooksPath` to `.githooks` instead, and unset it where it
+is set (`git config --unset core.hooksPath`): checking out someone's
+branch would then run the hooks that branch brings, with your rights.
+
+With the hook installed,
 the same gates and the AI review run on this machine before a branch
 is pushed (`.githooks/gate.sh`), and the pass is recorded as the
 commit statuses `local/gate` (the checks of `ci.yml`), `local/verify`
-and `local/ai-review`. Each workflow accepts its own when the
-repository owner set it, and does not run the same again. Two things
+and `local/ai-review`, together with the commit of `main` it was tested
+on. Each workflow accepts its own when the repository owner set it and
+`main` is still that commit, and does not run the same again. Two things
 still run on GitHub:
 
 - The jobs of the AI review harness, because the tests of its sandbox
