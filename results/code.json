@@ -1,0 +1,59 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "360ee09966c33c6979a5e359490e87c60f44a144840b10e72e99a374255901e1",
+  "summary": "`docs/libraries.md` と `.ja.md` のレシピ4を、`src/features/particles/api.ts`、`ParticlesFeature.java`、`docs/reference/particles.md` と照らした。コードの書き換えは合意どおりで、count と speed の既定も旧形の `spawnParticle` と一致し、Crit に当たるものは無い。ただし Limits の説明には、実装と食い違う点 (警告が出るという記述) と、リファレンスと食い違う点 (ファイルサイズ) がある。本文は「Keeping output small」もそろえたと書いているが、差分にその節の変更は無い。既存の問題として、`libraries.ja.md` の同節 (1041〜1045行) は「サンプル数を抑える」という内容が重複している。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "レシピの spawnParticles では1000粒の警告が出ない",
+      "detail": "Limits は「1ティック1000粒を超えると builder が警告する」と書いている (`libraries.ja.md` 520〜521行も同じ)。しかし `src/features/particles/api.ts` の `warnBudgets` を呼ぶのは `particleShape` (569行) と `animateParticles` (665行) だけである。レシピが直接使う `spawnParticles` (196〜257行) は警告を一切出さない。`docs/reference/particles.md` でも、この予算は形状を作る builder の説明として書かれている。",
+      "failureScenario": "利用者がレシピの `samples` を 5000 に増やすと、警告が出るはずと信じたまま何も表示されずにビルドが通り、コマンドを実行するたびに1ティックで 5000 回のスポーン呼び出しが走る。",
+      "file": "docs/libraries.md",
+      "line": 515
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "点数を増やしてもファイルが小さいという記述は不正確",
+      "detail": "「the file stays small however many points you sample」(日本語版は 518〜519行) と書いている。しかし各点は `[x, y, z]` として出力ファイルに焼き込まれ、サイズは点数に比例して増える。`docs/reference/particles.md` は IR で1点あたり約157バイトとし、合計10000点超はファイルサイズ・読み込みの予算だと明記している。PR の本文は「焼き込み点10000の基準を明記」としているが、差分にはその記述が無い。",
+      "failureScenario": "利用者が点数はサイズに影響しないと考えて数万点をサンプルすると、数MBの出力になり、リロードのたびの読み込みが重くなる。",
+      "file": "docs/libraries.md",
+      "line": 514
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "ブロック枠の理由を述べる文がつながらない",
+      "detail": "「The block frame exists precisely because a line is one `paint` per edge instead.」は、点ごとに1文だった旧説明を受けた文である。書き換え後は、直前の実行時コストや警告の話の理由になっていない。日本語版の「ブロック枠があるのはそのためで」も同じ。",
+      "failureScenario": "読者が、ブロック枠は1000粒の警告を避けるためにあるのか、文の数を減らすためにあるのかを読み取れない。",
+      "file": "docs/libraries.md",
+      "line": 516
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 135215,
+    "outputTokens": 3605,
+    "durationMs": 25668
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 61,
+        "files": [
+          "docs/libraries.ja.md",
+          "docs/libraries.md"
+        ]
+      }
+    ]
+  }
+}
