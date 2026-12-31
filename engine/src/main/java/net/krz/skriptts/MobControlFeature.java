@@ -58,8 +58,7 @@ final class MobControlFeature extends Feature {
         on.statement("setNoDamageTicks", (stmt, ctx, cont) -> {
             Object time = evalExpr(node(stmt.get("time")), ctx);
             if (evalExpr(node(stmt.get("target")), ctx) instanceof LivingEntity living) {
-                // Without a time the original sets 0.
-                living.setNoDamageTicks(time instanceof Timespan span ? span.toTicksInt() : 0);
+                living.setNoDamageTicks(time instanceof Timespan span ? wholeTicks(span) : 0);
             }
             cont.run();
         });
@@ -84,5 +83,10 @@ final class MobControlFeature extends Feature {
             if (at instanceof Entity target) player.lookAt(target, LookAnchor.FEET, LookAnchor.EYES);
             else player.lookAt(place.getX(), place.getY(), place.getZ(), LookAnchor.FEET);
         }
+    }
+
+    /** The original cuts off a started tick here, where {@link Timespan#toTicks} rounds. */
+    private static int wholeTicks(Timespan span) {
+        return span.eternal ? Integer.MAX_VALUE : (int) Math.min(span.ms / 50, Integer.MAX_VALUE);
     }
 }

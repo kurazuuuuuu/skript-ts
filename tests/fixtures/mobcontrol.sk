@@ -73,20 +73,25 @@ command /mchits:
         execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
         wait 2 ticks
         set {_open} to health of {-mobcontrol.cow}
-        set {_long} to 40
-        set invulnerability time of {-mobcontrol.cow} to ({_long} * 1 ticks)
+        set {_ticks} to 10.6
+        set invulnerability time of {-mobcontrol.cow} to ({_ticks} * 1 ticks)
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        set {_ten} to health of {-mobcontrol.cow}
+        set invulnerability time of {-mobcontrol.cow} to 40 ticks
         wait 15 ticks
         execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
         wait 2 ticks
-        send "mchits: %{_soon}% %{_open}% %health of {-mobcontrol.cow}%" to player
+        send "mchits: %{_soon}% %{_open}% %{_ten}% %health of {-mobcontrol.cow}%" to player
 
 command /mcdistance:
     trigger:
+        set {_one} to 1
         if distance between {-mobcontrol.cow} and location(900.5, -60, 900.5) is less than 3.5:
             send "mcdistance: near" to player
         if distance between {-mobcontrol.cow} and {_unset} is not set:
             send "mcdistance: none to nothing" to player
-        send "mcdistance: %distance between {-mobcontrol.cow} and location(900.5, -60, 900.5)% %distance between location(900.5, -60, 900.5) and location(900.5, -60, 908.5)% %(distance between {-mobcontrol.cow} and {-mobcontrol.other} + 1)% %(10 - distance between {-mobcontrol.cow} and {-mobcontrol.other})%" to player
+        send "mcdistance: %distance between {-mobcontrol.cow} and location(900.5, -60, 900.5)% %distance between location(900.5, -60, 900.5) and location(900.5, -60, 908.5)% %(distance between {-mobcontrol.cow} and {-mobcontrol.other} + {_one})% %(10 - distance between {-mobcontrol.cow} and {-mobcontrol.other})%" to player
 
 command /mcnobody:
     trigger:

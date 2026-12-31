@@ -49,13 +49,14 @@ final class LookGoal implements Goal<Mob> {
     }
 
     /**
-     * False once the target is in another world: Paper throws when a mob
-     * looks there, and removes the mob for it.
+     * False once the target is in another world, or its world is unloaded:
+     * Paper throws when a mob looks there, and removes the mob for it.
      */
     @Override
     public boolean shouldActivate() {
-        return left > 0
-                && mob.getWorld().equals(target == null ? place.getWorld() : target.getWorld());
+        if (left == 0) return false;
+        if (target != null) return mob.getWorld().equals(target.getWorld());
+        return place.isWorldLoaded() && mob.getWorld().equals(place.getWorld());
     }
 
     @Override

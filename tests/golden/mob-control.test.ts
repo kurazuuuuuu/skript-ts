@@ -81,10 +81,13 @@ describe("steering mobs", () => {
     expect(
       lines(
         set(localVar("d"), plus(distanceBetween(MOB, player()), 1)),
+        set(localVar("e"), plus(distanceBetween(MOB, localVar("o")), localVar("x"))),
         when(lessThan(distanceBetween(MOB, HERE), 5), send(player(), "near")),
       ),
     ).toEqual([
       "set {_d} to (distance between {_mob} and player + 1)",
+      // Skript adds to the distance, not to the second end (measured).
+      "set {_e} to (distance between {_mob} and {_o} + {_x})",
       "if distance between {_mob} and location(0, 64, 0) is less than 5:",
       '    send "near" to player',
     ]);

@@ -135,15 +135,32 @@ const hits = command("mchits", null, [
   hit, // counts again
   wait(2, "ticks"),
   set(localVar("open"), healthOf(cow)),
-  set(localVar("long"), 40),
-  setNoDamageTicks(cow, localVar("long")),
+  set(localVar("ticks"), 10.6), // 10, and more than 10 would be too soon
+  setNoDamageTicks(cow, localVar("ticks")),
+  hit,
+  wait(2, "ticks"),
+  set(localVar("ten"), healthOf(cow)),
+  setNoDamageTicks(cow, 40),
   wait(15, "ticks"),
   hit, // would count without the line above
   wait(2, "ticks"),
-  send(player(), fmt("mchits: ", localVar("soon"), " ", localVar("open"), " ", healthOf(cow))),
+  send(
+    player(),
+    fmt(
+      "mchits: ",
+      localVar("soon"),
+      " ",
+      localVar("open"),
+      " ",
+      localVar("ten"),
+      " ",
+      healthOf(cow),
+    ),
+  ),
 ]);
 
 const distances = command("mcdistance", null, [
+  set(localVar("one"), 1),
   when(lessThan(distanceBetween(cow, POST), 3.5), send(player(), "mcdistance: near")),
   when(
     not(isSet(distanceBetween(cow, localVar("unset")))),
@@ -157,7 +174,7 @@ const distances = command("mcdistance", null, [
       " ",
       distanceBetween(POST, GATE),
       " ",
-      plus(distanceBetween(cow, other), 1),
+      plus(distanceBetween(cow, other), localVar("one")),
       " ",
       minus(10, distanceBetween(cow, other)),
     ),
