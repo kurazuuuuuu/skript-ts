@@ -172,32 +172,31 @@ Behavior tests for builtins run only under `verify --engine` (the
 test context exposes `t.mode`; under Skript mode they pass without
 exercising anything). `examples/mundosk.ts` is the sample program.
 
-### MundoSK slice 1: WebSocket client + world borders
+### MundoSK slice 1: WebSocket client
 
 WebSocket connections are named by a script-chosen id and live in
 the engine (backed by the JDK's `java.net.http.WebSocket`). Messages
 sent before the socket finishes opening are queued and flushed in
 order; the close event fires whoever closed the connection.
 
-| TypeScript                         | Meaning                                                                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wsConnect(id, url)`               | open a WebSocket client connection                                                                                                                                   |
-| `wsSend(id, text)`                 | send a text message                                                                                                                                                  |
-| `wsDisconnect(id)`                 | close the connection                                                                                                                                                 |
-| `onWsOpen(body)`                   | event: a connection opened                                                                                                                                           |
-| `onWsMessage(body)`                | event: a text message arrived                                                                                                                                        |
-| `onWsClose(body)`                  | event: a connection closed                                                                                                                                           |
-| `wsMessage()`                      | the received text (inside `onWsMessage`)                                                                                                                             |
-| `wsId()`                           | the connection id (inside websocket events)                                                                                                                          |
-| `worldOf(target)`                  | the world of a player / location (promoted to core language in phase 18 — see _World operations and periodical events_; it stays listed here as this slice's origin) |
-| `borderSize(world)`                | current size of the world's border                                                                                                                                   |
-| `borderCenter(world)`              | center location of the world's border                                                                                                                                |
-| `setBorderSize(world, size)`       | set the border size                                                                                                                                                  |
-| `setBorderCenter(world, location)` | set the border center                                                                                                                                                |
+| TypeScript           | Meaning                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wsConnect(id, url)` | open a WebSocket client connection                                                                                                                                   |
+| `wsSend(id, text)`   | send a text message                                                                                                                                                  |
+| `wsDisconnect(id)`   | close the connection                                                                                                                                                 |
+| `onWsOpen(body)`     | event: a connection opened                                                                                                                                           |
+| `onWsMessage(body)`  | event: a text message arrived                                                                                                                                        |
+| `onWsClose(body)`    | event: a connection closed                                                                                                                                           |
+| `wsMessage()`        | the received text (inside `onWsMessage`)                                                                                                                             |
+| `wsId()`             | the connection id (inside websocket events)                                                                                                                          |
+| `worldOf(target)`    | the world of a player / location (promoted to core language in phase 18 — see _World operations and periodical events_; it stays listed here as this slice's origin) |
 
 These are builtin extension constructs (ids such as
-`skript-ts:wsConnect` and `skript-ts:setBorderSize` in the IR; see
+`skript-ts:wsConnect` in the IR; see
 [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
+
+The world borders that came with this slice run in both modes now; see
+[World borders](reference/world-border.md).
 
 Verified by `examples/behavior/mundosk.behavior.ts` (connect → echo
 → broadcast → close against a local RFC 6455 echo server) and

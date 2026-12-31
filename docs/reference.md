@@ -15,8 +15,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
-- [Logic in while loops](reference/while-logic.md) — `and`, `or` and `not`
-  in the head
+- [Inside chests and bags](reference/containers.md) — ender chests, the
+  items of an inventory as a list, bundles and shulker boxes
 - [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option
@@ -28,10 +28,14 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   arithmetic, math functions, randomness
 - [Conditions](reference/conditions.md)
 - [Lists, loops, while and wait](reference/lists-and-loops.md)
+- [Logic in while loops](reference/while-logic.md) — `and`, `or` and `not`
+  in the head
 - [Variable handles](reference/variables.md)
 - [Method chains](reference/method-chains.md)
 - [Custom functions](reference/functions.md)
 - [Text operations](reference/text.md) — and string escaping
+- [Numbers from text](reference/parse-number.md) — what a player typed as a
+  number
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
 - [Entities, blocks and players as other values](reference/value-conversions.md) —
@@ -51,8 +55,12 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
 - [World operations and periodical events](reference/world.md)
+- [Loading chunks](reference/load-chunk.md) — in the background
+  (engine-only)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one
   statement (engine-only)
+- [World borders](reference/world-border.md) — size and center, at once or
+  over a time
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards
