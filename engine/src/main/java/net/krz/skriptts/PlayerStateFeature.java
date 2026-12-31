@@ -72,7 +72,7 @@ final class PlayerStateFeature extends Feature {
                 } else {
                     Object a = evalExpr(node(stmt.get("amount")), ctx);
                     if (a instanceof Number n) {
-                        le.setHealth(clampHealth(le.getHealth() + n.doubleValue() * 2.0, max));
+                        le.setHealth(clampHealth(health(le) + n.doubleValue() * 2.0, max));
                     }
                 }
             }
@@ -126,7 +126,7 @@ final class PlayerStateFeature extends Feature {
         // total points, computed from level + progress.
         on.expression("healthOf", (expr, ctx) -> {
             Object t = evalExpr(node(expr.get("target")), ctx);
-            return t instanceof LivingEntity le ? le.getHealth() / 2.0 : null;
+            return t instanceof LivingEntity le ? health(le) / 2.0 : null;
         });
         on.expression("maxHealthOf", (expr, ctx) -> {
             Object t = evalExpr(node(expr.get("target")), ctx);
@@ -158,6 +158,18 @@ final class PlayerStateFeature extends Feature {
     // ------------------------------------------------------------------
     // Player / entity state (phase 19)
     // ------------------------------------------------------------------
+
+    /**
+     * A living entity's current health in Bukkit hit points, as a
+     * program sees it: 0 for an entity that is gone (killed,
+     * removed, its chunk unloaded, a player who left). The object
+     * a variable still holds keeps its last health, also a health
+     * written after that. Probed: the original reads 0 there, and
+     * `heal ... by` counts from that 0 as well.
+     */
+    private static double health(LivingEntity entity) {
+        return entity.isDead() ? 0.0 : entity.getHealth();
+    }
 
     /** A living entity's maximum health in Bukkit hit points (the max-health attribute's value). */
     private static double maxHealth(LivingEntity entity) {

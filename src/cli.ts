@@ -16,6 +16,7 @@
  *                    [--engine-jar <path>] [--no-engine-jar] [--json]
  *   skript-ts preview <script.ts|dir> [--at x,y,z] [--view <name>] [--html <file>] ...
  *   skript-ts skills install [--dir <dir>] [--json]
+ *   skript-ts init [folder] [--json]
  *   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
  *   skript-ts world make|up|status|baseline ...  (see cli/world.ts)
  *
@@ -69,6 +70,7 @@ import { namedBehaviorSuites, selectBehaviorSuites } from "./cli/behavior-select
 import { containerByDefault, verifyInContainer } from "./cli/container.js";
 import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
+import { scaffoldProject } from "./cli/init.js";
 import { installSkillPack } from "./cli/skills.js";
 import { runWatch } from "./cli/watch.js";
 import { WORLD_USAGE, runWorldCommand } from "./cli/world.js";
@@ -86,7 +88,7 @@ import { SandboxServer } from "./cli/server.js";
 import { SkriptLogParser, mapError, type MappedError } from "./cli/skript-log.js";
 
 interface CliOptions {
-  command: "build" | "verify" | "probe" | "watch" | "skills" | "quantize";
+  command: "build" | "verify" | "probe" | "watch" | "skills" | "quantize" | "init";
   srcDir: string;
   outDir: string;
   serverDir: string;
@@ -120,6 +122,8 @@ interface CliOptions {
   // skills only
   skillsAction: "install";
   skillsDir: string;
+  // init only
+  initDir: string | null;
   // quantize only
   quantizeFile: string | null;
   quantizeColors: number;
@@ -169,6 +173,7 @@ const USAGE = `usage:
                    [--engine-jar <path>] [--no-engine-jar] [--json]
   skript-ts preview <script.ts|dir> [options]   (preview --help lists them)
   skript-ts skills install [--dir <dir>] [--json]
+  skript-ts init [folder] [--json]
   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
 ${WORLD_USAGE}`;
 
@@ -307,6 +312,27 @@ function parseSkillsArgs(rest: string[], opts: CliOptions): void {
   }
 }
 
+function parseInitArgs(rest: string[], opts: CliOptions): void {
+  for (const arg of rest) {
+    switch (arg) {
+      case "--json":
+        opts.json = true;
+        break;
+      case "--help":
+      case "-h":
+        console.log(USAGE);
+        process.exit(0);
+        break;
+      default:
+        if (!arg.startsWith("--") && opts.initDir === null) {
+          opts.initDir = arg;
+          break;
+        }
+        throw new Error(`unknown option: ${arg}\n${USAGE}`);
+    }
+  }
+}
+
 function parseQuantizeSize(raw: string): readonly [number, number] {
   const m = /^(\d+)x(\d+)$/.exec(raw);
   if (m === null)
@@ -372,7 +398,8 @@ function parseArgs(argv: string[]): CliOptions {
     command !== "probe" &&
     command !== "watch" &&
     command !== "skills" &&
-    command !== "quantize"
+    command !== "quantize" &&
+    command !== "init"
   ) {
     throw new Error(`unknown command: ${command ?? "(none)"}\n${USAGE}`);
   }
@@ -403,6 +430,7 @@ function parseArgs(argv: string[]): CliOptions {
     settleMs: 3000,
     skillsAction: "install",
     skillsDir: join(homedir(), ".claude", "skills"),
+    initDir: null,
     quantizeFile: null,
     quantizeColors: 16,
     quantizeSize: null,
@@ -422,6 +450,10 @@ function parseArgs(argv: string[]): CliOptions {
   }
   if (command === "skills") {
     parseSkillsArgs(rest, opts);
+    return opts;
+  }
+  if (command === "init") {
+    parseInitArgs(rest, opts);
     return opts;
   }
   for (let i = 0; i < rest.length; i++) {
@@ -757,6 +789,57 @@ function runQuantizeCommand(opts: CliOptions, ctx: { rootDir: string }): number 
   }
 }
 
+async function runInitCommand(
+  opts: CliOptions,
+  ctx: { rootDir: string; progress: ProgressReporter; startedAt: number },
+): Promise<number> {
+  const handle = ctx.progress.begin("Scaffold project");
+  try {
+    const dir = resolve(ctx.rootDir, opts.initDir ?? ".");
+    const res = scaffoldProject(dir);
+    handle.finish("passed", `${res.created.length} created, ${res.skipped.length} left unchanged`);
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            command: "init",
+            ok: true,
+            durationMs: Date.now() - ctx.startedAt,
+            dir: res.dir,
+            created: res.created,
+            skipped: res.skipped,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      for (const f of res.created) console.log(`  created ${f}`);
+      for (const f of res.skipped) console.log(`  skipped (already exists) ${f}`);
+      console.log(`  Project: ${res.dir}`);
+      console.log(
+        "  Next: clone skript-ts beside this project if needed (the dependency is file:../skript-ts; build it once there with `pnpm install && pnpm build`), then `pnpm install && pnpm run build` here.",
+      );
+    }
+    return 0;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    handle.finish("failed", firstLine(err));
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          { command: "init", ok: false, durationMs: Date.now() - ctx.startedAt, error: message },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.error(message);
+    }
+    return 1;
+  }
+}
+
 async function runSkillsCommand(
   opts: CliOptions,
   ctx: { rootDir: string; progress: ProgressReporter; startedAt: number },
@@ -852,6 +935,10 @@ async function main(): Promise<number> {
 
   if (opts.command === "quantize") {
     return runQuantizeCommand(opts, { rootDir });
+  }
+
+  if (opts.command === "init") {
+    return runInitCommand(opts, { rootDir, progress, startedAt });
   }
 
   if (opts.command === "skills") {

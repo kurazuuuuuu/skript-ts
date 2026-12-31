@@ -41,6 +41,13 @@ server console (see the development log):
   `removeFrom(expr, n)` cover the health, food,
   experience and level expressions (`add 41 to
   experience of player`).
+- **Something that is gone has no health left**: once an
+  entity is killed or removed, its chunk is unloaded, or
+  a player leaves, `healthOf` a variable that still holds
+  it reads `0`. Writing or healing does not change what is read,
+  and `heal(t, n)` counts from the 0. What else a
+  variable keeps of it is in
+  [Lists, variables and loops](lists-and-loops.md).
 - **Game mode**: like weather in phase 18, the
   value does not interconvert with plain text —
   a quoted-text comparison is a parse error in the
@@ -98,7 +105,8 @@ experience flows, `/stmax`, the potion trio
 through the whole flow under both runtimes,
 asserting on the bot's own health, food, game
 mode, experience level, visible entities,
-inventory and received sound packets.
+inventory and received sound packets. The health of
+what is gone is in `examples/stale.ts` and its suite.
 
 Out of scope for this slice (recorded, not
 forgotten): applying several potion types in one

@@ -129,14 +129,18 @@ final class Variables {
         this.deferrer = deferrer;
     }
 
-    /**
-     * A stored player reads as the connected player while they are
-     * online, also after a reconnect or a restart; otherwise the
-     * stored value is returned as it is (after a restart, an
-     * offline player).
-     */
+    /** The value of a variable, a stored player as {@link #connected} has them. */
     synchronized Object get(String key) {
-        Object value = values.get(key);
+        return connected(values.get(key));
+    }
+
+    /**
+     * What a value held by a variable, global or local, reads as: a
+     * player is the connected player while they are online, also
+     * after a reconnect or a restart. Everything else is returned
+     * as it is (after a restart, an offline player).
+     */
+    static Object connected(Object value) {
         if (value instanceof OfflinePlayer stored) {
             Player online = Bukkit.getPlayer(stored.getUniqueId());
             if (online != null) return online;

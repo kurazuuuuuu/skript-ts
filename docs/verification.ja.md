@@ -35,7 +35,18 @@ bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--
 
 # server/ の使い捨てサンドボックスに対する全検証
 bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--container] [--json]
+
+# 最小の利用プロジェクトを足場として作る（package.json、tsconfig.json、見本スクリプト1つ、.gitignore）
+bin/skript-ts.mjs init [フォルダー] [--json]
 ```
+
+`init` は質問をせず、既存ファイルは決して上書きしません。足りないものだけを
+作り、何を作り何を残したかを表示します（`--json` では同じ内容を JSON で出します）。
+フォルダーを省略すると現在のディレクトリに作ります。パッケージはまだ npm に
+公開されていないため、足場の依存は同階層のチェックアウト
+（`file:../skript-ts` — 現在の配布形態です。プロジェクトの隣にこの
+リポジトリを clone して一度ビルドしてください）です。オフラインで作業する
+場合はローカルの pack（`npm pack` の tarball）に置き換えてください。
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
 skript-ts パッケージ自身から解決し、振る舞いテスト用の bot
