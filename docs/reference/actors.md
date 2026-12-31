@@ -71,8 +71,10 @@ export default script(
 - It moves like any other entity of its type. `setAi(self, false)` keeps
   a mob in its place. Mannequins with a home cannot be pushed.
 - Hostile mobs stay in peaceful difficulty, and no actor despawns far
-  from players or turns into another entity.
+  from players, turns into another entity or fits into a bucket.
 - An actor that can be killed drops its loot each time.
+- A copy made with `/summon`, including its `BukkitValues`, stays until
+  its chunk loads again or the scripts are reloaded.
 
 ## Display entities
 
@@ -86,5 +88,6 @@ defineActor("sign", { type: "text display", at: [10.5, 66.5, -3.5] }, (self) => 
 ]);
 ```
 
-A display that is mounted on an actor does not leave with it. Give it a
-home of its own as above, or remove it yourself.
+A display that is mounted on an actor stays behind when the actor dies or
+is taken away, but is lost when the chunk unloads. Give it a home of its
+own as above, or remove it yourself and mount a new one in `onSpawn`.

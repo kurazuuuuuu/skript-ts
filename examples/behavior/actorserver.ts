@@ -90,9 +90,9 @@ export async function actorServer(t: BehaviorContext) {
   const count = async (selector: string): Promise<number> => {
     const answer = await ask(
       `execute if entity ${selector}`,
-      /Test passed, count: \d+|Test passed|Test failed/,
+      /Test passed\W+count: \d+|Test failed/i,
     );
-    return answer === "Test failed" ? 0 : Number(/\d+/.exec(answer)?.[0] ?? 1);
+    return Number(/\d+/.exec(answer)?.[0] ?? 0);
   };
   const until = async (what: string, done: () => Promise<boolean>): Promise<void> => {
     const deadline = Date.now() + 30_000;

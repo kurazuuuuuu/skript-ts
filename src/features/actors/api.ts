@@ -100,6 +100,10 @@ export function defineActor(
   if (typeof skin === "string" && !/^\w{1,16}$/.test(skin)) {
     throw new RangeError(`actor "${id}": skin "${skin}" is not a player name`);
   }
+  if (typeof skin === "object" && !/^e[wy][A-Za-z0-9+/]+=*$/.test(skin.texture)) {
+    // Base64 of the JSON object that a skin service gives out.
+    throw new RangeError(`actor "${id}": skin.texture is not a texture value (it is no URL)`);
+  }
   const [x, y, z, yaw, pitch] = at ?? [];
   return actors.onDefineActor(
     {

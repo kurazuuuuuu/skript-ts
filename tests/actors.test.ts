@@ -52,7 +52,7 @@ describe("actors (engine-only)", () => {
     });
     const { args } = nodeOf(defineActor("golem", { type: "Iron_Golem" }));
     expect(args).toEqual({ id: "golem", type: "iron golem", invulnerable: false });
-    const skin = { texture: "dGV4dHVyZQ==", signature: "c2lnbmF0dXJl" };
+    const skin = { texture: "eyJ0ZXh0dXJlcyI6e319", signature: "c2lnbmF0dXJl" };
     expect(nodeOf(defineActor("smith", { skin })).args).toMatchObject(skin);
   });
 
@@ -82,6 +82,9 @@ describe("actors (engine-only)", () => {
     expect(() => defineActor("a", { world: "town" })).toThrow(/world belongs to at/);
     expect(() => defineActor("a", { type: "villager", skin: "jeb_" })).toThrow(/mannequin/);
     expect(() => defineActor("a", { skin: "not a name" })).toThrow(/player name/);
+    for (const texture of ["", "http://textures.minecraft.net/texture/abc"]) {
+      expect(() => defineActor("a", { skin: { texture } })).toThrow(/texture value/);
+    }
     // Computed ids are only known on the server.
     expect(() => summonActor(argument(1))).not.toThrow();
   });

@@ -38,6 +38,7 @@ import {
 //   sign    the text over its head, a display entity with a home
 //   hag     no home: a fight that starts with /hag (or /haglair) and ends with it
 //   porter  a villager, whom lightning would turn into a witch
+//   koi     a fish, which a bucket would carry away
 //   grump   takes itself away as soon as it appears
 export const actorsScript: Script = script(
   defineActor(
@@ -77,6 +78,10 @@ export const actorsScript: Script = script(
 
   defineActor("porter", { type: "villager", at: [6004.5, -60, 6004.5] }, (self) => [
     addEntityTag(self, "actor-porter"),
+  ]),
+  defineActor("koi", { type: "cod", at: [6009.5, -60, 6011.5], invulnerable: true }, (self) => [
+    setAi(self, false),
+    addEntityTag(self, "actor-koi"),
   ]),
   defineActor("grump", { type: "villager", at: [6008.5, -60, 6012.5] }, (self) => [
     addEntityTag(self, "actor-grump"),

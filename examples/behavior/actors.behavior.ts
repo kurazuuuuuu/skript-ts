@@ -42,6 +42,11 @@ export default defineBehavior(async (t) => {
       const greeted = bot.waitForMessage(/Smith: What will it be\?/);
       await bot.activateEntityByName("mannequin");
       await greeted;
+      await own.console("item replace entity ActorBot weapon.mainhand with water_bucket");
+      await t.sleep(500);
+      await bot.activateEntityByName("cod");
+      await t.sleep(500);
+      expect("the fish stays out of the bucket", await s.count("@e[tag=actor-koi]"), 1);
 
       // -- Summoned where no chunk is loaded: there at once, and it
       // stays with the player. --

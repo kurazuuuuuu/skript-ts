@@ -16,6 +16,7 @@ import org.bukkit.entity.Mob;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -64,6 +65,7 @@ final class ActorsFeature extends Feature implements Listener {
     }
 
     private final Map<String, Actor> actors = new HashMap<>();
+    private final Set<String> warned = new HashSet<>();
     private Extension builtins;
     private boolean looking;
 
@@ -84,7 +86,11 @@ final class ActorsFeature extends Feature implements Listener {
                     Actor actor = known(call.text("id"));
                     if (actor == null) return;
                     Location at = call.has("at") ? call.location("at") : null;
-                    if (at != null || !call.has("at")) summon(actor, at);
+                    if (at == null && call.has("at")) {
+                        warnOnce("actor '" + actor.id + "' was not summoned: the place has no value");
+                    } else {
+                        summon(actor, at);
+                    }
                 })
                 .statement("removeActor", call -> {
                     Actor actor = known(call.text("id"));
@@ -105,8 +111,13 @@ final class ActorsFeature extends Feature implements Listener {
 
     private Actor known(String id) {
         Actor actor = actors.get(id);
-        if (actor == null) logger.warning("skript-ts: no actor '" + id + "' is defined");
+        if (actor == null) warnOnce("no actor '" + id + "' is defined");
         return actor;
+    }
+
+    /** Once until the next load: a mistake in a handler would fill the log. */
+    private void warnOnce(String message) {
+        if (warned.add(message)) logger.warning("skript-ts: " + message);
     }
 
     private static String mark(Entity entity) {
@@ -115,12 +126,17 @@ final class ActorsFeature extends Feature implements Listener {
 
     /** The actor's entity, or null when it has none that is alive and in the world. */
     private static Entity body(Actor actor) {
-        if (actor.body == null || actor.body.isValid()) return actor.body;
+        if (actor.body == null || isThere(actor.body)) return actor.body;
         // The same entity can become another object, in another world for example.
         Entity same = Bukkit.getEntity(actor.body.getUniqueId());
-        if (same == null || !same.isValid()) return null;
+        if (same == null || !isThere(same)) return null;
         actor.body = same;
         return same;
+    }
+
+    /** An entity stays valid when its whole world is unloaded. */
+    private static boolean isThere(Entity entity) {
+        return entity.isValid() && Bukkit.getWorld(entity.getWorld().getUID()) == entity.getWorld();
     }
 
     /**
@@ -137,6 +153,7 @@ final class ActorsFeature extends Feature implements Listener {
     void programEnds() {
         for (Actor actor : actors.values()) takeAway(actor);
         actors.clear();
+        warned.clear();
     }
 
     /** Read the definitions of the new program. The actors with a home appear on the next tick. */
@@ -183,6 +200,7 @@ final class ActorsFeature extends Feature implements Listener {
     /** Bring back every actor that is missing from its home, and see that none is saved. */
     private void look() {
         for (Actor actor : List.copyOf(actors.values())) {
+            if (actors.get(actor.id) != actor) continue; // a spawn handler reloaded the scripts
             Entity body = body(actor);
             if (body != null) body.setPersistent(false); // whatever the program did to it
             Location home = home(actor);
@@ -212,11 +230,11 @@ final class ActorsFeature extends Feature implements Listener {
 
     private void summon(Actor actor, Location at) {
         if (actor.appearing) {
-            logger.warning("skript-ts: actor '" + actor.id + "' cannot be summoned by its own spawn handler");
+            warnOnce("actor '" + actor.id + "' cannot be summoned by its own spawn handler");
             return;
         }
         if (at == null && !(actor.args.get("x") instanceof Number)) {
-            logger.warning("skript-ts: actor '" + actor.id + "' has no home; summon it at a location");
+            warnOnce("actor '" + actor.id + "' has no home; summon it at a location");
             return;
         }
         actor.dismissed = false;
@@ -297,6 +315,12 @@ final class ActorsFeature extends Feature implements Listener {
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent event) {
         removeStrays(event.getEntities());
+    }
+
+    /** The bucket would hold a copy without the mark. */
+    @EventHandler
+    public void onBucket(PlayerBucketEntityEvent event) {
+        if (mark(event.getEntity()) != null) event.setCancelled(true);
     }
 
     /** A new entity would take the body's place, saved and without its mark. */
