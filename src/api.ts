@@ -4929,11 +4929,10 @@ export function every(amount: number, unit: TimeUnit, body: EventBody<Periodical
 //   600-tick effect). Every vanilla type name was probed,
 //   including "swiftness" as an alias of speed. Remove takes one
 //   type; the original has no remove-all form.
-// - Spawn / drop / play sound are the plain effects: spawn
+// - Spawn / drop are the plain effects: spawn
 //   [<n> of] <type> at a location or entity (the spawned entity
-//   is readable as lastSpawnedEntity), drop an item expression
-//   at a location, and play a registry sound name at a location
-//   or entity (no volume/pitch options — see ast.ts).
+//   is readable as lastSpawnedEntity), and drop an item expression
+//   at a location. Sounds are in audio-api.ts.
 // ---------------------------------------------------------------------------
 
 /** Construct a health expression: the living entity's health in hearts (`health of %entity%`; 10 is full for a player). */
@@ -5395,19 +5394,6 @@ export function spawnEntity(
 /** Construct a drop-item statement (`drop <item> at <at>`): drop an item-valued expression at a location or at an entity. */
 export function dropItem(itemValue: ItemExprInput, at: LocationExprInput): Stmt {
   return withLoc({ kind: "dropItem", item: itemValue, at });
-}
-
-/**
- * Construct a play-sound statement (`play sound "<name>" at
- * <at>`): play the named registry sound at a location or at an
- * entity. The original offers no working volume or pitch option
- * for named sounds (probed), so neither is taken.
- */
-export function playSound(name: string, at: LocationExprInput | EntityExprInput): Stmt {
-  if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_.:/-]*$/i.test(name.trim())) {
-    throw new RangeError(`invalid sound name: ${String(name)}`);
-  }
-  return withLoc({ kind: "playSound", name: name.trim(), at });
 }
 
 // ---------------------------------------------------------------------------
