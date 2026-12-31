@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -7,10 +8,11 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildProject } from "../src/cli/project.js";
 import { makeWorldVersion, planSteps, refusalMessage, statusLines } from "../src/cli/world.js";
@@ -338,17 +340,42 @@ describe("migrations", () => {
     expect(refusalMessage({ migration, direction: "down" }, false, "x")).not.toContain("delete");
   });
 
-  it("works from the command line, and shows in the capability manifest", async () => {
+  it("works from the command line in dist mode, and shows in the capability manifest", async () => {
     const src = join(dir, "src");
     mkdirSync(src);
-    const index = JSON.stringify(resolve("src/index.ts"));
+    // Build into a package of its own, as the launcher prefers a
+    // dist/ of the checkout: this pins the dist-mode path (plain
+    // node dist/cli.js, which re-execs under tsx for `world`)
+    // instead of depending on whether the checkout happens to
+    // have a dist/ when the suite runs.
+    const repoRoot = join(import.meta.dirname, "..");
+    const pkg = join(dir, "pkg");
+    mkdirSync(pkg);
+    for (const name of readdirSync(repoRoot)) {
+      if (![".git", "bin", "dist", "build"].includes(name))
+        symlinkSync(join(repoRoot, name), join(pkg, name));
+    }
+    cpSync(join(repoRoot, "bin"), join(pkg, "bin"), { recursive: true });
+    const built = spawnSync(
+      process.execPath,
+      [
+        join(repoRoot, "node_modules/typescript/bin/tsc"),
+        "-p",
+        "tsconfig.build.json",
+        "--outDir",
+        join(pkg, "dist"),
+      ],
+      { cwd: repoRoot, encoding: "utf8", timeout: 300_000 },
+    );
+    expect(built.status, built.stdout + built.stderr).toBe(0);
+    const index = JSON.stringify(join(pkg, "src/index.ts"));
     writeFileSync(
       join(src, "town.ts"),
       `import { defineWorld } from ${index};\n` +
         `export default defineWorld({ world: "town", draw: (c) => c.set(0, 0, 0, "stone") });\n`,
     );
     const cli = (...args: string[]) =>
-      spawnSync(process.execPath, [resolve("bin/skript-ts.mjs"), "world", ...args], {
+      spawnSync(process.execPath, [join(pkg, "bin/skript-ts.mjs"), "world", ...args], {
         cwd: src,
         encoding: "utf8",
       });
@@ -373,5 +400,5 @@ describe("migrations", () => {
       scripts: {},
       worlds: { "town.ts": { engineOnly: true, world: "town" } },
     });
-  });
+  }, 60_000);
 });
