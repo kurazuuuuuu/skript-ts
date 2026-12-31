@@ -62,6 +62,10 @@ these are for the engine alone.
 - The items fill the slots from the first on. A box has 27 slots, and what is
   more is left out; a bundle takes everything, also more than a player could
   put in. An item that cannot hold anything stays as it is.
+  The game keeps players from putting a shulker box into another one; this does
+  not.
+- `itemCountIn()` and `hasItem()` find nothing in a **list variable** of items,
+  in both runtimes: loop over it.
 
 `examples/enderchest.ts` (both runtimes) and `examples/bags.ts` (engine) show
 all of this, and the suites of the same names test it.
