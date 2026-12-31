@@ -234,4 +234,16 @@ final class Items {
             return null;
         }
     }
+
+    /**
+     * Normalize an event's item value. Bukkit is inconsistent about
+     * empty hands: the inventory reports an air stack while the
+     * interact event reports null. Scripts see one rule — an empty
+     * hand means the event has no item value at all, matching the
+     * real Skript (verified live: a click with an empty hand reads
+     * its event-item as <none>, not "air").
+     */
+    static ItemStack normalizeItem(ItemStack item) {
+        return item == null || item.getType().isAir() ? null : item;
+    }
 }

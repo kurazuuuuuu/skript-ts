@@ -1,5 +1,7 @@
 package net.krz.skriptts;
 
+import org.bukkit.entity.Player;
+
 import java.util.Map;
 
 /**
@@ -16,6 +18,29 @@ abstract class Feature extends Evaluator {
     }
 
     abstract void register(Kinds on);
+
+    // What a feature with state of its own overrides. A feature that
+    // implements Listener also has its @EventHandler methods registered.
+
+    /** A player joins; the scripts' join handlers run after this. */
+    void playerJoins(Player player) {
+    }
+
+    /** A player leaves; the scripts' quit handlers run after this. */
+    void playerQuits(Player player) {
+    }
+
+    /** The loaded program ends: a reload replaces it, or the plugin stops. Runs before the first load, too. */
+    void programEnds() {
+    }
+
+    /** The context of an event with a player. */
+    static Engine.Ctx baseCtx(Player player) {
+        Engine.Ctx ctx = new Engine.Ctx();
+        ctx.player = player;
+        ctx.eventPlayer = player;
+        return ctx;
+    }
 
     // The engine's, under the names it uses itself.
 

@@ -306,6 +306,7 @@ describe("engine changes", () => {
     expect(edited("super(engine);", "super(engine); hook();")).toBeNull();
     expect(edited("on.condition", "hook(); on.condition")).toBeNull();
     expect(edited('on.condition("isOp"', "on.condition(NAME")).toBeNull();
+    expect(edited('on.condition("isOp"', String.raw`on.condition("is\117p"`)).toBeNull();
     expect(edited("register(Kinds on)", "register(Kinds to)")).toBeNull();
     const cut = new Map(demo).set("DemoFeature", feature.slice(0, 500));
     expect(changedKinds("DemoFeature", demo, cut)).toBeNull();
@@ -330,6 +331,58 @@ describe("engine changes", () => {
     expect(field("private static void clear() { x = start(); }")).toEqual(ALL);
   });
 
+  it("gives up on a feature class that is declared in another way", () => {
+    for (const declaration of [
+      "class DemoFeature extends Feature",
+      "public final class DemoFeature extends Feature",
+      "@Hooked final class DemoFeature extends Feature",
+      "final class DemoFeature extends EventFeature",
+      "final class DemoFeature extends Feature implements Runnable",
+      "final class DemoFeature extends Feature implements Listener, Runnable",
+    ]) {
+      expect(
+        edited("final class DemoFeature extends Feature", declaration),
+        declaration,
+      ).toBeNull();
+    }
+  });
+
+  // The server calls a listener, and the engine what overrides a method of
+  // Feature, in every program. Only a handler still belongs to its kind.
+  it("gives up on code around the handlers of a class with other ways in", () => {
+    const entries = [
+      "@EventHandler public void onQuit(PlayerQuitEvent event) { helper(); }",
+      "@EventHandler(priority = EventPriority.HIGH) private void onQuit(Event event) { helper(); }",
+      "@org.bukkit.event.EventHandler private void onQuit(Event event) { helper(); }",
+      "@Override void programEnds() { helper(); }",
+      "void programEnds() { helper(); }",
+      '@SuppressWarnings("unused") protected <T> void programEnds() { helper(); }',
+      "@Override public String toString() { return null; }",
+    ];
+    for (const entry of entries) {
+      const source = feature
+        .replace("extends Feature", "extends Feature implements Listener")
+        .replace("private int helper", `${entry} private int helper`);
+      const open = new Map(demo).set("DemoFeature", source);
+      const to = (from: string, code: string): string[] | null => {
+        expect(source).toContain(from);
+        const head = new Map(open).set("DemoFeature", source.replace(from, code));
+        return changedKinds("DemoFeature", open, head);
+      };
+      expect(to("return 1; }\n", "return 2; }\n"), entry).toBeNull();
+      expect(to(entry, ""), entry).toBeNull();
+      expect(to("b();", "c();"), entry).toEqual(["give", "giveItem"]);
+      expect(changedKinds("DemoFeature", demo, open), entry).toBeNull();
+      const unlisted = new Map(open).set("Features", FEATURES.replace(/new .*?,/, ""));
+      expect(changedKinds("Features", unlisted, open), entry).toBeNull();
+      const helped = new Map(open)
+        .set("DemoFeature", source.replace("return 1; }\n", "return Help.one(); }\n"))
+        .set("Help", "final class Help { static int one() { return 1; } }");
+      const changed = new Map(helped).set("Help", "final class Help {}");
+      expect(changedKinds("Help", helped, changed), entry).toBeNull();
+    }
+  });
+
   it("gives up on a second class in a file, which others can use unnoticed", () => {
     expect(edited("final class", "class Aside {} final class")).toBeNull();
     const twice = `${javaSource("ChunkTags")} final class Aside {}`;
@@ -347,6 +400,15 @@ describe("engine changes", () => {
     expect(sameJava('a("//x");', 'a("//y");')).toBe(false);
   });
 
+  it("reads escapes and text blocks as the compiler does", () => {
+    const { raw } = String;
+    // The escape is a line break and ends the comment.
+    expect(sameJava(raw`// x \u000a a();`, raw`// x \u000a b();`)).toBe(false);
+    expect(sameJava("// x\ra();", "// x\rb();")).toBe(false);
+    expect(sameJava(raw`a("\\u000a");`, raw`a("\\u000b");`)).toBe(false);
+    expect(sameJava(raw`a("""\n \""" // x""");`, raw`a("""\n \""" // y""");`)).toBe(false);
+  });
+
   const planEngine = (name: string, base: EngineSources, head: EngineSources): string | null => {
     const plan = new ModePlan();
     planJava(name, base, head, programs, suites, plan);
@@ -357,14 +419,62 @@ describe("engine changes", () => {
     return planEngine(name, engine, engineWith({ [name]: javaSource(name).replace(from, to) }));
   };
 
+  const features = [...engine.keys()].filter((name) => /\wFeature$/.test(name));
+  const code = (name: string): string => javaSource(name).replace(/\/\*[^]*?\*\/|\/\/.*/g, "");
+  /** Does the server or the engine call into the class, other than to register its handlers? */
+  const hasOtherWaysIn = (name: string): boolean =>
+    /@EventHandler\b|@Override(?!\s+void register\()/.test(
+      code(name).replace(/^ {5,}@Override/gm, ""), // of a class within a method
+    );
+
   it("takes every real feature class apart", () => {
-    const names = [...engine.keys()].filter((name) => /\wFeature$/.test(name));
-    expect(names.length).toBeGreaterThan(30);
-    for (const name of names) {
-      const head = engineWith({ [name]: `${javaSource(name)};` });
-      expect(changedKinds(name, engine, head), name).not.toBeNull();
+    expect(features.length).toBeGreaterThan(30);
+    for (const name of features) {
+      const handler = /^ {8}on\.\w+\((?:"\w+"|List\.of\([^)]*\)),\s+\(\w+, \w+(?:, \w+)?\) ->/m;
+      expect(javaSource(name), name).toMatch(handler);
+      const inside = javaSource(name).replace(handler, "$& probe +");
+      const kinds = changedKinds(name, engine, engineWith({ [name]: inside }));
+      expect(kinds?.length, name).toBeGreaterThan(0);
+      const around = engineWith({ [name]: `${javaSource(name)};` });
+      if (hasOtherWaysIn(name)) expect(changedKinds(name, engine, around), name).toBeNull();
+      else expect(changedKinds(name, engine, around), name).toEqual(expect.arrayContaining(kinds!));
       expect(javaSource("Features")).toContain(`new ${name}(engine),`);
     }
+    expect(features.some(hasOtherWaysIn)).toBe(true);
+    expect(features.every(hasOtherWaysIn)).toBe(false);
+  });
+
+  // The planner has to know every way into a feature class. Look at how
+  // `isEntry` and `readFeature` judge a new one before adjusting this.
+  it("pins the ways into a feature class", () => {
+    const overridable = ["Evaluator", "Feature"].flatMap(
+      (name) =>
+        [...code(name).matchAll(/^ {4}(?! |\}|@)([^=;{]*?)(\w+)\([^=;{]*[;{]/gm)]
+          .filter(([, modifiers]) => !/\b(?:final|static|private)\b/.test(modifiers as string))
+          .map((method) => method[2] as string)
+          .filter((method) => method !== name), // the constructor
+    );
+    expect(overridable).toEqual(["register", "playerJoins", "playerQuits", "programEnds"]);
+    expect(code("Evaluator")).toMatch(/^abstract class Evaluator \{$/m);
+    expect(code("Feature")).toMatch(/^abstract class Feature extends Evaluator \{$/m);
+    for (const name of features) {
+      const [declaration] = /^.*\bclass [^]*?\{/m.exec(code(name)) ?? [];
+      const usual = `final class ${name} extends Feature`;
+      expect([`${usual} {`, `${usual} implements Listener {`]).toContain(declaration);
+      expect(/@EventHandler\b/.test(code(name)), name).toBe(
+        declaration === `${usual} implements Listener {`,
+      );
+    }
+  });
+
+  it("runs everything for a feature's part in every program", () => {
+    const cleared = "Sidebars.clearAll()";
+    expect(change("SidebarsFeature", cleared, `${cleared}; probe()`)).toBe("all");
+    const quits = "void playerQuits(Player player) {";
+    expect(change("SidebarsFeature", quits, `${quits} probe();`)).toBe("all");
+    const breaks = "public void onBlockBreak(BlockBreakEvent event) {";
+    expect(change("BlockEventsFeature", breaks, `${breaks} probe();`)).toBe("all");
+    expect(change("BlockEventsFeature", breaks, `/** Changed. */ ${breaks}`)).toBeNull();
   });
 
   it("runs the suites of the samples that use a changed handler", () => {
@@ -422,13 +532,15 @@ describe("engine changes", () => {
     const spread = { ChunkTags: helper, Values: `${javaSource("Values")} ChunkTags` };
     expect(planEngine("ChunkTags", engine, engineWith({ ChunkTags: helper }))).toBe("chunktags");
     expect(planEngine("ChunkTags", engine, engineWith(spread))).toBe("all");
-    // Reordering the list changes nothing: each kind has one handler.
-    const [first, second] = ["new AreasFeature(engine),", "new AudioFeature(engine),"];
-    const swapped = javaSource("Features")
-      .replace(first, "@")
-      .replace(second, first)
-      .replace("@", second);
-    expect(planEngine("Features", engine, engineWith({ Features: swapped }))).toBe("");
+    // The order only matters between features that hear of events.
+    const swapped = (first: string, second: string): string | null => {
+      const [one, other] = [`new ${first}(engine),`, `new ${second}(engine),`];
+      const source = javaSource("Features").replace(one, "@").replace(other, one);
+      const head = engineWith({ Features: source.replace("@", other) });
+      return planEngine("Features", engine, head);
+    };
+    expect(swapped("AreasFeature", "AudioFeature")).toBe("");
+    expect(swapped("AreasFeature", "BlockEventsFeature")).toBe("all");
   });
 
   it("knows every place that makes up a node of another kind", () => {

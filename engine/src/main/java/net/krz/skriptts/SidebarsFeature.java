@@ -69,4 +69,20 @@ final class SidebarsFeature extends Feature {
             return null;
         });
     }
+
+    @Override
+    void playerQuits(Player player) {
+        // The sidebar is per-player runtime state; forget it
+        // before the quit handlers run so a read-back inside an
+        // on-quit handler already sees no sidebar.
+        Sidebars.forget(player);
+    }
+
+    @Override
+    void programEnds() {
+        // Sidebars are runtime display state owned by the old
+        // program's scripts; a reload drops them all (restoring
+        // the main scoreboard), like the timers.
+        Sidebars.clearAll();
+    }
 }
