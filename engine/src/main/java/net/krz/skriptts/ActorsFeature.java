@@ -176,12 +176,14 @@ final class ActorsFeature extends Feature implements Listener {
         });
     }
 
-    /** Bring back every actor that is missing from its home. */
+    /** Bring back every actor that is missing from its home, and see that none is saved. */
     private void look() {
         for (Actor actor : List.copyOf(actors.values())) {
+            Entity body = body(actor);
+            if (body != null) body.setPersistent(false); // whatever the program did to it
             Location home = home(actor);
             if (home == null || actor.dismissed) continue;
-            if (body(actor) != null) {
+            if (body != null) {
                 actor.pause = PAUSE;
             } else if (!home.getWorld().isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4)) {
                 actor.pause = 0;
