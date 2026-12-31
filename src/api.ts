@@ -5,6 +5,7 @@ export type { CondLike, EventBody, EventOptions, TypeNameFilter, Value } from ".
 export { equals } from "./builder.js";
 export * from "./features/areas/api.js";
 export * from "./features/audio/api.js";
+export * from "./features/block-changes/api.js";
 export * from "./features/block-events/api.js";
 export * from "./features/bossbars/api.js";
 export * from "./features/choices/api.js";

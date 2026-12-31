@@ -1,0 +1,152 @@
+on bucket fill:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "fill %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on bucket empty:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "empty %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on piston extend:
+    loop moved blocks:
+        if x-coordinate of location of loop-value is greater than or equal to 775:
+            if x-coordinate of location of loop-value is less than 800:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        broadcast "push %type of loop-value%"
+        if x-coordinate of location of loop-value is greater than or equal to 780:
+            if x-coordinate of location of loop-value is less than 790:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        cancel event
+
+on piston retract:
+    loop moved blocks:
+        if x-coordinate of location of loop-value is greater than or equal to 775:
+            if x-coordinate of location of loop-value is less than 800:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        broadcast "pull %type of loop-value%"
+        if x-coordinate of location of loop-value is greater than or equal to 780:
+            if x-coordinate of location of loop-value is less than 790:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        cancel event
+
+on explode:
+    loop exploded blocks:
+        if x-coordinate of location of loop-value is greater than or equal to 775:
+            if x-coordinate of location of loop-value is less than 800:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        broadcast "an explosion hits %type of loop-value%"
+        if x-coordinate of location of loop-value is greater than or equal to 780:
+            if x-coordinate of location of loop-value is less than 790:
+                if z-coordinate of location of loop-value is greater than or equal to 780:
+                    if z-coordinate of location of loop-value is less than 790:
+                        remove loop-value from exploded blocks
+
+on block flow:
+    if x-coordinate of location of future event-block is greater than or equal to 780:
+        if x-coordinate of location of future event-block is less than 790:
+            if z-coordinate of location of future event-block is greater than or equal to 780:
+                if z-coordinate of location of future event-block is less than 790:
+                    broadcast "flow %type of event-block%"
+                    cancel event
+
+on block ignition:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "ignite %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on block burn:
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "burn %type of event-block%"
+                    cancel event
+
+on step on pressure plate:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "plate %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on tripwire:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "tripwire %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on entity change block:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    broadcast "%type of event-entity% changes %type of event-block% by %player%"
+    if x-coordinate of location of event-block is greater than or equal to 780:
+        if x-coordinate of location of event-block is less than 790:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    cancel event
+
+on brewing complete:
+    if x-coordinate of location of event-block is greater than or equal to 775:
+        if x-coordinate of location of event-block is less than 800:
+            if z-coordinate of location of event-block is greater than or equal to 780:
+                if z-coordinate of location of event-block is less than 790:
+                    loop brewing results:
+                        broadcast "a bottle from the %type of event-block%"
+                    if x-coordinate of location of event-block is greater than or equal to 780:
+                        if x-coordinate of location of event-block is less than 790:
+                            if z-coordinate of location of event-block is greater than or equal to 780:
+                                if z-coordinate of location of event-block is less than 790:
+                                    cancel event
+
+on break of item frame or glow item frame or painting:
+    if x-coordinate of location of hanging entity is greater than or equal to 775:
+        if x-coordinate of location of hanging entity is less than 800:
+            if z-coordinate of location of hanging entity is greater than or equal to 780:
+                if z-coordinate of location of hanging entity is less than 790:
+                    if hanging remover is set:
+                        broadcast "%type of hanging remover% breaks %type of hanging entity%"
+                    if x-coordinate of location of hanging entity is greater than or equal to 780:
+                        if x-coordinate of location of hanging entity is less than 790:
+                            if z-coordinate of location of hanging entity is greater than or equal to 780:
+                                if z-coordinate of location of hanging entity is less than 790:
+                                    cancel event
