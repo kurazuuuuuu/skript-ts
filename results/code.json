@@ -1,0 +1,60 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "8cd2057cfd83ae96dc919d5c6d96e1cf1bd5771da17f7f6396be93d5d80241b5",
+  "summary": "ワールド固定 (`src/cli/test-world.ts` と `src/cli.ts` の呼び出し)、`spigot.yml` の追加、`quest`・`world` の修正、関連するテストと文書を確認しました。Crit・Major・Minor に当たる問題は見つかりません。テストの関所は緩んでいません。`verify-affected` のテストで `test-world.ts` を比較対象のループから外していますが、このファイルは全スイートを両モードで流す扱いで、それを直接確かめる検査も足されています。`world` の最後の `/wcalm` 削除は、各スイートの前に天気を戻すので問題ありません。実サーバーでの結果は PR 本文の記載に依っており、この判定では実行していません。指摘は `quest` の待ち方に関する nit 1件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "ゾンビ死亡の確認の返事が毎回同じ文",
+      "detail": "`until` は100msごとに `tellraw` を送るので、返事が遅いと同じ呼び出しの返事が後から重なって届きえます。`expectItems` は数を文に入れて取り違えを防いでいますが、`kill` は毎回 \"the zombie is dead\" を使います。今の呼び出しは間に `/quest status` の往復があるので、実際に取り違える可能性はごく低いです。呼び出しごとの連番を文に入れると確実になります。",
+      "failureScenario": "サーバーの返事が大きく遅れ、前の一撃の返事が次の `until` の開始後に届くと、次の一撃が空振りしていても「倒れた」とみなして検査が通ります。",
+      "file": "examples/behavior/quest.behavior.ts",
+      "line": 84
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 150602,
+    "outputTokens": 5485,
+    "durationMs": 40511
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "examples",
+          "src",
+          "docs",
+          ".github",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 237,
+        "files": [
+          "tests/cli-entry.test.ts",
+          "tests/test-world.test.ts",
+          "tests/verify-affected.test.ts",
+          "tests/verify-sandbox.test.ts",
+          "examples/behavior/mobcontrol.behavior.ts",
+          "examples/behavior/quest.behavior.ts",
+          "examples/behavior/world.behavior.ts",
+          "src/cli.ts",
+          "src/cli/test-world.ts",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-sandbox.sh",
+          "skills/skript-ts/verification.md"
+        ]
+      }
+    ]
+  }
+}
