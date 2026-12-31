@@ -1,0 +1,52 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1aaff786386bc8fb8d2b6f94e589b59afe1964d1a0d5765a06d9b2579a846668",
+  "summary": "engine・src・docs・tests・.githooks・verify-affected の差分を、周辺のコードと照らして確認した。Crit、Major、Minor に当たる問題は見つからなかった。`Failed to load` の判定は行の形を絞っているが、エンジンがこの文言を出すのは `getLogger().severe` の 1 箇所だけで取りこぼしはなく、起動時のログも見るぶん関所は厳しくなっている。`onDisable` の段ごとの切り離し、`failedHooks` の追加、`readRegistry` の引数扱いの修正は本文の概要と合っており、`.sk` の出力やエンジンのスクリプトの意味は変わらない。テストと実サーバーの verify はこの判定では実行しておらず、本文では CI の `verify` と `verify --engine` の結果は追記待ちになっている。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 170184,
+    "outputTokens": 5424,
+    "durationMs": 38115
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs",
+          "tests",
+          "src",
+          "root",
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 393,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/tests/FeatureHooksTest.java",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "tests/engine.test.ts",
+          "tests/hook.test.ts",
+          "tests/verify-affected.test.ts",
+          "tests/watch.test.ts",
+          "src/cli.ts",
+          "src/cli/engine.ts",
+          "src/cli/server.ts",
+          "src/cli/watch.ts",
+          ".githooks/gate.sh",
+          ".githooks/pre-push",
+          ".github/scripts/verify-affected.ts"
+        ]
+      }
+    ]
+  }
+}
