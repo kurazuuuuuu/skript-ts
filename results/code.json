@@ -1,0 +1,66 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "22c0c9fa7588c02637b222bd2a7374b28f7da2ae93400cf996bb7510859986de",
+  "summary": "`memoryVar` と `memoryList` は既存の `variable` / `variableList` ノードを `-` 始まりの名前で作るだけで、`.sk` の出力は既存の構文に収まり、IR の形も変わっていません。エンジンの `Variables.java` は `set`・`add`・`setAll`・`removePrefix`・`save` を確認し、`-` のキーを書き出さない点で、PR が probe した Skript の挙動と揃っています。golden は追加だけで既存のテストは緩めておらず、verify も両方の実行系で通ったと本文にあるため、マージを止める問題はありません。既存の `-` 始まりの変数がエンジンで保存されなくなる変更は、changelog に明記されています。指摘は日本語文書のリンク先と、Skript 側の前提条件の書き方に関する軽微なものだけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "日本語版の変数ページが英語の索引にリンクしている",
+      "detail": "新しい `docs/reference/variables.ja.md` の冒頭は `[サポート対象](../reference.md)` です。ほかの `docs/reference/*.ja.md` はすべて `[対応サブセット](../reference.ja.md)` にリンクしています。",
+      "failureScenario": "日本語の読者が変数ページから索引に戻ろうとすると、英語版の索引に移ります。",
+      "file": "docs/reference/variables.ja.md",
+      "line": 3
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "Skript で保存しないのは既定設定が前提だと文書にない",
+      "detail": "`src/features/variables/api.ts` の JSDoc は「with the default configuration」で probe したと書いています。一方 `docs/reference/variables.md` と `variables.ja.md` は、この前提を書かずに `variables.csv` に書かれないと断言しています。Skript の保存対象は `config.sk` の database 設定に左右されうるため、前提を一言添えると正確になります。",
+      "failureScenario": "database 設定を変えたサーバーの管理者が文書を読み、`-` の変数は必ず保存されないと思い込みます。",
+      "file": "docs/reference/variables.md",
+      "line": 52
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 104696,
+    "outputTokens": 4441,
+    "durationMs": 30610
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "tests",
+          "engine",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 347,
+        "files": [
+          "docs/changelog/memory-variables.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/reference.ja.md",
+          "docs/reference/variables.ja.md",
+          "docs/reference/variables.md",
+          "examples/behavior/memoryvar.behavior.ts",
+          "examples/memoryvar.ts",
+          "tests/fixtures/memoryvar.sk",
+          "tests/golden/variables.test.ts",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesSaveTest.java",
+          "src/features/lists/api.ts",
+          "src/features/variables/api.ts"
+        ]
+      }
+    ]
+  }
+}
