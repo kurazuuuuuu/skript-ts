@@ -167,6 +167,95 @@ export function spawnParticle(
   });
 }
 
+/** The options of spawnParticles beyond name, centre and points. */
+export interface SpawnParticlesOptions {
+  /** Particles spawned at each point (default 1). */
+  count?: number;
+  /**
+   * Dust look: one style for every point, or one style per point
+   * (aligned with `points`). Applied only to "DUST" spawns; for
+   * "DUST" the engine supplies white size-1 dust where a point
+   * has no entry.
+   */
+  dust?: DustStyle | readonly DustStyle[];
+  /** Initial speed (Bukkit's `extra`); speed/spread travel together as in spawnParticle. */
+  speed?: number;
+  /** Random spread around each point, per axis (a Gaussian standard deviation). */
+  spread?: number;
+}
+
+/**
+ * Construct a spawn-particles statement (engine builtin): spawn
+ * the particle at the centre plus each point offset, in one
+ * statement. The centre expression is evaluated once by the
+ * engine, so every point of the frame shares it (a shape cannot
+ * tear mid-frame if the centre is the player and they move).
+ * This is the statement particleShape/animateParticles emit
+ * per frame.
+ */
+export function spawnParticles(
+  particle: string,
+  center: LocationExprInput,
+  points: readonly (readonly [number, number, number])[],
+  options: SpawnParticlesOptions = {},
+): Stmt {
+  const name = requireParticleName(particle);
+  if (!Array.isArray(points) || points.length === 0) {
+    throw new RangeError("spawnParticles needs at least one point");
+  }
+  const baked = points.map((p, i) => {
+    if (!Array.isArray(p) || p.length !== 3 || !p.every((v) => Number.isFinite(v))) {
+      throw new RangeError(
+        `spawnParticles point ${String(i)} must be [x, y, z] with finite numbers`,
+      );
+    }
+    return [p[0], p[1], p[2]] as const;
+  });
+  const count = options.count;
+  if (count !== undefined && (!Number.isInteger(count) || count < 0)) {
+    throw new RangeError(
+      `particles per point must be a whole number, 0 or more, got ${String(count)}`,
+    );
+  }
+  const dustOption = options.dust;
+  const dust = (
+    dustOption === undefined
+      ? undefined
+      : Array.isArray(dustOption)
+        ? dustOption
+        : baked.map(() => dustOption)
+  ) as readonly DustStyle[] | undefined;
+  if (dust !== undefined && dust.length !== baked.length) {
+    throw new RangeError(
+      `spawnParticles dust has ${String(dust.length)} entries for ${String(baked.length)} points`,
+    );
+  }
+  const checkedDust =
+    dust === undefined
+      ? undefined
+      : dust.map((d) => ({
+          color: requireDustColor(d.color),
+          ...(d.size !== undefined ? { size: requireDustSize(d.size) } : {}),
+        }));
+  return withLoc({
+    kind: "spawnParticles",
+    particle: name,
+    location: center,
+    points: baked,
+    ...(count !== undefined ? { count } : {}),
+    ...(checkedDust !== undefined ? { dust: checkedDust } : {}),
+    ...(options.speed !== undefined || options.spread !== undefined
+      ? {
+          particleSpeed: requireMotion(
+            options.speed ?? (name === "DUST" ? 0 : 1),
+            "particle speed",
+          ),
+          particleSpread: requireMotion(options.spread ?? 0, "particle spread"),
+        }
+      : {}),
+  });
+}
+
 /** The options of launchFirework: builder-level literals for the firework's single effect and its flight power. */
 export interface FireworkOptions {
   /** Flight power (default 1); the engine clamps it to >= 0. */
@@ -236,36 +325,41 @@ export function launchFirework(location: LocationExprInput, options: FireworkOpt
 
 // ---------------------------------------------------------------------------
 // Shapes and animation: curves sampled at build time into
-// spawnParticle statements (the audio API's layering: an
+// spawnParticles statements — one statement per FRAME, carrying
+// the centre expression, every point offset of that frame and
+// the shared spawn settings (the audio API's layering: an
 // instrument builds playSound statements, a song expands to waits
-// and playSound statements — here a shape builds spawnParticle
-// statements, an animation builds spawnParticle/wait statements).
+// and playSound statements — here a shape builds one
+// spawnParticles statement, an animation builds one per frame
+// spaced by waits).
 //
 // The curve is evaluated here, while building, and only the fixed
-// offsets from the centre are baked into statements, so the
+// offsets from the centre are baked into the statement, so the
 // centre itself stays a runtime expression: the effect follows
-// the player (or wherever the centre expression points) for free,
-// and no curve math runs on the server. Animation frames are
-// likewise precomputed — each frame is its own statements, spaced
-// by waits — with one spawnParticle per point per frame.
+// the player for free, and no curve math runs on the server. The
+// engine evaluates the centre once per frame statement (a shape
+// cannot tear mid-frame if the player moves), then makes one
+// world.spawnParticle call per point — the same packets, in the
+// same order, the old one-statement-per-particle form sent.
 //
 // Budget: two separate limits, because they measure different
-// costs. Per tick: one world.spawnParticle call per statement,
-// each packet reaching nearby players — measured on the sandbox,
-// 5000 such statements in one tick took ~35 ms of server time
-// (1000 took ~15 ms; baseline chat round-trip is a few ms), and
-// clients render every particle, so past 1000 particles in one
-// tick the build warns. Total statements: each one is a line in
-// the emitted file (~200 bytes of IR), loaded and parsed on every
-// reload, so past 5000 statements the build warns by file size.
-// Both are warnings, not errors — raise the effect knowingly.
+// costs. Per tick: particles spawned within one tick (points ×
+// count of the fullest frame) — measured on the sandbox, 5000
+// spawn calls in one tick took ~20–35 ms of server time (1000
+// took ~15 ms; baseline chat round-trip is a few ms), and clients
+// render every particle, so past 1000 in one tick the build
+// warns. Total points: each point is a baked [x, y, z] triple in
+// the emitted file (measured ~157 bytes of IR per point, against
+// ~720 for a whole statement per particle), loaded and parsed
+// on every reload, so past 10000 points the build warns by file
+// size. Both are warnings, not errors — raise the effect knowingly.
 // ---------------------------------------------------------------------------
 
 /** Above this many particles spawned within one tick, particleShape/animateParticles warn at build time. */
 const MAX_PARTICLES_PER_TICK = 1000;
 
-/** Above this many emitted statements, particleShape/animateParticles warn at build time (file size/load). */
-const MAX_STATEMENTS = 5000;
+/** Above this many baked points in one effect, particleShape/animateParticles warn at build time (file size/load). */
+const MAX_TOTAL_POINTS = 10000;
 
 /** The options shared by particleShape and animateParticles. */
 export interface ParticleStyleOptions {
@@ -404,7 +498,7 @@ function requireCount(count: number | undefined): number {
   return n;
 }
 
-function warnBudgets(perTick: number, statements: number, what: string): void {
+function warnBudgets(perTick: number, totalPoints: number, what: string): void {
   if (perTick > MAX_PARTICLES_PER_TICK) {
     console.warn(
       `skript-ts: ${what} spawns ${String(perTick)} particles in one tick — ` +
@@ -412,38 +506,49 @@ function warnBudgets(perTick: number, statements: number, what: string): void {
         `spread the effect over more ticks (frames/intervalTicks) or reduce points/count`,
     );
   }
-  if (statements > MAX_STATEMENTS) {
+  if (totalPoints > MAX_TOTAL_POINTS) {
     console.warn(
-      `skript-ts: ${what} expands to ${String(statements)} spawnParticle statements — ` +
-        `past the usual budget of ${String(MAX_STATEMENTS)}; each point is one statement in the ` +
-        `emitted file, so reduce points/count/frames if loading slows down`,
+      `skript-ts: ${what} bakes ${String(totalPoints)} points into the emitted file — ` +
+        `past the usual budget of ${String(MAX_TOTAL_POINTS)} points; ` +
+        `reduce points/frames if loading slows down`,
     );
   }
 }
 
-function spawnAt(
+/**
+ * One frame as one statement: the transformed points, their
+ * aligned dust styles (when any point has one), and the shared
+ * count/speed/spread. Speed defaults to 0 here (Bukkit's plain
+ * default is 1, which scatters a shape at once — probed by
+ * packet on the sandbox).
+ */
+function frameStatement(
   particle: string,
   center: LocationExprInput,
-  p: Vec3Like,
+  points: readonly Vec3Like[],
   count: number,
-  dust: DustStyle | undefined,
+  dusts: readonly (DustStyle | undefined)[],
   options: ParticleStyleOptions,
 ): Stmt {
-  // Shapes stay where they are put unless speed/spread say
-  // otherwise: speed 0 (Bukkit's default is 1, which scatters a
-  // shape at once — probed by packet on the sandbox).
-  return spawnParticle(particle, offsetLocation(center, p.x, p.y, p.z), count, {
-    ...(dust !== undefined ? { dust } : {}),
-    speed: options.speed !== undefined ? requireMotion(options.speed, "particle speed") : 0,
-    spread: options.spread !== undefined ? requireMotion(options.spread, "particle spread") : 0,
-  });
+  const hasDust = dusts.some((d) => d !== undefined);
+  return spawnParticles(
+    particle,
+    center,
+    points.map((p) => [p.x, p.y, p.z] as const),
+    {
+      count,
+      ...(hasDust ? { dust: dusts.map((d) => d ?? { color: "#FFFFFF" }) } : {}),
+      speed: options.speed !== undefined ? requireMotion(options.speed, "particle speed") : 0,
+      spread: options.spread !== undefined ? requireMotion(options.spread, "particle spread") : 0,
+    },
+  );
 }
 
 /**
  * One static burst of a shape: sample the curve (or take the
  * point list) now, at build time, and spawn the particle at the
- * centre plus each sampled offset. Returns one statement per
- * point — splice the result into a command or event body:
+ * centre plus each sampled offset. Returns one statement for
+ * the whole burst — splice the result into a command or event body:
  *
  * ```ts
  * command("ring", null, [
@@ -462,9 +567,16 @@ export function particleShape(
   const count = requireCount(options.count);
   const { points, alongs } = resolveShape(shape, options);
   warnBudgets(points.length * count, points.length, `particleShape("${particle}", …)`);
-  return points.map((p, i) =>
-    spawnAt(particle, center, p, count, dustAt(particle, options, alongs[i] as number, 0), options),
-  );
+  return [
+    frameStatement(
+      particle,
+      center,
+      points,
+      count,
+      points.map((_, i) => dustAt(particle, options, alongs[i] as number, 0)),
+      options,
+    ),
+  ];
 }
 
 /** The options of animateParticles, on top of the shared style options. */
@@ -542,15 +654,15 @@ export function animateParticles(
   }
   const { points: pts, alongs } = resolveShape(shape, options);
   // With reveal the early frames spawn only a prefix of the
-  // points, so the statement total is the sum of what each frame
-  // shows, not points × frames. The per-tick figure is the
-  // fullest frame (the last one, with reveal).
-  const statements = options.reveal
+  // points, so the baked-point total is the sum of what each
+  // frame shows, not points × frames. The per-tick figure is
+  // the fullest frame (the last one, with reveal).
+  const totalPoints = options.reveal
     ? Array.from({ length: frames }, (_, f) =>
         Math.max(1, Math.round((pts.length * (f + 1)) / frames)),
       ).reduce((sum, shown) => sum + shown, 0)
     : pts.length * frames;
-  warnBudgets(pts.length * count, statements, `animateParticles("${particle}", …)`);
+  warnBudgets(pts.length * count, totalPoints, `animateParticles("${particle}", …)`);
   const round4 = (v: number): number => {
     const n = Math.round(v * 1e4) / 1e4;
     return n === 0 ? 0 : n; // keep -0 out of the emitted offsets
@@ -565,21 +677,16 @@ export function animateParticles(
     const shown = options.reveal
       ? Math.max(1, Math.round((pts.length * (f + 1)) / frames))
       : pts.length;
+    const framePoints: Vec3Like[] = [];
+    const frameDusts: (DustStyle | undefined)[] = [];
     for (let i = 0; i < shown; i++) {
       const p = pts[i] as Vec3Like;
       const x = (p.x * cos + p.z * sin) * scale;
       const z = (-p.x * sin + p.z * cos) * scale;
-      stmts.push(
-        spawnAt(
-          particle,
-          center,
-          { x: round4(x), y: round4(p.y * scale), z: round4(z) },
-          count,
-          dustAt(particle, options, alongs[i] as number, t),
-          options,
-        ),
-      );
+      framePoints.push({ x: round4(x), y: round4(p.y * scale), z: round4(z) });
+      frameDusts.push(dustAt(particle, options, alongs[i] as number, t));
     }
+    stmts.push(frameStatement(particle, center, framePoints, count, frameDusts, options));
     if (f + 1 < frames) stmts.push(wait(interval, "ticks"));
   }
   return stmts;

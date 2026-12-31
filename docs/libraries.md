@@ -55,10 +55,12 @@ this layout: the script in `src/`, its data files in `data/` next to
 work wherever you run the build from). The first seven recipes were built
 with the CLI and run once on a sandbox server (engine mode, plus Skript
 mode for the ones marked both) while this page was written. Recipe 8 was
-added with the particle-curve API: its statements (one `spawnParticle`
-per sampled point) were built and checked in Node against the real
-`three` curve classes, and the same statement forms run in the
-particles sample's sandbox verification.
+added with the particle-curve API: its statements (one `spawnParticles`
+per frame, one spawn call per sampled point inside it) were built and
+checked in Node against the real `three` curve classes, and the same
+statement forms run in the particles sample's sandbox verification
+(packet-for-packet identical to the former one-spawnParticle-per-point
+form, verified on the sandbox).
 
 ### 1. Quest and drop tables — `zod` + `yaml`
 
@@ -908,10 +910,11 @@ Limits:
   arc-length parameterization) is not used, so points bunch up
   where the curve bends tightly — raise `points` there if the
   ribbon looks dotted.
-- One statement per point per frame: `/ribbonsin` draws on
+- One statement per frame (the engine still makes one spawn
+  call per point inside it): `/ribbonsin` draws on
   progressively (`reveal`), so it spawns about half of
   40 × 16 in total. The builders warn at build time past
-  1000 particles in one tick, or past 5000 emitted statements.
+  1000 particles in one tick, or past 10000 baked points.
 - `three` is a devDependency of your project only, and only
   its curve classes: importing the renderer would need a DOM
   the build does not have (see the pitfalls below).
@@ -1013,8 +1016,10 @@ instead of one statement per block.**
   [World paint](reference/paint.md) for the shapes.
 - `paint` is one engine operation for the whole region, so 100 blocks in
   one cuboid cost one statement, not a hundred.
-- Particles are the exception: one `spawnParticle` per point, so cap the
-  sample count (30 in the recipe) instead of sampling whole curves.
+- Particles are the exception in one way: the engine still makes one
+  spawn call per point, but the script carries one `spawnParticles`
+  statement per frame (centre evaluated once per frame), so cap the
+  sample count (30 in the recipe) for the tick cost, not the file size.
 
 Because the script runs at build time, all of this merging happens on
 your machine; the server only ever sees the few resulting statements.

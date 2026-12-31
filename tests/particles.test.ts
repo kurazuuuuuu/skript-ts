@@ -15,6 +15,7 @@ import {
   player,
   sampleCurve,
   spawnParticle,
+  spawnParticles,
   spiralCurve,
 } from "../src/index.js";
 import type { Stmt } from "../src/index.js";
@@ -45,6 +46,8 @@ describe("Particles & fireworks (feedback D, engine-only)", () => {
     ]);
     const kinds = stmts.map((s) => s.kind);
     expect(kinds.filter((k) => k === "wait")).toHaveLength(5); // spiral: 6 frames
+    // One spawnParticles statement per frame: ring + wave + spiral's 6 frames.
+    expect(kinds.filter((k) => k === "spawnParticles")).toHaveLength(8);
     expect(kinds[kinds.length - 1]).toBe("broadcast");
     // The counted spawn carries its count; the defaulted one omits it.
     expect(stmts[0]).toMatchObject({ kind: "spawnParticle", particle: "FLAME", count: 10 });
@@ -124,12 +127,14 @@ describe("Particles & fireworks (feedback D, engine-only)", () => {
   });
 });
 
-/** The offset components of a spawnParticle statement's location, for assertions. */
-function spawnOffsets(stmt: Stmt): { dx: number; dy: number; dz: number } {
-  const s = stmt as unknown as {
-    location: { dx: { value: number }; dy: { value: number }; dz: { value: number } };
-  };
-  return { dx: s.location.dx.value, dy: s.location.dy.value, dz: s.location.dz.value };
+/** The baked [x, y, z] point triplets of a spawnParticles statement. */
+function pointsOf(stmt: Stmt): readonly (readonly [number, number, number])[] {
+  return (stmt as unknown as { points: readonly (readonly [number, number, number])[] }).points;
+}
+
+/** The per-point dust entries of a spawnParticles statement, if any. */
+function dustOf(stmt: Stmt): readonly { color: string; size?: number }[] | undefined {
+  return (stmt as unknown as { dust?: readonly { color: string; size?: number }[] }).dust;
 }
 
 describe("Particle curves (build-time sampling)", () => {
@@ -173,7 +178,7 @@ describe("Particle curves (build-time sampling)", () => {
     expect(sampleCurve(threeClosed, 4)[1]).toEqual({ x: 0, y: 0, z: 1 });
     // particleShape inherits it too (no closed option given).
     const stmts = particleShape("FLAME", locationOf(player()), circleCurve(1), { points: 4 });
-    expect(spawnOffsets(stmts[3] as Stmt)).toEqual({ dx: 0, dy: 0, dz: -1 });
+    expect(pointsOf(stmts[0] as Stmt)[3]).toEqual([0, 0, -1]);
   });
 
   it("catmullRomCurve with closed wraps back to the first point", () => {
@@ -292,9 +297,10 @@ describe("Particle curves (build-time sampling)", () => {
     expect(pts[0]).toEqual({ x: 0, y: 1, z: 0 });
     expect(pts[1]?.x).toBe(1);
     expect(pts[2]?.x).toBe(2);
-    // And it flows into particleShape without a cast.
+    // And it flows into particleShape without a cast (one statement, three points).
     const stmts = particleShape("END_ROD", locationOf(player()), new FakeCurve(), { points: 3 });
-    expect(stmts).toHaveLength(3);
+    expect(stmts).toHaveLength(1);
+    expect(pointsOf(stmts[0] as Stmt)).toHaveLength(3);
   });
 
   it("a curve that only answers with a target is retried with one", () => {
@@ -328,22 +334,23 @@ describe("Particle curves (build-time sampling)", () => {
 });
 
 describe("particleShape and animateParticles", () => {
-  it("particleShape spawns one statement per point at centre-plus-offset", () => {
+  it("particleShape spawns one statement carrying every point at centre-plus-offset", () => {
     const stmts = particleShape("FLAME", locationOf(player()), circleCurve(2), {
       points: 4,
       closed: true,
       count: 3,
     });
-    expect(stmts).toHaveLength(4);
-    expect(stmts.every((s) => s.kind === "spawnParticle")).toBe(true);
-    expect(spawnOffsets(stmts[0] as Stmt)).toEqual({ dx: 2, dy: 0, dz: 0 });
-    expect(spawnOffsets(stmts[1] as Stmt)).toEqual({ dx: 0, dy: 0, dz: 2 });
+    expect(stmts).toHaveLength(1);
+    expect(stmts[0]?.kind).toBe("spawnParticles");
+    expect(pointsOf(stmts[0] as Stmt)[0]).toEqual([2, 0, 0]);
+    expect(pointsOf(stmts[0] as Stmt)[1]).toEqual([0, 0, 2]);
     expect(stmts[0]).toMatchObject({ count: 3 });
   });
 
   it("particleShape takes a ready point list (fibonacciSphere)", () => {
     const stmts = particleShape("END_ROD", locationOf(player()), fibonacciSphere(1, 5));
-    expect(stmts).toHaveLength(5);
+    expect(stmts).toHaveLength(1);
+    expect(pointsOf(stmts[0] as Stmt)).toHaveLength(5);
   });
 
   it("a color function gives each point its own dust color", () => {
@@ -357,14 +364,16 @@ describe("particleShape and animateParticles", () => {
         size: 2,
       },
     );
-    expect(stmts[0]).toMatchObject({ dustColor: "#FF0000", dustSize: 2 });
-    expect(stmts[1]).toMatchObject({ dustColor: "#00FF00", dustSize: 2 });
+    expect(dustOf(stmts[0] as Stmt)).toEqual([
+      { color: "#FF0000", size: 2 },
+      { color: "#00FF00", size: 2 },
+    ]);
     // Size without a color defaults the dust to white.
     const sized = particleShape("DUST", locationOf(player()), circleCurve(1), {
       points: 1,
       size: 3,
     });
-    expect(sized[0]).toMatchObject({ dustColor: "#FFFFFF", dustSize: 3 });
+    expect(dustOf(sized[0] as Stmt)).toEqual([{ color: "#FFFFFF", size: 3 }]);
   });
 
   it("on a closed curve, a color function's along matches the sampling (last point is not 1)", () => {
@@ -419,6 +428,43 @@ describe("particleShape and animateParticles", () => {
     expect(() => spawnParticle("FLAME", at, 1, { speed: -0.5 })).toThrow(RangeError);
   });
 
+  it("spawnParticles validates its points and per-point dust", () => {
+    const at = locationOf(player());
+    const stmt = spawnParticles("DUST", at, [
+      [1, 0, 0],
+      [0, 2, 0],
+    ]) as unknown as Record<string, unknown>;
+    expect(stmt).toMatchObject({ kind: "spawnParticles", particle: "DUST" });
+    expect(() => spawnParticles("DUST", at, [])).toThrow(RangeError);
+    expect(() => spawnParticles("DUST", at, [[1, 0]] as never)).toThrow(RangeError);
+    expect(() => spawnParticles("DUST", at, [[Number.NaN, 0, 0]])).toThrow(RangeError);
+    expect(() =>
+      spawnParticles("DUST", at, [[1, 0, 0]], {
+        dust: [{ color: "#FF0000" }, { color: "#00FF00" }],
+      }),
+    ).toThrow(RangeError);
+    expect(() => spawnParticles("DUST", at, [[1, 0, 0]], { dust: { color: "red" } })).toThrow(
+      RangeError,
+    );
+    expect(() => spawnParticles("DUST", at, [[1, 0, 0]], { count: 1.5 })).toThrow(RangeError);
+    // A single dust style applies to every point.
+    const single = spawnParticles(
+      "DUST",
+      at,
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+      ],
+      {
+        dust: { color: "#112233", size: 2 },
+      },
+    ) as unknown as { dust: unknown };
+    expect(single.dust).toEqual([
+      { color: "#112233", size: 2 },
+      { color: "#112233", size: 2 },
+    ]);
+  });
+
   it("particles per point must be a whole number (the engine truncates fractions)", () => {
     const at = locationOf(player());
     expect(() => particleShape("FLAME", at, circleCurve(1), { count: 1.5 })).toThrow(RangeError);
@@ -433,7 +479,7 @@ describe("particleShape and animateParticles", () => {
         points: 1,
         color: "#FF0000",
       });
-      expect(stmts[0]).not.toHaveProperty("dustColor");
+      expect(stmts[0]).not.toHaveProperty("dust");
       expect(warn).toHaveBeenCalled();
     } finally {
       warn.mockRestore();
@@ -454,17 +500,17 @@ describe("particleShape and animateParticles", () => {
       },
     );
     expect(stmts.map((s) => s.kind)).toEqual([
-      "spawnParticle",
+      "spawnParticles",
       "wait",
-      "spawnParticle",
+      "spawnParticles",
       "wait",
-      "spawnParticle",
+      "spawnParticles",
     ]);
-    expect(spawnOffsets(stmts[0] as Stmt)).toEqual({ dx: 1, dy: 0, dz: 0 });
+    expect(pointsOf(stmts[0] as Stmt)[0]).toEqual([1, 0, 0]);
     // Frame 2 (t=0.5): a quarter turn about Y sends (1,0,0) to (0,0,-1), scaled by 1.5.
-    expect(spawnOffsets(stmts[2] as Stmt)).toEqual({ dx: 0, dy: 0, dz: -1.5 });
+    expect(pointsOf(stmts[2] as Stmt)[0]).toEqual([0, 0, -1.5]);
     // Frame 3 (t=1): a half turn, scaled by 2.
-    expect(spawnOffsets(stmts[4] as Stmt)).toEqual({ dx: -2, dy: 0, dz: 0 });
+    expect(pointsOf(stmts[4] as Stmt)[0]).toEqual([-2, 0, 0]);
   });
 
   it("reveal draws the shape on progressively", () => {
@@ -473,16 +519,10 @@ describe("particleShape and animateParticles", () => {
       frames: 2,
       reveal: true,
     });
-    // Frame 1 shows half the points, frame 2 all of them.
-    expect(stmts.map((s) => s.kind)).toEqual([
-      "spawnParticle",
-      "spawnParticle",
-      "wait",
-      "spawnParticle",
-      "spawnParticle",
-      "spawnParticle",
-      "spawnParticle",
-    ]);
+    // Frame 1 shows half the points, frame 2 all of them — one statement per frame.
+    expect(stmts.map((s) => s.kind)).toEqual(["spawnParticles", "wait", "spawnParticles"]);
+    expect(pointsOf(stmts[0] as Stmt)).toHaveLength(2);
+    expect(pointsOf(stmts[2] as Stmt)).toHaveLength(4);
   });
 
   it("a color function sees (along, progress): gradient along the curve, moving over time", () => {
@@ -503,11 +543,13 @@ describe("particleShape and animateParticles", () => {
               : "#FFFF00",
       },
     );
-    const spawns = stmts.filter((s) => s.kind === "spawnParticle") as unknown as Record<
-      string,
-      unknown
-    >[];
-    expect(spawns.map((s) => s["dustColor"])).toEqual(["#FF0000", "#0000FF", "#00FF00", "#FFFF00"]);
+    const frames = stmts.filter((s) => s.kind === "spawnParticles") as unknown as {
+      dust?: { color: string }[];
+    }[];
+    expect(frames.map((f) => f.dust?.map((d) => d.color))).toEqual([
+      ["#FF0000", "#0000FF"],
+      ["#00FF00", "#FFFF00"],
+    ]);
   });
 
   it("animation options validate", () => {
@@ -525,13 +567,13 @@ describe("particleShape and animateParticles", () => {
     expect(() =>
       animateParticles("FLAME", at, circleCurve(1), { frames: 2, scale: () => Number.NaN }),
     ).toThrow(RangeError);
-    // One frame is a static shape: no wait.
+    // One frame is a static shape: one statement, no wait.
     expect(
       animateParticles("FLAME", at, circleCurve(1), { frames: 1, points: 2 }).map((s) => s.kind),
-    ).toEqual(["spawnParticle", "spawnParticle"]);
+    ).toEqual(["spawnParticles"]);
   });
 
-  it("warnings separate the per-tick load from the statement total", () => {
+  it("warnings separate the per-tick load from the total points", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       // One tick: 2000 particles at once warns on the per-tick budget.
@@ -539,15 +581,23 @@ describe("particleShape and animateParticles", () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("2000 particles in one tick"));
       warn.mockClear();
       // 40 points over 50 frames: 2000 particles in total but only
-      // 40 per tick and 2000 statements — an ordinary effect, no warning.
+      // 40 per tick and 2000 baked points — an ordinary effect, no warning.
       animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 40, frames: 50 });
       expect(warn).not.toHaveBeenCalled();
-      // Statement total past the budget warns on file size instead,
+      // Baked-point total past the budget warns on file size instead,
       // with the per-tick figure (100) well under its budget.
-      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 100, frames: 60 });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("6000 spawnParticle statements"));
+      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 100, frames: 150 });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("15000 points"));
       expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("in one tick"));
       warn.mockClear();
+      // reveal bakes about half of points × frames points (100 × 16 drawn
+      // on is ~850 points), well under the total budget.
+      animateParticles("FLAME", locationOf(player()), circleCurve(1), {
+        points: 100,
+        frames: 16,
+        reveal: true,
+      });
+      expect(warn).not.toHaveBeenCalled();
       particleShape("FLAME", locationOf(player()), circleCurve(1), { points: 10 });
       expect(warn).not.toHaveBeenCalled();
     } finally {
@@ -561,9 +611,12 @@ describe("particleShape and animateParticles", () => {
       body: { kind: string; body: Record<string, unknown>[] }[];
     };
     const stmts = ir.body.flatMap((t) => t.body);
-    const spiral = stmts.filter((s) => s["dustColor"] !== undefined);
-    expect(spiral.length).toBeGreaterThan(0);
-    expect(new Set(spiral.map((s) => s["dustColor"]))).toEqual(new Set(["#FF8800", "#FF0088"]));
+    const shapeStmts = stmts.filter((s) => s.kind === "spawnParticles");
+    expect(shapeStmts.length).toBeGreaterThan(0);
+    const dustColors = shapeStmts.flatMap((s) =>
+      ((s["dust"] as { color: string }[] | undefined) ?? []).map((d) => d.color),
+    );
+    expect(new Set(dustColors)).toEqual(new Set(["#FF8800", "#FF0088"]));
     expect(() => emit(particlesScript)).toThrow(/Unhandled/);
   });
 });

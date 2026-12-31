@@ -32,6 +32,25 @@ export type ParticlesStmt =
       particleSpread?: number;
       loc?: SourceLoc;
     }
+  // One frame of a shape: the centre location (evaluated once by
+  // the engine), the baked point offsets from it, and the shared
+  // spawn settings. Dust, when present, aligns with `points`
+  // (one entry per point). This is what particleShape and
+  // animateParticles emit — one statement per frame instead of
+  // one per particle, which keeps multi-thousand-particle
+  // effects' IR small (measured: ~157 bytes per point against
+  // ~720 for a spawnParticle statement each).
+  | {
+      kind: "spawnParticles";
+      particle: string;
+      location: Expr;
+      points: readonly (readonly [number, number, number])[];
+      count?: number;
+      dust?: readonly { color: string; size?: number }[];
+      particleSpeed?: number;
+      particleSpread?: number;
+      loc?: SourceLoc;
+    }
   | {
       kind: "launchFirework";
       location: Expr;
