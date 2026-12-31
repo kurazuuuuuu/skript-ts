@@ -4,6 +4,8 @@ The engine now converts values as Skript does. An entity, a block or an offline 
 
 New: `clearCustomName(entity)` takes the name of an entity away, in both runtimes.
 
+`relativeBlock(target, "front")` and `"behind"` follow where an entity, a location or a block such as a chest looks; they always went south and north before.
+
 Two things behave differently in the engine now, as they always did in Skript:
 
 - `setCustomName` also shows the name, and `setCustomName(entity, "")` sets an empty name instead of removing it. **To remove a name, use `clearCustomName(entity)`.** To hide a name, call `setCustomNameVisible(entity, false)` after setting it.

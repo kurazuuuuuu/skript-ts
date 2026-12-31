@@ -120,11 +120,11 @@ final class WorldFeature extends Feature {
             return l.clone().add(nx.doubleValue(), ny.doubleValue(), nz.doubleValue());
         });
         on.expression("relativeBlock", (expr, ctx) -> {
-            Object base = baseBlock(evalExpr(node(expr.get("target")), ctx));
-            if (!(base instanceof Block b)) return null;
+            Location base = asLocation(evalExpr(node(expr.get("target")), ctx));
+            if (base == null || base.getWorld() == null) return null;
             Object amount = evalExpr(node(expr.get("amount")), ctx);
             double n = amount instanceof Number num ? num.doubleValue() : 1;
-            return relativeBlock(b, str(expr.get("direction")), n);
+            return relativeBlock(base, str(expr.get("direction")), n);
         });
         on.expression("world", (expr, ctx) -> Bukkit.getWorld(str(expr.get("name"))));
         on.expression("worldTime", (expr, ctx) -> {
@@ -150,23 +150,15 @@ final class WorldFeature extends Feature {
     // World operations (phase 18)
     // ------------------------------------------------------------------
 
-    /** The block a relative-block target addresses: itself, or the block where the target is. */
-    private static Block baseBlock(Object target) {
-        if (target instanceof Block b) return b;
-        Location l = asLocation(target);
-        return l == null || l.getWorld() == null ? null : l.getBlock();
-    }
-
     /**
-     * The block `amount` blocks in `direction` from a base block.
-     * The cardinals and above / below are absolute steps; front /
-     * behind follow the base location's facing direction (a
-     * block's own location faces south — Bukkit locations default
-     * to yaw 0 — matching the original, probed: the block in
-     * front of a block at (30, 70, 30) is the one at z 31).
+     * The block `amount` blocks in `direction` from a place. The
+     * cardinals and above / below are absolute steps; front /
+     * behind go from the exact place where it looks, up and down,
+     * too (probed for entities, locations and blocks).
      */
-    private static Block relativeBlock(Block base, String direction, double amount) {
+    private static Block relativeBlock(Location from, String direction, double amount) {
         if (direction == null) return null;
+        Block base = from.getBlock();
         int n = (int) Math.round(amount);
         return switch (direction) {
             case "above" -> base.getRelative(0, n, 0);
@@ -176,10 +168,8 @@ final class WorldFeature extends Feature {
             case "east" -> base.getRelative(n, 0, 0);
             case "west" -> base.getRelative(-n, 0, 0);
             case "front", "behind" -> {
-                Location loc = base.getLocation();
-                org.bukkit.util.Vector dir = loc.getDirection();
                 double sign = "front".equals(direction) ? amount : -amount;
-                yield loc.clone().add(dir.multiply(sign)).getBlock();
+                yield from.clone().add(from.getDirection().multiply(sign)).getBlock();
             }
             default -> null;
         };

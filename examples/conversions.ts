@@ -1,4 +1,5 @@
 import {
+  locationOf,
   addToSlot,
   canHoldItem,
   dropItem,
@@ -167,6 +168,13 @@ export const conversionsScript: Script = script(
     setSlot(blockAt(location(631, -60, 623)), 30, withAmount(item("dirt"), 5)),
     say("double ", itemCountIn(localVar("double"), item("dirt"))),
     dropItem(item("emerald"), relativeBlock(chest, "above")),
+  ]),
+  // Run after /cvitems, too: front and behind go by where the target looks.
+  command("cvfront", null, [
+    say("front ", ...place(relativeBlock(player(), "front"))),
+    say("behind ", ...place(relativeBlock(locationOf(player()), "behind", 2))),
+    set(localVar("chest"), chest),
+    say("chest front ", ...place(relativeBlock(localVar("chest"), "front"))),
   ]),
   command("cvopen", null, [openInventory(player(), chest)]),
   command("cvnames", null, [

@@ -76,6 +76,14 @@ export default defineBehavior(async (t) => {
     }
     if (!dropped()) throw new Error("the emerald must drop at the chest");
     await t.console("kill @e[type=item,x=616,y=-64,z=616,dx=18,dy=10,dz=8]");
+    await t.console("setblock 626 -60 620 chest[facing=west]");
+    await t.console("tp ConvBot 632.5 -60 620.5 90 0");
+    await t.sleep(300);
+    await expectSaid("/cvfront", [
+      "front 631.5 -59.5 620.5",
+      "behind 634.5 -59.5 620.5",
+      "chest front 625.5 -59.5 620.5",
+    ]);
     bot.chat("/cvopen");
     await bot.waitForWindow();
     // The contents can come a moment after the window.

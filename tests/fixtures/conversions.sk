@@ -81,6 +81,13 @@ command /cvchests:
         broadcast "cv double %amount of dirt in {_double}%"
         drop emerald at block above block at location(626, -60, 620)
 
+command /cvfront:
+    trigger:
+        broadcast "cv front %x-coordinate of block in front of player% %y-coordinate of block in front of player% %z-coordinate of block in front of player%"
+        broadcast "cv behind %x-coordinate of block 2 behind location of player% %y-coordinate of block 2 behind location of player% %z-coordinate of block 2 behind location of player%"
+        set {_chest} to block at location(626, -60, 620)
+        broadcast "cv chest front %x-coordinate of block in front of {_chest}% %y-coordinate of block in front of {_chest}% %z-coordinate of block in front of {_chest}%"
+
 command /cvopen:
     trigger:
         open block at location(626, -60, 620) to player

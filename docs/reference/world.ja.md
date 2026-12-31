@@ -30,8 +30,10 @@ Skript 2.17.1 に対してプローブで裏取りしました
   direction[, amount])` はブロックまたは位置から
   方向へ進んだブロックです。`above`、`below`、
   `north`、`south`、`east`、`west`（絶対方向）と
-  `front` / `behind`（向き相対: 対象位置の向きに
-  従い、ブロック自体の位置は南向きです）。出力
+  `front` / `behind`（向き相対: エンティティや位置が
+  見ている向きに、上下も含めて、正確な座標から進みます。
+  チェストのように `facing` を持つブロックはその向き、ほかの
+  ブロックは南向きです）。出力
   形式は方向ごとに異なります（`block above %t%`、
   `block 2 north of %t%`、`block in front of %t%`、
   `block behind %t%`。すべてプローブ済み）。

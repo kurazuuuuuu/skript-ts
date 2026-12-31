@@ -30,9 +30,10 @@ development log):
   direction[, amount])` is the block in a direction
   from a block or location — `above`, `below`,
   `north`, `south`, `east`, `west` (absolute) and
-  `front` / `behind` (facing-relative: they follow the
-  target location's direction; a block's own location
-  faces south). The emitted shapes differ per
+  `front` / `behind` (facing-relative: they follow where
+  an entity or a location looks, up and down, too, from its
+  exact position; a block with a `facing`, like a chest,
+  goes by that, and any other block faces south). The emitted shapes differ per
   direction (`block above %t%`, `block 2 north of
   %t%`, `block in front of %t%`, `block behind %t%`),
   all probed.
