@@ -261,6 +261,16 @@ describe("preview of the logic around blocks", () => {
     expect(endless.skipped[0]?.why).toContain("runs itself");
   });
 
+  it("knows who can run what", () => {
+    const own = t.command("own", null, [place(0, 64, 0)], { executableBy: "players" });
+    const result = preview([t.command("go", null, [con("own")]), own], { run: ["/go"] });
+    expect(result.skipped[0]?.why).toContain("for players only");
+    const body = [t.setBlockAt(t.locationOf(t.player()), stone)];
+    const periodical = preview([t.every(1, "seconds", body)], { at: [0, 64, 0] });
+    expect(blocks(periodical)).toEqual([]);
+    expect(periodical.skipped).toHaveLength(1);
+  });
+
   it("remembers a cancelled event", () => {
     const result = preview([
       t.onJoin([

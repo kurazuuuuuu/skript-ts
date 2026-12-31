@@ -19,7 +19,13 @@ import type {
 } from "../ast.js";
 import { blockColor } from "./colors.js";
 import { updateConnections } from "./connect.js";
-import { BUILD_HEIGHT, commandName, parseCommand, runBlockCommand } from "./console.js";
+import {
+  BUILD_HEIGHT,
+  commandName,
+  isIrrelevant,
+  parseCommand,
+  runBlockCommand,
+} from "./console.js";
 import { mixFill, noiseFill, uniformFill } from "./fill.js";
 import { javaRound, paintShape, walkSize, type Point, type Shape } from "./region.js";
 import { Store, indexSegment } from "./store.js";
@@ -126,6 +132,9 @@ interface Entry {
   /** Command names it answers to, lowercase. */
   commands: readonly string[];
   args: readonly CommandArgSpec[];
+  /** Commands only players may use, and periodicals, which have no player at all. */
+  playersOnly?: boolean;
+  periodical?: boolean;
 }
 
 export function evaluate(
@@ -150,6 +159,7 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
           body: top.body,
           commands: [top.name, ...(top.aliases ?? [])].map((name) => name.toLowerCase()),
           args: top.args,
+          playersOnly: top.executableBy === "players",
         });
       } else if (top.kind === "event" || top.kind === "extEvent" || top.kind === "periodical") {
         const label =
@@ -158,7 +168,13 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
             : top.kind === "extEvent"
               ? `on ${top.id}`
               : `every ${top.amount} ${top.unit}`;
-        entries.push({ label, body: top.body, commands: [], args: [] });
+        entries.push({
+          label,
+          body: top.body,
+          commands: [],
+          args: [],
+          periodical: top.kind === "periodical",
+        });
       }
     }
   }
@@ -312,6 +328,9 @@ class Evaluator {
     if (this.nesting >= MAX_CALL_DEPTH) {
       return this.skip(stmt, `${entry.label} runs itself more than ${MAX_CALL_DEPTH} levels deep`);
     }
+    if (entry.playersOnly === true) {
+      return this.skip(stmt, `${entry.label} is for players only, so the console cannot run it`);
+    }
     const words = text.trim().split(/\s+/).slice(1);
     let args: readonly Value[];
     try {
@@ -337,11 +356,14 @@ class Evaluator {
   private runBody(entry: Entry, args: readonly Value[] | null, player: EntityValue | null): void {
     this.execute(entry.body, {
       locals: new Store(false),
-      event: {
-        player,
-        other: { type: "entity", player: false, at: this.here },
-        cancelled: false,
-      },
+      event:
+        entry.periodical === true
+          ? null
+          : {
+              player,
+              other: { type: "entity", player: false, at: this.here },
+              cancelled: false,
+            },
       args,
       loopValue: null,
       loopIndex: null,
@@ -595,7 +617,11 @@ class Evaluator {
           : typeof head === "object" && head.kind === "string"
             ? head.value
             : "";
-      if (/^\S+\s/.test(literal) && parseCommand(literal).kind === "irrelevant") return undefined;
+      const known = /^\S+\s/.test(literal) ? commandName(literal) : "";
+      const own = this.entries.find((entry) => entry.commands.includes(known));
+      if (known !== "" && (own === undefined ? isIrrelevant(known) : !this.shows(own.body))) {
+        return undefined;
+      }
       return this.skip(stmt, text.reason);
     }
     if (typeof text !== "string") return undefined;

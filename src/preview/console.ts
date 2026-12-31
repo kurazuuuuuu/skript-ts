@@ -50,9 +50,14 @@ export function commandName(command: string): string {
   return word.replace(/^minecraft:/, "").toLowerCase();
 }
 
+/** Does the command of this name change nothing a preview could show? */
+export function isIrrelevant(name: string): boolean {
+  return IRRELEVANT.has(name);
+}
+
 export function parseCommand(command: string): ParsedCommand {
   const name = commandName(command);
-  if (name === "" || IRRELEVANT.has(name)) return { kind: "irrelevant" };
+  if (name === "" || isIrrelevant(name)) return { kind: "irrelevant" };
   if (name !== "setblock" && name !== "fill") {
     return { kind: "unsupported", reason: `console command "${name}" is not evaluated` };
   }

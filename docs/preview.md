@@ -80,7 +80,8 @@ entry ends with nothing. Use `--run /build`.
 
 ## What it approximates or leaves out
 
-Each case that applies is printed, with the source position:
+Each case that applies is printed, with the source position where there
+is one:
 
 - **Values only a server has** (online players, permissions, HTTP, the
   world outside the script). A statement that needs one is listed as not
