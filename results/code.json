@@ -1,0 +1,35 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "03f625f0d8a8638840f05da7d547b9df9dc8eeb20351aea7b432496a184da997",
+  "summary": "`tools/ai-review/package.json` の差分は、devDependencies の `vitest` を 4.1.11 から 4.1.12 へ正確な指定で上げる 1 行だけで、本文の概要と合意したことに沿っている。lockfile は判定対象外だが、参考として検索し、importer の指定が 4.1.12 で、`vitest` と `@vitest/mocker` の解決先も 4.1.12 であることを確認した。テストの設定や期待値の変更は無く、Crit の 6 つに当たる問題やその他の指摘は見つからなかった。脆弱性アラートの内容と修正版そのものは、手元の道具では確かめていない。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 21874,
+    "outputTokens": 589,
+    "durationMs": 5408
+  },
+  "details": {
+    "excluded": [
+      {
+        "path": "tools/ai-review/pnpm-lock.yaml",
+        "reason": "lockfile"
+      }
+    ],
+    "batches": [
+      {
+        "units": [
+          "tools/ai-review"
+        ],
+        "mode": "diff",
+        "lines": 2,
+        "files": [
+          "tools/ai-review/package.json"
+        ]
+      }
+    ]
+  }
+}
