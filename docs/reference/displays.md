@@ -112,7 +112,8 @@ removeDisplay(displaysTagged("shop"));
 - Both lookups see loaded chunks only. `displayTagged` has no value when
   there is none, which `isSet` tests; with several, it is any one of them.
 - `typeOf(display)` is `display` for all three kinds, and so is a display
-  as text. To tell the kinds apart, give them tags.
+  as text. In a function, a display itself also equals its kind,
+  `item("text display")`; elsewhere, tell the kinds apart by tags.
 - To loop: `set(list, displaysTagged("shop"))`, then `loopList`.
 - Prefer a tag to a variable. After its chunk was unloaded and loaded, a
   display is a new object: a variable still holds the old one, and
