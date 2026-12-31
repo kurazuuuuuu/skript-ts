@@ -8,7 +8,11 @@ import { defineBehavior } from "../../src/behavior.js";
 // the command really ran as console (the bot could not `say`
 // as the server itself), in the no-slash form, the leading-
 // slash form the original's examples use, and a form built
-// from a command argument.
+// from a command argument. A malformed known command does
+// not stop the trigger in either runtime — Skript logs it
+// and runs on, and the engine catches the dispatch failure,
+// logs one warning, and runs on — so /consolebad only has
+// to reach its following statement.
 export default defineBehavior(async (t) => {
   const bot = await t.connect("ConsoleCmdBot");
   try {
@@ -22,6 +26,8 @@ export default defineBehavior(async (t) => {
     bot.chat("/consoleecho hello-console");
     await bot.waitForMessage(/extconsole-echo hello-console/);
     await bot.waitForMessage("consoleecho: dispatched");
+    bot.chat("/consolebad");
+    await bot.waitForMessage("consolebad: dispatched");
   } finally {
     bot.disconnect();
   }
