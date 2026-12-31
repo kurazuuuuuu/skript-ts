@@ -1,0 +1,12 @@
+command /holdwait:
+    trigger:
+        execute console command "tellraw @a ""[hold] console 1"""
+        send "[hold] script 1" to player
+        wait 1 ticks
+        execute console command "tellraw @a ""[hold] console 2"""
+        send "[hold] script 2" to player
+
+command /holdend:
+    trigger:
+        execute console command "tellraw @a ""[hold] console 3"""
+        send "[hold] script 3" to player

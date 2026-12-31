@@ -28,11 +28,10 @@ export interface BlockValue {
   world: string;
 }
 
-/** A player or entity: all the preview can know is where it stands. */
+/** A player or entity. Where they all stand is the evaluator's to know: it changes. */
 export interface EntityValue {
   type: "entity";
   player: boolean;
-  at: LocationValue | Unknown;
 }
 
 export type Value =
