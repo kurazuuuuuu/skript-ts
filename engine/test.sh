@@ -37,3 +37,4 @@ find src/main/java tests -name '*.java' | sort > "$OUT/sources.txt"
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.VariablesMigrationTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.VariablesSaveTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.ExtensionsTest
+"$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.MaterialWarningsTest

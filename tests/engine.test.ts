@@ -75,7 +75,7 @@ describe("installEngine PlaceholderAPI pin", () => {
     const deployed = join(layout.pluginsDir, PAPI_SANDBOX_JAR);
     expect(existsSync(deployed)).toBe(true);
     expect(readFileSync(deployed).equals(PAPI_JAR_BYTES)).toBe(true);
-    expect(result.note).toContain("PlaceholderAPI.jar を配置");
+    expect(result.note).toContain("PlaceholderAPI.jar deployed");
   });
 
   it("refuses to deploy when the jar does not match the pinned SHA-512", () => {
@@ -106,7 +106,7 @@ describe("installEngine PlaceholderAPI pin", () => {
 
     expect(existsSync(join(layout.pluginsDir, "skript-ts.jar"))).toBe(true);
     expect(existsSync(join(layout.pluginsDir, PAPI_SANDBOX_JAR))).toBe(false);
-    expect(result.note).toContain("プレースホルダ機能は無効");
+    expect(result.note).toContain("placeholder support disabled");
   });
 });
 
@@ -140,7 +140,7 @@ describe("engine jar resolution (feedback A3)", () => {
     expect(readFileSync(join(layout.pluginsDir, "skript-ts.jar")).toString()).toBe(
       "explicit jar\n",
     );
-    expect(result.note).toContain("skript-ts.jar を配置");
+    expect(result.note).toContain("skript-ts.jar deployed");
   });
 
   it("reports the project-conventional path when nothing is built yet", () => {
