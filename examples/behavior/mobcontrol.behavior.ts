@@ -152,7 +152,7 @@ export default defineBehavior(async (t) => {
 
     // -- The time without damage. --
     await t.console("kill @e[tag=mc-guard]");
-    expect("hits", await ask(bot, "/mchits", /^mchits: /), "mchits: 4.5 4 3.5 3.5");
+    expect("hits", await ask(bot, "/mchits", /^mchits: /), "mchits: 4.5 4 3.5 3.5 3");
 
     // -- A killed cow: the guard looks where it was last. --
     await spawn();

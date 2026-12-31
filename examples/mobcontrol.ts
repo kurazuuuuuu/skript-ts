@@ -144,6 +144,10 @@ const hits = command("mchits", null, [
   wait(15, "ticks"),
   hit, // would count without the line above
   wait(2, "ticks"),
+  set(localVar("rest"), healthOf(cow)),
+  setNoDamageTicks(cow, localVar("unset")), // 0
+  hit,
+  wait(2, "ticks"),
   send(
     player(),
     fmt(
@@ -153,6 +157,8 @@ const hits = command("mchits", null, [
       localVar("open"),
       " ",
       localVar("ten"),
+      " ",
+      localVar("rest"),
       " ",
       healthOf(cow),
     ),

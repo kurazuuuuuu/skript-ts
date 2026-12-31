@@ -83,8 +83,8 @@ location; a victim is an entity.
   protection from a harder hit, nor from the first one a fresh mob takes.
 - 0 lets the next hit count at once; 40 makes it 30 ticks of rest instead
   of 10. The next hit that counts sets it to 20 again.
-- A computed number below 0 is 0, and a fraction is cut off. A plain
-  number below 0 is a `RangeError` when the script is built.
+- A computed number below 0, or without a value, is 0, and a fraction is
+  cut off. A plain number below 0 is a `RangeError` when the script is built.
 
 ### distanceBetween
 

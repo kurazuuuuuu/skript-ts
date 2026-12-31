@@ -90,7 +90,11 @@ command /mchits:
         wait 15 ticks
         execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
         wait 2 ticks
-        send "mchits: %{_soon}% %{_open}% %{_ten}% %health of {-mobcontrol.cow}%" to player
+        set {_rest} to health of {-mobcontrol.cow}
+        set invulnerability time of {-mobcontrol.cow} to ({_unset} * 1 ticks)
+        execute console command "damage @e[tag=mc-cow,limit=1] 1 minecraft:generic"
+        wait 2 ticks
+        send "mchits: %{_soon}% %{_open}% %{_ten}% %{_rest}% %health of {-mobcontrol.cow}%" to player
 
 command /mcdistance:
     trigger:
