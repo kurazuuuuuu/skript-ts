@@ -42,6 +42,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
+- [Reading the terrain](reference/terrain.md) — the height of the ground,
+  biomes
 - [World operations and periodical events](reference/world.md)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
