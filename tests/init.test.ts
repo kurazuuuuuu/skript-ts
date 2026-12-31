@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -134,41 +136,41 @@ describe("skript-ts init scaffold", () => {
   it("the scaffolded sample typechecks and transforms (no server started)", () => {
     const dir = join(makeTemp(), "proj");
     scaffoldProject(dir);
-    // Resolve "skript-ts" the way an installed sibling checkout would:
-    // the package's built dist. Always build it fresh (a pre-existing
-    // dist may be stale against src), and remove it again afterwards
-    // when this test created it — later CLI tests must not silently
-    // switch into dist mode because of this test.
-    const distDir = join(root, "dist");
-    const hadDist = existsSync(join(distDir, "cli.js"));
-    const built0 = spawnSync("pnpm", ["build"], { cwd: root, encoding: "utf8", timeout: 300_000 });
-    expect(built0.status, built0.stderr).toBe(0);
-    try {
-      mkdirSync(join(dir, "node_modules"), { recursive: true });
-      symlinkSync(root, join(dir, "node_modules/skript-ts"), "dir");
-      const tscBin = join(root, "node_modules/typescript/bin/tsc");
-      const checked = spawnSync(process.execPath, [tscBin, "--noEmit", "-p", "tsconfig.json"], {
-        cwd: dir,
-        encoding: "utf8",
-        timeout: 180_000,
-      });
-      expect(checked.status, checked.stdout + checked.stderr).toBe(0);
-      const built = spawnSync(
-        process.execPath,
-        [join(root, "bin/skript-ts.mjs"), "build", "--src", "src"],
-        {
-          cwd: dir,
-          encoding: "utf8",
-          timeout: 180_000,
-        },
-      );
-      expect(built.status, built.stdout + built.stderr).toBe(0);
-      const sk = readFileSync(join(dir, "build/hello.sk"), "utf8");
-      expect(sk).toContain("on join:");
-      expect(existsSync(join(dir, "build/hello.ir.json"))).toBe(true);
-    } finally {
-      if (!hadDist) rmSync(distDir, { recursive: true, force: true });
+    // Resolve "skript-ts" the way an installed package would: from a
+    // built dist. It goes into a package of its own, as the launcher
+    // prefers a dist/ of the checkout, which other tests start the CLI
+    // from at the same time.
+    const pkg = join(temp, "skript-ts");
+    mkdirSync(pkg);
+    for (const name of readdirSync(root)) {
+      if (![".git", "bin", "dist"].includes(name)) symlinkSync(join(root, name), join(pkg, name));
     }
+    // A copy: Node resolves links, and the launcher looks next to itself.
+    cpSync(join(root, "bin"), join(pkg, "bin"), { recursive: true });
+    const tscBin = join(root, "node_modules/typescript/bin/tsc");
+    const built0 = spawnSync(
+      process.execPath,
+      [tscBin, "-p", "tsconfig.build.json", "--outDir", join(pkg, "dist")],
+      { cwd: root, encoding: "utf8", timeout: 300_000 },
+    );
+    expect(built0.status, built0.stdout + built0.stderr).toBe(0);
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    symlinkSync(pkg, join(dir, "node_modules/skript-ts"), "dir");
+    const checked = spawnSync(process.execPath, [tscBin, "--noEmit", "-p", "tsconfig.json"], {
+      cwd: dir,
+      encoding: "utf8",
+      timeout: 180_000,
+    });
+    expect(checked.status, checked.stdout + checked.stderr).toBe(0);
+    const built = spawnSync(
+      process.execPath,
+      [join(pkg, "bin/skript-ts.mjs"), "build", "--src", "src"],
+      { cwd: dir, encoding: "utf8", timeout: 180_000 },
+    );
+    expect(built.status, built.stdout + built.stderr).toBe(0);
+    const sk = readFileSync(join(dir, "build/hello.sk"), "utf8");
+    expect(sk).toContain("on join:");
+    expect(existsSync(join(dir, "build/hello.ir.json"))).toBe(true);
   }, 600_000);
 
   it("init without a folder scaffolds the current directory", () => {
