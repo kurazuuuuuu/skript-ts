@@ -1,0 +1,53 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "96b1bbc04124e2a830c1778965a7a6a25b07b3e732bb677764077377c6cc9a80",
+  "summary": "ビルド時 npm ライブラリのレシピを追加する文書だけの変更で、Crit と Major に当たる問題は見つからなかった。合意（ドキュメント化）の範囲内で、`src/`・`engine/`・テストには触れていない。`give()`・`item()` の名前検査、`playSound` の出力形、`paint`・`spawnParticle` がエンジン専用である点、参照アンカーは `docs/reference.md` と `src/` に照らして食い違いがなかった。外部ライブラリの API の挙動はこの環境では確かめられないため、本文の「ビルドと実機で確認した」という記述を前提にしている。指摘は端の説明不足の nit 2 件だけ。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "deepslateレシピが空気を塗らないことの説明がない",
+      "detail": "レシピ2は `if (mat === \"air\") continue;` で空気ブロックを飛ばすため、ストラクチャー内の空洞にある既存のブロックはそのまま残る。「制約」節はブロック状態やエンティティの欠落には触れているが、この点には触れていない（docs/libraries.ja.md も同じ）。",
+      "failureScenario": "利用者が地形に埋まる位置で `/watchtower` を実行すると、塔の内部が土や石で埋まったままになる。",
+      "file": "docs/libraries.md"
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "「Stationary text」は「Static text」の誤り",
+      "detail": "レシピ1の制約にある \"Stationary text\" は「静止した」という物理的な意味で、ここで言いたい「固定の文言」には \"Static text\" が自然。",
+      "failureScenario": "英語版の読者が、制約の意味を読み取りにくい。",
+      "file": "docs/libraries.md"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 316497,
+    "outputTokens": 5683,
+    "durationMs": 39281
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "root",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1725,
+        "files": [
+          "docs/libraries.ja.md",
+          "docs/libraries.md",
+          "README.ja.md",
+          "README.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
