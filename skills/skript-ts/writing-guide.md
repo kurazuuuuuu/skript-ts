@@ -53,7 +53,11 @@ Non-negotiable shape rules:
 - Statement bodies are **arrays**, everywhere.
 - Values are built with literal builders: `str(...)`, `num(...)`,
   `bool(...)`; messages with `fmt(...)` (expression interpolation
-  without hand-managed `%...%` placeholders).
+  without hand-managed `%...%` placeholders). Where a builder
+  expects a number (coordinates, counts, radii, slot indices,
+  entity-state setters, …), a plain JS number works directly —
+  `location(1, 2, 3)`, `wait(2, "ticks")` — and builds the same
+  node as `num(...)`; only numbers widen this way.
 - One TS file emits one `.sk` file with the same relative path
   and name.
 
@@ -99,7 +103,7 @@ text "5" are the same entry) and are case-insensitive.
   loops only) `loopIndex()`.
 - `whileLoop(cond, body)` — the head must be a **leaf** condition
   or `not(leaf)`.
-- `wait(num(1), "seconds")` — continuation semantics: everything
+- `wait(1, "seconds")` — continuation semantics: everything
   after it runs after the delay, in order.
 
 ### Custom functions

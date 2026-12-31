@@ -116,8 +116,12 @@ function fnHandleTypeChecks(): void {
   announceXp.stmt(player(), "25", true);
   // @ts-expect-error a void handle is not callable as an expression
   announceXp(player(), 25, true);
-  // @ts-expect-error a plural parameter rejects a bare number
+  // A plural "numbers" parameter accepts plain JS numbers like the
+  // singular "number" does (normalized to num() at runtime).
   totalXp(5);
+  totalXp([1, num(2)]);
+  // @ts-expect-error a plural parameter rejects a text literal
+  totalXp("5");
   // Branded kinds (feedback T1): a player fills an entity
   // parameter, never the other way round.
   const brandcheck = defineFn(

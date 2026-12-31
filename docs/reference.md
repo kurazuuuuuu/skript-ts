@@ -223,8 +223,19 @@ and `send` / `broadcast` messages — a `string`, `number` or
 `str()` / `num()` / `bool()`. The builder converts the literal
 automatically (`plus(x, 1)`, `equals(state, true)`,
 `set(v, "hello")`), so the AST, the emitted `.sk` and the IR
-are identical to the explicitly wrapped form. Structural and
-target parameters (variable targets, locations, inventories,
+are identical to the explicitly wrapped form. Number slots
+take the `NumArg` type (`NumExprInput | number`): wherever a
+builder expects a number expression — `location()`'s
+coordinates, `offsetLocation`'s components, `wait` /
+`loopTimes` / `loopRange` amount and counts, `sphere` /
+`cylinder` radii, slot indices, the entity-state setters
+(`setHealth`, `setVelocity`, `heal`, …), boss-bar progress and
+`chance` among them — a plain JS number works directly
+(`location(1, 2, 3)`, `wait(2, "ticks")`), normalized in the
+builder to the same `num()` node. Only numbers widen this
+way: a plain string where a location (or any other kind) is
+expected is still a compile error. Structural and target
+parameters (variable targets, a whole location, inventories,
 players, …) are not value positions and still take built
 expressions. See `examples/literals.ts`.
 
@@ -857,7 +868,8 @@ expressions while still accepting JS literals, branded reads
 and unbranded expressions. **Lenient slots** are the direct
 builder arguments whose kind the construct fixes — the
 `…ExprInput` types (`EntityExprInput`, `ItemExprInput`,
-`LocationExprInput`, `NumExprInput`, `TextExprInput`,
+`LocationExprInput`, `NumExprInput` (plus plain numbers via
+`NumArg`), `TextExprInput`,
 `WorldExprInput`, `InventoryExprInput`, `BossBarExprInput`,
 …): teleport's target and destination, `healthOf`'s target,
 the item arguments of `giveItem` / `setBlockAt` / the slot and
