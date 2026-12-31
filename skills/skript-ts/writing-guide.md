@@ -89,6 +89,13 @@ onDamage([...], { victim: "player", attacker: "zombie" }),
   (`{name}` / `{name::%index%}`), persisted by both runtimes.
 - `listVar("name")` — a list variable (`{name::*}`); `listAdd`,
   `listRemove`, `listSize`, `deleteVar` operate on it.
+- `memoryVar("name", ...indices)` / `memoryList("name")` —
+  the same builders under a `-`-prefixed name (`{-name}` /
+  `{-name::*}`), which neither runtime saves: the value lives
+  for the session (across script reloads) and is gone at a
+  restart, silently. Use them for session state (a player's
+  last place, screen state, a transient queue); anything that
+  must survive a restart belongs in `variable()` / `listVar()`.
 - `localVar("name")` / `localList("name")` — function locals
   (`{_name}`), fresh frame per call.
 
