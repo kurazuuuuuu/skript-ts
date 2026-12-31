@@ -40,6 +40,9 @@ Skript モードではスキップされます。どちらの文にも結果は�
   ダストのオプションは `DUST` 以外のパーティクル名では無視されます。
 - **速さと広がり**: `spawnParticle(..., { speed?, spread? })` は
   Bukkit の `extra`（初期速度）と軸ごとのスポーン時のずれを設定します。
+  広がりは上限ではなく標準偏差です。クライアントは各粒を正規乱数に
+  この値を掛けてずらすため、粒はしばしば置いた場所から `spread` より
+  遠くに着地します。
   指定がない場合、素の呼び出しは Bukkit の既定（速さ 1 — 粒は
   ランダムな方向に飛びます。サンドボックスでパケットにより probe 済み:
   素の呼び出しは `velocityOffset` 1 を送ります）を保ちます。
@@ -115,7 +118,7 @@ command("ring", null, [
 | `count?: number`                                | 各点でスポーンする粒数（既定 1）                                                                                                                  |
 | `closed?: boolean`                              | 曲線が閉じています。`i/(points-1)` ではなく `i/points` でサンプルします。既定は曲線自身の `closed`（`circleCurve`、閉じて作った three.js の曲線） |
 | `speed?: number`                                | 各粒の初期速度（既定 0: 形状が保たれます。Bukkit の素の呼び出しの既定は 1 です）                                                                  |
-| `spread?: number`                               | 各点のまわりのランダムな広がり（軸ごと。既定 0）                                                                                                  |
+| `spread?: number`                               | 各点のまわりのランダムな広がり（軸ごと。既定 0）。上限ではなく正規分布の標準偏差                                                                  |
 | `color?: string \| (along, progress) => string` | ダストの色（`DUST` のみ）。`along` は曲線上の位置（0–1）、`progress` はアニメーションの進行度（静止した形状では 0）                               |
 | `size?: number \| (along, progress) => number`  | ダストの大きさ（`DUST` のみ）。引数は色と同じで、色がない場合は白のダストになります                                                               |
 

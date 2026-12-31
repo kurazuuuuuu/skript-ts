@@ -84,8 +84,10 @@ export interface SpawnParticleOptions {
   speed?: number;
   /**
    * Random spread around the place, applied to each axis (Bukkit's
-   * offset): each particle lands within ±spread of the place on
-   * every axis. Absent keeps the plain call (no spread).
+   * offset): the client displaces each particle by a Gaussian
+   * random times this value (its standard deviation — particles
+   * routinely land farther than ±spread). Absent keeps the plain
+   * call (no spread).
    */
   spread?: number;
 }
@@ -287,7 +289,9 @@ export interface ParticleStyleOptions {
   speed?: number;
   /**
    * Random spread around each point, per axis (Bukkit's offset):
-   * 0 by default, so points land exactly on the curve.
+   * the client multiplies it by a Gaussian random, so it is the
+   * standard deviation of the scatter, not a bound. 0 by default,
+   * so points land exactly on the curve.
    */
   spread?: number;
   /**

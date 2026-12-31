@@ -46,6 +46,9 @@ no-op or a skipped option in the engine.
   particle name.
 - **Speed and spread**: `spawnParticle(..., { speed?, spread? })`
   sets Bukkit's `extra` (initial speed) and per-axis spawn offset.
+  The spread is a standard deviation, not a bound: the client
+  displaces each particle by a Gaussian random times it, so
+  particles routinely land farther than `spread` from the place.
   Absent, the plain call keeps Bukkit's defaults (speed 1 —
   particles fly off in random directions — probed by packet on
   the sandbox: the plain call sends `velocityOffset` 1). The
@@ -138,7 +141,7 @@ Options (all evaluated at build time):
 | `count?: number`                                | particles spawned at each point (default 1)                                                                                                                 |
 | `closed?: boolean`                              | the curve closes on itself: sample at `i/points`, not `i/(points-1)`. Defaults to the curve's own `closed` (a `circleCurve`, a three.js curve built closed) |
 | `speed?: number`                                | initial speed per particle (default 0: the shape holds together; Bukkit's plain-call default is 1)                                                          |
-| `spread?: number`                               | random spread around each point, per axis (default 0)                                                                                                       |
+| `spread?: number`                               | random spread around each point, per axis (default 0). A Gaussian standard deviation, not a ±bound                                                          |
 | `color?: string \| (along, progress) => string` | dust colour (`"DUST"` only): `along` = position along the curve (0–1), `progress` = animation progress (0 for a static shape)                               |
 | `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                               |
 
