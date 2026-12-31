@@ -1,0 +1,42 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "8ecd0054ce9b6696d8eec405b9a837369aaf4564d2a63ff522dafb98a0c58fc9",
+  "summary": "src・docs・tests の 11 ファイルは、CLI の日本語出力を英語に置き換えたものと、それに合わせた文書のステージ名と `tests/engine.test.ts` の期待値 3 件の更新だけです。差分上、制御の流れ・終了コード・JSON の構造は変わっていません。`.sk` の出力、IR、エンジンにも触れていません。Grep で調べた範囲では、旧文字列を照合するコードやテストは残っておらず、`.github/workflows/verify.yml` はステージ名とノートを表示するだけでした。`src` に残る日本語は `src/behavior.ts` のサンプル文字列だけです。期待値の変更は文言の置き換えで関所は緩んでおらず、本文の合意にも反していないため、指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 103375,
+    "outputTokens": 1904,
+    "durationMs": 14372
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 325,
+        "files": [
+          "src/cli.ts",
+          "src/cli/engine.ts",
+          "src/cli/probe.ts",
+          "src/cli/toolchain.ts",
+          "src/cli/watch.ts",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/engine.ja.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "tests/engine.test.ts"
+        ]
+      }
+    ]
+  }
+}
