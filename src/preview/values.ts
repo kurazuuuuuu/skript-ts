@@ -190,7 +190,16 @@ export function equalValues(a: Value, b: Value): boolean | Unknown {
         : null;
   const ta = text(a);
   const tb = text(b);
+  if (isObject(a) && isObject(b) && a.type === "item" && b.type === "item" && ta === tb) {
+    return new Unknown("whether two items are alike in everything is only known at run time");
+  }
   if (ta !== null && tb !== null) return ta.toLowerCase() === tb.toLowerCase();
+  // Blocks and entities also compare by type with texts and items.
+  if ([a, b].some((v) => isObject(v) && (v.type === "block" || v.type === "entity"))) {
+    if (ta !== null || tb !== null) {
+      return new Unknown("comparing this value by its type is only possible at run time");
+    }
+  }
   if (typeof a !== typeof b) return false;
   if (!isObject(a) || !isObject(b)) return a === b;
   if (a.type !== b.type) return false;

@@ -252,10 +252,12 @@ export function runBlockCommand(map: VoxelMap, command: BlockCommand): CommandOu
   const id = palette.id(command.block);
   if (command.kind === "setblock") {
     const [x, y, z] = command.at;
-    if (command.mode === "keep" && !palette.isAir(map.get(x, y, z))) return { assumedAir: 0 };
+    const keep = command.mode === "keep";
+    const current = map.get(x, y, z);
+    if (keep && !palette.isAir(current)) return { assumedAir: 0 };
     map.set(x, y, z, id);
     if (command.mode !== "strict") updateConnections(map, x, y, z, true);
-    return { assumedAir: 0 };
+    return { assumedAir: keep && current === 0 ? 1 : 0 };
   }
 
   const [lo, hi] = corners(command.from, command.to);

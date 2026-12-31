@@ -139,6 +139,7 @@ describe("preview of console commands", () => {
     expect(filled("fill 0 64 0 2 66 2 dirt", "fill 0 64 0 2 66 2 air outline")).toEqual([
       "1,65,1 dirt",
     ]);
+    expect(run([con("setblock 0 64 0 stone keep")]).notes).toHaveLength(1);
     expect(filled("setblock 0 64 0 dirt", "fill 0 64 0 1 64 0 stone keep")).toEqual([
       "0,64,0 dirt",
       "1,64,0 stone",
@@ -285,6 +286,34 @@ describe("preview of the logic around blocks", () => {
       ]),
     ]);
     expect(blocks(result)).toEqual(["0,64,0 stone"]);
+  });
+
+  it("compares blocks by type, and only those the script placed", () => {
+    const check = (x: number): Stmt =>
+      t.ifElse(t.equals(t.blockAt(at(x, 64, 0)), t.item("grass block")), [place(x, 65, 0)]);
+    const known = run([
+      place(0, 64, 0, t.item("grass block")),
+      place(1, 64, 0),
+      check(0),
+      check(1),
+    ]);
+    expect(blocks(known)).toEqual(["0,64,0 grass_block", "0,65,0 stone", "1,64,0 stone"]);
+    expect(known.notes).toEqual([]);
+    expect(run([check(5)]).notes).toMatchObject([{ what: "condition" }]);
+  });
+
+  it("follows functions that call each other", () => {
+    const a = t.defineFunction("a", [], null, [t.callStmt("b"), place(0, 64, 0)]);
+    const b = t.defineFunction("b", [], null, [
+      t.ifElse(t.isSet(t.variable("deep")), [t.callStmt("a")]),
+    ]);
+    const first = t.command("first", null, [t.callStmt("a")]);
+    const second = t.command("second", null, [
+      t.set(t.variable("deep"), t.num(1)),
+      t.callStmt("b"),
+    ]);
+    expect(preview([a, b, first, second], { run: ["/second"] }).ran).toEqual(["/second"]);
+    expect(blocks(preview([a, b, first, second], { run: ["/second"] }))).toHaveLength(1);
   });
 
   it("does not decide on a cancellation it cannot decide", () => {

@@ -516,7 +516,7 @@ class Evaluator {
           return undefined;
         }
         for (const value of spread(values)) {
-          const found = entries.findIndex(([, element]) => equalValues(element, value) === true);
+          const found = entries.findIndex(([, element]) => this.equal(element, value) === true);
           if (found < 0) continue;
           const [[index]] = entries.splice(found, 1) as [(typeof entries)[number]];
           store.set(`${stmt.list.name.toLowerCase()}::${indexSegment(index) as string}`, null);
@@ -963,10 +963,10 @@ class Evaluator {
   private shows(body: readonly Stmt[]): boolean {
     const known = this.showing.get(body);
     if (known !== undefined) return known;
-    this.showing.set(body, false); // for recursion through function calls
+    const seen = new Set<object>();
     const visit = (node: unknown): boolean => {
-      if (typeof node !== "object" || node === null) return false;
-      if (Array.isArray(node)) return node.some(visit);
+      if (typeof node !== "object" || node === null || seen.has(node)) return false;
+      seen.add(node);
       const { kind, name } = node as { kind?: string; name?: string };
       if (kind === "paint" || kind === "setBlock" || (kind !== undefined && kind in UNDRAWN)) {
         return true;
@@ -975,15 +975,15 @@ class Evaluator {
         const { command } = node as Extract<Stmt, { kind: "executeConsoleCommand" }>;
         if (command.kind !== "string") return true;
         const own = this.entries.find((e) => e.commands.includes(commandName(command.value)));
-        if (own !== undefined) return this.shows(own.body);
+        if (own !== undefined) return visit(own.body);
         return parseCommand(command.value).kind !== "irrelevant";
       }
       if ((kind === "callStmt" || kind === "functionCall") && name !== undefined) {
-        if ((this.functions.get(name) ?? []).some((fn) => this.shows(fn.body))) return true;
+        if ((this.functions.get(name) ?? []).some((fn) => visit(fn.body))) return true;
       }
       return Object.values(node).some(visit);
     };
-    const result = body.some(visit);
+    const result = visit(body);
     this.showing.set(body, result);
     return result;
   }
@@ -1169,12 +1169,22 @@ class Evaluator {
   // Conditions
   // -----------------------------------------------------------------
 
+  /** A block compares with a text or an item name by its type. */
+  private equal(a: Value, b: Value): boolean | Unknown {
+    const named = (value: Value, other: Value): Value => {
+      if (!isObject(value) || value.type !== "block" || typeof other !== "string") return value;
+      const material = this.material(value);
+      return typeof material === "string" ? material.replace(/_/g, " ") : material;
+    };
+    return equalValues(named(a, b), named(b, a));
+  }
+
   private cond(cond: Cond, ctx: Context): boolean | Unknown {
     switch (cond.kind) {
       case "equals":
-        return equalValues(this.expr(cond.left, ctx), this.expr(cond.right, ctx));
+        return this.equal(this.expr(cond.left, ctx), this.expr(cond.right, ctx));
       case "notEquals": {
-        const equal = equalValues(this.expr(cond.left, ctx), this.expr(cond.right, ctx));
+        const equal = this.equal(this.expr(cond.left, ctx), this.expr(cond.right, ctx));
         return equal instanceof Unknown ? equal : !equal;
       }
       case "greaterThan":
