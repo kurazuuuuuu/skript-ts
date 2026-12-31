@@ -68,7 +68,9 @@ Every change must pass, in order:
    that the emitted scripts load under Skript 2.17.1 with no
    errors, and runs the mineflayer behavior suites in
    `examples/behavior/`. Engine-side changes also need
-   `bin/skript-ts.mjs verify --engine`.
+   `bin/skript-ts.mjs verify --engine`. `main` is known good, so the
+   suites your change can affect are enough: `--suites kit,gui` runs
+   only those, and the hook below picks them for you.
 
 Load checks only prove a script parses; behavior tests are what
 catch semantic bugs. A change that is green on 1–3 but untested on
@@ -82,8 +84,12 @@ the commit merged into `main`, and records the pass on GitHub; CI
 and the AI review accept that record and do not run again. Only the
 repository owner's records count. Notes for agents:
 
-- A push can take over ten minutes when `verify` is needed (only the
-  modes the change affects run). Run it in the background.
+- `verify` runs only the suites the change can affect, chosen by
+  `.github/scripts/verify-plan.ts`, which logs why. That is often
+  none and about a minute for one, but a push that needs all of them
+  takes over ten minutes. Run it in the background.
+- A new sample or suite whose names do not match needs an entry in
+  `.github/scripts/verify-affected.ts`; a unit test says so.
 - Write the pull request body to a file first and push with
   `PR_BODY_FILE=<file> git push`; without a body the AI review is
   left to GitHub. Later pushes read the open pull request.
@@ -95,10 +101,17 @@ repository owner's records count. Notes for agents:
 
 Pull requests auto-merge once the gates and the AI review
 (`tools/ai-review`) pass; only changes to CI, the hook, the review
-harness, `AGENTS.md` and `CLAUDE.md` wait for a human. The review cannot read
-your conversation, so the PR body must have `## 概要`,
-`## 合意したこと` (quote the owner or link the thread for each item)
-and `## 確認したこと` (commands you ran and their results, including
+harness, `AGENTS.md` and `CLAUDE.md` wait for a human.
+
+The title is `type(scope): 日本語の説明` and becomes the subject of the
+squash commit on `main`. `type` is one of feat, fix, docs, test,
+refactor, ci, build, chore; `scope` is a short lowercase area such as
+cli, engine, items or verify.
+
+The review cannot read your conversation, so the PR body has exactly
+these sections: `## 概要` (remarks go here too), `## 合意したこと`
+(quote the owner or link the thread for each item) and
+`## 確認したこと` (commands you ran and their results, including
 `verify` for emitter or engine changes). Run the same review locally
 before opening the PR — see
 [tools/ai-review/README.md](tools/ai-review/README.md).

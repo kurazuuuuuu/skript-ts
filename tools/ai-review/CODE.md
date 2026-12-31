@@ -16,7 +16,7 @@ PR の差分が、生成する `.sk` を壊す・`.sk` とエンジンの挙動�
 - 指摘するのは **この呼び出しで判定する範囲のファイル** だけ。範囲の外のものは文脈として読んでよいが、別の呼び出しが判定するので指摘しない。
 - 指摘するのは **この PR が持ち込んだ問題** だけ。変更前からある問題は findings に入れず、気づいたら summary に「既存の問題」として書く。
 - `pnpm check` (整形・lint・型) と `pnpm test` (golden を含む単体テスト)、エンジン jar のビルドは CI が回す。そこで機械的に落ちるものは指摘しない。
-- 実サーバーでの検証 (`bin/skript-ts.mjs verify`、エンジンは `verify --engine`) は、必須チェックの `Verify (Skript + engine)` (`.github/workflows/verify.yml`) が、変更の影響するモードだけ回す (`.github/scripts/verify-plan.sh`)。通らない PR はマージされない。この判定の時点では結果が出ていないことがある。
+- 実サーバーでの検証 (`bin/skript-ts.mjs verify`、エンジンは `verify --engine`) は、必須チェックの `Verify (Skript + engine)` (`.github/workflows/verify.yml`) が、変更の影響するスイートだけ回す (`.github/scripts/verify-plan.ts`)。通らない PR はマージされない。この判定の時点では結果が出ていないことがある。
 - lockfile、画像などのバイナリは判定から外してある (入力に一覧がある)。外したファイルの中身を推測で指摘しない。
 - 好み・命名・コメントの有無は指摘しない。どうしても書くなら nit。
 

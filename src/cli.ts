@@ -1210,9 +1210,16 @@ async function main(): Promise<number> {
   return ok ? 0 : 1;
 }
 
+// Holds unless a result says otherwise: running out of work without
+// one must not look like a pass.
+process.exitCode = 1;
 main().then(
   (code) => {
     process.exitCode = code;
+    // The connections of the behavior tests' bots keep the process alive
+    // for another 30 seconds after they are closed. Leave once the
+    // result is written out.
+    if (process.argv[2] === "verify") process.stdout.write("", () => process.exit());
   },
   (err) => {
     console.error(err instanceof Error ? err.message : String(err));

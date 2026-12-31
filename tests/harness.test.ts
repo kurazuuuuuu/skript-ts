@@ -191,6 +191,16 @@ describe("stripAnsi", () => {
   });
 });
 
+describe("SandboxServer (java cannot be started)", () => {
+  it("fails the wait and has nothing to stop", async () => {
+    const server = new SandboxServer({ serverDir: tmpdir(), javaPath: "/nonexistent/java" });
+    server.start();
+    await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow("ENOENT");
+    await server.stop();
+    expect(server.running).toBe(false);
+  });
+});
+
 describe("SandboxServer (child output with ANSI color escapes)", () => {
   it("strips escapes at ingestion so waitForLine patterns match", async () => {
     const dir = mkdtempSync(join(tmpdir(), "skript-ts-fake-server-"));
