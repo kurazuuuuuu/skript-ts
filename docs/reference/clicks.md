@@ -30,13 +30,16 @@ packets of both hands, and compared with the server's own events):
   right click, or clicks on two blocks. Only the first runs its handlers,
   even if no handler matches it, and the rest pass by **unseen** unless it
   was cancelled. A protection that must not miss them needs `hand: "any"`
-  (below), in the engine.
+  (below), in the engine. Left clicks have no such option; protect blocks
+  from being broken with `onBlockBreak`.
 - An off-hand click alone runs the handlers; `eventItem()` is then the item
   of the off hand.
 - Filters do not change this: `{ item: "stone axe" }` does not see an axe in
   the off hand while the main hand clicks as well.
 - An event that something else has cancelled before counts for nothing; the
-  other hand then runs the handlers.
+  other hand then runs the handlers. A click counts as cancelled when both
+  the block and the item in hand are denied; a plugin that denies only one
+  of the two does not keep the handlers from running (probed, too).
 
 ```ts
 // Nobody uses anything on this block, with either hand.
