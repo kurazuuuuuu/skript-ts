@@ -229,6 +229,11 @@ sources are runtime-only values — they are never written to
 `variables.json`, so credentials stay out of that file — and creating
 one opens no connection.
 
+These are builtin extension constructs (`skript-ts:dataSource`,
+`skript-ts:dbExecute`, `skript-ts:dbLastError` in the IR); the
+query is a `template` slot and the store a `variable` slot (see
+[extensions.md](extensions.md#argument-slots)).
+
 `dbExecute` runs one statement. The query is a text expression: its
 literal parts are the author's own SQL, and every expression part of
 a `fmt(...)` becomes a JDBC parameter, bound by the engine and never
@@ -268,7 +273,9 @@ slice is a clean-room reimplementation from documented behavior
 only; no addon code was consulted. Its flagship area is file
 operations, and this slice covers the core of it: create, delete,
 write, append, and read text files, count and pick lines, and test
-existence.
+existence. These are builtin extension constructs (ids such as
+`skript-ts:fileWrite` in the IR; see
+[extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 Paths are text expressions confined to the engine's files root,
 `plugins/skript-ts/files/`: relative paths resolve under it, and
@@ -343,6 +350,11 @@ every script reload. Requests that arrive off the main thread
 are hopped onto it with a bounded wait. `examples/ersatz.ts` is
 the sample program.
 
+These are builtin extension constructs (`skript-ts:placeholderValue`,
+`skript-ts:placeholderRequest` with its `prefixes` list, and so on
+in the IR; see [extensions.md](extensions.md)). The request event
+answers through the extension API's event results.
+
 | TypeScript                           | Meaning                                                                            |
 | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `placeholderValue(player, text)`     | evaluate PAPI placeholders in a text for a player (bare name or whole-string form) |
@@ -370,6 +382,9 @@ Original Skript has no HTTP client, so this slice is an original
 extension of skript-ts, shaped to fit the existing event and
 continuation model: a request is fired asynchronously and its
 completion re-enters the script as an event.
+These are builtin extension constructs (ids such as
+`skript-ts:httpFetch` and `skript-ts:env` in the IR; see
+[extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 | TypeScript                           | Meaning                                                                |
 | ------------------------------------ | ---------------------------------------------------------------------- |

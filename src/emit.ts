@@ -392,24 +392,6 @@ function emitValue(e: Expr): string {
     case "fishingApproachAngle":
       return `${e.bound} fishing approach angle`;
     case "areaName":
-    case "dataSource":
-    case "dbLastError":
-    case "fileContents":
-    case "fileLine":
-    case "fileLineCount":
-    case "placeholderValue":
-    case "placeholderIdentifier":
-    case "placeholderPrefix":
-    case "httpId":
-    case "httpStatus":
-    case "httpBody":
-    case "httpError":
-    case "httpSavedPath":
-    case "envVar":
-    case "cfId":
-    case "cfError":
-    case "cfSignedUrl":
-    case "cfR2Size":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -592,24 +574,6 @@ function emitString(e: Expr): string {
     case "format":
       return emitStringParts(e.parts);
     case "areaName":
-    case "dataSource":
-    case "dbLastError":
-    case "fileContents":
-    case "fileLine":
-    case "fileLineCount":
-    case "placeholderValue":
-    case "placeholderIdentifier":
-    case "placeholderPrefix":
-    case "httpId":
-    case "httpStatus":
-    case "httpBody":
-    case "httpError":
-    case "httpSavedPath":
-    case "envVar":
-    case "cfId":
-    case "cfError":
-    case "cfSignedUrl":
-    case "cfR2Size":
     case "packSha1":
     case "packRequired":
     case "resourcePackStatus":
@@ -779,9 +743,6 @@ function emitLeafCond(c: Cond, negated: boolean): string {
         ? `${emitValue(c.bar)} does not play boss music`
         : `${emitValue(c.bar)} plays boss music`;
     case "guiEventIs":
-    case "fileExists":
-    case "httpOk":
-    case "cfOk":
     case "hasItemTag":
     case "hasChunkTag":
     case "hasSidebar":
@@ -1549,22 +1510,6 @@ function emitStmt(s: Stmt, level: number, path: string): OwnedLine[] {
         ),
       ];
     case "setCursorItem":
-    case "dbExecute":
-    case "fileCreate":
-    case "dirCreate":
-    case "fileDelete":
-    case "fileWrite":
-    case "fileAppend":
-    case "setPlaceholderResult":
-    case "httpFetch":
-    case "httpDownload":
-    case "cfD1Query":
-    case "cfR2Put":
-    case "cfR2Get":
-    case "cfR2Head":
-    case "cfR2Delete":
-    case "cfR2List":
-    case "cfR2Presign":
     case "sendResourcePack":
     case "paint":
     case "setItemTag":
@@ -1702,7 +1647,7 @@ function eventHeaderBase(t: Extract<TopLevel, { kind: "event" }>): string {
     case "toggleSneak":
       return "on toggle sneak";
     default:
-      // Engine-only events (papiRequest and the like) are
+      // Engine-only events (resourcePackStatus and the like) are
       // rejected by emitTop before the header is computed.
       throw new Error(`Unhandled Event in eventHeader: '${t.event}'`);
   }
@@ -1712,9 +1657,6 @@ function emitTop(t: TopLevel, path: string): OwnedLine[] {
   switch (t.kind) {
     case "event": {
       if (
-        t.event === "papiRequest" ||
-        t.event === "httpResponse" ||
-        t.event === "cfResponse" ||
         t.event === "resourcePackStatus" ||
         t.event === "swapHand" ||
         t.event === "areaEnter" ||

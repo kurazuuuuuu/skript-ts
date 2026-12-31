@@ -1,5 +1,6 @@
 package net.krz.skriptts.api;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import org.bukkit.entity.Player;
@@ -42,6 +43,34 @@ public interface Extension {
     default int fire(String name, Player player) {
         return fire(name, player, Map.of(), args -> true);
     }
+
+    /**
+     * {@link #fire}, collecting what the handlers answer: every
+     * {@link Call#setEventResult} made while the matching handlers
+     * run lands in the returned map, a later handler overwriting an
+     * earlier one's key. Values set after a handler waits are not
+     * collected. Must be called on the main thread.
+     *
+     * @return the results, empty when no handler set one
+     */
+    Map<String, Object> fireForResults(String name, Player player, Map<String, Object> values,
+            Predicate<Map<String, Object>> argsMatch);
+
+    /**
+     * The literal arguments of every handler of a declared event in
+     * the loaded scripts, in declaration order: for example the
+     * channels an extension subscribes to on the scripts' behalf.
+     * Read it again from {@link #onScriptsLoaded}, which runs after
+     * every load.
+     */
+    List<Map<String, Object>> handlerArgs(String name);
+
+    /**
+     * Run the listener on the main thread after every script load or
+     * reload (the first load included), once the new scripts are in
+     * place.
+     */
+    Extension onScriptsLoaded(Runnable listener);
 
     /** Remove this registration; scripts using the namespace are refused on the next reload. */
     void unregister();

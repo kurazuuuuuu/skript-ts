@@ -13,8 +13,10 @@ import {
   onJoin,
   player,
   script,
+  str,
   toIr,
   unless,
+  variable,
   when,
 } from "../src/index.js";
 import type { NumExpr, Stmt } from "../src/index.js";
@@ -87,6 +89,58 @@ describe("defineExtension builders", () => {
     expect(() => yell({})).toThrow("shout:yell: missing argument 'message'");
     expect(() => yell({ message: "a", loud: true })).toThrow("unknown argument 'loud'");
     expect(() => yell({ message: "a", times: "3" })).toThrow("must be a number literal");
+  });
+
+  it("take template and variable slots", () => {
+    const ledger = defineExtension({
+      namespace: "ledger",
+      version: "1.0.0",
+      statements: { record: { args: { entry: "template", into: "variable?" } } },
+    });
+    const stmt = ledger.record({ entry: fmt("paid ", player()), into: variable("last") });
+    expect(stmt).toMatchObject({
+      kind: "extStmt",
+      id: "ledger:record",
+      args: {
+        entry: { kind: "format", parts: ["paid ", { kind: "player" }] },
+        into: { kind: "variable", name: "last" },
+      },
+    });
+    const record = ledger.record as unknown as (a: unknown) => Stmt;
+    expect(() => record({ entry: "x", into: str("last") })).toThrow(
+      "ledger:record: argument 'into' must be a variable",
+    );
+  });
+
+  it("take text-list literals, copied and checked, on events and statements", () => {
+    const board = defineExtension({
+      namespace: "board",
+      version: "1.0.0",
+      statements: {
+        post: extStatement({
+          args: { tags: "textListLiteral" },
+          sk: (a) => `broadcast "${a.tags}"`,
+        }),
+      },
+      events: { posted: { args: { channels: "textListLiteral?" } } },
+    });
+    const tags = ["news", "event"];
+    const stmt = board.post({ tags });
+    tags.push("late");
+    expect(stmt).toMatchObject({
+      kind: "extStmt",
+      id: "board:post",
+      args: { tags: ["news", "event"] },
+    });
+    expect(board.onPosted({ channels: ["a"] }, [])).toMatchObject({
+      kind: "extEvent",
+      id: "board:posted",
+      args: { channels: ["a"] },
+    });
+    expect(emit(script(onJoin([stmt])))).toContain('broadcast "news, event"');
+    const post = board.post as unknown as (a: unknown) => Stmt;
+    expect(() => post({ tags: "news" })).toThrow("must be a list of string literals");
+    expect(() => post({ tags: ["news", 1] })).toThrow("must be a list of string literals");
   });
 
   it("reject invalid namespaces, versions, names and argument types", () => {

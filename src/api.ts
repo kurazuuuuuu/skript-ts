@@ -305,9 +305,6 @@ const COND_KINDS: ReadonlySet<string> = new Set([
   "customNameVisible",
   "chance",
   "guiEventIs",
-  "fileExists",
-  "httpOk",
-  "cfOk",
   "bossBarDarkensSky",
   "bossBarCreatesFog",
   "bossBarPlaysBossMusic",
@@ -979,7 +976,6 @@ const WHILE_LEAF_KINDS: ReadonlySet<Cond["kind"]> = new Set([
   "bossBarPlaysBossMusic",
   "extCond",
   "guiEventIs",
-  "fileExists",
 ]);
 
 /**
@@ -3135,20 +3131,34 @@ export function timerActive(name: TextExpr): Cond {
 // thread; failures do not throw — read dbLastError() afterwards.
 // ---------------------------------------------------------------------------
 
+// The skript-db constructs are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The query is a "template"
+// slot and the store a "variable" slot: the same slot types any
+// extension can use.
+const skriptDb = defineBuiltins({
+  statements: {
+    dbExecute: { args: { datasource: "any", query: "template", store: "variable?" } },
+  },
+  expressions: {
+    dataSource: { args: { url: "text" }, returns: "any" },
+    dbLastError: { args: {}, returns: "text" },
+  },
+});
+
 /** Construct a data-source expression (engine builtin) from a documented database URL. */
 export function dataSource(url: TextExpr): Expr {
-  return { kind: "dataSource", url };
+  return skriptDb.dataSource({ url });
 }
 
 /** Construct a database-execute statement (engine builtin): run one SQL statement, optionally storing its result. */
 export function dbExecute(datasource: Expr, query: TextExpr, store?: VariableExpr): Stmt {
-  if (store === undefined) return withLoc({ kind: "dbExecute", datasource, query });
-  return withLoc({ kind: "dbExecute", datasource, query, store });
+  if (store === undefined) return skriptDb.dbExecute({ datasource, query });
+  return skriptDb.dbExecute({ datasource, query, store });
 }
 
 /** Construct a last-database-error expression (engine builtin): the last failed execution's message, or no value. */
 export function dbLastError(): TextExpr {
-  return { kind: "dbLastError" } as TextExpr;
+  return skriptDb.dbLastError();
 }
 
 // ---------------------------------------------------------------------------
@@ -3179,49 +3189,69 @@ export function dbLastError(): TextExpr {
 // side and read as no-ops / no value.
 // ---------------------------------------------------------------------------
 
-/** Construct a file-create statement (engine builtin): create an empty file (and parents), leaving an existing file untouched. */
+// The file core is builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md).
+const fileCore = defineBuiltins({
+  statements: {
+    fileCreate: { args: { path: "text" } },
+    dirCreate: { args: { path: "text" } },
+    fileDelete: { args: { path: "text" } },
+    fileWrite: { args: { path: "text", text: "text" } },
+    fileAppend: { args: { path: "text", text: "text" } },
+  },
+  expressions: {
+    fileContents: { args: { path: "text" }, returns: "text" },
+    fileLine: { args: { path: "text", line: "number" }, returns: "text" },
+    fileLineCount: { args: { path: "text" }, returns: "number" },
+  },
+  conditions: {
+    fileExists: { args: { path: "text" } },
+  },
+});
+
+/** Construct a file-create statement (engine builtin): create an empty file (parents included) if absent. */
 export function fileCreate(path: TextExpr): Stmt {
-  return withLoc({ kind: "fileCreate", path });
+  return fileCore.fileCreate({ path });
 }
 
 /** Construct a directory-create statement (engine builtin): create a directory including parents. */
 export function dirCreate(path: TextExpr): Stmt {
-  return withLoc({ kind: "dirCreate", path });
+  return fileCore.dirCreate({ path });
 }
 
 /** Construct a file-delete statement (engine builtin): delete a regular file or an empty directory. */
 export function fileDelete(path: TextExpr): Stmt {
-  return withLoc({ kind: "fileDelete", path });
+  return fileCore.fileDelete({ path });
 }
 
 /** Construct a file-write statement (engine builtin): replace a file's whole contents with the text (UTF-8). */
 export function fileWrite(path: TextExpr, text: TextExpr): Stmt {
-  return withLoc({ kind: "fileWrite", path, text });
+  return fileCore.fileWrite({ path, text });
 }
 
 /** Construct a file-append statement (engine builtin): append the text plus a newline to a file, creating it if needed. */
 export function fileAppend(path: TextExpr, text: TextExpr): Stmt {
-  return withLoc({ kind: "fileAppend", path, text });
+  return fileCore.fileAppend({ path, text });
 }
 
 /** Construct a file-contents expression (engine builtin): the whole text of a file, or no value when it is missing. */
 export function fileContents(path: TextExpr): TextExpr {
-  return { kind: "fileContents", path } as TextExpr;
+  return fileCore.fileContents({ path });
 }
 
 /** Construct a file-line expression (engine builtin): the 1-based line of a file, or no value when out of range / missing. */
 export function fileLine(path: TextExpr, line: NumExprInput): TextExpr {
-  return { kind: "fileLine", path, line } as TextExpr;
+  return fileCore.fileLine({ path, line });
 }
 
 /** Construct a file-line-count expression (engine builtin): the number of lines in a file, or no value when it is missing. */
 export function fileLineCount(path: TextExpr): NumExpr {
-  return { kind: "fileLineCount", path } as NumExpr;
+  return fileCore.fileLineCount({ path });
 }
 
 /** Construct a file-exists condition (engine builtin): a file or directory exists at the path. */
 export function fileExists(path: TextExpr): Cond {
-  return { kind: "fileExists", path };
+  return fileCore.fileExists({ path });
 }
 
 // ---------------------------------------------------------------------------
@@ -3266,9 +3296,28 @@ function requirePrefixes(prefix: string | readonly string[]): readonly string[] 
   return list;
 }
 
+// The Ersatz constructs are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The request event is fired
+// for results: setPlaceholderResult records the answer with the
+// extension API's event results, and the engine reads the handlers'
+// prefixes at load time to register the PAPI expansions.
+const ersatz = defineBuiltins({
+  statements: {
+    setPlaceholderResult: { args: { text: "text" } },
+  },
+  expressions: {
+    placeholderValue: { args: { player: "player", text: "text" }, returns: "text" },
+    placeholderIdentifier: { args: {}, returns: "text" },
+    placeholderPrefix: { args: {}, returns: "text" },
+  },
+  events: {
+    placeholderRequest: { args: { prefixes: "textListLiteral" } },
+  },
+});
+
 /** Construct a placeholder-value expression (engine builtin): evaluate PAPI placeholders in a text for a player. */
 export function placeholderValue(player: PlayerExprInput, text: TextExpr): TextExpr {
-  return { kind: "placeholderValue", player, text } as TextExpr;
+  return ersatz.placeholderValue({ player, text });
 }
 
 /** Construct an on-placeholder-request event (engine builtin): serve PAPI requests for the given prefix(es). */
@@ -3284,27 +3333,25 @@ export function onPlaceholderRequest(
   prefix: string | readonly string[],
   body: EventBody<PlaceholderCtx>,
 ): TopLevel {
-  return withLoc({
-    kind: "event",
-    event: "papiRequest",
-    prefixes: requirePrefixes(prefix),
-    body: bodyOf(body, placeholderCtx),
-  });
+  return ersatz.onPlaceholderRequest(
+    { prefixes: requirePrefixes(prefix) },
+    bodyOf(body, placeholderCtx),
+  );
 }
 
 /** Construct a placeholder-identifier expression: the parameter part of the request, inside placeholder-request events. */
 export function placeholderIdentifier(): TextExpr {
-  return { kind: "placeholderIdentifier" } as TextExpr;
+  return ersatz.placeholderIdentifier();
 }
 
 /** Construct a placeholder-prefix expression: the prefix that matched, inside placeholder-request events. */
 export function placeholderPrefix(): TextExpr {
-  return { kind: "placeholderPrefix" } as TextExpr;
+  return ersatz.placeholderPrefix();
 }
 
 /** Construct a set-placeholder-result statement (engine builtin): answer the placeholder request being handled. */
-export function setPlaceholderResult(text: TextExpr): Stmt {
-  return withLoc({ kind: "setPlaceholderResult", text });
+export function setPlaceholderResult(text: TextExprInput): Stmt {
+  return ersatz.setPlaceholderResult({ text });
 }
 
 // ---------------------------------------------------------------------------
@@ -5813,11 +5860,36 @@ function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): number | und
   return value;
 }
 
+// HTTP and env() are builtin extension constructs (namespace
+// "skript-ts", see docs/extensions.md). The response payload rides
+// on the httpResponse event as event values.
+const connectors = defineBuiltins({
+  statements: {
+    httpFetch: { args: { id: "textLiteral", url: "text", timeoutSeconds: "numberLiteral?" } },
+    httpDownload: {
+      args: { id: "textLiteral", url: "text", path: "text", timeoutSeconds: "numberLiteral?" },
+    },
+  },
+  expressions: {
+    httpId: { args: {}, returns: "text" },
+    httpStatus: { args: {}, returns: "number" },
+    httpBody: { args: {}, returns: "text" },
+    httpError: { args: {}, returns: "text" },
+    httpSavedPath: { args: {}, returns: "text" },
+    env: { args: { name: "text" }, returns: "text" },
+  },
+  conditions: {
+    httpOk: { args: {} },
+  },
+  events: {
+    httpResponse: { args: {} },
+  },
+});
+
 /** Construct an http-fetch statement that starts an asynchronous text fetch (engine builtin). */
 export function httpFetch(id: string, url: TextExpr, opts?: { timeoutSeconds?: number }): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "httpFetch",
+  return connectors.httpFetch({
     id: requireHttpId(id),
     url,
     ...(timeout !== undefined ? { timeoutSeconds: timeout } : {}),
@@ -5832,8 +5904,7 @@ export function httpDownload(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "httpDownload",
+  return connectors.httpDownload({
     id: requireHttpId(id),
     url,
     path,
@@ -5845,42 +5916,42 @@ export function httpDownload(
 export function onHttpResponse(body: readonly Stmt[]): TopLevel;
 export function onHttpResponse(body: (ctx: HttpResponseCtx) => readonly Stmt[]): TopLevel;
 export function onHttpResponse(body: EventBody<HttpResponseCtx>): TopLevel {
-  return withLoc({ kind: "event", event: "httpResponse", body: bodyOf(body, httpResponseCtx) });
+  return connectors.onHttpResponse(bodyOf(body, httpResponseCtx));
 }
 
 /** Construct an http-id expression: the request id, inside httpResponse events. */
 export function httpId(): TextExpr {
-  return { kind: "httpId" } as TextExpr;
+  return connectors.httpId();
 }
 
 /** Construct an http-status expression: the numeric status, no value when there was no response. */
 export function httpStatus(): NumExpr {
-  return { kind: "httpStatus" } as NumExpr;
+  return connectors.httpStatus();
 }
 
 /** Construct an http-body expression: the fetched text body (fetch only). */
 export function httpBody(): TextExpr {
-  return { kind: "httpBody" } as TextExpr;
+  return connectors.httpBody();
 }
 
 /** Construct an http-error expression: the error kind text, no value on success. */
 export function httpError(): TextExpr {
-  return { kind: "httpError" } as TextExpr;
+  return connectors.httpError();
 }
 
 /** Construct an http-saved-path expression: the saved file path (download only). */
 export function httpSavedPath(): TextExpr {
-  return { kind: "httpSavedPath" } as TextExpr;
+  return connectors.httpSavedPath();
 }
 
 /** Construct an http-ok condition (engine builtin): a response arrived and was not an error. */
 export function httpOk(): Cond {
-  return { kind: "httpOk" };
+  return connectors.httpOk();
 }
 
 /** Construct an env expression: a JVM-start environment variable; changing it requires a server restart, and an unset variable yields no value. */
 export function env(name: TextExpr): TextExpr {
-  return { kind: "envVar", name } as TextExpr;
+  return connectors.env({ name });
 }
 
 // ---------------------------------------------------------------------------
@@ -5917,6 +5988,93 @@ function requireCfHandle(handle: string): string {
   return handle;
 }
 
+// The Cloudflare D1 and R2 operations are builtin extension
+// constructs (namespace "skript-ts", see docs/extensions.md). The
+// D1 sql is a template slot and the stores are variable slots; the
+// completion payload rides on the cfResponse event as event values.
+const cloudflare = defineBuiltins({
+  statements: {
+    cfD1Query: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        sql: "template",
+        store: "variable?",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Put: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        path: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Get: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        path: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Head: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Delete: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2List: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        prefix: "text?",
+        store: "variable?",
+        timeoutSeconds: "numberLiteral?",
+      },
+    },
+    cfR2Presign: {
+      args: {
+        id: "textLiteral",
+        handle: "textLiteral",
+        bucket: "text",
+        key: "text",
+        ttlSeconds: "number",
+      },
+    },
+  },
+  expressions: {
+    cfId: { args: {}, returns: "text" },
+    cfError: { args: {}, returns: "text" },
+    cfSignedUrl: { args: {}, returns: "text" },
+    cfR2Size: { args: {}, returns: "number" },
+  },
+  conditions: {
+    cfOk: { args: {} },
+  },
+  events: {
+    cfResponse: { args: {} },
+  },
+});
+
 /** Construct a cf-d1-query statement that starts an asynchronous D1 query (engine builtin). */
 export function cfD1Query(
   id: string,
@@ -5926,8 +6084,7 @@ export function cfD1Query(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfD1Query",
+  return cloudflare.cfD1Query({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     sql,
@@ -5940,22 +6097,22 @@ export function cfD1Query(
 export function onCfResponse(body: readonly Stmt[]): TopLevel;
 export function onCfResponse(body: (ctx: CfResponseCtx) => readonly Stmt[]): TopLevel;
 export function onCfResponse(body: EventBody<CfResponseCtx>): TopLevel {
-  return withLoc({ kind: "event", event: "cfResponse", body: bodyOf(body, cfResponseCtx) });
+  return cloudflare.onCfResponse(bodyOf(body, cfResponseCtx));
 }
 
 /** Construct a cf-id expression: the operation id, inside cfResponse events. */
 export function cfId(): TextExpr {
-  return { kind: "cfId" } as TextExpr;
+  return cloudflare.cfId();
 }
 
 /** Construct a cf-error expression: the error kind text, no value on success. */
 export function cfError(): TextExpr {
-  return { kind: "cfError" } as TextExpr;
+  return cloudflare.cfError();
 }
 
 /** Construct a cf-ok condition (engine builtin): the operation completed without an error. */
 export function cfOk(): Cond {
-  return { kind: "cfOk" };
+  return cloudflare.cfOk();
 }
 
 // ---------------------------------------------------------------------------
@@ -6020,8 +6177,7 @@ export function cfR2Put(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Put",
+  return cloudflare.cfR2Put({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6041,8 +6197,7 @@ export function cfR2Get(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Get",
+  return cloudflare.cfR2Get({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6061,8 +6216,7 @@ export function cfR2Head(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Head",
+  return cloudflare.cfR2Head({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6080,8 +6234,7 @@ export function cfR2Delete(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2Delete",
+  return cloudflare.cfR2Delete({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6100,8 +6253,7 @@ export function cfR2List(
   opts?: { timeoutSeconds?: number },
 ): Stmt {
   const timeout = requireTimeoutSeconds(opts);
-  return withLoc({
-    kind: "cfR2List",
+  return cloudflare.cfR2List({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6119,8 +6271,7 @@ export function cfR2Presign(
   key: TextExpr,
   ttlSeconds: number | Expr,
 ): Stmt {
-  return withLoc({
-    kind: "cfR2Presign",
+  return cloudflare.cfR2Presign({
     id: requireCfId(id),
     handle: requireCfHandle(handle),
     bucket,
@@ -6131,12 +6282,12 @@ export function cfR2Presign(
 
 /** Construct a cf-signed-url expression: the presigned GET URL of a cfR2Presign completion. */
 export function cfSignedUrl(): TextExpr {
-  return { kind: "cfSignedUrl" } as TextExpr;
+  return cloudflare.cfSignedUrl();
 }
 
 /** Construct a cf-r2-size expression: the object size in bytes of a cfR2Head completion. */
 export function cfR2Size(): NumExpr {
-  return { kind: "cfR2Size" } as NumExpr;
+  return cloudflare.cfR2Size();
 }
 
 /** Construct a pack-sha1 expression: the deployed pack manifest's SHA-1, no value when absent. */

@@ -139,28 +139,29 @@ function sortUnique<T>(values: Iterable<T>, key: (v: T) => string): T[] {
 const nullableKey = (v: string | null): string => (v === null ? "\u0000" : `\u0001${v}`);
 const targetKey = (t: NetworkTarget): string => `${t.url ?? ""}\u0000${t.origin ?? ""}`;
 
+// Builtin extension ids (or node kinds) that read or write files.
 const FILE_READ_KINDS: ReadonlySet<string> = new Set([
-  "fileContents",
-  "fileLine",
-  "fileLineCount",
-  "fileExists",
+  "skript-ts:fileContents",
+  "skript-ts:fileLine",
+  "skript-ts:fileLineCount",
+  "skript-ts:fileExists",
 ]);
 const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
-  "fileCreate",
-  "dirCreate",
-  "fileDelete",
-  "fileWrite",
-  "fileAppend",
-  "httpDownload",
-  "cfR2Get",
+  "skript-ts:fileCreate",
+  "skript-ts:dirCreate",
+  "skript-ts:fileDelete",
+  "skript-ts:fileWrite",
+  "skript-ts:fileAppend",
+  "skript-ts:httpDownload",
+  "skript-ts:cfR2Get",
 ]);
-const R2_KINDS: ReadonlySet<string> = new Set([
-  "cfR2Put",
-  "cfR2Get",
-  "cfR2Head",
-  "cfR2Delete",
-  "cfR2List",
-  "cfR2Presign",
+const R2_IDS: ReadonlySet<string> = new Set([
+  "skript-ts:cfR2Put",
+  "skript-ts:cfR2Get",
+  "skript-ts:cfR2Head",
+  "skript-ts:cfR2Delete",
+  "skript-ts:cfR2List",
+  "skript-ts:cfR2Presign",
 ]);
 
 /** Read the capabilities of one script from its AST. */
@@ -191,11 +192,15 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
     switch (n["kind"]) {
       case "event":
         events.add(String(n["event"]));
-        if (Array.isArray(n["prefixes"])) for (const p of n["prefixes"]) serves.add(String(p));
         break;
-      case "extEvent":
+      case "extEvent": {
         events.add(String(n["id"]));
+        const args = (n["args"] ?? {}) as Record<string, unknown>;
+        if (n["id"] === "skript-ts:placeholderRequest" && Array.isArray(args["prefixes"])) {
+          for (const p of args["prefixes"]) serves.add(String(p));
+        }
         break;
+      }
       case "command": {
         const c: CommandCapability = { name: String(n["name"]) };
         if (typeof n["permission"] === "string") {
@@ -215,39 +220,35 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       case "executeConsoleCommand":
         consoleCommands.push(literalText(n["command"]));
         break;
-      case "httpFetch":
-      case "httpDownload":
-        http.push(target(n["url"]));
-        break;
       case "extStmt": {
         // Builtins on the extension mechanism keep their capability
         // under the same name; their arguments sit in `args`.
         const args = (n["args"] ?? {}) as Record<string, unknown>;
         if (n["id"] === "skript-ts:wsConnect") websocket.push(target(args["url"]));
+        if (n["id"] === "skript-ts:httpFetch" || n["id"] === "skript-ts:httpDownload") {
+          http.push(target(args["url"]));
+        }
+        if (n["id"] === "skript-ts:cfD1Query") d1.add(String(args["handle"]));
+        if (R2_IDS.has(String(n["id"]))) r2.add(String(args["handle"]));
+        break;
+      }
+      case "extExpr": {
+        const args = (n["args"] ?? {}) as Record<string, unknown>;
+        if (n["id"] === "skript-ts:dataSource") databases.push(databaseOf(args["url"]));
+        if (n["id"] === "skript-ts:env") env.push(literalText(args["name"]));
+        if (n["id"] === "skript-ts:placeholderValue") evaluates = true;
         break;
       }
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
         break;
-      case "cfD1Query":
-        d1.add(String(n["handle"]));
-        break;
-      case "envVar":
-        env.push(literalText(n["name"]));
-        break;
-      case "dataSource":
-        databases.push(databaseOf(n["url"]));
-        break;
-      case "placeholderValue":
-        evaluates = true;
-        break;
       default:
         break;
     }
     const kind = String(n["kind"]);
-    if (R2_KINDS.has(kind)) r2.add(String(n["handle"]));
-    if (FILE_READ_KINDS.has(kind)) files.read = true;
-    if (FILE_WRITE_KINDS.has(kind)) files.write = true;
+    const fileKey = typeof n["id"] === "string" ? n["id"] : kind;
+    if (FILE_READ_KINDS.has(fileKey)) files.read = true;
+    if (FILE_WRITE_KINDS.has(fileKey)) files.write = true;
     for (const v of Object.values(n)) walk(v);
   };
   walk(ir["body"]);

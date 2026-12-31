@@ -1,5 +1,6 @@
 package net.krz.skriptts.api;
 
+import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -40,9 +41,26 @@ public interface Call {
 
     World world(String arg);
 
+    /** A {@code textListLiteral} argument, or null. */
+    List<String> textList(String arg);
+
+    /** A {@code template} argument, or null. */
+    Template template(String arg);
+
+    /** A {@code variable} argument, or null. */
+    VariableRef variable(String arg);
+
     /** The player of the running trigger ({@code player()}), or null. */
     Player eventPlayer();
 
     /** A value passed to {@link Extension#fire} for the running event, or null. */
     Object eventValue(String key);
+
+    /**
+     * Answer the running event: the value lands in the map
+     * {@link Extension#fireForResults} returns. Does nothing in an
+     * event fired with {@link Extension#fire}, outside an event, or
+     * after the handler waited.
+     */
+    void setEventResult(String key, Object value);
 }

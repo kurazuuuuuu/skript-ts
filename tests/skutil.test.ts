@@ -17,10 +17,15 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR keeps the builtin node kinds for the engine to dispatch on", () => {
+  it("the IR carries the file core as builtin extension nodes (namespace skript-ts)", () => {
     const ir = JSON.parse(emitIr(skutilScript)) as {
-      body: { kind: string; body: { kind: string; cond?: { kind: string } }[] }[];
+      body: {
+        kind: string;
+        body: { kind: string; id?: string; cond?: { kind: string; id?: string } }[];
+      }[];
+      extensions?: unknown;
     };
+    const ids = (n: number): string[] => ir.body[n]?.body.map((s) => s.id ?? s.kind) ?? [];
     expect(ir.body.map((t) => t.kind)).toEqual([
       "command",
       "command",
@@ -32,39 +37,44 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     ]);
     // /filecreate: delete, create the directory, create the file,
     // then branch on the exists condition.
-    expect(ir.body[0]?.body.map((s) => s.kind)).toEqual([
-      "fileDelete",
-      "dirCreate",
-      "fileCreate",
+    expect(ids(0)).toEqual([
+      "skript-ts:fileDelete",
+      "skript-ts:dirCreate",
+      "skript-ts:fileCreate",
       "if",
     ]);
-    expect(ir.body[0]?.body[3]?.cond?.kind).toBe("fileExists");
+    expect(ir.body[0]?.body[3]?.cond?.id).toBe("skript-ts:fileExists");
     // /filelog: append the argument, then report the line count.
-    expect(ir.body[1]?.body.map((s) => s.kind)).toEqual(["fileAppend", "send"]);
+    expect(ids(1)).toEqual(["skript-ts:fileAppend", "send"]);
     // /fileescape writes outside the root and checks existence.
-    expect(ir.body[6]?.body.map((s) => s.kind)).toEqual(["fileWrite", "if"]);
+    expect(ids(6)).toEqual(["skript-ts:fileWrite", "if"]);
+    // Builtins ship with the engine: no extensions record.
+    expect(ir.extensions).toBeUndefined();
   });
 
   it("the IR carries the paths as text expressions", () => {
     const ir = JSON.parse(emitIr(skutilScript)) as {
       body: {
-        body: { kind: string; path?: { kind: string; value?: string }; text?: { kind: string } }[];
+        body: {
+          id?: string;
+          args?: { path?: { kind: string; value?: string }; text?: { kind: string } };
+        }[];
       }[];
     };
     const create = ir.body[0]?.body[2];
-    expect(create?.path).toEqual({ kind: "string", value: "logs/visits.txt" });
+    expect(create?.args?.path).toEqual({ kind: "string", value: "logs/visits.txt" });
     const dirNode = ir.body[0]?.body[1];
-    expect(dirNode?.path).toEqual({ kind: "string", value: "logs" });
+    expect(dirNode?.args?.path).toEqual({ kind: "string", value: "logs" });
     const append = ir.body[1]?.body[0];
-    expect(append?.kind).toBe("fileAppend");
+    expect(append?.id).toBe("skript-ts:fileAppend");
     // The appended text is a one-part format wrapping the command argument.
-    expect(append?.text?.kind).toBe("format");
-    const parts = (append?.text as { parts?: { kind: string }[] } | undefined)?.parts;
+    expect(append?.args?.text?.kind).toBe("format");
+    const parts = (append?.args?.text as { parts?: { kind: string }[] } | undefined)?.parts;
     expect(parts?.[0]?.kind).toBe("argument");
   });
 
   it("the .sk emitter refuses engine-only constructs instead of guessing", () => {
-    expect(() => emit(skutilScript)).toThrow(/Unhandled/);
+    expect(() => emit(skutilScript)).toThrow(/engine-only/);
   });
 
   it("a lone file expression or statement is already engine-only (no .sk form exists)", () => {
@@ -92,7 +102,7 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
       ],
     } as const;
     expect(isEngineOnlyScript(withAppend)).toBe(true);
-    const ir = JSON.parse(emitIr(withAppend)) as { body: { body: { kind: string }[] }[] };
-    expect(ir.body[0]?.body[0]?.kind).toBe("fileAppend");
+    const ir = JSON.parse(emitIr(withAppend)) as { body: { body: { id?: string }[] }[] };
+    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts:fileAppend");
   });
 });

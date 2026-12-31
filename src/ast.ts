@@ -37,34 +37,6 @@ export type Expr =
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
   | { kind: "worldOf"; target: Expr }
-  // Engine-builtin expressions (skript-db slice, phase 8): a data
-  // source value parsed from a documented URL (sqlite:<path>,
-  // mysql://..., mariadb://..., postgresql://...), and the message
-  // of the last failed database execution.
-  | { kind: "dataSource"; url: TextExpr }
-  | { kind: "dbLastError" }
-  // Engine-builtin expressions (external connectors, phase 26): the
-  // payload of an HTTP completion event, and a JVM-start environment
-  // variable resolved by the engine (an unset variable is no value).
-  | { kind: "httpId" }
-  | { kind: "httpStatus" }
-  | { kind: "httpBody" }
-  | { kind: "httpError" }
-  | { kind: "httpSavedPath" }
-  | { kind: "envVar"; name: TextExpr }
-  // Engine-builtin expressions (Cloudflare, M4 CF-1): the payload
-  // of a Cloudflare completion event. cfError is the error kind
-  // text (the HTTP set plus auth/notfound/quota/api); the detail
-  // stays in the server log, and a success has no cfError value.
-  | { kind: "cfId" }
-  | { kind: "cfError" }
-  // Engine-builtin expressions (Cloudflare R2, CF-3): the payload
-  // of an R2 completion inside a cfResponse event. cfSignedUrl is
-  // the presigned GET URL of a cfR2Presign completion (no value for
-  // any other operation); cfR2Size is the object size in bytes of a
-  // cfR2Head completion (no value otherwise).
-  | { kind: "cfSignedUrl" }
-  | { kind: "cfR2Size" }
   // Engine-builtin expressions (resource packs, RP-3): values read
   // from the manifests the engine indexed under
   // plugins/skript-ts/packs/. packSha1 has no value when the pack
@@ -77,20 +49,6 @@ export type Expr =
   // "downloaded", "successfully_loaded", "declined",
   // "failed_download", or a future status lowercased).
   | { kind: "resourcePackStatus" }
-  // Engine-builtin expressions (skUtilities slice, phase 9): reads
-  // from text files under the engine's files root. All three yield
-  // no value when the file is missing.
-  | { kind: "fileContents"; path: TextExpr }
-  | { kind: "fileLine"; path: TextExpr; line: Expr }
-  | { kind: "fileLineCount"; path: TextExpr }
-  // Engine-builtin expressions (Ersatz slice, phase 10):
-  // placeholderValue evaluates PlaceholderAPI placeholders in a
-  // text for a player (a text without %...% is a single placeholder
-  // name). placeholderIdentifier / placeholderPrefix expose the
-  // parts of the request inside placeholder-request events.
-  | { kind: "placeholderValue"; player: Expr; text: TextExpr }
-  | { kind: "placeholderIdentifier" }
-  | { kind: "placeholderPrefix" }
   // Core-language arithmetic (phase 11): a binary operation over two
   // expressions. "+" also concatenates when both operands are texts;
   // "mod" is the mathematical remainder (Skript's mod() function).
@@ -704,10 +662,13 @@ export type Expr =
 
 /**
  * The argument record of an extension node. Expression slots hold
- * Expr nodes; literal slots hold plain JSON primitives. Absent
- * optional slots are left out of the record.
+ * Expr nodes; literal slots hold plain JSON primitives (a list of
+ * strings for "textListLiteral"). Absent optional slots are left out
+ * of the record.
  */
-export type ExtArgs = Readonly<Record<string, Expr | string | number | boolean>>;
+export type ExtArgs = Readonly<
+  Record<string, Expr | string | readonly string[] | number | boolean>
+>;
 
 declare const exprKindBrand: unique symbol;
 
@@ -1032,15 +993,6 @@ export type Cond =
   // engine registered under this handle id (see openGuiTagged).
   // The match is by registered id, never by title text.
   | { kind: "guiEventIs"; guiId: string }
-  // Engine-builtin condition (skUtilities slice, phase 9): a file or
-  // directory exists under the engine's files root.
-  | { kind: "fileExists"; path: TextExpr }
-  // Engine-builtin condition (external connectors, phase 26): the
-  // HTTP completion being handled arrived with a response.
-  | { kind: "httpOk" }
-  // Engine-builtin condition (Cloudflare, M4 CF-1): the Cloudflare
-  // operation being handled completed without an error.
-  | { kind: "cfOk" }
   // Boss bar flag conditions (phase 24), probed on Skript 2.17.1:
   // `%bar% darkens the sky`, `%bar% creates fog`,
   // `%bar% plays boss music` (with native negative spellings).
@@ -1610,122 +1562,6 @@ export type Stmt =
   | { kind: "setFishingWaitTime"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingBiteTime"; value: Expr; loc?: SourceLoc }
   | { kind: "setFishingApproachAngle"; bound: "min" | "max"; value: Expr; loc?: SourceLoc }
-  // Engine-builtin statement (skript-db slice, phase 8): execute one
-  // SQL statement on a data source. The query is a text expression;
-  // its expression parts are bound as statement parameters by the
-  // engine, never inlined. When `store` is given, a result set is
-  // mapped to <store>::<column>::<row> entries (and <store> itself
-  // becomes the row count); otherwise the variable receives the
-  // number of affected rows.
-  | { kind: "dbExecute"; datasource: Expr; query: TextExpr; store?: VariableExpr; loc?: SourceLoc }
-  // Engine-builtin statements (skUtilities slice, phase 9): the text
-  // file core. Paths are text expressions resolved by the engine
-  // under its files root; escaping paths are refused.
-  | { kind: "fileCreate"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "dirCreate"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "fileDelete"; path: TextExpr; loc?: SourceLoc }
-  | { kind: "fileWrite"; path: TextExpr; text: TextExpr; loc?: SourceLoc }
-  | { kind: "fileAppend"; path: TextExpr; text: TextExpr; loc?: SourceLoc }
-  // Engine-builtin statement (Ersatz slice, phase 10): set the
-  // answer string for the placeholder request being handled. Only
-  // meaningful inside an onPlaceholderRequest body; a request whose
-  // handler never sets a result resolves to no value.
-  | { kind: "setPlaceholderResult"; text: TextExpr; loc?: SourceLoc }
-  // Engine-builtin statements (external connectors, phase 26): start
-  // an asynchronous HTTP fetch / download. The statement returns at
-  // once; the outcome arrives later as an httpResponse event.
-  | { kind: "httpFetch"; id: string; url: TextExpr; timeoutSeconds?: number; loc?: SourceLoc }
-  | {
-      kind: "httpDownload";
-      id: string;
-      url: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  // Engine-builtin statement (Cloudflare, M4 CF-1): start an
-  // asynchronous D1 query against the database bound to a named
-  // handle (resolved by the engine from SKRIPTTS_CF_* environment
-  // variables). The statement returns at once; the outcome arrives
-  // later as a cfResponse event. The sql is a text expression whose
-  // expression parts become bound ? parameters, never inlined.
-  | {
-      kind: "cfD1Query";
-      id: string;
-      handle: string;
-      sql: TextExpr;
-      store?: VariableExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  // Engine-builtin statements (Cloudflare R2, CF-3): asynchronous
-  // S3-compatible object operations against the R2 bucket bound to
-  // a named handle. File paths are relative to the engine data
-  // folder root (plugins/skript-ts/); the engine refuses absolute
-  // paths and ".." escapes with a policy error. Completions arrive
-  // as cfResponse events. cfR2List maps its keys onto the store
-  // variable like a database result: <var>::1..<n> hold the key
-  // texts and the variable itself holds the count. cfR2Presign
-  // performs no request: it signs a GET URL locally (counted as a
-  // Class B operation by the monthly quota counter) and completes
-  // with cfSignedUrl() set.
-  | {
-      kind: "cfR2Put";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Get";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      path: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Head";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Delete";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2List";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      prefix?: TextExpr;
-      store?: VariableExpr;
-      timeoutSeconds?: number;
-      loc?: SourceLoc;
-    }
-  | {
-      kind: "cfR2Presign";
-      id: string;
-      handle: string;
-      bucket: TextExpr;
-      key: TextExpr;
-      ttlSeconds: Expr;
-      loc?: SourceLoc;
-    }
   // Engine-builtin statement (resource packs, RP-3): offer one
   // resource pack to a player through Paper's Adventure API. The
   // sha1 is a text expression (packSha1(...) in practice); a
@@ -1783,7 +1619,7 @@ export type Stmt =
 /** A firework effect shape: the Bukkit FireworkEffect.Type names offered by launchFirework. */
 export type FireworkType = "BALL" | "BALL_LARGE" | "BURST" | "CREEPER" | "STAR";
 
-/** Represents a Skript event kind. The ws kinds are engine-builtin events (phase 6), papiRequest is phase 10 (the phase-7 timer events are builtin extension events, src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
+/** Represents a Skript event kind. The ws, timer, httpResponse and placeholderRequest events are builtin extension events (src/api.ts). The block, click and damage kinds are core-language gameplay events (phase 14); pickup, drop, respawn and the bed kinds are phase 16; the inventory kinds are phase 17. Phase 22 generalized death (any entity, victim filter), added the entity pickup / drop forms, and split fishing into its state sub-events. The consume / craft / projectileHit / toggleSneak kinds are feedback batch D (both runtimes); swapHand is engine-only (no Skript header exists for it under any spelling). */
 export type EventKind =
   | "join"
   | "firstJoin"
@@ -1823,9 +1659,6 @@ export type EventKind =
   | "fishEscape"
   | "fishReelIn"
   | "fishingStateChange"
-  | "papiRequest"
-  | "httpResponse"
-  | "cfResponse"
   | "resourcePackStatus";
 
 /**
@@ -1917,8 +1750,6 @@ export type CommandExecutableBy = "players" | "console" | "both";
 
 /** Represents a Skript top-level declaration. */
 export type TopLevel =
-  // `prefixes` is set only for the papiRequest event (phase 10): the
-  // PlaceholderAPI expansion identifiers this handler serves.
   // `filter` is set only for filtered gameplay events (phase 16).
   // `priority` is set only when the builder was given one
   // (cancellation / priority work, 2026-11-13); absent dispatches
@@ -1927,7 +1758,6 @@ export type TopLevel =
       kind: "event";
       event: EventKind;
       body: readonly Stmt[];
-      prefixes?: readonly string[];
       filter?: EventFilter;
       priority?: EventPriority;
       loc?: SourceLoc;

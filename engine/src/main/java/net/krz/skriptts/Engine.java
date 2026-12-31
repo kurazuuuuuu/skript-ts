@@ -90,19 +90,17 @@ import java.util.logging.Logger;
  * become real ItemStacks inside the give effect.
  *
  * Phase 6 adds the first engine-builtin addon slice (MundoSK scope:
- * WebSocket client connections and world borders) and phase 7 the
- * second (SharpSK scope: named countdown timers); both now run as
- * builtin extension constructs registered by the plugin (namespace
- * "skript-ts", see Extensions). Phase 8 adds the third slice
- * (skript-db scope: data source values, parameterized SQL execution
- * with result storage into variables, and the last-error expression).
- * Phase 9 adds the fourth slice (skUtilities scope: the text file
- * core — create / delete / write / append / read files under an
- * engine-confined root, line access, and an existence condition).
+ * WebSocket client connections and world borders), phase 7 the
+ * second (SharpSK scope: named countdown timers) and phase 8 the
+ * third (skript-db scope: data source values, parameterized SQL
+ * execution with result storage into variables, and the last-error
+ * expression). Phase 9 adds the fourth slice (skUtilities scope: the
+ * text file core — create / delete / write / append / read files
+ * under an engine-confined root, line access, and an existence
+ * condition). These four now run as builtin extension constructs
+ * registered by the plugin (namespace "skript-ts", see Extensions).
  * Phase 10 adds the fifth slice (Ersatz scope: the PlaceholderAPI
- * bridge — a placeholder-value expression, and script-served
- * placeholder prefixes with a request event and a result statement;
- * PlaceholderAPI itself stays an external, optional plugin).
+ * bridge), which now also runs as builtin extension constructs.
  * Phase 11 adds core-language comparisons, logic and arithmetic
  * (no addon scope): equality / ordering conditions with Skript's
  * compare semantics, and/or/not composition, and binary arithmetic
@@ -273,21 +271,10 @@ final class Engine {
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
-        String httpId;      // http request id in http response events (phase 26)
-        Double httpStatus;  // http status in http response events; null when no response arrived
-        String httpBody;    // fetched text in http response events (fetch only)
-        String httpError;   // http error kind in http response events; null on success
-        String httpSavedPath; // saved file path in http response events (download only)
-        String cfId;        // cf operation id in cf response events (M4 CF-1)
-        String cfError;     // cf error kind in cf response events; null on success
-        String cfSignedUrl; // presigned R2 GET URL in cf response events (CF-3); null except after cfR2Presign
-        Double cfR2Size;    // R2 object size in cf response events (CF-3); null except after cfR2Head
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
-        String papiPrefix;  // matched expansion prefix in placeholder request events
-        String papiIdentifier; // parameter part of the placeholder being requested
-        String papiResult;  // answer set by the set-result statement (read back after dispatch)
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
         Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
+        EventResults extResults; // answers collected for fireForResults(); null in events fired without results
         Frame frame = new Frame(); // locals + return state of the running body
 
         Ctx copy() {
@@ -322,65 +309,17 @@ final class Engine {
             c.smeltEvent = smeltEvent;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
-            c.httpId = httpId;
-            c.httpStatus = httpStatus;
-            c.httpBody = httpBody;
-            c.httpError = httpError;
-            c.httpSavedPath = httpSavedPath;
-            c.cfId = cfId;
-            c.cfError = cfError;
-            c.cfSignedUrl = cfSignedUrl;
-            c.cfR2Size = cfR2Size;
             c.packStatus = packStatus;
-            c.papiPrefix = papiPrefix;
-            c.papiIdentifier = papiIdentifier;
-            c.papiResult = papiResult;
             c.argValues = argValues;
             c.extValues = extValues;
+            c.extResults = extResults;
             c.frame = frame;
             return c;
         }
     }
 
-    /**
-     * Bridge to the plugin's HTTP client manager (phase 26). The
-     * engine only issues requests through this interface; completions
-     * come back as engine events fired by the plugin.
-     */
-    interface HttpHost {
-        void fetchText(String id, String url, double timeoutSeconds);
-        void download(String id, String url, String path, double timeoutSeconds);
-    }
-
-    /**
-     * Bridge to the plugin's Cloudflare client manager (M4 CF-1).
-     * The engine only issues operations through this interface;
-     * completions come back as engine events fired by the plugin.
-     */
-    interface CfHost {
-        void d1Query(String id, String handle, String sql, List<Object> params, String storeVar, double timeoutSeconds, UUID playerUuid);
-        void r2Put(String id, String handle, String bucket, String key, String path, double timeoutSeconds, UUID playerUuid);
-        void r2Get(String id, String handle, String bucket, String key, String path, double timeoutSeconds, UUID playerUuid);
-        void r2Head(String id, String handle, String bucket, String key, double timeoutSeconds, UUID playerUuid);
-        void r2Delete(String id, String handle, String bucket, String key, double timeoutSeconds, UUID playerUuid);
-        void r2List(String id, String handle, String bucket, String prefix, String storeVar, double timeoutSeconds, UUID playerUuid);
-        void r2Presign(String id, String handle, String bucket, String key, double ttlSeconds, UUID playerUuid);
-    }
-
     /** One deployed resource pack, as indexed from its manifest (RP-3). */
     record PackEntry(String sha1, boolean required) {
-    }
-
-    /**
-     * Bridge to the plugin's PlaceholderAPI manager. The value
-     * expression delegates evaluation through this interface; request
-     * events come back as engine dispatches fired by the plugin.
-     * Only the manager class touches PlaceholderAPI classes, so its
-     * absence cannot affect the rest of the engine.
-     */
-    interface PlaceholderHost {
-        /** Evaluate the placeholders in text for the player; the manager returns the input unchanged if it cannot. */
-        String parse(Player player, String text);
     }
 
     /**
@@ -407,16 +346,11 @@ final class Engine {
      * name everywhere except inside a storage key.
      */
     private boolean playerKeysUseUuid = true;
-    private HttpHost httpHost;
-    private CfHost cfHost;
     /** Deployed resource packs by namespace (RP-3), installed by the plugin from plugins/skript-ts/packs/*.resourcepack.json. */
     private Map<String, PackEntry> packIndex = Map.of();
     private DelayHost delayHost;
-    private PlaceholderHost placeholderHost;
     /** The entity the most recent spawn created (phase 19); the original's `last spawned entity` is likewise one server-wide value. */
     private Entity lastSpawned;
-    private Database database;
-    private Files files;
     /**
      * Titles of script-created chest inventories (phase 17), by
      * inventory identity. Bukkit exposes an inventory's title
@@ -477,168 +411,14 @@ final class Engine {
         this.playerKeysUseUuid = useUuid;
     }
 
-    /** Install the HTTP host (called by the plugin on enable). */
-    void setHttpHost(HttpHost httpHost) {
-        this.httpHost = httpHost;
-    }
-
-    /** The UUID of the player in whose context a statement runs (event player preferred), or null outside player contexts. CF operations carry it through to their completion so cfResponse can restore player() (CF-3). */
-    private static UUID originPlayerUuid(Ctx ctx) {
-        Player origin = ctx.eventPlayer != null ? ctx.eventPlayer : ctx.player;
-        return origin != null ? origin.getUniqueId() : null;
-    }
-
-    /** The timeout of an http statement: the IR timeoutSeconds when numeric, otherwise 15 seconds. */
-    private static double httpTimeoutSeconds(Map<String, Object> stmt) {
-        Object value = stmt.get("timeoutSeconds");
-        return value instanceof Number n ? n.doubleValue() : 15.0;
-    }
-
-    /** Install the Cloudflare host (called by the plugin on enable). */
-    void setCfHost(CfHost cfHost) {
-        this.cfHost = cfHost;
-    }
-
     /** Install the deployed-pack index (called by the plugin on enable and on every script load). */
     void setPackIndex(Map<String, PackEntry> packIndex) {
         this.packIndex = packIndex != null ? packIndex : Map.of();
     }
 
-    /**
-     * Handle a Cloudflare completion (called by the plugin on the
-     * main thread; the manager's worker threads hop through the
-     * scheduler first). On success the store mapping is applied
-     * BEFORE the event fires, so cfResponse handlers can read the
-     * stored variables; a failed operation never touches the store
-     * (the dbExecute failure contract). The script-visible error is
-     * the kind only — details stay in the server log.
-     */
-    void completeCf(Cloudflare.Result result) {
-        if (result.ok() && result.storeVar() != null) {
-            if (result.listKeys() != null) {
-                applyCfListStore(result);
-            } else {
-                applyCfStore(result);
-            }
-        }
-        Ctx ctx = new Ctx();
-        ctx.cfId = result.id();
-        ctx.cfError = result.ok() ? null : result.errorKind();
-        ctx.cfSignedUrl = result.signedUrl();
-        ctx.cfR2Size = result.r2Size();
-        // Player preservation (CF-3): the operation captured the
-        // UUID of the player whose context started it (a join
-        // handler, a command executor), and the completion restores
-        // that player as the event player when they are still
-        // online — so a cfResponse handler chained from a join can
-        // use player() (the packdist flow: presign on join, then
-        // sendResourcePack(player(), ...) on completion). The CF-1
-        // code path created a fresh context with no player; D1
-        // scripts never read player() in cfResponse, so carrying
-        // the originator through is backward compatible. A player
-        // who logged out in the meantime restores to no player.
-        if (result.playerUuid() != null) {
-            Player originator = Bukkit.getPlayer(result.playerUuid());
-            if (originator != null) {
-                ctx.player = originator;
-                ctx.eventPlayer = originator;
-            }
-        }
-        fireEvent("cfResponse", ctx, false);
-    }
-
-    /**
-     * The R2 List store mapping (CF-3), following the database
-     * list convention: the keys become {@code <var>::1..<n>} text
-     * entries in order after clearing the variable's previous
-     * entries, and the variable itself holds the key count.
-     */
-    private void applyCfListStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<String> keys = result.listKeys();
-        LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-        for (int i = 0; i < keys.size(); i++) {
-            cells.put(storeKey + "::" + (i + 1), keys.get(i));
-        }
-        variables.removePrefix(storeKey + "::");
-        variables.setAll(cells);
-        variables.set(storeKey, (double) keys.size());
-    }
-
-    /**
-     * The D1 store mapping, mirroring the JDBC result mapping in
-     * {@link Database}: result rows become
-     * {@code <var>::<column>::<row>} entries (rows 1-based, column
-     * names lowercased like all store indices, null cells skipped)
-     * after clearing the variable's previous entries, with the
-     * variable itself set to the row count. A statement with
-     * changes but no rows stores the affected-row count and leaves
-     * any old entries alone (JDBC parity). A successful statement
-     * with neither (an empty result set) clears the entries and
-     * stores 0, so a previous query's rows cannot leak into this
-     * read.
-     */
-    private void applyCfStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<Map<String, Object>> rows = result.rows();
-        if (rows != null && !rows.isEmpty()) {
-            LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-            int rowNumber = 1;
-            for (Map<String, Object> row : rows) {
-                for (Map.Entry<String, Object> cell : row.entrySet()) {
-                    Object value = cfCellValue(cell.getValue());
-                    if (value != null) {
-                        cells.put(storeKey + "::" + cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
-                    }
-                }
-                rowNumber++;
-            }
-            variables.removePrefix(storeKey + "::");
-            variables.setAll(cells);
-            variables.set(storeKey, (double) rows.size());
-        } else if (result.changes() > 0) {
-            variables.set(storeKey, result.changes());
-        } else {
-            variables.removePrefix(storeKey + "::");
-            variables.set(storeKey, 0.0);
-        }
-    }
-
-    /** A D1 cell as a store value: scalars keep their type; nested JSON is stored in its JSON text form. */
-    private static Object cfCellValue(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return Double.valueOf(number.doubleValue());
-        }
-        if (value instanceof String || value instanceof Boolean) {
-            return value;
-        }
-        return Json.write(value);
-    }
-
     /** Install the delay host (called by the plugin on enable). */
     void setDelayHost(DelayHost delayHost) {
         this.delayHost = delayHost;
-    }
-
-    /**
-     * Install the placeholder host (called by the plugin on enable,
-     * only when PlaceholderAPI is present on the server).
-     */
-    void setPlaceholderHost(PlaceholderHost placeholderHost) {
-        this.placeholderHost = placeholderHost;
-    }
-
-    /**
-     * Install the database executor (called by the plugin on enable).
-     * Unlike websockets and timers, the database fires no events back
-     * into the engine, so it is held directly rather than through a
-     * host interface.
-     */
-    void setDatabase(Database database) {
-        this.database = database;
     }
 
     /**
@@ -652,10 +432,6 @@ final class Engine {
     /** The extension registry (docs/extensions.md); extension nodes have no handler while it is unset. */
     void setExtensions(Extensions extensions) {
         this.extensions = extensions;
-    }
-
-    void setFiles(Files files) {
-        this.files = files;
     }
 
     /**
@@ -837,19 +613,13 @@ final class Engine {
      * the same priority order as the core events.
      */
     int fireExtensionEvent(String id, Player player, Map<String, Object> values,
-            Predicate<Map<String, Object>> argsMatch) {
+            Predicate<Map<String, Object>> argsMatch, Map<String, Object> results) {
         List<Map<String, Object>> handlers = new ArrayList<>();
         for (Map<String, Object> top : topLevels) {
             if (!"extEvent".equals(kind(top)) || !id.equals(str(top.get("id")))) continue;
-            Map<String, Object> args = new LinkedHashMap<>();
-            if (top.get("args") instanceof Map<?, ?> raw) {
-                for (Map.Entry<?, ?> e : raw.entrySet()) {
-                    if (!(e.getValue() instanceof Map<?, ?>)) args.put(String.valueOf(e.getKey()), e.getValue());
-                }
-            }
             boolean match;
             try {
-                match = argsMatch.test(java.util.Collections.unmodifiableMap(args));
+                match = argsMatch.test(literalArgs(top));
             } catch (RuntimeException e) {
                 logger.warning("skript-ts: extension event '" + id + "' matcher failed: " + e);
                 match = false;
@@ -857,14 +627,56 @@ final class Engine {
             if (match) handlers.add(top);
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
-        for (Map<String, Object> top : handlers) {
-            Ctx ctx = new Ctx();
-            ctx.player = player;
-            ctx.eventPlayer = player;
-            ctx.extValues = java.util.Collections.unmodifiableMap(new HashMap<>(values));
-            execBlock(list(top.get("body")), ctx);
+        EventResults collected = results == null ? null : new EventResults(results);
+        Map<String, Object> fixedValues = java.util.Collections.unmodifiableMap(new HashMap<>(values));
+        try {
+            for (Map<String, Object> top : handlers) {
+                Ctx ctx = new Ctx();
+                ctx.player = player;
+                ctx.eventPlayer = player;
+                ctx.extValues = fixedValues;
+                ctx.extResults = collected;
+                execBlock(list(top.get("body")), ctx);
+            }
+        } finally {
+            // A handler that waited answers too late: its later
+            // setEventResult calls must not touch the returned map.
+            if (collected != null) collected.open = false;
         }
         return handlers.size();
+    }
+
+    /** The literal arguments of each loaded handler of an extension event, in declaration order. */
+    List<Map<String, Object>> extensionHandlerArgs(String id) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if ("extEvent".equals(kind(top)) && id.equals(str(top.get("id")))) out.add(literalArgs(top));
+        }
+        return java.util.Collections.unmodifiableList(out);
+    }
+
+    /** A handler's literal arguments (expression slots left out), read-only. */
+    private static Map<String, Object> literalArgs(Map<String, Object> top) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        if (top.get("args") instanceof Map<?, ?> raw) {
+            for (Map.Entry<?, ?> e : raw.entrySet()) {
+                Object v = e.getValue();
+                if (v instanceof Map<?, ?>) continue;
+                args.put(String.valueOf(e.getKey()),
+                        v instanceof List<?> l ? java.util.Collections.unmodifiableList(new ArrayList<>(l)) : v);
+            }
+        }
+        return java.util.Collections.unmodifiableMap(args);
+    }
+
+    /** The answers of one fireForResults() dispatch; closed once the dispatch returns. */
+    static final class EventResults {
+        final Map<String, Object> map;
+        boolean open = true;
+
+        EventResults(Map<String, Object> map) {
+            this.map = map;
+        }
     }
 
     /**
@@ -933,48 +745,6 @@ final class Engine {
             }
         }
         return false;
-    }
-
-    /** All placeholder prefixes (expansion identifiers) the loaded program serves, in declaration order. */
-    Set<String> placeholderPrefixes() {
-        Set<String> out = new LinkedHashSet<>();
-        for (Map<String, Object> top : topLevels) {
-            if (!"event".equals(kind(top)) || !"papiRequest".equals(str(top.get("event")))) continue;
-            if (top.get("prefixes") instanceof List<?> list) {
-                for (Object p : list) {
-                    if (p instanceof String s && !s.isBlank()) out.add(s);
-                }
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Serve one PlaceholderAPI request: run every handler registered
-     * for the prefix, in declaration order, and return the result the
-     * handlers set (null when none did). Runs on the server main
-     * thread — the plugin hops asynchronous PAPI calls over. The
-     * player is the value's target and is null for offline or
-     * console requests, in which case player expressions have no
-     * value inside the handler.
-     */
-    String firePlaceholderRequest(String prefix, String identifier, Player player) {
-        // Note: execution is continuation-based (phase 12), so a
-        // handler that waits suspends the rest of its body; the
-        // result read here is whatever the handler set before any
-        // wait — placeholder answers are synchronous by contract.
-        Ctx ctx = new Ctx();
-        ctx.player = player;
-        ctx.eventPlayer = player;
-        ctx.papiPrefix = prefix;
-        ctx.papiIdentifier = identifier;
-        for (Map<String, Object> top : topLevels) {
-            if (!"event".equals(kind(top)) || !"papiRequest".equals(str(top.get("event")))) continue;
-            if (top.get("prefixes") instanceof List<?> list && list.contains(prefix)) {
-                execBlock(list(top.get("body")), ctx);
-            }
-        }
-        return ctx.papiResult;
     }
 
     /**
@@ -2913,101 +2683,6 @@ final class Engine {
                 }
                 cont.run();
             }
-            case "httpFetch" -> {
-                if (httpHost == null) {
-                    logger.warning("skript-ts: httpFetch without an http host installed");
-                } else {
-                    httpHost.fetchText(str(stmt.get("id")), renderText(node(stmt.get("url")), ctx), httpTimeoutSeconds(stmt));
-                }
-                cont.run();
-            }
-            case "httpDownload" -> {
-                if (httpHost == null) {
-                    logger.warning("skript-ts: httpDownload without an http host installed");
-                } else {
-                    httpHost.download(str(stmt.get("id")), renderText(node(stmt.get("url")), ctx), renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt));
-                }
-                cont.run();
-            }
-            case "cfD1Query" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfD1Query without a cloudflare host installed");
-                } else {
-                    QueryText query = buildQuery(node(stmt.get("sql")), ctx);
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    cfHost.d1Query(str(stmt.get("id")), str(stmt.get("handle")), query.sql, query.params, storeKey, httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Put" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Put without a cloudflare host installed");
-                } else {
-                    cfHost.r2Put(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Get" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Get without a cloudflare host installed");
-                } else {
-                    cfHost.r2Get(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            renderText(node(stmt.get("path")), ctx), httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Head" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Head without a cloudflare host installed");
-                } else {
-                    cfHost.r2Head(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Delete" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Delete without a cloudflare host installed");
-                } else {
-                    cfHost.r2Delete(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2List" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2List without a cloudflare host installed");
-                } else {
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    String prefix = stmt.get("prefix") != null
-                            ? renderText(node(stmt.get("prefix")), ctx)
-                            : null;
-                    cfHost.r2List(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), prefix, storeKey,
-                            httpTimeoutSeconds(stmt), originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
-            case "cfR2Presign" -> {
-                if (cfHost == null) {
-                    logger.warning("skript-ts: cfR2Presign without a cloudflare host installed");
-                } else {
-                    Object ttl = evalExpr(node(stmt.get("ttlSeconds")), ctx);
-                    cfHost.r2Presign(str(stmt.get("id")), str(stmt.get("handle")),
-                            renderText(node(stmt.get("bucket")), ctx), renderText(node(stmt.get("key")), ctx),
-                            ttl instanceof Number n ? n.doubleValue() : 3600.0, originPlayerUuid(ctx));
-                }
-                cont.run();
-            }
             case "sendResourcePack" -> {
                 // Resource-pack distribution (RP-3): build an
                 // Adventure ResourcePackRequest and offer it to the
@@ -3043,66 +2718,6 @@ final class Engine {
                         }
                     }
                 }
-                cont.run();
-            }
-            case "dbExecute" -> {
-                if (database == null) {
-                    logger.warning("skript-ts: dbExecute without a database installed");
-                } else if (evalExpr(node(stmt.get("datasource")), ctx) instanceof Database.DataSource source) {
-                    QueryText query = buildQuery(node(stmt.get("query")), ctx);
-                    String storeKey = stmt.get("store") != null
-                            ? varKey(node(stmt.get("store")), ctx)
-                            : null;
-                    database.execute(source, query.sql, query.params, storeKey);
-                } else {
-                    logger.warning("skript-ts: dbExecute target is not a data source");
-                }
-                cont.run();
-            }
-            case "fileCreate" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileCreate without a file helper installed");
-                } else {
-                    files.createFile(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "dirCreate" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: dirCreate without a file helper installed");
-                } else {
-                    files.createDirectory(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "fileDelete" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileDelete without a file helper installed");
-                } else {
-                    files.delete(renderText(node(stmt.get("path")), ctx));
-                }
-                cont.run();
-            }
-            case "fileWrite" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileWrite without a file helper installed");
-                } else {
-                    files.write(renderText(node(stmt.get("path")), ctx), renderText(node(stmt.get("text")), ctx));
-                }
-                cont.run();
-            }
-            case "fileAppend" -> {
-                if (files == null) {
-                    logger.warning("skript-ts: fileAppend without a file helper installed");
-                } else {
-                    files.appendLine(renderText(node(stmt.get("path")), ctx), renderText(node(stmt.get("text")), ctx));
-                }
-                cont.run();
-            }
-            case "setPlaceholderResult" -> {
-                // Only meaningful while a placeholder request is being
-                // served; anywhere else the value is simply dropped.
-                ctx.papiResult = renderText(node(stmt.get("text")), ctx);
                 cont.run();
             }
             case "extStmt" -> {
@@ -3680,16 +3295,6 @@ final class Engine {
                 // an untagged or foreign inventory) never matches.
                 String guiId = str(cond.get("guiId"));
                 yield guiId != null && guiId.equals(ctx.guiEventId);
-            }
-            case "httpOk" -> {
-                yield ctx.httpId != null && ctx.httpError == null;
-            }
-            case "cfOk" -> {
-                yield ctx.cfId != null && ctx.cfError == null;
-            }
-            case "fileExists" -> {
-                String path = renderText(node(cond.get("path")), ctx);
-                yield files != null && path != null && files.exists(path);
             }
             case "extCond" -> {
                 String id = str(cond.get("id"));
@@ -4537,19 +4142,6 @@ final class Engine {
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::colorize);
             case "uncoloredText", "unformattedText" ->
                 mapText(evalExpr(node(expr.get("target")), ctx), Engine::stripColors);
-            case "envVar" -> {
-                String envName = renderText(node(expr.get("name")), ctx);
-                yield envName == null ? null : System.getenv(envName);
-            }
-            case "httpId" -> ctx.httpId;
-            case "httpStatus" -> ctx.httpStatus;
-            case "httpBody" -> ctx.httpBody;
-            case "httpError" -> ctx.httpError;
-            case "httpSavedPath" -> ctx.httpSavedPath;
-            case "cfId" -> ctx.cfId;
-            case "cfError" -> ctx.cfError;
-            case "cfSignedUrl" -> ctx.cfSignedUrl;
-            case "cfR2Size" -> ctx.cfR2Size;
             case "resourcePackStatus" -> ctx.packStatus;
             case "packSha1" -> {
                 PackEntry pack = packIndex.get(str(expr.get("namespace")));
@@ -4623,48 +4215,6 @@ final class Engine {
                         ? null
                         : new Paint.Noise(base, spot, scale, amount, seedOf(expr.get("seed")));
             }
-            case "dataSource" -> {
-                if (database == null) yield null;
-                String url = renderText(node(expr.get("url")), ctx);
-                try {
-                    yield database.parseDataSource(url);
-                } catch (IllegalArgumentException e) {
-                    logger.warning("skript-ts: " + e.getMessage());
-                    yield null;
-                }
-            }
-            case "dbLastError" -> database == null ? null : database.lastError();
-            case "fileContents" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                yield path == null ? null : files.contents(path);
-            }
-            case "fileLine" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                Object line = evalExpr(node(expr.get("line")), ctx);
-                yield path == null || !(line instanceof Number n) ? null : files.line(path, n.doubleValue());
-            }
-            case "fileLineCount" -> {
-                if (files == null) yield null;
-                String path = renderText(node(expr.get("path")), ctx);
-                yield path == null ? null : files.lineCount(path);
-            }
-            case "placeholderValue" -> {
-                if (placeholderHost == null) yield null;
-                Object target = evalExpr(node(expr.get("player")), ctx);
-                String text = renderText(node(expr.get("text")), ctx);
-                if (!(target instanceof Player p) || text == null) yield null;
-                // Documented bare form: a text holding no %...%
-                // token is a single placeholder name, so wrap it
-                // for PAPI to resolve; a text with tokens is
-                // formatted as a whole. Placeholders nobody
-                // resolves stay literal, per PAPI's own contract.
-                String query = text.contains("%") ? text : "%" + text + "%";
-                yield placeholderHost.parse(p, query);
-            }
-            case "placeholderIdentifier" -> ctx.papiIdentifier;
-            case "placeholderPrefix" -> ctx.papiPrefix;
             case "arith" -> evalArith(str(expr.get("op")),
                     evalExpr(node(expr.get("left")), ctx), evalExpr(node(expr.get("right")), ctx));
             case "randomNumber" -> randomBetween(
@@ -5309,48 +4859,6 @@ final class Engine {
     // Text rendering and value formatting
     // ------------------------------------------------------------------
 
-    /** A SQL string plus the values to bind to its {@code ?} placeholders, in order. */
-    private static final class QueryText {
-        final String sql;
-        final List<Object> params;
-
-        QueryText(String sql, List<Object> params) {
-            this.sql = sql;
-            this.params = params;
-        }
-    }
-
-    /**
-     * Assemble a parameterized query from a query text expression.
-     * Literal text (a plain string, or the literal parts of a format)
-     * is the script author's own SQL and is used verbatim; every
-     * expression part of a format becomes one {@code ?} placeholder
-     * whose evaluated value is bound as a parameter by the database
-     * layer — never inlined into the SQL text.
-     */
-    private QueryText buildQuery(Map<String, Object> query, Ctx ctx) {
-        switch (kind(query)) {
-            case "string":
-                return new QueryText(str(query.get("value")), List.of());
-            case "format": {
-                StringBuilder sql = new StringBuilder();
-                List<Object> params = new ArrayList<>();
-                for (Object part : list(query.get("parts"))) {
-                    if (part instanceof String s) {
-                        sql.append(s);
-                    } else if (part instanceof Map<?, ?>) {
-                        sql.append('?');
-                        params.add(evalExpr(node(part), ctx));
-                    }
-                }
-                return new QueryText(sql.toString(), params);
-            }
-            default:
-                // Any other text-producing expression supplies the SQL as a whole.
-                return new QueryText(stringify(evalExpr(query, ctx)), List.of());
-        }
-    }
-
     /** Render a text expression (string literal or format) to a plain string. */
     private String renderText(Map<String, Object> text, Ctx ctx) {
         return switch (kind(text)) {
@@ -5381,8 +4889,8 @@ final class Engine {
      * (and stripped) on their own. Trailing codes are stripped
      * once, at the end of the WHOLE format: a code with nothing
      * after it formats no characters and stays out of the result,
-     * as before. SQL text never comes through here (buildQuery
-     * assembles its parts itself, verbatim).
+     * as before. SQL text never comes through here (a template
+     * argument keeps its parts apart, see ExtCall#template).
      */
     private String renderParts(List<Object> parts, Ctx ctx) {
         StringBuilder sb = new StringBuilder();
@@ -6570,6 +6078,83 @@ final class Engine {
         }
 
         @Override
+        public List<String> textList(String arg) {
+            if (!(args.get(arg) instanceof List<?> raw)) return null;
+            List<String> out = new ArrayList<>();
+            for (Object v : raw) {
+                if (!(v instanceof String s)) return null;
+                out.add(s);
+            }
+            return java.util.Collections.unmodifiableList(out);
+        }
+
+        @Override
+        public net.krz.skriptts.api.Template template(String arg) {
+            Object raw = args.get(arg);
+            if (raw == null) return null;
+            List<String> literals = new ArrayList<>();
+            List<Object> values = new ArrayList<>();
+            StringBuilder current = new StringBuilder();
+            if (raw instanceof Map<?, ?> m && "format".equals(kind(node(m)))) {
+                // Literal parts are the author's text; every
+                // expression part becomes one hole (the dbExecute
+                // rule, phase 8).
+                for (Object part : list(m.get("parts"))) {
+                    if (part instanceof String s) {
+                        current.append(s);
+                    } else if (part instanceof Map<?, ?>) {
+                        literals.add(current.toString());
+                        current.setLength(0);
+                        values.add(evalExpr(node(part), ctx));
+                    }
+                }
+            } else if (raw instanceof Map<?, ?> m && "string".equals(kind(node(m)))) {
+                current.append(str(m.get("value")));
+            } else if (raw instanceof Map<?, ?> m) {
+                // Any other text expression supplies the text as a whole.
+                current.append(stringify(evalExpr(node(m), ctx)));
+            } else {
+                current.append(String.valueOf(raw));
+            }
+            literals.add(current.toString());
+            List<String> fixedLiterals = List.copyOf(literals);
+            List<Object> fixedValues = java.util.Collections.unmodifiableList(values);
+            return new net.krz.skriptts.api.Template() {
+                @Override
+                public String join(String hole) {
+                    return String.join(hole, fixedLiterals);
+                }
+
+                @Override
+                public List<Object> values() {
+                    return fixedValues;
+                }
+            };
+        }
+
+        @Override
+        public net.krz.skriptts.api.VariableRef variable(String arg) {
+            if (!(args.get(arg) instanceof Map<?, ?> m) || !"variable".equals(kind(node(m)))) return null;
+            String key = varKey(node(m), ctx);
+            return new net.krz.skriptts.api.VariableRef() {
+                @Override
+                public String name() {
+                    return key;
+                }
+
+                @Override
+                public Object get() {
+                    return variables.get(key);
+                }
+
+                @Override
+                public void set(Object value) {
+                    variables.set(key, value instanceof Number n && !(value instanceof Double) ? n.doubleValue() : value);
+                }
+            };
+        }
+
+        @Override
         public Player eventPlayer() {
             return ctx.player;
         }
@@ -6577,6 +6162,17 @@ final class Engine {
         @Override
         public Object eventValue(String key) {
             return ctx.extValues.get(key);
+        }
+
+        @Override
+        public void setEventResult(String key, Object value) {
+            EventResults r = ctx.extResults;
+            if (r == null || !r.open || key == null) return;
+            if (value == null) {
+                r.map.remove(key);
+            } else {
+                r.map.put(key, value);
+            }
         }
     }
 }
