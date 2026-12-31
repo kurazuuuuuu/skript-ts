@@ -108,6 +108,9 @@ export default defineBehavior(async (t) => {
   };
 
   try {
+    // The samples talk about every hit a mob lands, on any player. With no
+    // mobs around, whatever is said below was said by the migrations.
+    await t.console("difficulty peaceful");
     const one = (await makeWorldVersion(first, dir, "一つ目")) as MigrationFile;
     const two = (await makeWorldVersion(second, dir, "二つ目")) as MigrationFile;
     must(one.version === 1 && two.version === 2, "Vers. must count up from 1");
@@ -120,8 +123,6 @@ export default defineBehavior(async (t) => {
     await matches(first, "Ver.1");
     // A player's blocks: one far from any drawing, one on a drawn floor.
     // The bot stands there, so the chunks are loaded and in its view.
-    // Creative, as the samples talk about every hit a mob lands.
-    await t.console("gamemode creative WorldMapBot");
     await t.console(`tp WorldMapBot ${X + 15} ${Y} ${Z + 5}`);
     await t.sleep(1500);
     await t.console(`setblock ${X + 30} ${Y} ${Z} gold_block`);
@@ -341,6 +342,7 @@ export default defineBehavior(async (t) => {
     must(readdirSync(requests).length === 0, "files left");
   } finally {
     bot.disconnect();
+    await t.console("difficulty easy");
     rmSync(record, { force: true });
     rmSync(dir, { recursive: true, force: true });
   }
