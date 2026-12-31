@@ -89,6 +89,7 @@ while read -r line; do
     minecraft:difficulty*) echo "[12:00:00 INFO]: The difficulty has been set to Peaceful" ;;
     minecraft:time*) echo "[12:00:00 INFO]: Set the time to 1000" ;;
     minecraft:kill*) echo "[12:00:00 INFO]: No entity was found" ;;
+    minecraft:seed) echo "[12:00:00 INFO]: Seed: [1]" ;;
     minecraft:weather*) echo "[12:00:00 INFO]: Set the weather to clear" ;;
     stop) exit 0 ;;
   esac
