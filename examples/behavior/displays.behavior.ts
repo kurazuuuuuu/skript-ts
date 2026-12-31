@@ -156,6 +156,16 @@ export default defineBehavior(async (t) => {
     expect("least opacity", sign.numbers("text_opacity"), [-128]);
     expect("least line width", sign.numbers("line_width"), [0]);
     expect("least shadow", sign.numbers("shadow_radius"), [0]);
+    await ask(bot, "/dspnan", /^dspnan: done$/);
+    sign = await Data.of(bot, "dsp-sign");
+    expect("finite scale", sign.numbers("scale"), [4, 4, 4]);
+    expect("finite pitch", sign.numbers("Rotation")[1], 90);
+    expect("finite view range", sign.numbers("view_range"), [0.5]);
+    expect("finite shadow", sign.numbers("shadow_radius"), [0]);
+    expect("finite shadow strength", sign.numbers("shadow_strength"), [0.25]);
+    expect("whole light", sign.numbers("brightness"), [0, 15]);
+    expect("whole opacity", sign.numbers("text_opacity"), [0]);
+    expect("whole line width", sign.numbers("line_width"), [2147483647]);
     expect("villager left alone", await count(bot, "@e[type=villager,distance=..20]"), 1);
     expect("villager untagged", await count(bot, "@e[tag=dsp-villager]"), 0);
     await t.console("kill @e[type=villager,x=700,y=-60,z=700,distance=..60]");
@@ -177,9 +187,14 @@ export default defineBehavior(async (t) => {
       await until("the guest wears one display", async () => (await count(bot, worn)) === 1);
       const riding = `/execute as ${worn} on vehicle if entity @s[name=DspGuest]`;
       expect("it rides", /passed/.test(await ask(bot, riding, /^Test (passed|failed)/)), true);
-      await t.console("tp DspGuest 698.5 -60 706.5");
+      await ask(guest, "/dspstep", /^dspstep: done$/);
       const beside = "@e[type=text_display,x=698.5,y=-60,z=706.5,distance=..3]";
       await until("the display followed", async () => (await count(bot, beside)) === 1);
+      expect(
+        "it still rides",
+        /passed/.test(await ask(bot, riding, /^Test (passed|failed)/)),
+        true,
+      );
       await ask(guest, "/dsptakeoff", /^dsptakeoff: done$/);
       await t.console("tp DspGuest 704.5 -60 704.5");
       await until(

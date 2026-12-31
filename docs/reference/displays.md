@@ -68,10 +68,12 @@ removeDisplay(displaysTagged("shop"));
 
 - Durations are a number of ticks or a timespan.
 - Plain numbers outside a range are a `RangeError` when the script is
-  built. Computed ones are clamped to it by both runtimes, and those with
-  no value, or that are not finite, change nothing. Two exceptions: an
-  `item` without a value empties the display, and an `opacity` from -1 to
-  -128 counts back from 255.
+  built. Computed ones are clamped to it by both runtimes; an `opacity`
+  from -1 to -128 counts back from 255.
+- A computed value that is not set changes nothing, except for `item`,
+  which empties the display. Neither does a number that is not finite,
+  except for the whole numbers `opacity`, `lineWidth` and `brightness`:
+  there infinity is the limit, and NaN is 0.
 - `tag` only adds. `removeEntityTag` takes a tag off, and the other
   [entity](entities.md) builders work on displays as well.
 

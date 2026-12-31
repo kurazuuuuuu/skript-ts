@@ -107,6 +107,22 @@ command /dspedges:
         delete display within {_unset}
         send "dspedges: done" to player
 
+command /dspnan:
+    trigger:
+        set {_nan} to (0 / 0)
+        set {_infinite} to (1 / 0)
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set pitch of {_skript-ts displays::*} to {_nan}
+        set display scale of {_skript-ts displays::*} to vector({_infinite})
+        set block light override of {_skript-ts displays::*} to {_nan}
+        set sky light override of {_skript-ts displays::*} to {_infinite}
+        set view range of {_skript-ts displays::*} to {_infinite}
+        set shadow radius of {_skript-ts displays::*} to {_nan}
+        set shadow strength of {_skript-ts displays::*} to {_infinite}
+        set text opacity of {_skript-ts displays::*} to {_nan}
+        set line width of {_skript-ts displays::*} to {_infinite}
+        send "dspnan: done" to player
+
 command /dspwear:
     trigger:
         delete displays within (all displays where [input has the scoreboard tag "dsp-name-%uuid of player%"])
@@ -118,6 +134,11 @@ command /dspwear:
         make last spawned entity not persistent
         make (display within last spawned entity) ride player
         send "dspwear: done" to player
+
+command /dspstep:
+    trigger:
+        teleport player to location(698.5, -60, 706.5)
+        send "dspstep: done" to player
 
 command /dsptakeoff:
     trigger:

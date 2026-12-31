@@ -7,6 +7,7 @@ import {
   displaysTagged,
   displayTagged,
   dismountDisplay,
+  dividedBy,
   equipmentOf,
   every,
   fmt,
@@ -160,6 +161,23 @@ const edges = command("dspedges", null, [
   send(player(), "dspedges: done"),
 ]);
 
+// What a calculation gone wrong gives, on what "dspedges" left.
+const notFinite = command("dspnan", null, [
+  set(localVar("nan"), dividedBy(0, 0)),
+  set(localVar("infinite"), dividedBy(1, 0)),
+  setDisplay(displayTagged("dsp-sign"), {
+    scale: localVar("infinite"),
+    pitch: localVar("nan"),
+    viewRange: localVar("infinite"),
+    shadowRadius: localVar("nan"),
+    shadowStrength: localVar("infinite"),
+    brightness: { block: localVar("nan"), sky: localVar("infinite") },
+    opacity: localVar("nan"),
+    lineWidth: localVar("infinite"),
+  }),
+  send(player(), "dspnan: done"),
+]);
+
 const nameTag = (): TextExpr => fmt("dsp-name-", uuidOf(player()));
 
 /** A second line over the player's head. It sits on the player, so the client moves it. */
@@ -173,6 +191,12 @@ const wear = command("dspwear", null, [
   }),
   mountDisplay(lastSpawnedEntity(), player()),
   send(player(), "dspwear: done"),
+]);
+
+/** A teleport of the player takes the display along. */
+const step = command("dspstep", null, [
+  teleport(player(), location(698.5, -60, 706.5)),
+  send(player(), "dspstep: done"),
 ]);
 
 const takeOff = command("dsptakeoff", null, [
@@ -211,7 +235,9 @@ export const displaysScript: Script = script(
   change,
   animate,
   edges,
+  notFinite,
   wear,
+  step,
   takeOff,
   quit,
   clear,
