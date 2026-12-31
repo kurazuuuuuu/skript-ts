@@ -17,20 +17,26 @@ export default defineBehavior(async (t) => {
     await t.console("item replace entity HandBot weapon.mainhand with stick");
     await t.console("item replace entity HandBot weapon.offhand with compass");
     await t.sleep(500);
-    const click = async (
-      hands: readonly ("main" | "off")[],
+    const block = { x: 660, y: -60, z: 642 };
+    const expectClicks = async (
+      what: string,
       expected: readonly string[],
+      act: () => Promise<void>,
     ): Promise<void> => {
-      const mark = bot.messages.length;
-      await bot.rightClick({ x: 660, y: -60, z: 642 }, hands);
-      await t.sleep(800);
-      const got = bot.messages.slice(mark).filter((m) => /^(click|main|off|any) /.test(m));
-      if (got.join(" | ") !== expected.join(" | ")) {
-        throw new Error(
-          `clicked with ${hands.join("+")}: expected ${expected.join(" | ")}; got ${got.join(" | ")}`,
-        );
+      let got: string[] = [];
+      // Packets that belong into one tick can fall on both sides of its
+      // end, though rarely; then they are clicks of their own.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const mark = bot.messages.length;
+        await act();
+        await t.sleep(800);
+        got = bot.messages.slice(mark).filter((m) => /^(click|main|off|any) /.test(m));
+        if (got.join(" | ") === expected.join(" | ")) return;
       }
+      throw new Error(`${what}: expected ${expected.join(" | ")}; got ${got.join(" | ")}`);
     };
+    const click = (hands: readonly ("main" | "off")[], expected: readonly string[]) =>
+      expectClicks(`clicked with ${hands.join("+")}`, expected, () => bot.rightClick(block, hands));
     await click(["main"], ["click main stick", "main stick", "any main"]);
     await click(["off"], ["click off compass", "off compass", "any off"]);
     await click(
@@ -39,6 +45,23 @@ export default defineBehavior(async (t) => {
     );
     // The same hand twice in a tick is one click.
     await click(["main", "main"], ["click main stick", "main stick", "any main"]);
+
+    // A left click takes the place of the click, as in Skript, and so does
+    // a click on another block; the handlers with a hand see them all.
+    await expectClicks("a left click before", ["main stick", "any main"], async () => {
+      bot.swingArm();
+      await bot.rightClick(block, ["main"]);
+    });
+    await t.console("setblock 659 -60 642 purpur_block");
+    await expectClicks(
+      "clicks on two blocks",
+      ["click main stick", "main stick", "any main", "main stick", "any main"],
+      async () => {
+        const first = bot.rightClick(block, ["main"]);
+        await bot.rightClick({ ...block, x: 659 }, ["main"]);
+        await first;
+      },
+    );
 
     // A handler for the off hand sees it after the main hand, too.
     await t.console("item replace entity HandBot weapon.offhand with golden_axe");

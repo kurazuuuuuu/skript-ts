@@ -14,8 +14,9 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -110,8 +111,8 @@ final class BlockEventsFeature extends Feature implements Listener {
         return ctx;
     }
 
-    /** The first event of a player's click, and the hands that clicked in its tick so far. */
-    private record ClickStart(int tick, Cancellable event, Set<EquipmentSlot> hands) {
+    /** The first event of a player's click, and what was clicked with which hand in its tick so far. */
+    private record ClickStart(int tick, Cancellable event, Set<List<Object>> seen) {
     }
 
     private final Map<UUID, ClickStart> clicks = new HashMap<>();
@@ -130,13 +131,20 @@ final class BlockEventsFeature extends Feature implements Listener {
         ClickStart start = clicks.get(player);
         boolean first = start == null || start.tick() != tick;
         if (first) {
-            start = new ClickStart(tick, event, EnumSet.noneOf(EquipmentSlot.class));
+            start = new ClickStart(tick, event, new HashSet<>());
             clicks.put(player, start);
         } else if (Engine.isCancelled(start.event())) {
             event.setCancelled(true);
             return;
         }
-        ctx.click = new Click(hand, first, start.hands().add(hand));
+        // A handler with a `hand` misses nothing that was clicked: the tick
+        // may hold a left and a right click, or clicks on several blocks.
+        // Only what a hand does after its click on something, the use of
+        // its item in the air, belongs to that click.
+        boolean firstOfHand = start.seen().add(List.of(kind, hand));
+        Object target = ctx.eventBlock != null ? ctx.eventBlock : ctx.clickedEntity;
+        if (target != null) firstOfHand = start.seen().add(List.of(kind, hand, target));
+        ctx.click = new Click(hand, first, firstOfHand);
         ctx.cancellable = event;
         engine.fireEvent(kind, ctx, false);
     }

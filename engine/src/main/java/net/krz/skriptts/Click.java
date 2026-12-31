@@ -8,7 +8,7 @@ import org.bukkit.inventory.EquipmentSlot;
  *
  * @param slot the hand it is about
  * @param first whether it is the first of the click, with either hand
- * @param firstOfHand whether it is the first of the click with this hand
+ * @param firstOfHand whether it is the first of this hand on what it clicked
  */
 record Click(EquipmentSlot slot, boolean first, boolean firstOfHand) {
 

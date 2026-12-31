@@ -32,7 +32,7 @@ interface Missing {
 }
 // Type-checks only while nothing is missing.
 const complete: [Missing[keyof Missing]] extends [never] ? true : Missing = true;
-complete;
+void complete;
 
 /** Result of emitting a script together with its line mappings. */
 export interface EmitResult {

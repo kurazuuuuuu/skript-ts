@@ -26,6 +26,11 @@ packets of both hands, and compared with the server's own events):
   main hand: `eventItem()` has no value.
 - The other events of that tick run nothing. When the first one was
   cancelled, they are cancelled, too: `cancelEvent()` stops **both hands**.
+- **Everything a player clicks in one tick shares this**, also a left and a
+  right click, or clicks on two blocks. Only the first runs its handlers,
+  even if no handler matches it, and the rest pass by **unseen** unless it
+  was cancelled. A protection that must not miss them needs `hand: "any"`
+  (below), in the engine.
 - An off-hand click alone runs the handlers; `eventItem()` is then the item
   of the off hand.
 - Filters do not change this: `{ item: "stone axe" }` does not see an axe in
@@ -62,6 +67,10 @@ engine only; a script with them gets no `.sk` file, and `emit()` throws.
 | `"main"` | when the main hand clicks                              |
 | `"off"`  | when the off hand clicks, also after the main hand     |
 | `"any"`  | once for each hand that clicks (twice for most clicks) |
+
+With a `hand`, no click is missed: a left click or a click on another block
+in the same tick does not hide it. That makes `hand: "any"` the one to
+protect things with.
 
 `clickedHand()` is the text `"main"` or `"off"`; a left click is always
 `"main"`. It has no value outside click events.
