@@ -259,6 +259,8 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             }
         }, getLogger());
         registerTimerBuiltins();
+        // ChoicesFeature fires the event.
+        builtins.event("choice").expression("choiceKey", call -> call.eventValue("choiceKey"));
         timers.start();
         // The wait statement's continuations run on the main thread
         // through the Bukkit scheduler (phase 12).

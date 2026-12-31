@@ -38,6 +38,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards
+- [Choices in the chat](reference/choices.md) — clickable answers
+  (engine-only)
 - [Particles and fireworks](reference/particles.md)
 - [Sound and music](reference/audio.md)
 - [Display effects and boss bars](reference/titles-and-boss-bars.md) —

@@ -12,6 +12,7 @@ final class Features {
             new AudioFeature(engine),
             new BlockEventsFeature(engine),
             new BossbarsFeature(engine),
+            new ChoicesFeature(engine),
             new ChunkTagsFeature(engine),
             new CombatEventsFeature(engine),
             new ConditionsFeature(engine),
