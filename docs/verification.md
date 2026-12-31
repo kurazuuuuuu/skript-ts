@@ -128,7 +128,8 @@ a server directory of its own, and the suites' stub servers use fixed
 ports. In a container all of that is private to the run, nothing is
 published to the host, and any number of runs can overlap as far as CPU
 and memory allow. It works with every Docker (Docker Desktop, OrbStack,
-Docker Engine) and needs neither a JDK nor a provisioned `server/`:
+Docker Engine) and needs no provisioned `server/`, and a JDK only to
+build the engine jar:
 
 ```sh
 bin/skript-ts.mjs verify --container [--engine] [--fast] [--json]

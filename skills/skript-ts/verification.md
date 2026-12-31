@@ -32,7 +32,8 @@ excuses a failing earlier one.
 With Docker, add `--container` to 3 and 4 (or set
 `SKRIPT_TS_CONTAINER=1`): the run then has its own server and
 ports, so it cannot collide with another `verify` on the same
-machine, and needs no JDK and no provisioned `server/`.
+machine, and needs no provisioned `server/`. The engine jar is
+still built outside, with a JDK.
 
 `--json` on `verify` prints one machine-readable result to
 stdout (progress moves to stderr); exit code 0 means every

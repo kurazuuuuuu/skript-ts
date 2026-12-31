@@ -231,7 +231,12 @@ function createReportsDir(rootDir: string, mode: string): string {
   mkdirSync(parent, { recursive: true });
   const ended = readdirSync(parent).filter((name) => !isAlive(Number(name.split("-").at(-1))));
   for (const old of ended.sort().slice(0, 1 - KEPT_REPORTS)) {
-    rmSync(join(parent, old), { recursive: true, force: true });
+    try {
+      rmSync(join(parent, old), { recursive: true, force: true });
+    } catch {
+      // On Linux the logs of a run whose container was killed belong to
+      // root. Leftover logs are no reason not to run.
+    }
   }
   const time = new Date().toISOString().replace(/\..*/, "").replace(/\D/g, "");
   const dir = join(parent, `${time}-${mode}-${process.pid}`);

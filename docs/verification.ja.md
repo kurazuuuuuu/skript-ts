@@ -129,7 +129,8 @@ Minecraft のポートと専用のサーバーディレクトリが要り、ス�
 サーバーはポートが固定だからです。コンテナの中ではどれもその実行専用で、
 ホストには何も公開しません。CPU とメモリが許すかぎり、いくつでも同時に
 回せます。Docker であれば何でも動き（Docker Desktop、OrbStack、Docker
-Engine）、JDK も `server/` の準備も要りません。
+Engine）、`server/` の準備は要りません。JDK が要るのは、エンジンの jar を
+ビルドするときだけです。
 
 ```sh
 bin/skript-ts.mjs verify --container [--engine] [--fast] [--json]

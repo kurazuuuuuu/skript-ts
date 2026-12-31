@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// No imports from other project files: CI runs this module with plain
-// node, before any npm package is installed.
+// No imports from other project files, so that a workflow that publishes
+// the image can get its tag with plain node, without installing anything.
 
 /** Dockerfile of the verify image, relative to the package root. */
 export const VERIFY_DOCKERFILE = "docker/verify/Dockerfile";
