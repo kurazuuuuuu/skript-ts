@@ -14,6 +14,8 @@ export type ParticlesStmt =
   // optional dust color/size are the Particle.DustOptions of a
   // "DUST" spawn (a "#RRGGBB" hex string and a size; the engine
   // uses them only for that particle and ignores them otherwise).
+  // particleSpeed/particleSpread are Bukkit's `extra` and per-axis
+  // offset; absent, the engine keeps its plain-call defaults.
   // launchFirework carries its options as builder-level literals:
   // flight power (default 1, clamped to >= 0 by the engine), the
   // "#RRGGBB" colors of its single effect (default white when the
@@ -26,6 +28,8 @@ export type ParticlesStmt =
       count?: number;
       dustColor?: string;
       dustSize?: number;
+      particleSpeed?: number;
+      particleSpread?: number;
       loc?: SourceLoc;
     }
   | {

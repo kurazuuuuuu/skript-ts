@@ -134,7 +134,7 @@ function spawnOffsets(stmt: Stmt): { dx: number; dy: number; dz: number } {
 
 describe("Particle curves (build-time sampling)", () => {
   it("circleCurve samples points on the radius, closed without duplicating the start", () => {
-    const open = sampleCurve(circleCurve(2), 5);
+    const open = sampleCurve(circleCurve(2), 5, { closed: false });
     expect(open[0]).toEqual({ x: 2, y: 0, z: 0 });
     // Open sampling ends where it started (t=1), by design.
     expect(open[4]?.x).toBeCloseTo(2, 3);
@@ -152,6 +152,64 @@ describe("Particle curves (build-time sampling)", () => {
       { x: 0, y: 0, z: 0 },
       { x: 1, y: 2, z: -1 },
       { x: 2, y: 4, z: -2 },
+    ]);
+  });
+
+  it("a curve's own closed flag applies by default; an explicit option wins", () => {
+    // circleCurve is closed: sampling without {closed} does not duplicate the start.
+    const ring = sampleCurve(circleCurve(2), 4);
+    expect(ring[3]).toEqual({ x: 0, y: 0, z: -2 });
+    const opened = sampleCurve(circleCurve(2), 4, { closed: false });
+    expect(opened[3]?.x).toBeCloseTo(2, 3);
+    // A three.js-shaped closed curve carries closed itself.
+    const threeClosed = {
+      closed: true,
+      getPoint: (t: number) => ({
+        x: Math.cos(2 * Math.PI * t),
+        y: 0,
+        z: Math.sin(2 * Math.PI * t),
+      }),
+    };
+    expect(sampleCurve(threeClosed, 4)[1]).toEqual({ x: 0, y: 0, z: 1 });
+    // particleShape inherits it too (no closed option given).
+    const stmts = particleShape("FLAME", locationOf(player()), circleCurve(1), { points: 4 });
+    expect(spawnOffsets(stmts[3] as Stmt)).toEqual({ dx: 0, dy: 0, dz: -1 });
+  });
+
+  it("catmullRomCurve with closed wraps back to the first point", () => {
+    const curve = catmullRomCurve(
+      [
+        { x: 0, y: 0, z: 0 },
+        { x: 1, y: 1, z: 0 },
+        { x: 2, y: 0, z: 0 },
+      ],
+      { closed: true },
+    );
+    expect(curve.closed).toBe(true);
+    expect(curve.getPoint(1)).toEqual({ x: 0, y: 0, z: 0 });
+    expect(curve.getPoint(0)).toEqual({ x: 0, y: 0, z: 0 });
+    // Open by default: no closed flag.
+    expect(
+      catmullRomCurve([
+        { x: 0, y: 0, z: 0 },
+        { x: 1, y: 0, z: 0 },
+      ]).closed,
+    ).toBeUndefined();
+  });
+
+  it("a curve that throws without a target is retried with one", () => {
+    const throwing = {
+      getPoint(t: number, target?: { x: number; y: number; z: number }) {
+        if (target === undefined) throw new Error("target required");
+        target.x = t;
+        target.y = 0;
+        target.z = 0;
+        return target;
+      },
+    };
+    expect(sampleCurve(throwing, 2)).toEqual([
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0 },
     ]);
   });
 
@@ -309,17 +367,63 @@ describe("particleShape and animateParticles", () => {
     expect(sized[0]).toMatchObject({ dustColor: "#FFFFFF", dustSize: 3 });
   });
 
-  it("on a closed curve, a color function's t matches the sampling (last point is not t=1)", () => {
-    const ts: number[] = [];
+  it("on a closed curve, a color function's along matches the sampling (last point is not 1)", () => {
+    const seen: [number, number][] = [];
     particleShape("DUST", locationOf(player()), circleCurve(1), {
       points: 4,
       closed: true,
-      color: (t) => {
-        ts.push(t);
+      color: (along, progress) => {
+        seen.push([along, progress]);
         return "#FF0000";
       },
     });
-    expect(ts).toEqual([0, 0.25, 0.5, 0.75]);
+    // A static shape has progress 0 throughout.
+    expect(seen).toEqual([
+      [0, 0],
+      [0.25, 0],
+      [0.5, 0],
+      [0.75, 0],
+    ]);
+  });
+
+  it("shapes stay put by default (speed 0); speed/spread pass through when given", () => {
+    const at = locationOf(player());
+    const still = particleShape("FLAME", at, circleCurve(1), { points: 2 });
+    // Bukkit's plain-call default speed is 1 (particles scatter);
+    // a shape pins it to 0 so the ring stays a ring.
+    expect(still[0]).toMatchObject({ particleSpeed: 0, particleSpread: 0 });
+    const moving = particleShape("FLAME", at, circleCurve(1), {
+      points: 1,
+      speed: 2,
+      spread: 0.5,
+    });
+    expect(moving[0]).toMatchObject({ particleSpeed: 2, particleSpread: 0.5 });
+    expect(() => particleShape("FLAME", at, circleCurve(1), { speed: -1 })).toThrow(RangeError);
+    expect(() => particleShape("FLAME", at, circleCurve(1), { spread: Number.NaN })).toThrow(
+      RangeError,
+    );
+    // The plain spawnParticle statement keeps its old look: no speed fields at all.
+    expect(spawnParticle("FLAME", at)).not.toHaveProperty("particleSpeed");
+    expect(spawnParticle("FLAME", at, 1, { speed: 0 })).toMatchObject({ particleSpeed: 0 });
+    // Spread alone keeps the plain-call speed default, filled in by the builder:
+    // 1 for ordinary particles, 0 for DUST (its established spawn speed).
+    expect(spawnParticle("FLAME", at, 1, { spread: 0.5 })).toMatchObject({
+      particleSpeed: 1,
+      particleSpread: 0.5,
+    });
+    expect(spawnParticle("DUST", at, 1, { spread: 0.5 })).toMatchObject({
+      particleSpeed: 0,
+      particleSpread: 0.5,
+    });
+    expect(spawnParticle("DUST", at)).not.toHaveProperty("particleSpeed");
+    expect(() => spawnParticle("FLAME", at, 1, { speed: -0.5 })).toThrow(RangeError);
+  });
+
+  it("particles per point must be a whole number (the engine truncates fractions)", () => {
+    const at = locationOf(player());
+    expect(() => particleShape("FLAME", at, circleCurve(1), { count: 1.5 })).toThrow(RangeError);
+    expect(() => particleShape("FLAME", at, circleCurve(1), { count: -1 })).toThrow(RangeError);
+    expect(particleShape("FLAME", at, circleCurve(1), { points: 1, count: 0 })).toHaveLength(1);
   });
 
   it("color/size on a non-DUST particle warns at build time and is dropped", () => {
@@ -381,17 +485,29 @@ describe("particleShape and animateParticles", () => {
     ]);
   });
 
-  it("a color function is evaluated at each frame's progress", () => {
-    const stmts = animateParticles("DUST", locationOf(player()), circleCurve(1), {
-      points: 1,
-      frames: 2,
-      color: (t) => (t < 1 ? "#FF0000" : "#00FF00"),
-    });
+  it("a color function sees (along, progress): gradient along the curve, moving over time", () => {
+    const stmts = animateParticles(
+      "DUST",
+      locationOf(player()),
+      lineCurve({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }),
+      {
+        points: 2,
+        frames: 2,
+        color: (along, progress) =>
+          along < 0.5
+            ? progress < 1
+              ? "#FF0000"
+              : "#00FF00"
+            : progress < 1
+              ? "#0000FF"
+              : "#FFFF00",
+      },
+    );
     const spawns = stmts.filter((s) => s.kind === "spawnParticle") as unknown as Record<
       string,
       unknown
     >[];
-    expect(spawns.map((s) => s["dustColor"])).toEqual(["#FF0000", "#00FF00"]);
+    expect(spawns.map((s) => s["dustColor"])).toEqual(["#FF0000", "#0000FF", "#00FF00", "#FFFF00"]);
   });
 
   it("animation options validate", () => {
@@ -415,29 +531,25 @@ describe("particleShape and animateParticles", () => {
     ).toEqual(["spawnParticle", "spawnParticle"]);
   });
 
-  it("an oversized effect warns at build time instead of failing silently", () => {
+  it("warnings separate the per-tick load from the statement total", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
+      // One tick: 2000 particles at once warns on the per-tick budget.
       particleShape("FLAME", locationOf(player()), circleCurve(1), { points: 2000 });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("2000 particles"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("2000 particles in one tick"));
       warn.mockClear();
-      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 100, frames: 20 });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("2000 particles"));
+      // 40 points over 50 frames: 2000 particles in total but only
+      // 40 per tick and 2000 statements — an ordinary effect, no warning.
+      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 40, frames: 50 });
+      expect(warn).not.toHaveBeenCalled();
+      // Statement total past the budget warns on file size instead,
+      // with the per-tick figure (100) well under its budget.
+      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 100, frames: 60 });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("6000 spawnParticle statements"));
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("in one tick"));
       warn.mockClear();
       particleShape("FLAME", locationOf(player()), circleCurve(1), { points: 10 });
       expect(warn).not.toHaveBeenCalled();
-      // reveal spawns about half of points × frames in total:
-      // 100 × 16 drawn on is ~850, under the budget, while the
-      // same effect without reveal (1600) warns.
-      warn.mockClear();
-      animateParticles("FLAME", locationOf(player()), circleCurve(1), {
-        points: 100,
-        frames: 16,
-        reveal: true,
-      });
-      expect(warn).not.toHaveBeenCalled();
-      animateParticles("FLAME", locationOf(player()), circleCurve(1), { points: 100, frames: 16 });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("1600 particles"));
     } finally {
       warn.mockRestore();
     }

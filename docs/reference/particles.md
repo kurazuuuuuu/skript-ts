@@ -44,6 +44,14 @@ no-op or a skipped option in the engine.
   white and a missing size to 1, with or without the `dust`
   option. The dust options are ignored for every other
   particle name.
+- **Speed and spread**: `spawnParticle(..., { speed?, spread? })`
+  sets Bukkit's `extra` (initial speed) and per-axis spawn offset.
+  Absent, the plain call keeps Bukkit's defaults (speed 1 —
+  particles fly off in random directions — probed by packet on
+  the sandbox: the plain call sends `velocityOffset` 1). The
+  shape builders below default both to 0 instead, so a shape
+  stays where it was put; that default belongs to the shapes,
+  not to this statement.
 - **Firework options** (all builder-level literals,
   validated at build time — `RangeError` on a bad
   shape):
@@ -85,8 +93,12 @@ A shape is any of:
   [libraries](../libraries.md)). Sampling calls `getPoint(t)`
   with no target first, because three.js curves fill a plain
   target object by calling methods on it; a curve that needs
-  a target and answers nothing finite is retried with a
-  minimal one.
+  a target (answers nothing finite, or throws without one) is
+  retried with a minimal one. A curve may carry `closed`
+  (a `circleCurve` always does; a three.js `CatmullRomCurve3`
+  built with `closed=true` does too); sampling and both
+  builders default to it, and an explicit `closed` option
+  overrides it either way.
 - a **function** `(t) => ({ x, y, z })` of your own, `t` from
   0 to 1 along the curve;
 - a **ready point list** (`fibonacciSphere(...)`), taken
@@ -97,7 +109,8 @@ Presets, each a `CurveLike` around the origin:
 `spiralCurve(radius, height, turns)`,
 `lineCurve(from, to)`, `bezierCurve(...controlPoints)`
 (de Casteljau; 2 points are a line, 4 the cubic),
-`catmullRomCurve(points)` (passes through every point), and
+`catmullRomCurve(points, { closed? })` (passes through every
+point; closed wraps back to the first), and
 `fibonacciSphere(radius, points)` returning a point list over
 a sphere's surface. `sampleCurve(curve, points, { closed? })`
 is exported for anyone who wants the points themselves.
@@ -119,19 +132,28 @@ command("ring", null, [
 
 Options (all evaluated at build time):
 
-| Option                            | Meaning                                                              |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `points?: number`                 | samples along the curve (default 32; ignored for a point list)       |
-| `count?: number`                  | particles spawned at each point (default 1)                          |
-| `closed?: boolean`                | the curve closes on itself: sample at `i/points`, not `i/(points-1)` |
-| `color?: string \| (t) => string` | dust colour (`"DUST"` only), per point at `t` along the curve        |
-| `size?: number \| (t) => number`  | dust size (`"DUST"` only); without a colour the dust is white        |
+| Option                                          | Meaning                                                                                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `points?: number`                               | samples along the curve (default 32; ignored for a point list)                                                                                              |
+| `count?: number`                                | particles spawned at each point (default 1)                                                                                                                 |
+| `closed?: boolean`                              | the curve closes on itself: sample at `i/points`, not `i/(points-1)`. Defaults to the curve's own `closed` (a `circleCurve`, a three.js curve built closed) |
+| `speed?: number`                                | initial speed per particle (default 0: the shape holds together; Bukkit's plain-call default is 1)                                                          |
+| `spread?: number`                               | random spread around each point, per axis (default 0)                                                                                                       |
+| `color?: string \| (along, progress) => string` | dust colour (`"DUST"` only): `along` = position along the curve (0–1), `progress` = animation progress (0 for a static shape)                               |
+| `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                               |
 
 `color`/`size` on a particle other than `"DUST"` warn once at
-build time and are dropped. Each point is one
-`world.spawnParticle` call in the engine, so the particle
-total is `points × count` (× `frames` below); past 1000 the
-build warns and names the total — a warning, not an error.
+build time and are dropped. Two build-time budgets warn (never
+fail) past their limits, because they measure different costs:
+particles spawned **within one tick** (`points × count`, the
+fullest frame with an animation) past 1000 — on the sandbox,
+5000 spawn statements in one tick took ~35 ms of server time
+(1000 took ~15 ms), and every nearby client renders each
+particle; and **total statements** the effect expands to past
+5000 — each is a line in the emitted file (~200 bytes of IR),
+so the total is a file-size/load budget, not a tick one. An
+ordinary 40-point, 50-frame animation (40 per tick, 2000
+statements) warns on neither.
 
 ### Animating a shape
 
@@ -149,8 +171,10 @@ frame has spawned. On top of the shape options:
 | `scale?: number \| (t) => number` | offset scale per frame (`t` = frame progress 0–1); `t => 0.5 + t` grows the shape         |
 | `reveal?: boolean`                | draw on progressively: frame _f_ shows the first (_f_+1)/`frames` of the points           |
 
-`color`/`size` functions receive the frame's progress, so a
-colour can travel through the effect as it grows. Animations
+`color`/`size` functions receive `(along, progress)` in both
+builders — the point's place on the curve and the frame's
+progress — so a gradient along the curve can also move over
+time, instead of trading one axis for the other. Animations
 are finite by construction: there is no stop/loop token (a
 song's playback machinery) — repeat the statements or call
 the effect again from a periodical for a looping aura.
@@ -163,7 +187,7 @@ command("aura", null, [
     intervalTicks: 2,
     rotate: Math.PI / 8,
     scale: (t) => 0.6 + 0.8 * t,
-    color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+    color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
     size: 1.5,
   }),
 ]);
@@ -171,8 +195,11 @@ command("aura", null, [
 
 `examples/particles.ts` drives both from commands at the
 player's location (`/ring`, `/wave`, `/spiral`), and
-`examples/behavior/particles.behavior.ts` pins the execution
-contract under the engine: the effects are visual, so the
-test asserts that each statement runs without errors (proven
-by the follow-up broadcast in the same trigger — for
-`/spiral`, after its waits), not the visuals themselves.
+`examples/behavior/particles.behavior.ts` pins the contract
+under the engine on the `world_particles` packets the bot
+receives: `/ring`'s flame count, positions (radius ~2 from the
+player) and speed 0; `/spiral`'s per-frame bursts, turning
+radius and orange-to-pink dust; `/dustplain`'s single white
+dust particle. Deleting the effect statements fails those
+assertions (probed: `/ring` with its shape removed fails with
+0 packets), so a silently empty effect cannot pass.

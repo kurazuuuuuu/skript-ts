@@ -37,6 +37,12 @@ export interface Vec3Like {
  */
 export interface CurveLike {
   getPoint(t: number, optionalTarget?: Vec3Like): Vec3Like;
+  /**
+   * Whether the curve closes back on itself (a circle; three.js's
+   * CatmullRomCurve3 built with closed=true carries this too).
+   * Sampling defaults to it when no explicit `closed` is given.
+   */
+  closed?: boolean;
 }
 
 /** A curve, or a plain function giving the point at `t`. */
@@ -60,6 +66,15 @@ function requirePoint(p: Vec3Like, what: string): Vec3Like {
   };
 }
 
+/** Whether a curve declares itself closed (a circleCurve, a closed three.js curve, ...). */
+function curveClosed(curve: CurveInput): boolean {
+  return (
+    curve !== null &&
+    (typeof curve === "object" || typeof curve === "function") &&
+    (curve as { closed?: unknown }).closed === true
+  );
+}
+
 /** Round a coordinate for the emitted statement: four decimals keep `.sk`/IR text small without visible steps at particle scale. */
 const roundCoord = (v: number): number => {
   const n = Math.round(v * 1e4) / 1e4;
@@ -80,7 +95,12 @@ function readPoint(curve: CurveInput, t: number): Vec3Like {
     Number.isFinite((v as Vec3Like).x) &&
     Number.isFinite((v as Vec3Like).y) &&
     Number.isFinite((v as Vec3Like).z);
-  let raw: unknown = typeof curve === "function" ? curve(t) : curve.getPoint(t);
+  let raw: unknown;
+  try {
+    raw = typeof curve === "function" ? curve(t) : curve.getPoint(t);
+  } catch {
+    raw = undefined; // a curve that needs a target may throw without one; retried below
+  }
   if (!finite(raw)) {
     const target = {
       x: 0,
@@ -140,7 +160,7 @@ export function sampleCurve(
   if (!Number.isInteger(points) || points < 1) {
     throw new RangeError(`sample points must be a positive integer, got ${String(points)}`);
   }
-  const closed = options.closed ?? false;
+  const closed = options.closed ?? curveClosed(curve);
   const out: Vec3Like[] = [];
   for (let i = 0; i < points; i++) {
     const t = closed ? i / points : points === 1 ? 0 : i / (points - 1);
@@ -155,6 +175,7 @@ export function circleCurve(radius: number, options: { y?: number } = {}): Curve
   if (radius < 0) throw new RangeError(`circle radius must be 0 or more, got ${String(radius)}`);
   const y = requireFinite(options.y ?? 0, "circle y");
   return {
+    closed: true,
     getPoint: (t) => {
       const a = 2 * Math.PI * t;
       return { x: radius * Math.cos(a), y, z: radius * Math.sin(a) };
@@ -234,17 +255,23 @@ export function bezierCurve(...controlPoints: Vec3Like[]): CurveLike {
  * slightly differently here — pass such a curve to particleShape
  * directly when the exact three.js shape matters.
  */
-export function catmullRomCurve(points: Vec3Like[]): CurveLike {
+export function catmullRomCurve(points: Vec3Like[], options: { closed?: boolean } = {}): CurveLike {
   if (!Array.isArray(points) || points.length < 2) {
     throw new RangeError(
       `catmullRomCurve needs at least 2 points, got ${Array.isArray(points) ? String(points.length) : String(points)}`,
     );
   }
+  const closed = options.closed ?? false;
   const pts = points.map((p, i) => requirePoint(p, `catmullRom point ${String(i)}`));
-  const extended: Vec3Like[] = [pts[0] as Vec3Like, ...pts, pts[pts.length - 1] as Vec3Like];
+  // Open: duplicate the ends. Closed: wrap around (last -> first -> second ...),
+  // and the final segment runs from the last point back to the first.
+  const extended: Vec3Like[] = closed
+    ? [pts[pts.length - 1] as Vec3Like, ...pts, pts[0] as Vec3Like, pts[1] as Vec3Like]
+    : [pts[0] as Vec3Like, ...pts, pts[pts.length - 1] as Vec3Like];
   return {
+    ...(closed ? { closed: true } : {}),
     getPoint: (t) => {
-      const segments = pts.length - 1;
+      const segments = closed ? pts.length : pts.length - 1;
       const at = Math.min(Math.max(t, 0), 1) * segments;
       const i = Math.min(Math.floor(at), segments - 1);
       const u = at - i;

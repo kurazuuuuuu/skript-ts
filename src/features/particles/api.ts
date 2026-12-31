@@ -75,6 +75,26 @@ export interface DustStyle {
 export interface SpawnParticleOptions {
   /** Dust color/size, applied only when the particle is "DUST" (ignored otherwise). */
   dust?: DustStyle;
+  /**
+   * Initial speed (Bukkit's `extra`): particles fly off in random
+   * directions at about this speed. Absent keeps the engine's
+   * plain call, whose default speed is 1 — particles scatter
+   * instead of staying at the place. 0 keeps them at the place.
+   */
+  speed?: number;
+  /**
+   * Random spread around the place, applied to each axis (Bukkit's
+   * offset): each particle lands within ±spread of the place on
+   * every axis. Absent keeps the plain call (no spread).
+   */
+  spread?: number;
+}
+
+function requireMotion(value: number, what: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${what} must be a finite number, 0 or more, got ${String(value)}`);
+  }
+  return value;
 }
 
 const DUST_COLOR_PATTERN: RegExp = /^#[0-9a-fA-F]{6}$/;
@@ -102,6 +122,9 @@ function requireDustSize(size: number): number {
  * count defaults to 1; a count of 0 or less spawns nothing.
  * `options.dust` gives a "DUST" spawn its colour and size
  * (Particle.DustOptions); it is ignored for any other particle.
+ * `options.speed` / `options.spread` set the spawn's initial
+ * speed and random spread; absent, the plain call keeps Bukkit's
+ * defaults (speed 1, no spread) exactly as before.
  */
 export function spawnParticle(
   particle: string,
@@ -123,6 +146,20 @@ export function spawnParticle(
       ? {
           dustColor: requireDustColor(dust.color),
           ...(dust.size !== undefined ? { dustSize: requireDustSize(dust.size) } : {}),
+        }
+      : {}),
+    // Speed and spread travel together: giving only one still
+    // fills the other's plain-call default — speed 1 for ordinary
+    // particles, 0 for "DUST" (whose engine-supplied dust spawn
+    // has always flown at 0), spread 0 — so a spread-only spawn
+    // does not silently change speed.
+    ...(options.speed !== undefined || options.spread !== undefined
+      ? {
+          particleSpeed: requireMotion(
+            options.speed ?? (name === "DUST" ? 0 : 1),
+            "particle speed",
+          ),
+          particleSpread: requireMotion(options.spread ?? 0, "particle spread"),
         }
       : {}),
   });
@@ -210,15 +247,23 @@ export function launchFirework(location: LocationExprInput, options: FireworkOpt
 // likewise precomputed — each frame is its own statements, spaced
 // by waits — with one spawnParticle per point per frame.
 //
-// Budget: the engine spawns one world.spawnParticle call per
-// emitted statement, so points × count × frames is the particle
-// count of the whole effect (and points × count per tick while it
-// runs). Past MAX_PARTICLES a build-time warning names the total;
-// it is a warning, not an error — raise the effect knowingly.
+// Budget: two separate limits, because they measure different
+// costs. Per tick: one world.spawnParticle call per statement,
+// each packet reaching nearby players — measured on the sandbox,
+// 5000 such statements in one tick took ~35 ms of server time
+// (1000 took ~15 ms; baseline chat round-trip is a few ms), and
+// clients render every particle, so past 1000 particles in one
+// tick the build warns. Total statements: each one is a line in
+// the emitted file (~200 bytes of IR), loaded and parsed on every
+// reload, so past 5000 statements the build warns by file size.
+// Both are warnings, not errors — raise the effect knowingly.
 // ---------------------------------------------------------------------------
 
-/** Above this many particles in one effect, particleShape/animateParticles warn at build time. */
-const MAX_PARTICLES = 1000;
+/** Above this many particles spawned within one tick, particleShape/animateParticles warn at build time. */
+const MAX_PARTICLES_PER_TICK = 1000;
+
+/** Above this many emitted statements, particleShape/animateParticles warn at build time (file size/load). */
+const MAX_STATEMENTS = 5000;
 
 /** The options shared by particleShape and animateParticles. */
 export interface ParticleStyleOptions {
@@ -226,28 +271,69 @@ export interface ParticleStyleOptions {
   points?: number;
   /** Particles spawned at each point (default 1). */
   count?: number;
-  /** The curve closes on itself: sample without duplicating the first point at the end (a circle). */
+  /**
+   * The curve closes on itself: sample without duplicating the
+   * first point at the end. Defaults to the curve's own `closed`
+   * (a circleCurve, or a three.js curve built closed), else false.
+   */
   closed?: boolean;
   /**
-   * Dust color ("DUST" only): a "#RRGGBB" hex string, or a function
-   * of the position along the curve (0 to 1; in an animation, of
-   * the frame's progress). Evaluated at build time.
+   * Initial speed of each particle (Bukkit's `extra`): 0 keeps the
+   * particle at its point — the default here, so a shape holds
+   * together instead of scattering at Bukkit's default speed of 1.
+   * A positive value sends particles off in random directions at
+   * about that speed (a burst at each point).
    */
-  color?: string | ((t: number) => string);
+  speed?: number;
+  /**
+   * Random spread around each point, per axis (Bukkit's offset):
+   * 0 by default, so points land exactly on the curve.
+   */
+  spread?: number;
+  /**
+   * Dust color ("DUST" only): a "#RRGGBB" hex string, or a function
+   * of (along, progress) — the point's position along the curve
+   * (0 to 1) and, in an animation, the frame's progress (0 to 1;
+   * 0 for a static shape). Evaluated at build time, so a gradient
+   * along the curve that also moves over time is two arguments,
+   * not a choice between them.
+   */
+  color?: string | ((along: number, progress: number) => string);
   /**
    * Dust size ("DUST" only): a number, or a function as for color.
    * Without a color the dust defaults to white.
    */
-  size?: number | ((t: number) => number);
+  size?: number | ((along: number, progress: number) => number);
 }
 
 /** What a shape can be: a curve, a `(t) => point` function, or a ready list of points (fibonacciSphere). */
 export type ParticleShapeInput = CurveInput | readonly Vec3Like[];
 
-function resolvePoints(shape: ParticleShapeInput, options: ParticleStyleOptions): Vec3Like[] {
+/** Whether a shape declares itself closed (a circleCurve, a closed three.js curve, ...). */
+function shapeClosed(shape: ParticleShapeInput): boolean {
+  return (
+    typeof shape === "object" &&
+    shape !== null &&
+    !Array.isArray(shape) &&
+    typeof (shape as { closed?: unknown }).closed === "boolean" &&
+    (shape as { closed?: boolean }).closed === true
+  );
+}
+
+/**
+ * Resolve a shape to its points and each point's position along
+ * the curve (0 to 1) — the `along` a color/size function sees.
+ * Closure resolves as options.closed ?? the curve's own `closed`
+ * ?? false (sampleCurve applies the same rule).
+ */
+function resolveShape(
+  shape: ParticleShapeInput,
+  options: ParticleStyleOptions,
+): { points: Vec3Like[]; alongs: number[] } {
+  const closed = options.closed ?? shapeClosed(shape);
   if (Array.isArray(shape)) {
     if (shape.length === 0) throw new RangeError("a particle shape needs at least one point");
-    return shape.map((p, i) => {
+    const points = shape.map((p, i) => {
       if (
         p === null ||
         typeof p !== "object" ||
@@ -261,15 +347,31 @@ function resolvePoints(shape: ParticleShapeInput, options: ParticleStyleOptions)
       }
       return { x: p.x, y: p.y, z: p.z };
     });
+    return {
+      points,
+      alongs: points.map((_, i) =>
+        points.length <= 1 ? 0 : closed ? i / points.length : i / (points.length - 1),
+      ),
+    };
   }
-  return sampleCurve(shape as CurveInput, options.points ?? 32, {
-    closed: options.closed ?? false,
-  });
+  const points = sampleCurve(shape as CurveInput, options.points ?? 32, { closed });
+  return {
+    points,
+    alongs: points.map((_, i) =>
+      points.length <= 1 ? 0 : closed ? i / points.length : i / (points.length - 1),
+    ),
+  };
 }
 
-function dustAt(particle: string, options: ParticleStyleOptions, t: number): DustStyle | undefined {
-  const color = typeof options.color === "function" ? options.color(t) : options.color;
-  const size = typeof options.size === "function" ? options.size(t) : options.size;
+function dustAt(
+  particle: string,
+  options: ParticleStyleOptions,
+  along: number,
+  progress: number,
+): DustStyle | undefined {
+  const color =
+    typeof options.color === "function" ? options.color(along, progress) : options.color;
+  const size = typeof options.size === "function" ? options.size(along, progress) : options.size;
   if (color === undefined && size === undefined) return undefined;
   // Non-DUST particles ignore the dust; the builders warn about
   // that once (warnDustIgnored), not once per point.
@@ -290,20 +392,27 @@ function warnDustIgnored(particle: string, options: ParticleStyleOptions): void 
 
 function requireCount(count: number | undefined): number {
   const n = count ?? 1;
-  if (!Number.isFinite(n) || n < 0) {
+  if (!Number.isInteger(n) || n < 0) {
     throw new RangeError(
-      `particles per point must be a finite number, 0 or more, got ${String(count)}`,
+      `particles per point must be a whole number, 0 or more, got ${String(count)}`,
     );
   }
   return n;
 }
 
-function warnBudget(total: number, perFrame: number, what: string): void {
-  if (total > MAX_PARTICLES) {
+function warnBudgets(perTick: number, statements: number, what: string): void {
+  if (perTick > MAX_PARTICLES_PER_TICK) {
     console.warn(
-      `skript-ts: ${what} spawns ${String(total)} particles in total (${String(perFrame)} per frame) — ` +
-        `past the usual budget of ${String(MAX_PARTICLES)}; each point is one spawnParticle statement, ` +
-        `so reduce points/count/frames if the effect lags`,
+      `skript-ts: ${what} spawns ${String(perTick)} particles in one tick — ` +
+        `past the usual budget of ${String(MAX_PARTICLES_PER_TICK)} per tick; ` +
+        `spread the effect over more ticks (frames/intervalTicks) or reduce points/count`,
+    );
+  }
+  if (statements > MAX_STATEMENTS) {
+    console.warn(
+      `skript-ts: ${what} expands to ${String(statements)} spawnParticle statements — ` +
+        `past the usual budget of ${String(MAX_STATEMENTS)}; each point is one statement in the ` +
+        `emitted file, so reduce points/count/frames if loading slows down`,
     );
   }
 }
@@ -314,13 +423,16 @@ function spawnAt(
   p: Vec3Like,
   count: number,
   dust: DustStyle | undefined,
+  options: ParticleStyleOptions,
 ): Stmt {
-  return spawnParticle(
-    particle,
-    offsetLocation(center, p.x, p.y, p.z),
-    count,
-    dust !== undefined ? { dust } : {},
-  );
+  // Shapes stay where they are put unless speed/spread say
+  // otherwise: speed 0 (Bukkit's default is 1, which scatters a
+  // shape at once — probed by packet on the sandbox).
+  return spawnParticle(particle, offsetLocation(center, p.x, p.y, p.z), count, {
+    ...(dust !== undefined ? { dust } : {}),
+    speed: options.speed !== undefined ? requireMotion(options.speed, "particle speed") : 0,
+    spread: options.spread !== undefined ? requireMotion(options.spread, "particle spread") : 0,
+  });
 }
 
 /**
@@ -344,15 +456,11 @@ export function particleShape(
   requireParticleName(particle);
   warnDustIgnored(particle, options);
   const count = requireCount(options.count);
-  const pts = resolvePoints(shape, options);
-  warnBudget(pts.length * count, pts.length * count, `particleShape("${particle}", …)`);
-  return pts.map((p, i) => {
-    // The t a color/size function sees is the point's position
-    // along the sampled curve: i/points on a closed curve (the
-    // same t sampleCurve sampled at), i/(points-1) otherwise.
-    const t = pts.length <= 1 ? 0 : options.closed ? i / pts.length : i / (pts.length - 1);
-    return spawnAt(particle, center, p, count, dustAt(particle, options, t));
-  });
+  const { points, alongs } = resolveShape(shape, options);
+  warnBudgets(points.length * count, points.length, `particleShape("${particle}", …)`);
+  return points.map((p, i) =>
+    spawnAt(particle, center, p, count, dustAt(particle, options, alongs[i] as number, 0), options),
+  );
 }
 
 /** The options of animateParticles, on top of the shared style options. */
@@ -400,7 +508,7 @@ function evaluateScale(scale: ParticleAnimationOptions["scale"], t: number): num
  *   ...animateParticles("DUST", locationOf(player()), spiralCurve(1.5, 3, 2), {
  *     points: 40, frames: 20, intervalTicks: 2, rotate: Math.PI / 8,
  *     scale: (t) => 0.6 + 0.8 * t,
- *     color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+ *     color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
  *   }),
  * ])
  * ```
@@ -428,16 +536,17 @@ export function animateParticles(
   if (!Number.isFinite(rotate)) {
     throw new RangeError(`animation rotate must be a finite number, got ${String(options.rotate)}`);
   }
-  const pts = resolvePoints(shape, options);
+  const { points: pts, alongs } = resolveShape(shape, options);
   // With reveal the early frames spawn only a prefix of the
-  // points, so the total is the sum of what each frame shows,
-  // not points × frames.
-  const total = options.reveal
+  // points, so the statement total is the sum of what each frame
+  // shows, not points × frames. The per-tick figure is the
+  // fullest frame (the last one, with reveal).
+  const statements = options.reveal
     ? Array.from({ length: frames }, (_, f) =>
         Math.max(1, Math.round((pts.length * (f + 1)) / frames)),
-      ).reduce((sum, shown) => sum + shown * count, 0)
-    : pts.length * count * frames;
-  warnBudget(total, pts.length * count, `animateParticles("${particle}", …)`);
+      ).reduce((sum, shown) => sum + shown, 0)
+    : pts.length * frames;
+  warnBudgets(pts.length * count, statements, `animateParticles("${particle}", …)`);
   const round4 = (v: number): number => {
     const n = Math.round(v * 1e4) / 1e4;
     return n === 0 ? 0 : n; // keep -0 out of the emitted offsets
@@ -452,7 +561,6 @@ export function animateParticles(
     const shown = options.reveal
       ? Math.max(1, Math.round((pts.length * (f + 1)) / frames))
       : pts.length;
-    const dust = dustAt(particle, options, t);
     for (let i = 0; i < shown; i++) {
       const p = pts[i] as Vec3Like;
       const x = (p.x * cos + p.z * sin) * scale;
@@ -463,7 +571,8 @@ export function animateParticles(
           center,
           { x: round4(x), y: round4(p.y * scale), z: round4(z) },
           count,
-          dust,
+          dustAt(particle, options, alongs[i] as number, t),
+          options,
         ),
       );
     }

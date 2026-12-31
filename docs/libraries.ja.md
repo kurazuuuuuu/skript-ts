@@ -906,7 +906,7 @@ export const particlesThreeScript: Script = script(
       intervalTicks: 2,
       rotate: Math.PI / 16,
       reveal: true,
-      color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
       size: 1.5,
     }),
     broadcast(str("ribbon done")),
@@ -922,7 +922,8 @@ export const particlesThreeScript: Script = script(
   リボンが点々に見える場合は `points` を増やしてください。
 - 点ごとにフレームごとに1文です。`/ribbonsin` は少しずつ描く
   （`reveal`）ため、総数は 40 × 16 の約半分になります。1つの演出で
-  1000 粒を超えると、builder がビルド時に警告します。
+  1ティックあたり 1000 粒、または展開される文が 5000 を超えると、
+  builder がビルド時に警告します。
 - `three` はあなたのプロジェクトの devDependency で、曲線クラスだけです。
   レンダラーを import すると、ビルドにはない DOM が必要になります
   （下記の落とし穴を参照）。

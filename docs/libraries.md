@@ -894,7 +894,7 @@ export const particlesThreeScript: Script = script(
       intervalTicks: 2,
       rotate: Math.PI / 16,
       reveal: true,
-      color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
       size: 1.5,
     }),
     broadcast(str("ribbon done")),
@@ -911,7 +911,7 @@ Limits:
 - One statement per point per frame: `/ribbonsin` draws on
   progressively (`reveal`), so it spawns about half of
   40 × 16 in total. The builders warn at build time past
-  1000 particles in one effect.
+  1000 particles in one tick, or past 5000 emitted statements.
 - `three` is a devDependency of your project only, and only
   its curve classes: importing the renderer would need a DOM
   the build does not have (see the pitfalls below).

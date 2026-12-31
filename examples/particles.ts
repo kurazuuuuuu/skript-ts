@@ -85,7 +85,7 @@ export const particlesScript: Script = script(
       intervalTicks: 2,
       rotate: Math.PI / 6,
       scale: (t) => 0.5 + t,
-      color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
       size: 1.5,
     }),
     broadcast(str("spiral done")),
