@@ -10,7 +10,7 @@ name: Verify
 # them again. Neither does a commit that already passed on the owner's
 # machine (.githooks/gate.sh) run here. The daily run covers every
 # suite: it catches what two pull requests break together, and what
-# Plan misjudged.
+# Plan misjudged. When it fails, an issue says so.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -222,3 +222,31 @@ jobs:
           echo "plan: $PLAN $PLANNED, verify: $VERIFY"
           [ "$PLAN" = success ]
           [ "$VERIFY" = success ] || { [ "$PLANNED" = '[]' ] && [ "$VERIFY" = skipped ]; }
+
+  # Nobody waits for the daily run, so an issue tells how it went. The
+  # only job that may write, and it runs nothing but this script.
+  report:
+    name: Report the daily run
+    if: always() && github.event_name == 'schedule'
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      # The results attached to this run.
+      actions: read
+    steps:
+      # A scheduled run is always on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: bash .github/scripts/verify-report.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.gate.result }}
