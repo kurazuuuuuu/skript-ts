@@ -117,7 +117,10 @@ scripts, `tsconfig.json`, one short sample script, `.gitignore`)
 without asking any questions and without overwriting files that
 already exist. The package is not on npm yet, so the scaffold depends
 on a sibling checkout of this repository (`file:../skript-ts`; clone it
-beside the project and build it once — see the init output).
+beside the project and build it once — see the init output). Its
+`watch` script deploys into a server that is already running in
+`./server` with the engine jar placed (provision one there first);
+`build` needs no server.
 
 Sample programs live in [`examples/`](examples/): 28 programs covering
 the welcome flow, kit / spawn / custom commands, a chat-log relay, a
