@@ -1,0 +1,35 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "52aa5054fef5031a6de64d4753d05f8fdd9a924c0b39544fa79abf7e54bc3b37",
+  "summary": "`Json.java`・`Variables.java`・追加されたテストと、日英の reference の1行の変更を、周りのコードと突き合わせて確認しました。無限大の `1e999` での書き戻し、対にならないサロゲートの書き方と読み方、読み込みが途中で止まったときの保存の停止、深い入れ子の扱いは、本文の説明どおりに実装されています。`Json.write` を使うほかの経路は、有限でない数を引き続き拒みます。既存のテストを削る・緩める変更はなく、reference は日英とも実装に合わせて直されています。Crit を含め、指摘はありません。テストと verify は自分では実行しておらず、本文の報告を読んだだけです。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 57709,
+    "outputTokens": 3321,
+    "durationMs": 25262
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 165,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Json.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesValuesTest.java",
+          "docs/reference.ja.md",
+          "docs/reference.md"
+        ]
+      }
+    ]
+  }
+}
