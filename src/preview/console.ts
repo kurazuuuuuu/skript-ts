@@ -31,21 +31,21 @@ export type ParsedCommand =
 /** Vanilla commands that change nothing a preview could show. */
 const IRRELEVANT: ReadonlySet<string> = new Set(
   (
-    "advancement attribute ban ban-ip banlist bossbar clear damage data datapack debug " +
+    "advancement attribute ban ban-ip banlist bossbar clear damage data " +
     "defaultgamemode deop dialog difficulty effect enchant experience fetchprofile forceload " +
     "gamemode gamerule give help jfr kick kill list locate me msg op pardon pardon-ip perf " +
-    "playsound plugins publish random recipe reload save-all save-off save-on say scoreboard seed " +
-    "setidletimeout setworldspawn skript-ts spawnpoint spectate spreadplayers stop stopsound " +
+    "playsound plugins publish random recipe save-all save-off save-on say scoreboard seed " +
+    "setidletimeout setworldspawn spawnpoint spectate spreadplayers stop stopsound " +
     "stopwatch tag team teammsg teleport tell tellraw tick time title tm tp transfer trigger " +
     "version w waypoint weather whitelist worldborder xp"
   ).split(" "),
 );
 
-/** Vanilla commands that may place blocks or draw something, in ways not all evaluated. */
+/** Known commands that may place blocks or draw something, also by running other code. */
 const BUILDING: ReadonlySet<string> = new Set(
   (
-    "clone execute fill fillbiome function item loot place return ride rotate schedule setblock " +
-    "summon"
+    "clone datapack debug execute fill fillbiome function item loot place reload return ride " +
+    "rotate schedule setblock skript-ts summon"
   ).split(" "),
 );
 

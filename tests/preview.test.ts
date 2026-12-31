@@ -397,6 +397,23 @@ describe("preview of the logic around blocks", () => {
     expect(nine.skipped).toEqual([]);
   });
 
+  it("reports calls it cannot follow, even where they are all an entry does", () => {
+    const roof = t.command("roof", null, [t.callStmt("buildRoof")]);
+    const ask = t.command("ask", null, [t.send(t.player(), t.fmt(t.call("buildWall")))]);
+    const both = t.command("both", null, [con("roof"), con("reload")]);
+    const only = (label: string): unknown =>
+      preview([roof, ask, both], { run: [label] }).skipped.map(({ what, why }) => [what, why]);
+    const missing = (name: string): string =>
+      `no function "${name}" in the previewed files takes these arguments`;
+    expect(only("/roof")).toEqual([["callStmt", missing("buildRoof")]]);
+    expect(only("/ask")).toEqual([["function call", missing("buildWall")]]);
+    expect(only("/both")).toEqual([
+      ["executeConsoleCommand", 'console command "reload" is not evaluated'],
+      ["callStmt", missing("buildRoof")],
+    ]);
+    expect(preview([ask]).skipped[0]?.loc?.file).toContain("preview.test.ts");
+  });
+
   it("does not work out results that nothing needs", () => {
     const m = t.localVar("m");
     const again = (): Expr => t.call("fib", t.fmt(m));
@@ -505,6 +522,26 @@ describe("choosing what to preview", () => {
     const result = preview([tower], { run: ["/tower 2 gold block"] });
     expect(blocks(result)).toEqual(["0,64,0 gold_block", "0,65,0 gold_block"]);
     expect(preview([tower]).skipped[0]?.why).toContain("--run");
+  });
+
+  it("takes an argument left out of --run as unset when it is optional", () => {
+    const tower = (optional: boolean): Top =>
+      t.command(
+        "tower",
+        [t.cmdArg("integer", optional)],
+        [
+          t.ifElse(
+            t.isSet(t.argument(1)),
+            [t.setBlockAt(at(0, t.argument(1), 0), stone)],
+            [place(0, 64, 0)],
+          ),
+        ],
+      );
+    const unset = preview([tower(true)], { run: ["/tower"] });
+    expect(blocks(unset)).toEqual(["0,64,0 stone"]);
+    expect([...unset.notes, ...unset.skipped]).toEqual([]);
+    expect(preview([tower(false)], { run: ["/tower"] }).skipped[0]?.why).toContain("--run");
+    expect(preview([tower(true)]).skipped[0]?.why).toContain("--run");
   });
 
   it("shows the paint example completely", () => {

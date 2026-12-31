@@ -142,12 +142,14 @@ function writeTarget(node: object): { kind: string; name: string } | null {
   }
 }
 
+function unknownArgument(index: number): Unknown {
+  return new Unknown(`argument ${index} is only known at run time (pass --run "/command value")`);
+}
+
 /** What some code does to global variables, by the names of the outermost lists. */
 interface Reach {
   mentions: ReadonlySet<string>;
   writes: ReadonlySet<string>;
-  /** It runs code that is not in the previewed files. */
-  anything: boolean;
 }
 
 function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
@@ -285,6 +287,8 @@ class Evaluator {
   /** How many commands deep the running one was dispatched by another. */
   private nesting = 0;
   private statements = 0;
+  /** The statement being evaluated: calls inside expressions have no position of their own. */
+  private where: SourceLoc | undefined;
   private randomState = 0x5eed;
 
   constructor(
@@ -343,12 +347,11 @@ class Evaluator {
   }
 
   /** Command arguments as typed after the name, converted by their declared types. */
-  private commandArguments(entry: Entry, words: readonly string[]): readonly Value[] | null {
-    if (words.length === 0) return null;
+  private commandArguments(entry: Entry, words: readonly string[]): readonly Value[] {
     return entry.args.map((spec, i): Value => {
       const last = i === entry.args.length - 1;
       const word = last && spec.type === "text" ? words.slice(i).join(" ") : (words[i] ?? "");
-      if (word === "") return null;
+      if (word === "") return spec.optional ? null : unknownArgument(i + 1);
       switch (spec.type) {
         case "integer":
         case "number": {
@@ -401,11 +404,11 @@ class Evaluator {
     const words = text.trim().split(/\s+/).slice(1);
     let args: readonly Value[];
     try {
-      args = this.commandArguments(entry, words) ?? entry.args.map(() => null);
+      args = this.commandArguments(entry, words);
     } catch (error) {
       return this.skip(stmt, (error as Error).message);
     }
-    if (entry.args.some((spec, i) => spec.optional !== true && args[i] === null)) {
+    if (args.some((arg) => arg instanceof Unknown)) {
       return this.skip(stmt, `${entry.label} is missing an argument, so it does not run`);
     }
     this.nesting++;
@@ -444,15 +447,21 @@ class Evaluator {
   // -----------------------------------------------------------------
 
   private execute(body: readonly Stmt[], ctx: Context): Ended | undefined {
+    const outer = this.where;
     for (const stmt of body) {
+      this.where = stmt.loc;
       if (++this.statements > MAX_STATEMENTS) {
         throw new OutOfBudget(
           `stopped after ${MAX_STATEMENTS} statements; everything later is missing`,
         );
       }
       const ended = this.statement(stmt, ctx);
-      if (ended !== undefined) return ended;
+      if (ended !== undefined) {
+        this.where = outer;
+        return ended;
+      }
     }
+    this.where = outer;
     return undefined;
   }
 
@@ -896,8 +905,7 @@ class Evaluator {
   private matters(code: readonly Stmt[]): boolean {
     if (this.shows(code)) return true;
     this.relevant ??= this.relevantGlobals();
-    const { writes, anything } = this.reach(code);
-    return anything ? this.relevant.size > 0 : overlap(writes, this.relevant);
+    return overlap(this.reach(code).writes, this.relevant);
   }
 
   /** The global variables that code which shows something depends on, however indirectly. */
@@ -907,8 +915,8 @@ class Evaluator {
     for (let size = -1; size !== relevant.size;) {
       size = relevant.size;
       for (const body of pending) {
-        const { mentions, writes, anything } = this.reach(body);
-        if (!this.shows(body) && !anything && !overlap(writes, relevant)) continue;
+        const { mentions, writes } = this.reach(body);
+        if (!this.shows(body) && !overlap(writes, relevant)) continue;
         for (const name of mentions) relevant.add(name);
         pending.delete(body);
       }
@@ -920,7 +928,7 @@ class Evaluator {
   private reach(code: readonly Stmt[]): Reach {
     const known = this.reached.get(code);
     if (known !== undefined) return known;
-    const found = { mentions: new Set<string>(), writes: new Set<string>(), anything: false };
+    const found = { mentions: new Set<string>(), writes: new Set<string>() };
     const seen = new Set<object>();
     const visit = (node: unknown): void => {
       if (typeof node !== "object" || node === null || seen.has(node)) return;
@@ -937,14 +945,11 @@ class Evaluator {
           found.writes.add(rootName(slot.name));
         }
       } else if (kind === "callStmt" || kind === "functionCall") {
-        const overloads = this.functions.get(name as string);
-        if (overloads === undefined) found.anything = true;
-        for (const fn of overloads ?? []) visit(fn);
+        for (const fn of this.functions.get(name as string) ?? []) visit(fn);
       } else if (kind === "executeConsoleCommand") {
         const issued = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
         const own = this.entries.filter((e) => issued !== null && e.commands.includes(issued));
         for (const { body } of own) visit(body);
-        if (issued === null || (own.length === 0 && !isVanilla(issued))) found.anything = true;
       }
       Object.values(node).forEach(visit);
     };
@@ -979,7 +984,8 @@ class Evaluator {
         return parseCommand(command.value).kind !== "irrelevant";
       }
       if ((kind === "callStmt" || kind === "functionCall") && name !== undefined) {
-        if ((this.functions.get(name) ?? []).some((fn) => visit(fn.body))) return true;
+        const overloads = this.functions.get(name);
+        if (overloads === undefined || overloads.some((fn) => visit(fn.body))) return true;
       }
       return Object.values(node).some(visit);
     };
@@ -1094,6 +1100,7 @@ class Evaluator {
       this.globals.loseAll(); // another file may define it
       const why = `no function "${name}" in the previewed files takes these arguments`;
       if (stmt !== undefined) this.skip(stmt, why);
+      else this.skipped.add("function call", why, this.where);
       return new Unknown(why);
     }
     if (ctx.depth >= MAX_CALL_DEPTH) {
@@ -1350,9 +1357,7 @@ class Evaluator {
       }
       case "argument":
         if (ctx.args === null) {
-          return new Unknown(
-            `argument ${expr.index} is only known at run time (pass --run "/command value")`,
-          );
+          return unknownArgument(expr.index);
         }
         return ctx.args[expr.index - 1] ?? null;
 
