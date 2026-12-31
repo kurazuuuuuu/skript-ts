@@ -36,8 +36,8 @@ that, as with the other [world expressions](world.md).
 - A roof is the surface, too: in the nether that is the bedrock above.
 - An empty column gives the bottom of the world, -64 in the overworld.
 - **No value while the chunk is not loaded**, or when a number or the
-  world has no value. Load it first, in the engine with
-  [`loadChunk`](load-chunk.md); under Skript, wait until a player is near.
+  world has no value. A chunk is loaded while a player is near or
+  the command `forceload` keeps it.
 
 ## biomeOf
 
@@ -57,6 +57,8 @@ that, as with the other [world expressions](world.md).
   | `swamp`           | `swampland`         |
   | `the_end`         | `sky`               |
   | `the_void`        | `void`              |
+
+  A biome of a data pack keeps its whole name: `my_pack:glow_forest`.
 
 - **A chunk that is not loaded has a biome, too**: the one the world
   generator puts there, worked out without loading it. A change made with

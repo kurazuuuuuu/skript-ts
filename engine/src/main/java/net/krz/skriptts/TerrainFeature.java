@@ -3,6 +3,7 @@ package net.krz.skriptts;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 
 import java.util.List;
@@ -52,7 +53,9 @@ final class TerrainFeature extends Feature {
             Location at = asLocation(evalExpr(node(expr.get("target")), ctx));
             if (at == null || !at.isWorldLoaded()) return null;
             // The server works out the biome of a chunk that is not loaded.
-            String name = at.getWorld().getBiome(at).getKey().getKey();
+            NamespacedKey key = at.getWorld().getBiome(at).getKey();
+            if (!key.getNamespace().equals(NamespacedKey.MINECRAFT)) return key.toString();
+            String name = key.getKey();
             return BIOME_NAMES.getOrDefault(name, name.replace('_', ' '));
         });
     }
