@@ -4,7 +4,7 @@
 // single file. Each file calls setupCliEntryFixture() at its top
 // level.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,11 +27,14 @@ export interface CliEntryFixture {
     env: NodeJS.ProcessEnv,
     timeout?: number,
   ): { status: number | null; stdout: string; stderr: string };
-  /** Run verify against a server that logs `text` when it reads `command`. */
+  /**
+   * Run verify against a server that logs `text` when it reads `command`.
+   * `received` is every line the server read, in order.
+   */
   verifyEngineFailure(
     command: string,
     text: string,
-  ): { status: number | null; failed: string[]; output: string };
+  ): { status: number | null; failed: string[]; output: string; received: string[] };
 }
 
 export function setupCliEntryFixture(): CliEntryFixture {
@@ -78,11 +81,15 @@ export function setupCliEntryFixture(): CliEntryFixture {
 say() { echo "[12:00:00 INFO]: [skript-ts] $1"; }
 echo "[12:00:00 INFO]: Done (1.000s)!"
 while read -r line; do
+  echo "$line" >> received
   if [ "$line" = "$FAIL_AT" ]; then say "$FAIL_WITH"; fi
   case "$line" in
     *reload) say "Loaded 1 script(s), 0 top-level structure(s)" ;;
-    gamerule*) set -- $line; echo "[12:00:00 INFO]: Gamerule $2 is now set to: $3" ;;
-    "weather clear") echo "[12:00:00 INFO]: Set the weather to clear" ;;
+    minecraft:gamerule*) set -- $line; echo "[12:00:00 INFO]: Gamerule $2 is now set to: $3" ;;
+    minecraft:difficulty*) echo "[12:00:00 INFO]: The difficulty has been set to Peaceful" ;;
+    minecraft:time*) echo "[12:00:00 INFO]: Set the time to 1000" ;;
+    minecraft:kill*) echo "[12:00:00 INFO]: No entity was found" ;;
+    minecraft:weather*) echo "[12:00:00 INFO]: Set the weather to clear" ;;
     stop) exit 0 ;;
   esac
 done
@@ -110,7 +117,10 @@ done
       behavior: { name: string; status: string; error?: string }[];
     };
     const failed = [...result.stages, ...result.behavior].filter((x) => x.status === "failed");
-    return { status: res.status, failed: failed.map((x) => x.name), output: res.stdout };
+    const received = readFileSync(join(dir, "server", "received"), "utf8")
+      .trim()
+      .split("\n");
+    return { status: res.status, failed: failed.map((x) => x.name), output: res.stdout, received };
   }
 
   return {

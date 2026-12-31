@@ -184,7 +184,6 @@ export default defineBehavior(async (t) => {
     await t.console("forceload remove 1300 900");
     await t.console("fill 894 -61 897 906 -56 912 air");
     await t.console("fill 894 -61 897 906 -61 912 grass_block");
-    await t.console("difficulty peaceful"); // as the suites that follow expect it
     await t.console("deop MobBot");
     bot.disconnect();
   }
