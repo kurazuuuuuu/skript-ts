@@ -44,9 +44,9 @@ const POLL_INTERVAL_MS = 100;
 const IGNORED_SOURCES: readonly string[] = ["to-sk-files.ts"];
 
 const SEMANTICS_WARNING =
-  "注意: リロードすると名前付きタイマーはリセットされ、periodical トリガーは再アンカーされます" +
-  "（初回発火はリロード後 1 周期後）。グローバル変数は保持されます。" +
-  "これは本家 Skript の /skript reload と同じ挙動です。";
+  "Note: reloading resets named timers and re-anchors periodical triggers " +
+  "(first firing one period after the reload). Global variables are preserved. " +
+  "This matches upstream Skript's /skript reload behavior.";
 
 type StageStatus = "passed" | "failed";
 
@@ -127,25 +127,25 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     await fs.access(propertiesPath);
   } catch {
     throw new Error(
-      `server.properties が見つかりません: ${propertiesPath}（--server-dir の指定を確認してください）`,
+      `server.properties not found: ${propertiesPath} (check the --server-dir value)`,
     );
   }
   const props = await readServerProperties(propertiesPath);
-  const worldName = props.get("level-name") ?? "(不明)";
-  const motd = props.get("motd") ?? "(なし)";
+  const worldName = props.get("level-name") ?? "(unknown)";
+  const motd = props.get("motd") ?? "(none)";
 
-  humanStream.write(`サーバーディレクトリ: ${serverDir}\n`);
-  humanStream.write(`ワールド: ${worldName}\n`);
+  humanStream.write(`Server directory: ${serverDir}\n`);
+  humanStream.write(`World: ${worldName}\n`);
   humanStream.write(`MOTD: ${motd}\n`);
-  humanStream.write(`配置先: ${scriptsDir}\n`);
+  humanStream.write(`Deploy target: ${scriptsDir}\n`);
 
   if (!opts.yes) {
     if (process.stdout.isTTY !== true) {
-      throw new Error("非対話環境で watch を実行するには --yes が必要です");
+      throw new Error("--yes is required to run watch in a non-interactive environment");
     }
-    const answer = await prompt(humanStream, "続行しますか? [y/N] ");
+    const answer = await prompt(humanStream, "Continue? [y/N] ");
     if (!/^y(es)?$/i.test(answer.trim())) {
-      humanStream.write("中止しました\n");
+      humanStream.write("Aborted\n");
       return 1;
     }
   }
@@ -161,10 +161,10 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
   if (existing !== null) {
     if (isProcessAlive(existing.pid)) {
       throw new Error(
-        `別の watch が同じサーバーで実行中です (pid ${existing.pid})。停止してから再実行してください`,
+        `Another watch is already running against the same server (pid ${existing.pid}). Stop it and run this again.`,
       );
     }
-    humanStream.write(`古いロックを引き継ぎます (pid ${existing.pid} は停止済み)\n`);
+    humanStream.write(`Taking over a stale lock (pid ${existing.pid} is no longer running)\n`);
   }
   await fs.writeFile(lockPath, JSON.stringify({ pid: process.pid, startedAt: Date.now() }), "utf8");
 
@@ -222,7 +222,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
       }
     }
     humanStream.write(
-      `\n最終成功ラウンド: #${lastSuccessRound} / 連続失敗: ${consecutiveFailures}\n`,
+      `\nLast successful round: #${lastSuccessRound} / Consecutive failures: ${consecutiveFailures}\n`,
     );
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
@@ -247,27 +247,27 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     await fs.writeFile(tokenFile, String(tokenValue), "utf8");
 
     if (!opts.json) {
-      const label = isFirst ? "初回" : changed.length > 0 ? changed.join(", ") : "なし";
-      humanStream.write(`#${n} ${formatClock(startedAt)} 変更: ${label}\n`);
+      const label = isFirst ? "initial" : changed.length > 0 ? changed.join(", ") : "none";
+      humanStream.write(`#${n} ${formatClock(startedAt)} Changes: ${label}\n`);
       if (isFirst) humanStream.write(`${SEMANTICS_WARNING}\n`);
     }
 
     const executeStages = async (): Promise<boolean> => {
-      // --- 型チェック -----------------------------------------------------
-      const typeStage = stageLog.begin("型チェック");
+      // --- Type check -----------------------------------------------------
+      const typeStage = stageLog.begin("Type check");
       let typeOk = false;
       try {
         const tc = runTypecheck(rootDir);
         typeOk = tc.ok;
         if (typeOk) typeStage.finish("passed");
-        else typeStage.finish("failed", firstLine(tc.output) || "型チェック失敗");
+        else typeStage.finish("failed", firstLine(tc.output) || "type check failed");
       } catch (err) {
         typeStage.finish("failed", errMessage(err));
       }
       if (!typeOk) return false; // deploy is skipped on type errors
 
-      // --- 変換 -----------------------------------------------------------
-      const transformStage = stageLog.begin("変換");
+      // --- Transform ------------------------------------------------------
+      const transformStage = stageLog.begin("Transform");
       let build: BuildResult | null = null;
       try {
         build = await buildProject({
@@ -284,8 +284,8 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
       if (build === null) return false;
       for (const warning of build.warnings) humanStream.write(`${warning}\n`);
 
-      // --- 配置 (with no-change detection) --------------------------------
-      const deployStage = stageLog.begin("配置");
+      // --- Deploy (with no-change detection) ------------------------------
+      const deployStage = stageLog.begin("Deploy");
       const hashOutcome = await hashIrFiles(build.scripts).then(
         (map) => ({ ok: true as const, map }),
         (err: unknown) => ({ ok: false as const, err }),
@@ -298,9 +298,9 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
 
       if (lastHashes !== null && irHashesEqual(lastHashes, hashes)) {
         // IR is byte-identical to what we last deployed: nothing to do.
-        deployStage.finish("passed", "変更なし");
-        const skipStage = stageLog.begin("読み込み確認");
-        skipStage.finish("passed", "変更なし");
+        deployStage.finish("passed", "no changes");
+        const skipStage = stageLog.begin("Load check");
+        skipStage.finish("passed", "no changes");
         return true;
       }
 
@@ -312,7 +312,9 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
         deployPacks({ packs: build.packs, enginePacksDir: path.join(pluginDir, "packs") });
         deployStage.finish(
           "passed",
-          deployed.deployed.length > 0 ? `${deployed.deployed.length} 件配置` : undefined,
+          deployed.deployed.length > 0
+            ? `${deployed.deployed.length} file${deployed.deployed.length === 1 ? "" : "s"} deployed`
+            : undefined,
         );
         // Only remember what was deployed; failed deploys must be retried.
         lastHashes = hashes;
@@ -321,8 +323,8 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
         return false;
       }
 
-      // --- 読み込み確認 ---------------------------------------------------
-      const loadStage = stageLog.begin("読み込み確認");
+      // --- Load check -----------------------------------------------------
+      const loadStage = stageLog.begin("Load check");
       try {
         const result = await confirmReload(
           requestPath,
@@ -347,7 +349,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     try {
       ok = await executeStages();
     } catch (err) {
-      humanStream.write(`ラウンド #${n} が失敗しました: ${errMessage(err)}\n`);
+      humanStream.write(`Round #${n} failed: ${errMessage(err)}\n`);
       ok = false;
     }
 
@@ -382,7 +384,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
     roundActive = task.then(
       () => undefined,
       (err: unknown) => {
-        humanStream.write(`ラウンド失敗: ${errMessage(err)}\n`);
+        humanStream.write(`Round failed: ${errMessage(err)}\n`);
       },
     );
     void roundActive.then(() => {
@@ -433,7 +435,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
       // the operator's own business: watch only deploys IR and asks
       // for reloads. Feedback A3: startup used to overwrite the
       // running server's jar unconditionally.
-      humanStream.write("エンジン jar は配置しません（--no-engine-jar）\n");
+      humanStream.write("Not placing the engine jar (--no-engine-jar)\n");
     } else {
       const installed = installEngine(
         rootDir,
@@ -494,7 +496,7 @@ export async function runWatch(opts: WatchOptions): Promise<number> {
       onFsEvent(filename);
     });
     watcher.on("error", (err) => {
-      humanStream.write(`監視エラー: ${errMessage(err)}\n`);
+      humanStream.write(`Watch error: ${errMessage(err)}\n`);
       void finish(1);
     });
 
@@ -564,10 +566,10 @@ async function confirmReload(
   const deadline = startedAt + RELOAD_TIMEOUT_MS;
 
   for (;;) {
-    if (isAborted()) return { ok: false, note: "中断" };
+    if (isAborted()) return { ok: false, note: "aborted" };
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
-      return { ok: false, note: "タイムアウト: サーバーが起動していない可能性" };
+      return { ok: false, note: "timeout: the server may not be running" };
     }
     await sleep(Math.min(POLL_INTERVAL_MS, remaining));
 
@@ -585,7 +587,7 @@ async function confirmReload(
 
     if (status.ok) return { ok: true };
     const note =
-      status.failed.length > 0 ? `読み込み失敗: ${status.failed.join(", ")}` : "読み込み失敗";
+      status.failed.length > 0 ? `Load failed: ${status.failed.join(", ")}` : "Load failed";
     return { ok: false, note };
   }
 }

@@ -139,39 +139,39 @@ export function installEngine(
   if (existsSync(skriptJar)) {
     if (existsSync(skriptDisabled)) rmSync(skriptDisabled);
     renameSync(skriptJar, skriptDisabled);
-    changes.push("Skript.jar を無効化");
+    changes.push("Skript.jar disabled");
   }
   copyFileSync(built, join(pluginsDir, "skript-ts.jar"));
-  changes.push("skript-ts.jar を配置");
+  changes.push("skript-ts.jar deployed");
   if (papiLib !== null) {
     copyFileSync(papiLib, join(pluginsDir, PAPI_SANDBOX_JAR));
-    changes.push("PlaceholderAPI.jar を配置");
+    changes.push("PlaceholderAPI.jar deployed");
   } else {
-    changes.push("PlaceholderAPI.jar が engine/libs に無いためプレースホルダ機能は無効");
+    changes.push("PlaceholderAPI.jar not found in engine/libs; placeholder support disabled");
   }
-  return { note: changes.join("、") };
+  return { note: changes.join(", ") };
 }
 
 /** Put the server back into Skript mode: remove skript-ts.jar, restore Skript.jar. */
 export function uninstallEngine(rootDir: string, serverDir: string): PluginSetResult {
-  void rootDir;
+  rootDir;
   const pluginsDir = join(serverDir, "plugins");
   const changes: string[] = [];
   const engineJar = join(pluginsDir, "skript-ts.jar");
   if (existsSync(engineJar)) {
     rmSync(engineJar);
-    changes.push("skript-ts.jar を除去");
+    changes.push("skript-ts.jar removed");
   }
   const papiJar = join(pluginsDir, PAPI_SANDBOX_JAR);
   if (existsSync(papiJar)) {
     rmSync(papiJar);
-    changes.push("PlaceholderAPI.jar を除去");
+    changes.push("PlaceholderAPI.jar removed");
   }
   const skriptJar = join(pluginsDir, "Skript.jar");
   const skriptDisabled = skriptJar + SKRIPT_DISABLED_SUFFIX;
   if (!existsSync(skriptJar) && existsSync(skriptDisabled)) {
     renameSync(skriptDisabled, skriptJar);
-    changes.push("Skript.jar を復帰");
+    changes.push("Skript.jar restored");
   }
-  return { note: changes.join("、") };
+  return { note: changes.join(", ") };
 }
