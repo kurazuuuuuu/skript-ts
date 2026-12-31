@@ -208,7 +208,12 @@ statements running, with Paper itself logging the
 exception. The engine mirrors this: it catches
 `Exception` (never `Error`) around the dispatch only —
 never around the following statements — logs one warning
-naming the command and the root cause, and continues. The probed
+naming the command and the root cause, and continues. For a
+malformed command that line is all; for any other failure the
+engine logs the exception with its stack trace too, because
+Paper does not log it when the trigger started from an event
+or a periodical (probed on the engine; when the trigger
+started from a command, Paper itself logs it). The probed
 syntax family: `execute console command %text%` (the form
 this builder emits), `make console execute [command]
 %text%` and bare `execute command %text%` all parse and

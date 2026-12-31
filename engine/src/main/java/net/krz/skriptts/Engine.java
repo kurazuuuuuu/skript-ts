@@ -1436,8 +1436,10 @@ final class Engine {
                 // whose own exceptions belong to later statements
                 // and must neither be swallowed nor run twice —
                 // and only Exception is caught, never Error. The
-                // warning names the command and the root cause,
-                // with no stack trace.
+                // warning names the command and the root cause. A
+                // malformed command needs no more than that; for
+                // any other failure the exception is logged too,
+                // so its stack trace is not lost.
                 String command = renderText(node(stmt.get("command")), ctx);
                 if (command != null) {
                     if (command.startsWith("/")) command = command.substring(1);
@@ -1452,8 +1454,15 @@ final class Engine {
                             String detail = cause.getMessage() != null
                                     ? cause.getMessage()
                                     : e.getMessage() != null ? e.getMessage() : String.valueOf(cause);
-                            logger.warning(
-                                    "skript-ts: console command '" + command + "' failed: " + detail);
+                            String warning = "skript-ts: console command '" + command + "' failed: " + detail;
+                            // Compared by name: Brigadier is not on
+                            // the engine's compile classpath.
+                            if (cause.getClass().getName()
+                                    .equals("com.mojang.brigadier.exceptions.CommandSyntaxException")) {
+                                logger.warning(warning);
+                            } else {
+                                logger.log(java.util.logging.Level.WARNING, warning, e);
+                            }
                         }
                     }
                 }
