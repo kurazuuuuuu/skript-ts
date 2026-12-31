@@ -827,6 +827,10 @@ Limits:
   vanilla instrument of the same number. Re-save such songs with a
   current Note Block Studio first.
 - Fine pitch (detune, in cents) and panning are ignored.
+- Every note is rounded to a game tick (50 ms), so it can sound up to
+  25 ms off; `fanfare.timing` tells how much at build time.
+- The song becomes at least one statement per note. A song with
+  thousands of notes makes a large script: shorten it or split it up.
 - A song with no playable notes fails the build (`defineSong` needs at
   least one note), as does a tempo of 0.
 
