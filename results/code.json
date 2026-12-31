@@ -1,0 +1,98 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "09df80ba4c9ab11072ef8934d24bc72ef541d06517b1b791745b64abc30df3fb",
+  "summary": "**root・tools/ai-review・.github**: AGENTS.md・CHANGELOG.md・README 2 件・PR のひな型・`tools/ai-review/CODE.md` の 6 ファイルを判定し、指摘はありません。README の新しいリンク先は存在し、CHANGELOG.md から消えた 5 項目は `docs/changelog/` にそれぞれ見出しのあるファイルがあります (本文の一致は docs 単位の範囲で、ここでは照合していません)。`CODE.md` の変更は参照先の置き場所の更新だけで、判定の基準は緩んでいません。`package.json` の `files` は `docs` を含むので分割後のファイルも配布され、`.github/scripts/ci-plan.sh` の `docs/*` の扱いにも影響しません。いずれの変更も PR の本文の説明と合意の範囲に収まっています。\n\n**docs**: 分割後の入口2ファイル、`docs/reference/` の相対リンクと見出し、節をまたぐ参照の言葉、`CHANGELOG.md` と `docs/changelog/`、`package.json` の配布対象を確認しました。文書だけの移動で、Crit の6項目に当たるものや、指摘すべき問題は見つかりませんでした。本文の全行を `main` と突き合わせることはできないため、内容の一致は見出し・行数の統計・抜き出し読みの範囲での確認です。`src/` や `examples/` のコメントには「docs/reference.md の \"Sound and music\"」のように分割前の節を指すものが残っていますが、この範囲の外で、入口の目次から辿れます。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 243089,
+    "outputTokens": 7345,
+    "durationMs": 37457
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "root",
+          "tools/ai-review",
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 62,
+        "files": [
+          "AGENTS.md",
+          "CHANGELOG.md",
+          "README.ja.md",
+          "README.md",
+          "tools/ai-review/CODE.md",
+          ".github/pull_request_template.md"
+        ]
+      },
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "stat",
+        "lines": 11191,
+        "files": [
+          "docs/capabilities.md",
+          "docs/changelog/audio.md",
+          "docs/changelog/preview.md",
+          "docs/changelog/sandbox-memory.md",
+          "docs/changelog/typescript-7.md",
+          "docs/changelog/world-migrations.md",
+          "docs/libraries.ja.md",
+          "docs/libraries.md",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/audio.ja.md",
+          "docs/reference/audio.md",
+          "docs/reference/cloudflare.md",
+          "docs/reference/commands.ja.md",
+          "docs/reference/commands.md",
+          "docs/reference/conditions.ja.md",
+          "docs/reference/conditions.md",
+          "docs/reference/effects.ja.md",
+          "docs/reference/effects.md",
+          "docs/reference/entities.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "docs/reference/expressions.ja.md",
+          "docs/reference/expressions.md",
+          "docs/reference/functions.ja.md",
+          "docs/reference/functions.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/lists-and-loops.ja.md",
+          "docs/reference/lists-and-loops.md",
+          "docs/reference/load-order.md",
+          "docs/reference/method-chains.md",
+          "docs/reference/paint.ja.md",
+          "docs/reference/paint.md",
+          "docs/reference/particles.md",
+          "docs/reference/player-state.ja.md",
+          "docs/reference/player-state.md",
+          "docs/reference/resource-packs.md",
+          "docs/reference/text.ja.md",
+          "docs/reference/text.md",
+          "docs/reference/time.ja.md",
+          "docs/reference/time.md",
+          "docs/reference/titles-and-boss-bars.ja.md",
+          "docs/reference/titles-and-boss-bars.md",
+          "docs/reference/variables.md",
+          "docs/reference/world-migrations.ja.md",
+          "docs/reference/world-migrations.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "docs/world-migration.md"
+        ]
+      }
+    ]
+  }
+}
