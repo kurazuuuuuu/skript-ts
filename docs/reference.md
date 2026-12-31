@@ -238,7 +238,9 @@ is therefore overwritten by it. In a periodical, in an
 `onJoin` body, and after a `wait`, commands run in place.
 (Probed with the same result under Skript 2.17.1 and the
 engine on Paper 1.21.11, the outer command typed on the
-console and by a player; other events were not probed.)
+console and by a player; other events were not probed.
+`examples/behavior/consolehold.behavior.ts` pins the order
+in a command typed by a player.)
 
 ## Expressions
 

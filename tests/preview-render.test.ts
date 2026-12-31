@@ -262,8 +262,10 @@ describe("skript-ts preview", () => {
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-preview-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const root = join(import.meta.dirname, "..");
+  // Not through bin/skript-ts.mjs, which prefers a dist/ that may be out of date.
+  const source = ["--import", "tsx", join(root, "src", "cli.ts")];
   const cli = (...args: string[]): string =>
-    execFileSync(process.execPath, [join(root, "bin", "skript-ts.mjs"), "preview", ...args], {
+    execFileSync(process.execPath, [...source, "preview", ...args], {
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

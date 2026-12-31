@@ -397,6 +397,77 @@ describe("preview of the logic around blocks", () => {
     expect(nine.skipped).toEqual([]);
   });
 
+  it("reports calls it cannot follow, even where they are all an entry does", () => {
+    const roof = t.command("roof", null, [t.callStmt("buildRoof")]);
+    const ask = t.command("ask", null, [t.send(t.player(), t.fmt(t.call("buildWall")))]);
+    const both = t.command("both", null, [con("roof"), con("reload")]);
+    const only = (label: string): unknown =>
+      preview([roof, ask, both], { run: [label] }).skipped.map(({ what, why }) => [what, why]);
+    const missing = (name: string): string =>
+      `no function "${name}" in the previewed files takes these arguments`;
+    expect(only("/roof")).toEqual([["callStmt", missing("buildRoof")]]);
+    expect(only("/ask")).toEqual([["function call", missing("buildWall")]]);
+    expect(only("/both")).toEqual([
+      ["executeConsoleCommand", 'console command "reload" is not evaluated'],
+      ["callStmt", missing("buildRoof")],
+    ]);
+    expect(preview([ask]).skipped[0]?.loc?.file).toContain("preview.test.ts");
+  });
+
+  it("does not know where anyone stands once something may have moved them", () => {
+    const warp = t.defineFunction("warp", [t.param("p", "player")], null, [
+      t.teleport(t.localVar("p"), at(50, 70, 50)),
+    ]);
+    const below = t.setBlockAt(t.locationOf(t.player()), stone);
+    const inWorldOf = t.setBlockAt(t.location(1, 64, 0, t.worldOf(t.player())), stone);
+    const go = (...body: Stmt[]): Evaluation =>
+      preview([warp, t.command("go", null, body), t.command("own", null, [con("tp @a 0 0 0")])], {
+        at: [0, 64, 0],
+        run: ["/go"],
+      });
+    const teleport = t.teleport(t.player(), at(50, 70, 50));
+    const unseen = t.httpStatus();
+    for (const move of [
+      teleport,
+      t.setVelocity(t.player(), t.num(0), t.num(1), t.num(0)),
+      t.callStmt("warp", t.player()),
+      t.callStmt("elsewhere"),
+      { kind: "extStmt", id: "kit:launch", args: { who: t.player() } } as Stmt,
+      t.loopTimes(unseen, [{ kind: "extStmt", id: "kit:launch", args: {} }]),
+      t.ifElse(t.hasPermission(t.player(), "build"), [teleport]),
+      t.loopTimes(unseen, [teleport]),
+      con("tp @a 50 70 50"),
+      con("minecraft:teleport @a 50 70 50"),
+      con("execute as @a run tp @s 50 70 50"),
+      con("spreadplayers 0 0 1 9 false @a"),
+      con("own"),
+      t.executeConsoleCommand(t.fmt("tp @a ", unseen, " 70 50")),
+    ]) {
+      const result = go(move, t.wait(1, "ticks"), below, inWorldOf);
+      expect(blocks(result), JSON.stringify(move)).toEqual([]);
+      expect(
+        result.skipped.filter(({ what }) => what === "setBlockAt"),
+        JSON.stringify(move),
+      ).toHaveLength(2);
+    }
+    // Before the move, or with a location read before it, the position is known.
+    const spot = t.localVar("spot");
+    const early = go(
+      below,
+      t.set(spot, t.locationOf(t.player())),
+      teleport,
+      t.setBlockAt(spot, stone),
+    );
+    expect(blocks(early)).toEqual(["0,64,0 stone"]);
+    expect(early.skipped).toEqual([]);
+    expect(blocks(go(con("tp @a 50 70 50"), below))).toEqual(["0,64,0 stone"]); // held back
+    // Every entry starts with the player at --at.
+    const next = preview([t.command("a", null, [teleport]), t.command("b", null, [below])], {
+      at: [0, 64, 0],
+    });
+    expect(blocks(next)).toEqual(["0,64,0 stone"]);
+  });
+
   it("does not work out results that nothing needs", () => {
     const m = t.localVar("m");
     const again = (): Expr => t.call("fib", t.fmt(m));
@@ -505,6 +576,26 @@ describe("choosing what to preview", () => {
     const result = preview([tower], { run: ["/tower 2 gold block"] });
     expect(blocks(result)).toEqual(["0,64,0 gold_block", "0,65,0 gold_block"]);
     expect(preview([tower]).skipped[0]?.why).toContain("--run");
+  });
+
+  it("takes an argument left out of --run as unset when it is optional", () => {
+    const tower = (optional: boolean): Top =>
+      t.command(
+        "tower",
+        [t.cmdArg("integer", optional)],
+        [
+          t.ifElse(
+            t.isSet(t.argument(1)),
+            [t.setBlockAt(at(0, t.argument(1), 0), stone)],
+            [place(0, 64, 0)],
+          ),
+        ],
+      );
+    const unset = preview([tower(true)], { run: ["/tower"] });
+    expect(blocks(unset)).toEqual(["0,64,0 stone"]);
+    expect([...unset.notes, ...unset.skipped]).toEqual([]);
+    expect(preview([tower(false)], { run: ["/tower"] }).skipped[0]?.why).toContain("--run");
+    expect(preview([tower(true)]).skipped[0]?.why).toContain("--run");
   });
 
   it("shows the paint example completely", () => {

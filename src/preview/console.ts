@@ -31,22 +31,27 @@ export type ParsedCommand =
 /** Vanilla commands that change nothing a preview could show. */
 const IRRELEVANT: ReadonlySet<string> = new Set(
   (
-    "advancement attribute ban ban-ip banlist bossbar clear damage data datapack debug " +
+    "advancement attribute ban ban-ip banlist bossbar clear damage data " +
     "defaultgamemode deop dialog difficulty effect enchant experience fetchprofile forceload " +
     "gamemode gamerule give help jfr kick kill list locate me msg op pardon pardon-ip perf " +
-    "playsound plugins publish random recipe reload save-all save-off save-on say scoreboard seed " +
-    "setidletimeout setworldspawn skript-ts spawnpoint spectate spreadplayers stop stopsound " +
+    "playsound plugins publish random recipe save-all save-off save-on say scoreboard seed " +
+    "setidletimeout setworldspawn spawnpoint spectate spreadplayers stop stopsound " +
     "stopwatch tag team teammsg teleport tell tellraw tick time title tm tp transfer trigger " +
     "version w waypoint weather whitelist worldborder xp"
   ).split(" "),
 );
 
-/** Vanilla commands that may place blocks or draw something, in ways not all evaluated. */
+/** Known commands that may place blocks or draw something, also by running other code. */
 const BUILDING: ReadonlySet<string> = new Set(
   (
-    "clone execute fill fillbiome function item loot place return ride rotate schedule setblock " +
-    "summon"
+    "clone datapack debug execute fill fillbiome function item loot place reload return ride " +
+    "rotate schedule setblock skript-ts summon"
   ).split(" "),
+);
+
+/** Commands that move players or entities, or run code that may. */
+const MOVING: ReadonlySet<string> = new Set(
+  "datapack debug function kill reload ride schedule spectate spreadplayers teleport tp".split(" "),
 );
 
 /** The gamerule default a single `fill` may not exceed. */
@@ -70,6 +75,11 @@ export function issuedCommand(command: string): string {
 /** Does Minecraft itself define this command? The others belong to scripts and plugins. */
 export function isVanilla(name: string): boolean {
   return name === "" || IRRELEVANT.has(name) || BUILDING.has(name);
+}
+
+/** May the command of this name move a player or entity? */
+export function mayMove(name: string): boolean {
+  return MOVING.has(name);
 }
 
 /** Does the command of this name change nothing a preview could show? */
