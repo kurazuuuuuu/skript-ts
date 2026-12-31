@@ -394,12 +394,23 @@ const usersOf = (name: string, sources: EngineSources): string[] =>
 
 /** The features listed in Features.java, and the code around them. */
 function readRegistry(source: string): { names: string[]; rest: string } {
-  const entry = /new (\w+Feature) \( engine \) , /g;
-  const code = javaTokens(source).join(" ");
-  return {
-    names: [...code.matchAll(entry)].map((m) => m[1] as string),
-    rest: code.replace(entry, ""),
-  };
+  const tokens = javaTokens(source);
+  const names: string[] = [];
+  const rest: string[] = [];
+  let depth = 0; // Within parentheses it is an argument, not an entry.
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i] as string;
+    const entry = /^new (\w+Feature) \( engine \) ,$/.exec(tokens.slice(i, i + 6).join(" "));
+    if (entry && depth === 0 && /^[{,]$/.test(tokens[i - 1] ?? "")) {
+      names.push(entry[1] as string);
+      i += 5;
+      continue;
+    }
+    if (token === "(") depth++;
+    if (token === ")") depth--;
+    rest.push(token);
+  }
+  return { names, rest: rest.join(" ") };
 }
 
 /**

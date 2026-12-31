@@ -7,6 +7,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
@@ -40,11 +41,21 @@ final class EntitiesFeature extends Feature {
         on.statement("setCustomName", (stmt, ctx, cont) -> {
             // Rename an entity: the name text is a §-coded
             // string, stored as a component like item names.
-            // A name expression with no value clears the
-            // custom name.
+            // As probed: the name also becomes visible, an empty
+            // one stays an empty name, and an expression with no
+            // value takes the name away. A player's is their
+            // display name, which cannot be taken away.
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Entity e) {
-                String name = renderText(node(stmt.get("name")), ctx);
-                e.customName(name == null || name.isEmpty() ? null : LEGACY.deserialize(name));
+                String text = textOrNull(node(stmt.get("name")), ctx);
+                Component name = text == null ? null : LEGACY.deserialize(text);
+                if (!(e instanceof Player p)) nameEntity(e, name);
+                else if (name != null) p.displayName(name);
+            }
+            cont.run();
+        });
+        on.statement("clearCustomName", (stmt, ctx, cont) -> {
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Entity e && !(e instanceof Player)) {
+                nameEntity(e, null);
             }
             cont.run();
         });
@@ -101,6 +112,7 @@ final class EntitiesFeature extends Feature {
             // for the lastSpawnedEntity expression.
             Location loc = asLocation(evalExpr(node(stmt.get("at")), ctx));
             EntityType type = resolveEntityType(str(stmt.get("entityType")));
+            engine.lastSpawned = null; // also when nothing is spawned (probed)
             if (loc != null && loc.getWorld() != null && type != null) {
                 int count = stmt.get("count") == null ? 1 : (int) num(stmt.get("count"));
                 for (int i = 0; i < count; i++) {
@@ -157,10 +169,13 @@ final class EntitiesFeature extends Feature {
             return normalizeHand(equipmentItem(le.getEquipment(), str(expr.get("slot"))));
         });
         // An entity's custom (name-tag) name as a §-coded
-        // string, or no value when unnamed. A player's
-        // custom name is NOT their account name (nameOf).
+        // string, or no value when unnamed. A player's is
+        // their display name, which starts as the account
+        // name; an item's is its name (both probed).
         on.expression("customNameOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
+            if (target instanceof ItemStack stack) return displayNameOf(stack);
+            if (target instanceof Player p) return LEGACY.serialize(p.displayName());
             if (!(target instanceof Entity e)) return null;
             Component name = e.customName();
             return name == null ? null : LEGACY.serialize(name);
@@ -257,5 +272,11 @@ final class EntitiesFeature extends Feature {
             default -> {
             }
         }
+    }
+
+    /** Name an entity and show the name, or take it away and hide it with null, as the original does (probed). */
+    private static void nameEntity(Entity e, Component name) {
+        e.customName(name);
+        e.setCustomNameVisible(name != null);
     }
 }

@@ -401,16 +401,21 @@ describe("engine changes", () => {
       ["all() {", "all() { DemoFeature.prepare(engine);"],
       ["new DemoFeature(engine),", "DemoFeature.create(engine),"],
       ["new DemoFeature(engine),", "DemoFeature.wrap(new DemoFeature(engine)),"],
+      ["new DemoFeature(engine),", "wrap(new DemoFeature(engine), other),"],
+      ["new DemoFeature(engine),", "wrap(other, new DemoFeature(engine), other),"],
       ["new DemoFeature(engine),", "new DemoFeature(engine), new DemoFeature.Inner(engine),"],
     ] as const) {
       expect(FEATURES).toContain(from);
       const base = new Map(demo).set("Features", FEATURES.replace(from, to));
-      const head = new Map(base).set(
-        "DemoFeature",
-        feature.replace("return 1; }\n", "return 2; }\n"),
-      );
-      expect(changedKinds("DemoFeature", base, head), to).toBeNull();
-      expect(changedKinds("DemoFeature", demo, head), to).toBeNull();
+      // Around the handlers, and in one handler only.
+      for (const [was, is] of [
+        ["return 1; }\n", "return 2; }\n"],
+        ["b();", "c();"],
+      ] as const) {
+        const head = new Map(base).set("DemoFeature", feature.replace(was, is));
+        expect(changedKinds("DemoFeature", base, head), to).toBeNull();
+        expect(changedKinds("DemoFeature", demo, head), to).toBeNull();
+      }
     }
     // The same goes for a class that such a feature uses.
     const helped = new Map(demo)
@@ -508,10 +513,10 @@ describe("engine changes", () => {
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
       "consolecmd,consolehold,mobcontrol",
     );
-    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("world");
-    // Reached through healthOf as well, which only these three use.
+    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,world");
+    // Reached through healthOf as well, which only these four use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "mobcontrol,stale,state",
+      "conversions,mobcontrol,stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.

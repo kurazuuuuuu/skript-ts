@@ -76,6 +76,7 @@ interface ReloadStatus {
   buildId: string;
   ok: boolean;
   failed: string[];
+  failedHooks: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -586,20 +587,31 @@ async function confirmReload(
     if (status === null || status.buildId !== buildId) continue;
 
     if (status.ok) return { ok: true };
-    const note =
-      status.failed.length > 0 ? `Load failed: ${status.failed.join(", ")}` : "Load failed";
-    return { ok: false, note };
+    return { ok: false, note: reloadFailure(status) };
   }
+}
+
+/** What went wrong in a reload that the engine calls not ok. */
+export function reloadFailure(status: Pick<ReloadStatus, "failed" | "failedHooks">): string {
+  if (status.failed.length > 0) return `Load failed: ${status.failed.join(", ")}`;
+  if (status.failedHooks.length > 0) {
+    return `Loaded, but the engine failed in ${status.failedHooks.join(", ")} (see the server log)`;
+  }
+  return "Load failed";
 }
 
 function parseReloadStatus(value: unknown): ReloadStatus | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (typeof v.buildId !== "string" || typeof v.ok !== "boolean") return null;
-  const failed = Array.isArray(v.failed)
-    ? v.failed.filter((x): x is string => typeof x === "string")
-    : [];
-  return { buildId: v.buildId, ok: v.ok, failed };
+  const strings = (list: unknown): string[] =>
+    Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  return {
+    buildId: v.buildId,
+    ok: v.ok,
+    failed: strings(v.failed),
+    failedHooks: strings(v.failedHooks),
+  };
 }
 
 // ---------------------------------------------------------------------------

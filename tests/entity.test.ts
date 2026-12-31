@@ -3,6 +3,7 @@ import {
   attributeOf,
   command,
   customNameOf,
+  clearCustomName,
   customNameVisible,
   emit,
   equipmentOf,
@@ -50,6 +51,7 @@ describe("entity equipment/name/AI/tags/attributes/velocity (ext-entity)", () =>
         command("x", null, [
           setEquipment(lastSpawnedEntity(), "boots", item("iron boots")),
           setAi(lastSpawnedEntity(), true),
+          clearCustomName(lastSpawnedEntity()),
           setCustomNameVisible(lastSpawnedEntity(), false),
           setAttribute(lastSpawnedEntity(), "follow range", num(16)),
           setVelocity(lastSpawnedEntity(), num(1), num(2), num(3)),
@@ -65,6 +67,7 @@ describe("entity equipment/name/AI/tags/attributes/velocity (ext-entity)", () =>
     );
     expect(out).toContain("set boots of last spawned entity to iron boots");
     expect(out).toContain("set artificial intelligence of last spawned entity to true");
+    expect(out).toContain("delete custom name of random entity out of last spawned entity");
     expect(out).toContain("hide custom name of last spawned entity");
     expect(out).toContain("set follow range attribute of last spawned entity to 16");
     expect(out).toContain("set velocity of last spawned entity to vector(1, 2, 3)");

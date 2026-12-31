@@ -5,7 +5,7 @@
 #   local/gate       the jobs ci.yml plans for the change
 #   local/verify     the suites verify.yml plans for it, only when they
 #                    are few: git holds the connection to GitHub open
-#                    during the hook, and GitHub closes an idle one
+#                    during the hook, and GitHub closes it after 6 minutes
 #   local/ai-review  tools/ai-review found nothing to post (Crit, Major,
 #                    Minor) for the title and body named by a hash
 #

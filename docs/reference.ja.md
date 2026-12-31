@@ -14,8 +14,9 @@
 
 - [イベント](reference/events.ja.md) — ゲームプレイイベント、フィルタ、
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
-  投射物の命中、スニーク、精錬、移動、エリアなどは
+  投射物の命中、スニーク、精錬、移動などは
   [英語版](reference/events.md)だけにあります
+- [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定
 - [コマンド](reference/commands.ja.md) — 引数、権限、クールダウン
@@ -31,6 +32,8 @@
 - [テキスト操作](reference/text.ja.md) — 文字列のエスケープも
 - [時間](reference/time.ja.md) — タイムスパン、日付、現在時刻
 - [アイテム・インベントリ・GUI](reference/items.ja.md)
+- [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
+  — 位置やインベントリになるもの、名前
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度

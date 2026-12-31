@@ -41,6 +41,12 @@ command /staleplayer:
     trigger:
         broadcast "stale player: %health of {staleplayer}%"
 
+command /stalehealplayer:
+    trigger:
+        set health of {staleplayer} to 3
+        heal {staleplayer} by 2
+        broadcast "stale healed player: %health of {staleplayer}%"
+
 command /stalego:
     trigger:
         set {stalego} to 1

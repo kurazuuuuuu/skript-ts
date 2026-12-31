@@ -28,11 +28,18 @@ rounds in the lane findings):
   slot (probed: `set boots of %entity% to air` empties it).
 - **Custom name**: `customNameOf(entity)` /
   `setCustomName(entity, text)` — the entity's name-tag
-  name (`custom name of %entity%`). This is NOT a player's
-  account name: `nameOf(player)` stays the account name,
-  and an item's display name is also `nameOf` — the three
-  are kept distinct in the API names on purpose. An unnamed
-  entity's custom name has no value. Visibility is separate:
+  name (`custom name of %entity%`), and for a player their
+  display name; `nameOf(player)` stays the account name. An
+  unnamed entity's custom name has no value. Setting a name
+  also makes it visible (except a player's), and an empty
+  text stays an empty name. `clearCustomName(entity)` takes
+  the name away and hides it (`delete custom name of random
+  entity out of %entity%`: Skript mostly ignores the plain
+  `delete` for a variable). It does nothing for a player;
+  use `setCustomName(p, nameOf(p))`. Do not set a name
+  with no value: Skript clears the name of
+  `lastSpawnedEntity()` then, but mostly keeps that of an
+  entity in a variable (the engine clears both).
   `customNameVisible(entity)` reads it (the original's
   `%entity%'s custom name is visible` condition, probed)
   and `setCustomNameVisible(entity, bool)` writes it

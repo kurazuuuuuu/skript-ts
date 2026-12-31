@@ -4,9 +4,11 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
@@ -215,13 +217,31 @@ final class Items {
 
     /**
      * The inventory an expression value addresses: an inventory
-     * itself, or a player's own inventory (Skript's slot forms
-     * accept a player directly: "slot 0 of player").
+     * itself, a connected player's own (Skript's slot forms accept
+     * a player directly: "slot 0 of player"), or that of an entity
+     * or a block that has one, such as a villager, a minecart with
+     * a chest, a horse, or a chest (both halves of a double one).
+     * A player who left has none, whatever their object still
+     * holds. All probed.
      */
     static Inventory asInventory(Object value) {
         if (value instanceof Inventory inv) return inv;
-        if (value instanceof Player p) return p.getInventory();
+        if (value instanceof Player p) return p.isOnline() ? p.getInventory() : null;
+        if (value instanceof Entity e) return e instanceof InventoryHolder holder ? holder.getInventory() : null;
+        if (value instanceof Block b) return b.getState(false) instanceof InventoryHolder holder ? holder.getInventory() : null;
         return null;
+    }
+
+    /**
+     * The inventory that adding or removing items changes: that of
+     * {@link #asInventory}, except that the original leaves the
+     * ones of entities and blocks alone there, but for a player
+     * (probed; their slots can be written). Of a double chest the
+     * original changes only the half that was not named; the
+     * builders do not accept blocks, so that is not reproduced.
+     */
+    static Inventory changeableInventory(Object value) {
+        return value instanceof Inventory || value instanceof Player ? asInventory(value) : null;
     }
 
     static Material resolveMaterial(String itemName) {

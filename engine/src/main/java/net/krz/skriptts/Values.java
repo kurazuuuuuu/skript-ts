@@ -5,6 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
@@ -308,16 +309,33 @@ final class Values {
     }
 
     /**
-     * A value as a location for the at-position effects (phase
-     * 19): a location itself, a block's center (matching
-     * locationOf), or an entity's position. Anything else yields
-     * null.
+     * A value where a location is expected: a location itself, a
+     * block's center, an entity's position, or where a player who
+     * is offline left (null when the server never saw them).
+     * Anything else yields null. The original converts the same
+     * way for every location, target or operand alike (probed).
      */
     static Location asLocation(Object value) {
         if (value instanceof Location l) return l;
-        if (value instanceof Block b) return b.getLocation().add(0.5, 0.5, 0.5);
+        if (value instanceof Block b) return blockCenter(b);
         if (value instanceof Entity e) return e.getLocation();
+        if (value instanceof OfflinePlayer op) return op.getLocation();
         return null;
+    }
+
+    /** The center of a block, looking where the block faces, or south when it faces nowhere (probed). */
+    private static Location blockCenter(Block block) {
+        Location center = block.getLocation().add(0.5, 0.5, 0.5);
+        if (!(block.getBlockData() instanceof org.bukkit.block.data.Directional d)) return center;
+        BlockFace facing = d.getFacing();
+        center.setYaw(switch (facing) {
+            case NORTH -> -180;
+            case SOUTH -> 0;
+            case WEST -> 90;
+            default -> -90;
+        });
+        center.setPitch(-90f * facing.getModY());
+        return center;
     }
 
     // ------------------------------------------------------------------

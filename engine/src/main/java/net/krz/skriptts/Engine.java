@@ -192,7 +192,7 @@ final class Engine extends Evaluator {
      * statement chain unwinds without running any continuation.
      */
     static final class Frame {
-        final Map<String, Object> locals = new LinkedHashMap<>();
+        final VariableMap locals = new VariableMap();
         boolean returned;
         Object returnValue;
     }
@@ -250,10 +250,18 @@ final class Engine extends Evaluator {
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
         Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
         EventResults extResults; // answers collected for fireForResults(); null in events fired without results
-        Frame frame = new Frame(); // locals + return state of the running body
+        final Frame frame; // locals + return state of the running body
+
+        Ctx() {
+            this(new Frame());
+        }
+
+        private Ctx(Frame frame) {
+            this.frame = frame;
+        }
 
         Ctx copy() {
-            Ctx c = new Ctx();
+            Ctx c = new Ctx(frame);
             c.player = player;
             c.eventPlayer = eventPlayer;
             c.loopPlayer = loopPlayer;
@@ -289,7 +297,6 @@ final class Engine extends Evaluator {
             c.argValues = argValues;
             c.extValues = extValues;
             c.extResults = extResults;
-            c.frame = frame;
             return c;
         }
     }
@@ -409,9 +416,9 @@ final class Engine extends Evaluator {
         tellFeatures("playerQuits", feature -> feature.playerQuits(player));
     }
 
-    /** Tell every feature that the loaded program ends. */
-    void programEnds() {
-        tellFeatures("programEnds", Feature::programEnds);
+    /** Tell every feature that the loaded program ends; returns the hooks that failed. */
+    List<String> programEnds() {
+        return tellFeatures("programEnds", Feature::programEnds);
     }
 
     /**
@@ -419,14 +426,27 @@ final class Engine extends Evaluator {
      * the scripts their handlers, or the server its variables: it is
      * logged, and the rest goes on.
      */
-    private void tellFeatures(String hook, Consumer<Feature> call) {
+    private List<String> tellFeatures(String hook, Consumer<Feature> call) {
+        List<String> failed = new ArrayList<>();
         for (Feature feature : features) {
-            try {
-                call.accept(feature);
-            } catch (Throwable t) {
-                logger.log(Level.SEVERE,
-                        "skript-ts: " + feature.getClass().getSimpleName() + "." + hook + " failed", t);
-            }
+            String name = feature.getClass().getSimpleName() + "." + hook;
+            if (!attempt(logger, name, () -> call.accept(feature))) failed.add(name);
+        }
+        return failed;
+    }
+
+    /**
+     * Run a step that must not keep the next ones from running. Its
+     * failure is logged in the form that `verify` looks for
+     * (engineFailures in src/cli/engine.ts).
+     */
+    static boolean attempt(Logger logger, String name, Runnable step) {
+        try {
+            step.run();
+            return true;
+        } catch (Throwable t) {
+            logger.log(Level.SEVERE, "skript-ts: " + name + " failed", t);
+            return false;
         }
     }
 
@@ -470,6 +490,8 @@ final class Engine extends Evaluator {
         void set(String key, Object value);
         List<String> keysWithPrefix(String prefix);
         void removePrefix(String prefix);
+        /** The smallest whole number from the given one that is no index of the list {base::*}, reserved keys aside. */
+        int firstFree(String base, int from);
         /** Whether a key that is not set still has a stored value that must not be overwritten by chance. */
         default boolean isReserved(String key) { return false; }
     }
@@ -481,29 +503,20 @@ final class Engine extends Evaluator {
             @Override public void set(String key, Object value) { variables.set(key, value); }
             @Override public List<String> keysWithPrefix(String prefix) { return variables.keysWithPrefix(prefix); }
             @Override public void removePrefix(String prefix) { variables.removePrefix(prefix); }
+            @Override public int firstFree(String base, int from) { return variables.firstFree(base, from); }
             @Override public boolean isReserved(String key) { return variables.isUnread(key); }
         };
     }
 
     /** The store of one execution frame's local variables. */
     static Store localStore(Ctx ctx) {
-        Map<String, Object> locals = ctx.frame.locals;
+        VariableMap locals = ctx.frame.locals;
         return new Store() {
             @Override public Object get(String key) { return Variables.connected(locals.get(key)); }
-            @Override public void set(String key, Object value) {
-                if (value == null) locals.remove(key);
-                else locals.put(key, value);
-            }
-            @Override public List<String> keysWithPrefix(String prefix) {
-                List<String> out = new ArrayList<>();
-                for (String key : locals.keySet()) {
-                    if (key.startsWith(prefix)) out.add(key);
-                }
-                return out;
-            }
-            @Override public void removePrefix(String prefix) {
-                locals.keySet().removeIf(k -> k.startsWith(prefix));
-            }
+            @Override public void set(String key, Object value) { locals.set(key, value); }
+            @Override public List<String> keysWithPrefix(String prefix) { return locals.keysWithPrefix(prefix); }
+            @Override public void removePrefix(String prefix) { locals.removePrefix(prefix); }
+            @Override public int firstFree(String base, int from) { return locals.firstFree(base, from); }
         };
     }
 

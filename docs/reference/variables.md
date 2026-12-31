@@ -73,12 +73,12 @@ server's Skript configuration (its "use player UUIDs in
 variable names" setting). `examples/varhandles.ts` shows an
 economy flow built on both handles.
 
-`uuidOf(player)` (feedback B6-3) reads a player's UUID as a
-text value, in both runtimes: the engine reads the player's
-UUID directly, and Skript mode emits the original's
+`uuidOf(player)` (feedback B6-3) reads the UUID of a player,
+another entity or a world as a text value, in both runtimes: the
+engine reads the UUID directly, and Skript mode emits the original's
 `uuid of %player%` (probed against the real Skript 2.17.1 —
 the form parses and yields the same hyphenated lowercase
-UUID string the engine produces). A non-player target has
+UUID string the engine produces). Any other target has
 no value. Because the result is plain text it also works as
 a variable index, addressing the same entry a player index
 addresses under UUID keying. `examples/uuidof.ts` exercises

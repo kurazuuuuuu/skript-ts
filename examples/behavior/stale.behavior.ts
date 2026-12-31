@@ -11,7 +11,8 @@ const COW = "@e[type=cow,tag=stalecow]";
 export default defineBehavior(async (t) => {
   const watcher = await t.connect("StaleWatcher");
   let guest: BehaviorBot | null = null;
-  const guestJoins = async (): Promise<BehaviorBot> => (guest = await t.connect("StaleGuest"));
+  const guestJoins = async (): Promise<BehaviorBot> =>
+    (guest = await t.connect("StaleGuest", { respawn: false }));
 
   /** Run a console command and check the chat lines the program answers with, in order. */
   const expectSaid = async (command: string, expected: string[]): Promise<void> => {
@@ -107,6 +108,20 @@ export default defineBehavior(async (t) => {
     greeted.catch(() => {}); // reported below, after the line before it
     await expectSaid("stalego", ["stale back: StaleGuest 10"]);
     await greeted;
+
+    // -- Dead and not respawned: 3 hearts, healed by 2 from 0. For
+    // the first second a dead player is still in the world, and a
+    // health written then brings them back. --
+    const seen = async (count: number): Promise<void> => {
+      for (let i = 0; i < 100 && watcher.countEntities("player") !== count; i++) await t.sleep(100);
+    };
+    await t.console("tp StaleGuest StaleWatcher");
+    await seen(1);
+    await t.console("kill StaleGuest");
+    await seen(0);
+    await expectSaid("staleplayer", ["stale player: 0"]);
+    await expectSaid("stalehealplayer", ["stale healed player: 0"]);
+    await until("if entity @a[name=StaleGuest,nbt={Health:4.0f}]");
   } finally {
     (guest as BehaviorBot | null)?.disconnect();
     watcher.disconnect();

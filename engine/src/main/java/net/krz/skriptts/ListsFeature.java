@@ -4,11 +4,9 @@ import net.krz.skriptts.Engine.Store;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 import static net.krz.skriptts.Engine.*;
 import static net.krz.skriptts.Values.*;
@@ -111,12 +109,9 @@ final class ListsFeature extends Feature {
 
     /** The smallest positive integer not used as a numeric index of the list. */
     private int nextListIndex(Store store, String rawName) {
-        Set<Double> used = new HashSet<>();
-        for (Map.Entry<Object, Object> entry : engine.listEntries(store, rawName)) {
-            if (entry.getKey() instanceof Number n) used.add(n.doubleValue());
-        }
-        int i = 1;
-        while (used.contains((double) i) || store.isReserved(listBase(rawName) + "::" + i)) i++;
+        String base = listBase(rawName);
+        int i = store.firstFree(base, 1);
+        while (store.isReserved(base + "::" + i)) i = store.firstFree(base, i + 1);
         return i;
     }
 }

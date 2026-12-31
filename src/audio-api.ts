@@ -18,6 +18,7 @@ import type {
   Expr,
   LocationExprInput,
   NumArg,
+  PlaceExprInput,
   PlayerExprInput,
   Stmt,
   TextExprInput,
@@ -143,13 +144,9 @@ function pitchExpr(pitch: NumArg): Expr {
  * Construct a play-sound statement (`play sound "<name>" [in <c>
  * category] [with volume <v>] [with pitch <p>] at <at> [to <players>]`).
  * The name is a registry sound or one a resource pack adds. At a
- * location the sound stays there; at an entity it follows it.
+ * location or a block the sound stays there; at an entity it follows it.
  */
-export function playSound(
-  name: string,
-  at: LocationExprInput | EntityExprInput,
-  options: PlaySoundOptions = {},
-): Stmt {
+export function playSound(name: string, at: PlaceExprInput, options: PlaySoundOptions = {}): Stmt {
   return withLoc({
     kind: "playSound",
     name: requireSoundName(name),
@@ -210,8 +207,8 @@ export interface PitchedSound {
 
 /** Where a sound goes: only to one player (`to`, optionally from a fixed place), or to everybody around a place. */
 export type SoundTarget =
-  | { to: PlayerExprInput; at?: LocationExprInput | EntityExprInput }
-  | { to?: undefined; at: LocationExprInput | EntityExprInput };
+  | { to: PlayerExprInput; at?: PlaceExprInput }
+  | { to?: undefined; at: PlaceExprInput };
 
 /** The settings of Instrument.triggerAttack. */
 export type TriggerOptions = SoundTarget & {

@@ -34,6 +34,16 @@ export const SKRIPT_DISABLED_SUFFIX = ".skript-ts-disabled";
 export const PAPI_LIBS_JAR = "PlaceholderAPI-2.12.3.jar";
 export const PAPI_SANDBOX_JAR = "PlaceholderAPI.jar";
 
+/**
+ * What the engine's log says went wrong, without a line for it
+ * elsewhere: a script that did not load, or a step (Engine.attempt)
+ * that failed while the engine went on, so that no test need notice.
+ */
+export function engineFailures(lines: readonly string[]): string[] {
+  const failure = /\[skript-ts\] (Failed to load .+|skript-ts: [\w.]+ failed)$/;
+  return lines.flatMap((line) => failure.exec(line)?.[1]?.replace(/^skript-ts: /, "") ?? []);
+}
+
 export interface PluginSetResult {
   /** Human-readable description of what changed ("" when already in the target state). */
   note: string;

@@ -94,7 +94,7 @@ final class Variables {
     /** At most this many variables are named in warnings, so names built at run time cannot flood the log. */
     private static final int MAX_WARNED_VARIABLES = 256;
 
-    private final Map<String, Object> values = new LinkedHashMap<>();
+    private final VariableMap values = new VariableMap();
     /** Entries that could not be read, as parsed from the file; never a key of {@link #values}. */
     private final Map<String, Object> unread = new LinkedHashMap<>();
     /**
@@ -160,11 +160,7 @@ final class Variables {
 
     synchronized void set(String key, Object value) {
         unread.remove(key);
-        if (value == null) {
-            values.remove(key);
-        } else {
-            values.put(key, value);
-        }
+        values.set(key, value);
         if (!isMemoryKey(key)) requestSave();
     }
 
@@ -174,7 +170,7 @@ final class Variables {
         double base = cur instanceof Number n ? n.doubleValue() : 0.0;
         double next = base + delta;
         unread.remove(key);
-        values.put(key, next);
+        values.set(key, next);
         if (!isMemoryKey(key)) requestSave();
         return next;
     }
@@ -183,13 +179,8 @@ final class Variables {
     synchronized void setAll(Map<String, Object> entries) {
         boolean persistent = false;
         for (Map.Entry<String, Object> e : entries.entrySet()) {
-            Object value = e.getValue();
             unread.remove(e.getKey());
-            if (value == null) {
-                values.remove(e.getKey());
-            } else {
-                values.put(e.getKey(), value);
-            }
+            values.set(e.getKey(), e.getValue());
             if (!isMemoryKey(e.getKey())) persistent = true;
         }
         if (persistent) requestSave();
@@ -197,16 +188,17 @@ final class Variables {
 
     /** Snapshot of the raw keys starting with the given prefix (used for list enumeration). */
     synchronized List<String> keysWithPrefix(String prefix) {
-        List<String> out = new ArrayList<>();
-        for (String key : values.keySet()) {
-            if (key.startsWith(prefix)) out.add(key);
-        }
-        return out;
+        return values.keysWithPrefix(prefix);
+    }
+
+    /** The smallest whole number from the given one that is no index of the list {base::*}, unread entries aside. */
+    synchronized int firstFree(String base, int from) {
+        return values.firstFree(base, from);
     }
 
     /** Remove every key starting with the given prefix and save once. */
     synchronized void removePrefix(String prefix) {
-        values.keySet().removeIf(k -> k.startsWith(prefix));
+        values.removePrefix(prefix);
         unread.keySet().removeIf(k -> k.startsWith(prefix));
         if (!isMemoryKey(prefix)) requestSave();
     }
@@ -244,7 +236,7 @@ final class Variables {
                 value = null;
             }
             if (value != null) {
-                values.put(key, value);
+                values.set(key, value);
                 if (value instanceof Location loc) savedLocations.put(loc, Json.writeWithInfinities(raw));
             } else if (!(raw instanceof Map<?, ?> map && map.containsKey(KEYED_BOSS_BAR_TAG))) {
                 // Bars are the exception: the server has loaded all
@@ -369,7 +361,7 @@ final class Variables {
         // First pass: the candidate keys — every entry with an
         // index segment that a known player's name would rewrite.
         List<String> candidates = new ArrayList<>();
-        List<String> keys = new ArrayList<>(values.keySet());
+        List<String> keys = values.keysWithPrefix("");
         keys.addAll(unread.keySet());
         for (String key : keys) {
             String[] segments = key.split("::", -1);
@@ -417,7 +409,7 @@ final class Variables {
             if (unread.containsKey(key)) {
                 unread.put(newKey, unread.remove(key));
             } else {
-                values.put(newKey, values.remove(key));
+                values.set(newKey, values.remove(key));
             }
             moved++;
         }
@@ -451,7 +443,7 @@ final class Variables {
         if (saveBlocked) return;
         Map<Location, String> locations = new IdentityHashMap<>();
         StringBuilder out = new StringBuilder("{");
-        for (Map.Entry<String, Object> e : values.entrySet()) {
+        for (Map.Entry<String, Object> e : values.entries()) {
             // Memory-only variables (names starting with "-") are
             // never written, mirroring the original (probed on
             // Skript 2.17.1): they live for the session only. The
