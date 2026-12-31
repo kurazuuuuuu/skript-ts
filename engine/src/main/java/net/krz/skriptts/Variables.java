@@ -109,7 +109,12 @@ final class Variables {
     private final Consumer<Runnable> deferrer;
     /** True while a deferred save is pending; guarded by this. */
     private boolean saveScheduled;
-    /** The unreadable file could not be kept elsewhere, so it must not be overwritten; guarded by this. */
+    /**
+     * The file holds variables that are not in memory, so it must
+     * not be overwritten: it is being loaded, that failed part way
+     * (the plugin is then disabled, which saves), or it could
+     * neither be read nor kept elsewhere. Guarded by this.
+     */
     private boolean saveBlocked;
     /** Variables already reported as not kept; guarded by this. */
     private final Set<String> warnedVariables = new HashSet<>();
@@ -199,17 +204,23 @@ final class Variables {
         values.clear();
         unread.clear();
         savedLocations.clear();
-        saveBlocked = false;
-        if (!Files.exists(file)) return;
+        saveBlocked = true;
+        saveBlocked = !loadFile();
+    }
+
+    /** Returns whether saves may replace the file from now on. */
+    private boolean loadFile() {
+        if (!Files.exists(file)) return true;
         Map<?, ?> entries;
+        boolean replaceable = true;
         boolean restored = false;
         try {
             entries = read(file);
-        } catch (IOException | RuntimeException e) {
-            setAside(e);
-            entries = restore();
+        } catch (IOException | RuntimeException | StackOverflowError e) {
+            replaceable = setAside(e);
+            entries = restore(replaceable);
             restored = true;
-            if (entries == null) return;
+            if (entries == null) return replaceable;
         }
         if (!restored) dropTemporary();
         for (Map.Entry<?, ?> e : entries.entrySet()) {
@@ -223,7 +234,7 @@ final class Variables {
             }
             if (value != null) {
                 values.put(key, value);
-                if (value instanceof Location loc) savedLocations.put(loc, Json.write(raw));
+                if (value instanceof Location loc) savedLocations.put(loc, Json.writeWithInfinities(raw));
             } else if (!(raw instanceof Map<?, ?> map && map.containsKey(KEYED_BOSS_BAR_TAG))) {
                 // Bars are the exception: the server has loaded all
                 // of its bars by now, so a missing one was deleted.
@@ -237,6 +248,7 @@ final class Variables {
                     + String.join(", ", examples) + "). They read as not set and stay in "
                     + file.getFileName() + " unchanged until a script sets or deletes them.");
         }
+        return replaceable;
     }
 
     private static Map<?, ?> read(Path path) throws IOException {
@@ -267,30 +279,30 @@ final class Variables {
      * it wrote the file directly has left (see replaceFile), or
      * null. The copy stays until the file is whole again.
      */
-    private Map<?, ?> restore() {
+    private Map<?, ?> restore(boolean replaceable) {
         Path tmp;
         Map<?, ?> entries;
         try {
             tmp = temporary(target());
             entries = read(tmp);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | StackOverflowError e) {
             return null;
         }
         logger.warning("skript-ts: the variables were restored from the complete copy in " + tmp.getFileName() + ".");
         try {
-            if (!saveBlocked) Files.write(file, Files.readAllBytes(tmp));
+            if (replaceable) Files.write(file, Files.readAllBytes(tmp));
         } catch (IOException e) {
             logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
         }
         return entries;
     }
 
-    /** Keep a file that cannot be read under another name before a save replaces it. */
-    private void setAside(Exception cause) {
+    /** Keep a file that cannot be read under another name before a save replaces it; false if that fails. */
+    private boolean setAside(Throwable cause) {
         String name = file.getFileName() + ".unreadable";
         Path aside = file.resolveSibling(name);
         for (int i = 2; Files.exists(aside); i++) aside = file.resolveSibling(name + "-" + i);
-        String problem = "skript-ts: could not load variables from " + file + ": " + cause.getMessage();
+        String problem = "skript-ts: could not load variables from " + file + ": " + cause;
         try {
             try {
                 // A copy: a file mounted into a container cannot be moved.
@@ -301,10 +313,11 @@ final class Variables {
             }
             logger.severe(problem + ". It was kept as " + aside.getFileName() + "; to use a repaired copy,"
                     + " stop the server and put it back as " + file.getFileName() + ".");
+            return true;
         } catch (IOException e) {
-            saveBlocked = true;
             logger.severe(problem + ". It could not be kept under another name either (" + e + "), so"
                     + " variables are NOT saved until the server is restarted with a readable file.");
+            return false;
         }
     }
 
@@ -435,8 +448,8 @@ final class Variables {
                     warnNotKept(e.getKey(), describe(e.getValue()));
                     continue;
                 }
-                json = Json.write(encoded);
-            } catch (RuntimeException ex) {
+                json = Json.writeWithInfinities(encoded);
+            } catch (RuntimeException | StackOverflowError ex) {
                 json = e.getValue() instanceof Location loc ? savedLocations.get(loc) : null;
                 if (json == null) {
                     warnNotKept(e.getKey(), describe(e.getValue()) + ": " + ex.getMessage());
@@ -448,7 +461,7 @@ final class Variables {
         }
         savedLocations = locations;
         for (Map.Entry<String, Object> e : unread.entrySet()) {
-            appendEntry(out, e.getKey(), Json.write(e.getValue()));
+            appendEntry(out, e.getKey(), Json.writeWithInfinities(e.getValue()));
         }
         out.append("}\n");
         try {

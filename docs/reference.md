@@ -594,7 +594,7 @@ stopped and booted again; the engine does the same):
   variable name (all elements of a list share one warning). This
   covers its runtime-only values as well: `dataSource()`, paint
   shapes and fills, and boss bars without a key. A location with a
-  `NaN` or infinite coordinate is not kept either (not measured on
+  `NaN` coordinate is not kept either (not measured on
   Skript).
 
 - **A location, world or block whose world is not loaded when the

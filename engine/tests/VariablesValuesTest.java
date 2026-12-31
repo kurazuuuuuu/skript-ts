@@ -54,6 +54,14 @@ public final class VariablesValuesTest {
         }));
     }
 
+    private static void attempt(String label, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException | StackOverflowError e) {
+            check(false, label + ": " + e);
+        }
+    }
+
     private static boolean knowsWorld(Location location) {
         try {
             return location.getWorld() != null;
@@ -170,6 +178,69 @@ public final class VariablesValuesTest {
         check(!text.contains("\"deleted\"") && !text.contains("\"all::1\""), "deleting removes it");
         check(text.contains("\"at::" + id + "\":" + gone) && !text.contains("at::steve"),
                 "an unread entry moves to the player's UUID key like the others");
+
+        // A number beyond double, as in a file edited by hand: valid JSON, but read as infinity.
+        String far = "{\"__location\":true,\"world\":\"%s\",\"x\":1e999,\"y\":-1e999,\"z\":3,\"yaw\":0,\"pitch\":0}";
+        Files.writeString(file, "{\"far\":" + far.formatted("gone") + ",\"near\":" + far.formatted("world")
+                + ",\"plain\":1e999,\"nested\":{\"a\":[1e999]},\"b\":2}");
+        attempt("loading infinite numbers", loaded::load);
+        attempt("saving infinite numbers", () -> loaded.set("other", 1.0));
+        text = Files.readString(file);
+        check(loaded.get("b") != null && text.contains("\"other\":1"), "they stop neither the load nor the save");
+        check(text.contains("\"far\":" + far.formatted("gone")) && text.contains("\"near\":" + far.formatted("world"))
+                && text.contains("\"nested\":{\"a\":[1e999]}"), "and are kept: " + text.strip());
+        check(loaded.get("near") instanceof Location l && l.getX() == Double.POSITIVE_INFINITY
+                && Double.valueOf(Double.POSITIVE_INFINITY).equals(loaded.get("plain")), "and read as infinity");
+
+        // Half of an emoji, which text functions can leave behind, is not valid UTF-8.
+        String half = "a\uD83D", halves = "\uD83D\u0001\uD83D\uD83D\uDE00\uDE00";
+        attempt("saving half a character", () -> {
+            loaded.set("half", half);
+            loaded.set("halves", halves);
+            loaded.set("keys::" + half, "x");
+        });
+        loaded.load();
+        check(half.equals(loaded.get("half")) && halves.equals(loaded.get("halves"))
+                && "x".equals(loaded.get("keys::" + half)), "half a character is saved and read back");
+        loaded.removePrefix("");
+
+        // Nested too deeply to be read or written.
+        List<Object> endless = new ArrayList<>();
+        endless.add(endless);
+        attempt("saving an endless value", () -> {
+            loaded.set("endless", endless);
+            loaded.set("beside", 1.0);
+        });
+        check(Files.readString(file).equals("{\"beside\":1}\n"), "an endless value loses only itself");
+        String deep = "[".repeat(200_000);
+        for (String copy : List.of("{\"a\":" + deep, "{\"a\":8}")) {
+            Path dir = Files.createTempDirectory("skript-ts-deep-test");
+            Path deepFile = dir.resolve("variables.json");
+            Files.writeString(deepFile, "{\"a\":" + deep);
+            Files.writeString(dir.resolve("variables.json.tmp"), copy);
+            Variables fresh = new Variables(deepFile, logger);
+            attempt("loading a file nested too deeply", fresh::load);
+            fresh.set("b", 1.0);
+            check((fresh.get("a") != null) == copy.endsWith("8}") && Files.readString(deepFile).contains("\"b\":1")
+                    && Files.exists(dir.resolve("variables.json.unreadable")),
+                    "a file nested too deeply is treated like any unreadable one");
+        }
+
+        // If loading fails in a way nobody thought of, the plugin is
+        // disabled, which saves: the file must survive that.
+        String precious = "{\"precious\":1,\"w\":" + gone.replace("gone", "crash") + "}\n";
+        Files.writeString(file, precious);
+        Object working = server.get(null);
+        server.set(null, fake(Server.class, Map.of("getWorld", (Answer) a -> { throw new LinkageError("test"); })));
+        Variables failed = new Variables(file, logger);
+        try {
+            failed.load();
+            check(false, "(the load fails)");
+        } catch (LinkageError expected) {
+            failed.save();
+        }
+        server.set(null, working);
+        check(Files.readString(file).equals(precious), "a save after a failed load leaves the file alone");
 
         // A location whose world was unloaded and is forgotten.
         boolean[] unloaded = {false};
