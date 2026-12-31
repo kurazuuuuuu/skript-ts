@@ -25,6 +25,7 @@ export { emitters as itemEvents } from "./item-events/emit.js";
 export { emitters as itemTags } from "./item-tags/emit.js";
 export { emitters as items } from "./items/emit.js";
 export { emitters as lists } from "./lists/emit.js";
+export { emitters as loadChunk } from "./load-chunk/emit.js";
 export { emitters as math } from "./math/emit.js";
 export { emitters as messages } from "./messages/emit.js";
 export { emitters as mobControl } from "./mob-control/emit.js";

@@ -31,6 +31,7 @@ final class Features {
             new ItemTagsFeature(engine),
             new ItemsFeature(engine),
             new ListsFeature(engine),
+            new LoadChunkFeature(engine),
             new MathFeature(engine),
             new MessagesFeature(engine),
             new MobControlFeature(engine),

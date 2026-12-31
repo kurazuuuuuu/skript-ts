@@ -26,6 +26,7 @@ export type FeatureNodes =
   | import("./item-tags/ast.js").Nodes
   | import("./items/ast.js").Nodes
   | import("./lists/ast.js").Nodes
+  | import("./load-chunk/ast.js").Nodes
   | import("./math/ast.js").Nodes
   | import("./messages/ast.js").Nodes
   | import("./mob-control/ast.js").Nodes
