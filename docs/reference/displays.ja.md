@@ -31,7 +31,8 @@ removeDisplay(displaysTagged("shop"));
   `lastSpawnedEntity()` も値なしになります。
 - `display` は 1 つの表示、リスト変数、`displaysTagged(...)` のどれかで、
   複数ならすべてに効きます。表示でないエンティティには何もしないので、
-  `removeDisplay` がモブやプレイヤーを消すことはありません。
+  `removeDisplay` がモブやプレイヤーを消すことはありません。関数が返す
+  リストは、先にリスト変数へ入れます。
 - `setDisplay` は、渡さなかった項目をそのまま残します。アイテムの表示に
   文字を渡すなど、その表示に無い項目は飛ばします。
 - ブロックは名前と状態で書きます（`"oak_stairs[facing=east]"`）。サーバーに

@@ -33,7 +33,8 @@ removeDisplay(displaysTagged("shop"));
   value either.
 - `display` is one display, a list variable, or `displaysTagged(...)`: the
   statement then applies to all of them. Entities that are no displays
-  are left alone, so `removeDisplay` never removes a mob or a player.
+  are left alone, so `removeDisplay` never removes a mob or a player. A
+  list from a function call goes into a list variable first.
 - `setDisplay` keeps every property that is not given. A property the
   display does not have, such as the text of an item display, is skipped.
 - The block is a name with optional states, `"oak_stairs[facing=east]"`.
