@@ -27,7 +27,8 @@ final class AreasFeature extends Feature implements Listener {
     /**
      * @param at the exact position
      * @param areas the areas of the program that {@code inside} was found with
-     * @param inside the names of the areas around it
+     * @param inside the names of the areas whose enter was announced and whose
+     *     leave was not; the areas around it, once the handlers have run
      */
     private record Place(Location at, List<Engine.AreaDef> areas, Set<String> inside) {
         /** Whether nothing has changed since: the same block, the same program. */
@@ -99,19 +100,32 @@ final class AreasFeature extends Feature implements Listener {
 
     void lookAt(Collection<? extends Player> players, List<Engine.AreaDef> areas) {
         for (Player player : players) {
-            Place last = places.get(player.getUniqueId());
-            if (last != null && last.isStill(player, areas)) continue;
-            Location now = player.getLocation();
-            Place place = new Place(now, areas, areasAround(now, areas));
-            // Before the handlers run: one that moves the player again
-            // is seen in the next tick, against this place.
-            places.put(player.getUniqueId(), place);
-            // Someone who has just joined comes from nowhere.
-            Location from = last == null ? null : last.at();
-            if (last != null) fireLeaves(player, last.inside(), place, from);
-            for (String name : place.inside()) {
-                if (last == null || !last.inside().contains(name)) fire("areaEnter", player, name, now, from);
-            }
+            // A handler may have kicked someone who is still to come.
+            if (player.isOnline()) lookAt(player, areas);
+        }
+    }
+
+    private void lookAt(Player player, List<Engine.AreaDef> areas) {
+        UUID id = player.getUniqueId();
+        Place last = places.get(id);
+        if (last != null && last.isStill(player, areas)) return;
+        Location now = player.getLocation();
+        // Someone who has just joined comes from nowhere.
+        Location from = last == null ? null : last.at();
+        Set<String> inside = last == null ? new LinkedHashSet<>() : last.inside();
+        Place place = new Place(now, areas, inside);
+        // Before the handlers run: one that moves the player again is
+        // seen in the next tick, against this place.
+        places.put(id, place);
+        Set<String> around = areasAround(now, areas);
+        for (String name : List.copyOf(inside)) {
+            if (around.contains(name) || !inside.remove(name)) continue;
+            fireLeave(player, name, place, from);
+        }
+        for (String name : around) {
+            // A handler may have kicked the player: they have left then.
+            if (places.get(id) != place) return;
+            if (inside.add(name)) fire("areaEnter", player, name, now, from);
         }
     }
 
@@ -120,17 +134,16 @@ final class AreasFeature extends Feature implements Listener {
     void playerQuits(Player player) {
         Place last = places.remove(player.getUniqueId());
         if (last == null) return;
-        List<Engine.AreaDef> areas = engine.areas();
-        fireLeaves(player, last.inside(), new Place(player.getLocation(), areas, Set.of()), last.at());
+        Place gone = new Place(player.getLocation(), last.areas(), Set.of());
+        for (String name : List.copyOf(last.inside())) {
+            if (last.inside().remove(name)) fireLeave(player, name, gone, last.at());
+        }
     }
 
     /** An area that a reload has taken away has nothing left to leave. */
-    private void fireLeaves(Player player, Set<String> before, Place now, Location from) {
-        for (String name : before) {
-            if (now.inside().contains(name)) continue;
-            if (now.areas().stream().noneMatch(area -> area.name().equals(name))) continue;
-            fire("areaLeave", player, name, now.at(), from);
-        }
+    private void fireLeave(Player player, String name, Place now, Location from) {
+        if (now.areas().stream().noneMatch(area -> area.name().equals(name))) return;
+        fire("areaLeave", player, name, now.at(), from);
     }
 
     private void fire(String event, Player player, String name, Location to, Location from) {

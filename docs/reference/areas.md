@@ -46,7 +46,8 @@ respawning, a vehicle and a change of world all count.
   cancel it; send the player back with `teleport()` instead.
 - **Every enter is followed by exactly one leave.** Leaving the server from
   inside an area is a leave (before the `onQuit` handlers), and joining
-  inside one is an enter (after the `onJoin` handlers).
+  inside one is an enter (after the `onJoin` handlers). Only a stop of the
+  server is silent: scripts no longer run when it sends the players away.
 - When a player goes from one area to another, the leave comes first.
 - `eventLocation()` is where the player is now, and `pastEventLocation()`
   the block they were in before; it has no value when they have just joined.

@@ -28,6 +28,9 @@ public final class AreasTest {
     private static final Player player = player();
     /** Where a handler sends the player when they enter an area; null: nowhere. */
     private static Location sendTo;
+    private static boolean online = true;
+    /** Whether the next handler kicks the player. */
+    private static boolean kicks;
 
     /** The statement "note" of the handlers under test. */
     private static final class NotingFeature extends Feature {
@@ -42,6 +45,11 @@ public final class AreasTest {
                         + (ctx.pastEventLocation == null ? " from nowhere" : ""));
                 if (sendTo != null) at = sendTo;
                 sendTo = null;
+                if (kicks) {
+                    kicks = false;
+                    online = false;
+                    ((AreasFeature) engine.listeners().get(0)).playerQuits(player);
+                }
                 cont.run();
             });
         }
@@ -62,6 +70,7 @@ public final class AreasTest {
         return (Player) Proxy.newProxyInstance(AreasTest.class.getClassLoader(), new Class<?>[] {Player.class},
                 (self, method, args) -> switch (method.getName()) {
                     case "getUniqueId" -> id;
+                    case "isOnline" -> online;
                     case "getLocation" -> at.clone();
                     case "getWorld" -> at.getWorld();
                     case "getX" -> at.getX();
@@ -116,6 +125,19 @@ public final class AreasTest {
         loaded[0] = List.of(area("town", here, 0, 3), area("park", here, 5, 9));
         expect("a reload with a smaller area", tick, "Leave town");
         expect("the same program", tick);
+
+        loaded[0] = program;
+        at = spot(there, 50);
+        tick.run();
+        at = spot(here, 7);
+        kicks = true;
+        expect("a handler that kicks the player", tick, "Enter town", "Leave town");
+        expect("someone who is gone", tick);
+        online = true;
+        expect("joining again", tick, "Enter town from nowhere", "Enter shop from nowhere");
+        at = spot(there, 1);
+        kicks = true;
+        expect("a kick on the way out", tick, "Leave town", "Leave shop");
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
