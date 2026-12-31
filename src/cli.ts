@@ -15,6 +15,7 @@
  *                    [--engine-jar <path>] [--no-engine-jar] [--json]
  *   skript-ts skills install [--dir <dir>] [--json]
  *   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
+ *   skript-ts world make|up|status|baseline ...  (see cli/world.ts)
  *
  * build:  typecheck -> transpile -> deploy (with --deploy)
  * verify: typecheck -> transpile -> deploy -> server start -> script load
@@ -61,6 +62,7 @@ import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { installSkillPack } from "./cli/skills.js";
 import { runWatch } from "./cli/watch.js";
+import { WORLD_USAGE, runWorldCommand } from "./cli/world.js";
 import { createProgress, type ProgressReporter, type StageHandle } from "./cli/progress.js";
 import {
   buildProject,
@@ -152,7 +154,8 @@ const USAGE = `usage:
   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
                    [--engine-jar <path>] [--no-engine-jar] [--json]
   skript-ts skills install [--dir <dir>] [--json]
-  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]`;
+  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
+${WORLD_USAGE}`;
 
 function parseNonNegativeNumber(flag: string, raw: string): number {
   const n = Number(raw);
@@ -801,6 +804,7 @@ async function runSkillsCommand(
 
 async function main(): Promise<number> {
   const startedAt = Date.now();
+  if (process.argv[2] === "world") return runWorldCommand(process.argv.slice(3), process.cwd());
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const srcDir = resolve(rootDir, opts.srcDir);
@@ -1089,6 +1093,8 @@ async function main(): Promise<number> {
           version: readMcVersion(serverDir),
           console: (cmd) => server.sendCommand(cmd),
           mode: opts.engine ? "engine" : "skript",
+          serverDir,
+          javaPath: resolveJava(opts),
         });
         // --fast runs a deterministic subsample (see behavior-select.ts);
         // the full set remains the gate. Per-suite durations are recorded

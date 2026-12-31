@@ -57,11 +57,21 @@ export interface ScriptCapabilities {
   extensions: Record<string, string>;
 }
 
+/** What a world definition (defineWorld) can do. */
+export interface WorldCapabilities {
+  /** Always true: `skript-ts world` needs the engine; there is no .sk form. */
+  engineOnly: true;
+  /** The Minecraft world whose blocks its migrations rewrite. */
+  world: string;
+}
+
 /** The manifest the build writes next to the IR files. */
 export interface CapabilityManifest {
   version: 1;
   /** Per script, keyed by the IR file path relative to the scripts folder. */
   scripts: Record<string, ScriptCapabilities>;
+  /** World definitions, keyed by source path relative to the source folder; left out when there are none. */
+  worlds?: Record<string, WorldCapabilities>;
 }
 
 /** The text of an expression when it is fully literal, else null. */

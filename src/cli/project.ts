@@ -43,6 +43,7 @@ import {
   type ResolvedCustomItem,
 } from "../resolve.js";
 import type { SourceMapFile } from "../source-map.js";
+import { isWorldDefinition } from "../world/define.js";
 
 export interface BuiltScript {
   /** Path of the .sk file relative to the scripts folder, e.g. "welcome.sk". */
@@ -172,6 +173,13 @@ export async function buildProject(opts: {
     for (const value of Object.values(mod)) {
       if (isPack(value)) {
         foundPacks.push({ pack: value, moduleDir: dirname(absFile), relSource });
+      }
+      if (isWorldDefinition(value)) {
+        const key = toPosix(relative(srcDir, absFile));
+        capabilities.worlds = {
+          ...capabilities.worlds,
+          [key]: { engineOnly: true, world: value.world },
+        };
       }
     }
     const found = Object.values(mod).filter(isScript);
