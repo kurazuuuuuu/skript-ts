@@ -21,7 +21,11 @@ excuses a failing earlier one.
    Boots the sandbox Paper server, deploys the emitted `.sk`,
    checks the load (initial load plus `skript reload all`), and
    runs the mineflayer behavior suites in
-   `examples/behavior/`.
+   `examples/behavior/`. They run in a fixed world: mobs do not
+   spawn by themselves, time and weather stand still, and before
+   each suite the difficulty is peaceful again, it is a clear
+   morning and all entities in loaded chunks but the players are
+   gone. A suite that needs anything else sets it itself.
 4. **Real server, engine mode** — `bin/skript-ts.mjs verify
    --engine`, required for anything touching the engine, the
    IR, or engine builtins. Deployment installs the jar and IR

@@ -87,6 +87,7 @@ import {
 } from "./cli/project.js";
 import { formatQuantizedTexture, quantizePng } from "./quantize.js";
 import { SandboxServer } from "./cli/server.js";
+import { fixWorld, resetWorld } from "./cli/test-world.js";
 import { SkriptLogParser, mapError, type MappedError } from "./cli/skript-log.js";
 
 interface CliOptions {
@@ -1323,6 +1324,7 @@ async function main(): Promise<number> {
         // either way so slow suites are visible in the JSON result.
         const selected = selectBehaviorSuites(namedSuites, opts.fast);
         let failures = 0;
+        await fixWorld(server);
         for (const [index, file] of selected.entries()) {
           const name = basename(file, ".behavior.ts");
           h.update(name);
@@ -1334,6 +1336,7 @@ async function main(): Promise<number> {
             >;
             const fn = (mod["default"] ?? mod["behavior"]) as BehaviorTest | undefined;
             if (typeof fn !== "function") throw new Error("default export is not a function");
+            await resetWorld(server);
             await Promise.race([
               fn(ctx),
               new Promise<never>((_, reject) =>

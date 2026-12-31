@@ -195,7 +195,12 @@ describe("effectOfPath", () => {
   });
 
   it("compares the output for every file of the CLI, on top of the suites", () => {
-    const files = readdirSync(join(root, "src/cli")).map((name) => `src/cli/${name}`);
+    // Every suite runs in this one's world, so it runs them all.
+    const world = "src/cli/test-world.ts";
+    expect(effectOfPath(world)).toEqual({ kind: "all", modes: MODES });
+    const files = readdirSync(join(root, "src/cli"))
+      .map((name) => `src/cli/${name}`)
+      .filter((file) => file !== world);
     for (const file of ["src/cli.ts", "bin/skript-ts.mjs", "src/cli/new.ts", ...files]) {
       expect(needsComparison(effectOfPath(file)), file).toBe(true);
     }

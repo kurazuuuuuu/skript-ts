@@ -86,8 +86,9 @@ Paper サーバーを起動します。初回だけ用意してください。
    view-distance / simulation-distance を小さく保つのは、常駐する
    チャンク領域を小さくするためです（下記のメモリ制限の注記を参照）。
    また、どのスイートも使わないネザーとエンドは読み込まず、付属の
-   spark プロファイラも無効にします — `verify-sandbox.sh` がこれら
-   2ファイルを用意します。手作業で用意したサンドボックスでは自分で
+   spark プロファイラも無効にします。さらに、コマンドを続けて送った
+   プレイヤーを Paper がキックしないようにします（ボットがそうするため）—
+   `verify-sandbox.sh` がこれらのファイルを用意します。手作業で用意したサンドボックスでは自分で
    作ってください（省略したキーの既定値は初回起動時に Paper が補います）:
 
    ```sh
@@ -105,6 +106,12 @@ Paper サーバーを起動します。初回だけ用意してください。
      enable-nether: false
    spark:
      enabled: false
+   YAML
+   cat > server/spigot.yml <<'YAML'
+   commands:
+     enable-spam-exclusions: true
+     spam-exclusions:
+     - /
    YAML
    ```
 
