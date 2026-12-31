@@ -225,6 +225,14 @@ describe("serverJvmArgs", () => {
     });
   });
 
+  it("scales the young generation with the heap instead of fixing it", () => {
+    expect(serverJvmArgs({ maxHeap: "512m" })).toContain("-XX:MaxNewSize=96m");
+    expect(serverJvmArgs({ maxHeap: "768m" })).toContain("-XX:MaxNewSize=144m");
+    expect(serverJvmArgs({ maxHeap: "1G" })).toContain("-XX:MaxNewSize=192m");
+    expect(serverJvmArgs({ maxHeap: "2G" })).toContain("-XX:MaxNewSize=384m");
+    expect(serverJvmArgs({ maxHeap: "67108864" })).toContain("-XX:MaxNewSize=32m");
+  });
+
   it("heap precedence is option, then env, then default; blank values are skipped", () => {
     withEnv({ SKRIPT_TS_SERVER_HEAP: "1G" }, () => {
       expect(heapArg(serverJvmArgs())).toBe("-Xmx1G");

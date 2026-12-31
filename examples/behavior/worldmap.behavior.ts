@@ -284,11 +284,34 @@ export default defineBehavior(async (t) => {
     must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
-    // A new world: no record, and none of the drawing in it. From
-    // scratch, as at the first up: a failed earlier run may have
-    // left blocks in the sandbox world.
+    // A new world: no record, and none of the drawing in it. A
+    // failed earlier run may have left the drawing standing, so
+    // clear its bounding box first and let the up take the normal
+    // survey path a fresh world takes.
     rmSync(record);
-    await worldUp({ serverDir, world: "world", history: [sample], target: 1, fromScratch: true });
+    const sampleCanvas = new Canvas(example);
+    await example.draw(sampleCanvas);
+    const bounds = {
+      minX: Infinity,
+      maxX: -Infinity,
+      minY: Infinity,
+      maxY: -Infinity,
+      minZ: Infinity,
+      maxZ: -Infinity,
+    };
+    sampleCanvas.forEach((x, y, z) => {
+      bounds.minX = Math.min(bounds.minX, x);
+      bounds.maxX = Math.max(bounds.maxX, x);
+      bounds.minY = Math.min(bounds.minY, y);
+      bounds.maxY = Math.max(bounds.maxY, y);
+      bounds.minZ = Math.min(bounds.minZ, z);
+      bounds.maxZ = Math.max(bounds.maxZ, z);
+    });
+    await t.console(
+      `fill ${bounds.minX} ${bounds.minY} ${bounds.minZ} ${bounds.maxX} ${bounds.maxY} ${bounds.maxZ} air`,
+    );
+    await t.sleep(500);
+    await up([sample], 1);
     await matches(example, "sample");
 
     // -- Baseline: a world that already looks like Ver.1 but has no record,
