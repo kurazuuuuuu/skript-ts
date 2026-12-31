@@ -823,6 +823,10 @@ async function main(): Promise<number> {
   }
   const startedAt = Date.now();
   if (process.argv[2] === "world") return runWorldCommand(process.argv.slice(3), process.cwd());
+  if (process.argv[2] === "--help" || process.argv[2] === "-h" || process.argv[2] === "help") {
+    console.log(USAGE);
+    return 0;
+  }
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const srcDir = resolve(rootDir, opts.srcDir);
@@ -1250,6 +1254,14 @@ async function main(): Promise<number> {
         console.log(
           `Behavior test failed: ${b.name} (${(b.durationMs / 1000).toFixed(1)}s): ${b.error ?? ""}`,
         );
+    }
+    // The stage line shows only the first line of its error; print
+    // each failed stage's full errors here so the reason (often
+    // several lines, e.g. the JVM refusing its flags) is not lost
+    // outside --json output.
+    for (const s of stages) {
+      if (s.status !== "failed") continue;
+      for (const e of s.errors ?? []) console.log(`\n${s.name} failed:\n${e}`);
     }
     console.log(ok ? "\nResult: passed" : "\nResult: failed");
   }

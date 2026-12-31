@@ -219,6 +219,7 @@ describe("serverJvmArgs", () => {
       expect(args).toContain("-XX:+UseSerialGC");
       expect(args).toContain("-XX:MaxMetaspaceSize=192m");
       expect(args).toContain("-XX:ReservedCodeCacheSize=192m");
+      expect(args).toContain("-XX:MaxNewSize=96m");
       expect(args).toContain("-Xss1m");
       expect(args).toContain("-XX:TieredStopAtLevel=1");
     });

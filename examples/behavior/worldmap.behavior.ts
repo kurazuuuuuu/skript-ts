@@ -284,9 +284,11 @@ export default defineBehavior(async (t) => {
     must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
-    // A new world: no record, and none of the drawing in it.
+    // A new world: no record, and none of the drawing in it. From
+    // scratch, as at the first up: a failed earlier run may have
+    // left blocks in the sandbox world.
     rmSync(record);
-    await up([sample], 1);
+    await worldUp({ serverDir, world: "world", history: [sample], target: 1, fromScratch: true });
     await matches(example, "sample");
 
     // -- Baseline: a world that already looks like Ver.1 but has no record,

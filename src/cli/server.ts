@@ -47,6 +47,8 @@ export const DEFAULT_SERVER_HEAP = "512m";
  * The code cache is sized generously (192m reserved; only touched
  * pages count) so the JVM does not flush it mid-run — a flush is a
  * Full GC pause long enough to disturb timing-sensitive suites.
+ * MaxNewSize caps SerialGC's young generation (96m of the 512m
+ * heap) so post-startup allocation-failure Full GCs stay rarer.
  */
 export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {}): string[] {
   const heap =
@@ -61,6 +63,7 @@ export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {
     "-XX:MaxMetaspaceSize=192m",
     "-XX:ReservedCodeCacheSize=192m",
     "-XX:MaxDirectMemorySize=64m",
+    "-XX:MaxNewSize=96m",
     "-Xss1m",
     "-XX:TieredStopAtLevel=1",
     ...extra,
