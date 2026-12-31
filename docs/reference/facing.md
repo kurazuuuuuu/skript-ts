@@ -20,8 +20,9 @@ the real Skript 2.17.1: both runtimes give the same numbers.
   and this library read 270.
 - **`pitchOf`** is how far down it looks: -90 is straight up, 0 level, 90
   straight down.
-- Both take an entity, a player or a location. A block, and a location made with
-  `location()`, read 0. For anything else there is no value.
+- Both take an entity, a player or a location. A location made with
+  `location()` reads 0. A block that faces somewhere, like a chest or a piston,
+  reads that direction, and any other block 0. For anything else there is no value.
 
 ## Fall distance
 

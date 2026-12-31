@@ -2,6 +2,7 @@ command /facing:
     trigger:
         send "facing: yaw %yaw of player%, pitch %pitch of player%" to player
         send "facing at: %yaw of location of player%, %yaw of block at location(400.5, 101, 400.5)%" to player
+        send "facing block: %yaw of block at location(402, 101, 400)%, %pitch of block at location(402, 101, 400)%" to player
         if yaw of player is 12.3:
             send "facing: 12.3" to player
         if yaw of {_nobody} is set:

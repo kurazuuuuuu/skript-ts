@@ -25,11 +25,13 @@ import {
 
 // Where somebody looks, and how far they have fallen (core language).
 const camp = location(400.5, 101, 400.5);
+const ahead = location(402, 101, 400);
 
 export const facingScript: Script = script(
   command("facing", null, [
     send(player(), fmt("facing: yaw ", yawOf(player()), ", pitch ", pitchOf(player()))),
     send(player(), fmt("facing at: ", yawOf(locationOf(player())), ", ", yawOf(blockAt(camp)))),
+    send(player(), fmt("facing block: ", yawOf(blockAt(ahead)), ", ", pitchOf(blockAt(ahead)))),
     when(equals(yawOf(player()), 12.3), send(player(), "facing: 12.3")),
     when(isSet(yawOf(localVar("nobody"))), send(player(), "facing: nobody")),
     send(player(), "facing: done"),

@@ -48,6 +48,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   puts into the world and takes out again, such as shopkeepers
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
+- [Reading the terrain](reference/terrain.md) — the height of the ground,
+  biomes
 - [World operations and periodical events](reference/world.md)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one
   statement (engine-only)

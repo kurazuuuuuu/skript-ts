@@ -12,9 +12,13 @@ export default defineBehavior(async (t) => {
     bot.chat(`/${command}`);
     for (let i = 0; i < 80 && !fresh().includes(done); i++) await t.sleep(100);
     if (!fresh().includes(done)) throw new Error(`no answer to /${command}`);
-    return fresh()
-      .filter((m) => /^(facing|fall|hearts)\b/.test(m) && m !== done)
-      .join(" | ");
+    return (
+      fresh()
+        .filter((m) => /^(facing|fall|hearts)\b/.test(m) && m !== done)
+        // Skript writes the level pitch of a block that faces somewhere as -0.
+        .map((m) => m.replace(/ -0$/, " 0"))
+        .join(" | ")
+    );
   };
   const expect = async (command: string, want: string): Promise<void> => {
     const got = await ask(command);
@@ -36,13 +40,24 @@ export default defineBehavior(async (t) => {
     await t.console("fill 396 100 396 404 100 404 stone");
     const look = (yaw: number, pitch: number): Promise<void> =>
       t.console(`execute in overworld run tp FacingBot 400.5 101 400.5 ${yaw} ${pitch}`);
+    const ahead = (block: string): Promise<void> =>
+      t.console(`execute in overworld run setblock 402 101 400 ${block}`);
+    await ahead("chest[facing=north]");
     await look(12.3, 30.5);
-    await expect("facing", "facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing: 12.3");
+    await expect(
+      "facing",
+      "facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing block: 180, 0 | facing: 12.3",
+    );
+    await ahead("piston[facing=up]");
     // The game keeps -90; a script reads 270.
     await look(-90, -45);
-    await expect("facing", "facing: yaw 270, pitch -45 | facing at: 270, 0");
+    await expect(
+      "facing",
+      "facing: yaw 270, pitch -45 | facing at: 270, 0 | facing block: 270, -90",
+    );
+    await ahead("stone");
     await look(360, 90);
-    await expect("facing", "facing: yaw 0, pitch 90 | facing at: 0, 0");
+    await expect("facing", "facing: yaw 0, pitch 90 | facing at: 0, 0 | facing block: 0, 0");
 
     await expect("fallset 7.3", "fall: as set | fall: 7.3 | fall of a stand: 7.3");
     await expect("fallset -2", "fall: as set | fall: -2 | fall of a stand: -2");
@@ -53,7 +68,7 @@ export default defineBehavior(async (t) => {
     if (safe !== 10) throw new Error(`setFallDistance(0) should save the player, hearts: ${safe}`);
   } finally {
     bot.disconnect();
-    await t.console("fill 396 100 396 404 100 404 air");
+    await t.console("fill 396 100 396 404 101 404 air");
     await t.console("kill @e[type=armor_stand,x=400,y=80,z=400,distance=..40]");
     await t.console("forceload remove 400 400");
     await t.console("difficulty easy");
