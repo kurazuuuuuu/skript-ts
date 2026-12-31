@@ -32,6 +32,7 @@ export * from "./features/item-events/api.js";
 export * from "./features/item-tags/api.js";
 export * from "./features/items/api.js";
 export * from "./features/lists/api.js";
+export * from "./features/load-chunk/api.js";
 export * from "./features/math/api.js";
 export * from "./features/messages/api.js";
 export * from "./features/mob-control/api.js";
