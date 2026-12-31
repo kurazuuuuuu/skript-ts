@@ -124,6 +124,9 @@ server in both modes.
 - [Extensions](docs/extensions.md) — add statements, expressions,
   conditions and events from outside the library with
   `defineExtension()`.
+- [Using npm libraries at build time](docs/libraries.md) — recipes that
+  use npm libraries while building (data files, structures, generated
+  shapes, music), and which packages to avoid.
 - [Capability manifest](docs/capabilities.md) — the
   `skript-ts.capabilities.json` that `build` writes: commands,
   permissions, outbound URLs, env, databases and extensions per

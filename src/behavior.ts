@@ -68,6 +68,8 @@ export interface BehaviorBot {
   countEntities(entityName: string): number;
   /** Sound-effect packets the bot has received, oldest first (positions in block coordinates). */
   soundPackets(): readonly SoundPacket[];
+  /** Stop-sound packets the bot has received, oldest first. */
+  soundStops(): readonly SoundStopPacket[];
   /** Poll until a sound-effect packet arrives near the point, considering only packets from index `fromIndex` of soundPackets() on (snapshot it before triggering the sound). Throws on timeout. */
   waitForSoundNear(
     x: number,
@@ -189,19 +191,33 @@ export interface ResourcePackOffer {
  * A sound-effect packet the bot received (phase 19). `soundId`
  * is the registry id when the server sent one (the original's
  * play-sound form does); `soundName` is set for direct-name
- * packets (e.g. the vanilla /playsound command). Client-side
- * name mapping of registry ids is version-sensitive, so tests
- * assert on the packet's arrival, position and volume rather
- * than on a decoded name.
+ * packets (e.g. the vanilla /playsound command, and sounds
+ * outside the registry). `name` is the sound's name either way,
+ * without a "minecraft:" prefix. A sound that follows an entity
+ * comes with its `entityId` instead of a position; x / y / z are
+ * then where the bot last saw that entity (NaN when unknown).
  */
 export interface SoundPacket {
   soundId: number | null;
   soundName: string | null;
+  /** The decoded name, or null when the bot's data has none for the registry id. */
+  name: string | null;
+  /** The volume slider: "master", "record", "block", ... */
+  category: string | null;
+  entityId: number | null;
+  /** When the packet arrived (Date.now()). */
+  receivedAt: number;
   volume: number;
   pitch: number;
   x: number;
   y: number;
   z: number;
+}
+
+/** A stop-sound packet the bot received: null means every category / every sound. */
+export interface SoundStopPacket {
+  category: string | null;
+  name: string | null;
 }
 
 /** An item seen in a window slot (phase 17): its Minecraft name, stack count, and custom meta text. */
@@ -289,9 +305,35 @@ interface RawSoundPacket {
   x?: number;
   y?: number;
   z?: number;
+  /** Set on entity_sound_effect, which has no position. */
+  entityId?: number;
+  soundCategory?: string | number;
   volume?: number;
   pitch?: number;
 }
+
+/** The raw stop_sound packet shape on the wire: `source` is the category's index. */
+interface RawStopSoundPacket {
+  source?: number;
+  sound?: string;
+}
+
+/** The protocol's sound categories, by index. */
+const SOUND_SOURCES = [
+  "master",
+  "music",
+  "record",
+  "weather",
+  "block",
+  "hostile",
+  "neutral",
+  "player",
+  "ambient",
+  "voice",
+  "ui",
+];
+
+const withoutMinecraft = (name: string): string => name.replace(/^minecraft:/, "");
 
 /**
  * The raw set_cursor_item packet shape on the wire (phase 28):
@@ -374,6 +416,7 @@ function componentPlainText(v: unknown): string {
 class MineflayerBehaviorBot implements BehaviorBot {
   readonly messages: string[] = [];
   private readonly sounds: SoundPacket[] = [];
+  private readonly soundStopLog: SoundStopPacket[] = [];
   private readonly titleTextLog: string[] = [];
   private readonly titleSubtitleLog: string[] = [];
   private readonly titleTimeLog: TitleTimePacket[] = [];
@@ -402,17 +445,31 @@ class MineflayerBehaviorBot implements BehaviorBot {
         _client: { on(ev: string, fn: (p: RawSoundPacket) => void): void };
       }
     )._client;
-    client.on("sound_effect", (p) => {
+    const onSound = (p: RawSoundPacket): void => {
+      const soundId = typeof p.sound?.soundId === "number" ? p.sound.soundId : null;
+      const soundName =
+        typeof p.sound?.data?.soundName === "string" ? p.sound.data.soundName : null;
+      const entityId = typeof p.entityId === "number" ? p.entityId : null;
+      const seen = entityId === null ? undefined : this.bot.entities[entityId]?.position;
       this.sounds.push({
-        soundId: typeof p.sound?.soundId === "number" ? p.sound.soundId : null,
-        soundName: typeof p.sound?.data?.soundName === "string" ? p.sound.data.soundName : null,
+        soundId,
+        soundName,
+        name: soundName !== null ? withoutMinecraft(soundName) : this.registrySoundName(soundId),
+        category:
+          typeof p.soundCategory === "number"
+            ? (SOUND_SOURCES[p.soundCategory] ?? null)
+            : (p.soundCategory ?? null),
+        entityId,
+        receivedAt: Date.now(),
         volume: p.volume ?? 0,
         pitch: p.pitch ?? 0,
-        x: (p.x ?? 0) / 8,
-        y: (p.y ?? 0) / 8,
-        z: (p.z ?? 0) / 8,
+        x: entityId === null ? (p.x ?? 0) / 8 : (seen?.x ?? Number.NaN),
+        y: entityId === null ? (p.y ?? 0) / 8 : (seen?.y ?? Number.NaN),
+        z: entityId === null ? (p.z ?? 0) / 8 : (seen?.z ?? Number.NaN),
       });
-    });
+    };
+    client.on("sound_effect", onSound);
+    client.on("entity_sound_effect", onSound);
     // Raw display packets (phase 21): titles, the action bar
     // and boss bars have no high-level mineflayer events, so
     // capture the wire forms directly, like the sound packets.
@@ -421,6 +478,12 @@ class MineflayerBehaviorBot implements BehaviorBot {
         _client: { on<T>(ev: string, fn: (p: T) => void): void };
       }
     )._client;
+    displayClient.on<RawStopSoundPacket>("stop_sound", (p) => {
+      this.soundStopLog.push({
+        category: p.source === undefined ? null : (SOUND_SOURCES[p.source] ?? null),
+        name: p.sound === undefined ? null : withoutMinecraft(p.sound),
+      });
+    });
     displayClient.on<RawTextPacket>("set_title_text", (p) => {
       this.titleTextLog.push(componentPlainText(p.text));
     });
@@ -703,6 +766,21 @@ class MineflayerBehaviorBot implements BehaviorBot {
 
   soundPackets(): readonly SoundPacket[] {
     return this.sounds;
+  }
+
+  /**
+   * The name of a registry id on the wire. minecraft-data numbers the
+   * sounds from 1 and the packets from 0 (checked for 1.21.11: the
+   * harp arrives as 1124 and is listed as 1125).
+   */
+  private registrySoundName(soundId: number | null): string | null {
+    if (soundId === null) return null;
+    const sounds = (this.bot.registry as { sounds?: Record<number, { name: string }> }).sounds;
+    return sounds?.[soundId + 1]?.name ?? null;
+  }
+
+  soundStops(): readonly SoundStopPacket[] {
+    return this.soundStopLog;
   }
 
   async waitForSoundNear(
