@@ -30,6 +30,7 @@
 - [メソッドチェーン](reference/method-chains.md)（英語）
 - [カスタム関数](reference/functions.ja.md)
 - [テキスト操作](reference/text.ja.md) — 文字列のエスケープも
+- [文字から数へ](reference/parse-number.ja.md) — プレイヤーが打った文字を数にする
 - [時間](reference/time.ja.md) — タイムスパン、日付、現在時刻
 - [アイテム・インベントリ・GUI](reference/items.ja.md)
 - [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
