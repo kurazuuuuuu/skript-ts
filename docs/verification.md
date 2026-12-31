@@ -52,6 +52,19 @@ stop. With `--json`, progress goes to stderr and a single JSON result
 (per-stage status, mapped errors, behavior results) is printed to
 stdout; the exit code is 0 only when everything passes.
 
+The sandbox server is booted with capped JVM memory settings
+(512m heap, SerialGC, metaspace/code-cache/direct-memory caps —
+see `src/cli/server.ts` and the memory note in
+[agent-setup.md](agent-setup.md)), and the sandbox's server
+settings are the low-memory ones from that setup, so the whole
+process stays below 1 GiB even with several sandboxes running side
+by side. A sandbox provisioned before those settings existed keeps
+the old server settings until they are applied (re-running
+`.github/scripts/verify-sandbox.sh` or the manual steps in the
+setup guide rewrites them).
+`SKRIPT_TS_SERVER_HEAP` and `SKRIPT_TS_SERVER_JVM_ARGS` override
+the heap and append extra JVM arguments.
+
 For semantics probes there is a resident mode: `probe start` boots the
 sandbox once under a background host process, each
 `probe run <probe-dir> [--commands <file>]` swaps the hand-written
