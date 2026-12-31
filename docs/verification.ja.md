@@ -303,7 +303,8 @@ PR を `main` と比べて、モードごとに実行するスイートを選び
 影響することもありえます。それは1日1回の実行で見つけます。
 `v*` タグを push すると `.github/workflows/release.yml` が走り、
 fast gates と依存関係監査を再実行して `skript-ts.jar` をビルドし、
-jar と CLI 一式の zip と SHA-256 チェックサムファイルを添付した
-GitHub Release（プレリリース）を作成します。成果物とチェックサム
-ファイルには署名付きのビルド証明（attestation）が付きます
-（[SECURITY.md](../SECURITY.md) 参照）。
+jar、CLI 一式の zip、npm tarball（`npm pack` の `skript-ts-<版>.tgz`。
+成果物アップロード後に空フォルダーでスモーク検証します）と
+SHA-256 チェックサムファイルを添付した GitHub Release（プレリリース）を
+作成します。成果物とチェックサムファイルには署名付きのビルド証明
+（attestation）が付きます（[SECURITY.md](../SECURITY.md) 参照）。

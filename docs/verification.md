@@ -306,6 +306,8 @@ another; the daily run is there to catch that.
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 re-runs the fast gates and the dependency audit, builds
 `skript-ts.jar`, and publishes a GitHub Release (as a prerelease)
-with the jar, a CLI bundle zip and a SHA-256 checksum file attached;
+with the jar, a CLI bundle zip, the npm tarball (`skript-ts-<version>.tgz`
+from `npm pack`, smoke-verified in an empty folder after the
+artifacts are uploaded) and a SHA-256 checksum file attached;
 the artifacts and the checksum file carry signed build-provenance
 attestations (see [SECURITY.md](../SECURITY.md)).
