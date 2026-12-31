@@ -1,0 +1,51 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "495cbad146cc6856afe26a2ba91f9224558a819a283b8d3f6ea590eae9a196d3",
+  "summary": "engine と docs の 11 ファイルを見ました。`Variables` の写し取りと書き込みの分離は、ロック、`save()` の待ち合わせ、停止中の再予約の拒否、書き込みの失敗と再試行の扱いを確認し、書き込みが並行して走る経路や変更が失われる経路は見つかりませんでした。別スレッドで変換するのは数・文字・真偽値と、読めずに残した生の値だけで、ファイルの形は変更前と同じです。`Json` の 2^53 未満の整数の書き出しも、結果は変わりません。合意(間隔を空けない、書き込み中の変更は 1 回にまとめる、停止時は待つ、置き換え方式を保つ)に反する変更やテストを緩める変更は無く、英日の文書も実装と合っています。Crit・Major・Minor はなく、nit が 1 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "変更履歴の「保存でサーバーが止まらない」が言い過ぎ",
+      "detail": "`snapshot()` は、数・文字・真偽値以外(場所、アイテム、プレイヤーなど)を今もサーバーのスレッドで `encode` して JSON の文字列にします。PR の本文は、アイテムや場所が多い変数ではその分がサーバーのスレッドに残ると書いていますが、変更履歴と `docs/engine.md` にはこの但し書きがありません。",
+      "failureScenario": "アイテムを大量に変数に入れているサーバーの管理者が変更履歴を読み、保存の負荷が無くなると期待しますが、アイテムの変換の分は tick に残ります。",
+      "file": "docs/changelog/engine-speed.md",
+      "line": 5
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 172150,
+    "outputTokens": 6030,
+    "durationMs": 42891
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 413,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Json.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/test.sh",
+          "engine/tests/JsonTest.java",
+          "engine/tests/VariablesSaveTest.java",
+          "docs/changelog/engine-speed.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/reference/quests.ja.md",
+          "docs/reference/quests.md"
+        ]
+      }
+    ]
+  }
+}
