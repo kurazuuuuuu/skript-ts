@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1708f7dff899da61d4ac74ec81d4cd65e8cba49cf8a6d09d2423545b1dbe756c",
+  "summary": "チャットの選択肢 (sendChoices・onChoice・choiceKey) の builder、AST とエミッタ、エンジンの ChoicesFeature、ボットの操作、テストと文書を確認しました。`.sk` 側はエンジン専用として拒否され、既存の出力は変わりません。クリックは押した本人の未使用で期限内の選択肢に限って一度だけ処理され、退出と再読み込みで消える実装になっていて、英語版と日本語版の文書の記述とも合っています。display の動作テストは追加だけで既存の確認は緩んでおらず、新しいボット操作は BOT_SUITES に含まれる display で通る形です。Crit を含め、指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 144960,
+    "outputTokens": 3749,
+    "durationMs": 26732
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "docs",
+          "engine",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 736,
+        "files": [
+          "examples/behavior/choices.behavior.ts",
+          "examples/behavior/display.behavior.ts",
+          "examples/choices.ts",
+          "src/api.ts",
+          "src/behavior.ts",
+          "src/features/choices/api.ts",
+          "src/features/choices/ast.ts",
+          "src/features/choices/emit.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "docs/changelog/choices.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/choices.ja.md",
+          "docs/reference/choices.md",
+          "engine/src/main/java/net/krz/skriptts/ChoicesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "tests/choices.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
