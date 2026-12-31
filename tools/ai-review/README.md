@@ -31,6 +31,8 @@ node tools/ai-review/src/cli.ts local --body-file <PR 本文のファイル>
 
 ワークフローは `node tools/ai-review/src/cli.ts run` を、main のハーネスと PR のマージコミットのチェックアウト (`--repo-root`) で呼ぶ。判定の結果はコメント・ラベル (`ai-review:*`)・コミットステータス `ai-review` に出る。マージ後に `cli.ts followup` が Major・Minor の指摘を `ai-review:followup` の Issue にまとめる。`no-auto-merge` ラベルを付けるとステータスを failure にして止める。
 
+GitHub Actions では Claude を bubblewrap で隔離して動かす (`src/sandbox.ts`)。PR のチェックアウト以外のファイルと外のプロセスは見えず、トークンは環境変数ではなく fd で渡す。`bwrap` が使えないと判定は失敗する。ランナーの準備は `.github/scripts/setup-sandbox.sh`。
+
 ## 開発
 
 ```sh

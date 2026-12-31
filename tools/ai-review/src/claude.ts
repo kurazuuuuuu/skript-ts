@@ -1,9 +1,11 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { Writable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { sandboxed, TOKEN_FD } from "./sandbox.ts";
 
 export type ContentBlock =
   | { type: "text"; text: string }
@@ -38,11 +40,10 @@ export class ClaudeError extends Error {
 
 const RETRY_DELAY_MS = 30_000;
 
+const NODE_MODULES = join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules");
+
 function claudeBin(): string {
-  return (
-    process.env.AI_REVIEW_CLAUDE_BIN ||
-    join(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", ".bin", "claude")
-  );
+  return process.env.AI_REVIEW_CLAUDE_BIN || join(NODE_MODULES, ".bin", "claude");
 }
 
 export function isolationArgs(tools: string[]): string[] {
@@ -90,6 +91,56 @@ export function claudeEnv(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return env;
 }
 
+/** GitHub Actions では必ず隔離して動かす。bwrap が無ければ起動に失敗し、判定も失敗する。 */
+export function spawnSandboxed(
+  args: string[],
+  cwd: string,
+  source: NodeJS.ProcessEnv,
+  extraEnv: NodeJS.ProcessEnv = {},
+): ChildProcessWithoutNullStreams {
+  const bin = join(NODE_MODULES, "@anthropic-ai", "claude-code", "bin", "claude.exe");
+  const launch = sandboxed(bin, cwd, args, source);
+  const child = spawn(launch.command, launch.args, {
+    env: { ...launch.env, ...extraEnv },
+    stdio: ["pipe", "pipe", "pipe", "pipe"],
+  });
+  const token = child.stdio[TOKEN_FD] as Writable;
+  token.on("error", () => {});
+  token.end(source.CLAUDE_CODE_OAUTH_TOKEN ?? "");
+  return child as ChildProcessWithoutNullStreams;
+}
+
+function spawnClaude(args: string[], cwd: string): ChildProcessWithoutNullStreams {
+  if (process.env.GITHUB_ACTIONS === "true" && !process.env.AI_REVIEW_CLAUDE_BIN)
+    return spawnSandboxed(args, cwd, process.env);
+  return spawn(claudeBin(), args, { cwd, env: claudeEnv(process.env) });
+}
+
+export function claudeArgs(req: ClaudeRequest): string[] {
+  const args = [
+    "-p",
+    "--model",
+    req.model,
+    ...isolationArgs(req.tools ?? []),
+    "--input-format",
+    "stream-json",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--system-prompt",
+    req.system,
+    "--json-schema",
+    JSON.stringify(req.schema),
+  ];
+  if (req.tools?.length)
+    args.push("--allowedTools", req.tools.join(","), "--permission-mode", "dontAsk");
+  return args;
+}
+
+export function claudeInput(req: ClaudeRequest): string {
+  return `${JSON.stringify({ type: "user", message: { role: "user", content: req.content } })}\n`;
+}
+
 function classify(text: string): ClaudeError["reason"] {
   if (/401|unauthori[sz]ed|invalid.*token|oauth|not logged in/i.test(text)) return "auth";
   if (/rate.?limit|usage limit|429|quota/i.test(text)) return "limit";
@@ -131,26 +182,8 @@ function findResult(stdout: string): ResultMessage | undefined {
 
 function runOnce<T>(req: ClaudeRequest): Promise<ClaudeResponse<T>> {
   const cwd = req.cwd ?? mkdtempSync(join(tmpdir(), "ai-review-"));
-  const args = [
-    "-p",
-    "--model",
-    req.model,
-    ...isolationArgs(req.tools ?? []),
-    "--input-format",
-    "stream-json",
-    "--output-format",
-    "stream-json",
-    "--verbose",
-    "--system-prompt",
-    req.system,
-    "--json-schema",
-    JSON.stringify(req.schema),
-  ];
-  if (req.tools?.length)
-    args.push("--allowedTools", req.tools.join(","), "--permission-mode", "dontAsk");
-  const input = `${JSON.stringify({ type: "user", message: { role: "user", content: req.content } })}\n`;
   return new Promise((resolve, reject) => {
-    const child = spawn(claudeBin(), args, { cwd, env: claudeEnv(process.env) });
+    const child = spawnClaude(claudeArgs(req), cwd);
     let timedOut = false;
     const timer = setTimeout(
       () => {
@@ -198,7 +231,7 @@ function runOnce<T>(req: ClaudeRequest): Promise<ClaudeResponse<T>> {
       });
     });
     child.stdin.on("error", () => {});
-    child.stdin.end(input);
+    child.stdin.end(claudeInput(req));
   });
 }
 
