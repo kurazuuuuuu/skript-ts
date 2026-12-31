@@ -1,0 +1,146 @@
+command /dspsign:
+    trigger:
+        spawn text display at location of player ~ vector(0, 2, 2)
+        set text of last spawned entity to "&6Shop%nl%&fHello %player%!"
+        set billboard of last spawned entity to center
+        set yaw of last spawned entity to 90
+        set pitch of last spawned entity to 10
+        set teleport duration of last spawned entity to 5 ticks
+        set display scale of last spawned entity to vector(1, 2, 3)
+        set display translation of last spawned entity to vector(0.5, 0, -1)
+        set left rotation of last spawned entity to axisAngle(90, vector(0, 1, 0))
+        set right rotation of last spawned entity to axisAngle(45, vector(0.707107, 0.707107, 0))
+        set block light override of last spawned entity to 15
+        set sky light override of last spawned entity to 3
+        set view range of last spawned entity to 0.5
+        set shadow radius of last spawned entity to 0.75
+        set shadow strength of last spawned entity to 0.25
+        set color of last spawned entity to rgb(10, 20, 30, 40)
+        set text opacity of last spawned entity to 128
+        apply drop shadow to last spawned entity
+        make last spawned entity visible through blocks
+        set text alignment of last spawned entity to left aligned
+        set line width of last spawned entity to 100
+        add "dsp-sign" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        send "dspsign: done" to player
+
+command /dspmodels:
+    trigger:
+        spawn block display at location of player ~ vector(2, 0, 2)
+        set block data of last spawned entity to minecraft:oak_stairs[facing=east;half=top]
+        set display translation of last spawned entity to vector(-0.5, -0.5, -0.5)
+        add "dsp-model" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        spawn item display at location of player ~ vector(-2, 1, 2)
+        set item of last spawned entity to diamond sword
+        set display scale of last spawned entity to vector(0.5)
+        set item transform of last spawned entity to gui
+        add "dsp-model" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        set {_skript-ts displays::*} to displays within (all displays where [input has the scoreboard tag "dsp-model"])
+        set block light override of {_skript-ts displays::*} to 7
+        set sky light override of {_skript-ts displays::*} to 7
+        set view range of {_skript-ts displays::*} to 2
+        send "dspmodels: done" to player
+
+command /dspchange:
+    trigger:
+        set {_models::*} to (all displays where [input has the scoreboard tag "dsp-model"])
+        set {_skript-ts displays::*} to displays within {_models::*}
+        set text of {_skript-ts displays::*} to "nobody shows this"
+        set block data of {_skript-ts displays::*} to minecraft:stone
+        set item of {_skript-ts displays::*} to tool of player
+        clear brightness override of {_skript-ts displays::*}
+        loop {_models::*}:
+            set {_skript-ts displays::*} to display within loop-value
+            set display scale of {_skript-ts displays::*} to vector(2)
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set text of {_skript-ts displays::*} to "Closed"
+        set billboard of {_skript-ts displays::*} to vertical
+        set color of {_skript-ts displays::*} to rgb(0, 0, 0, 0)
+        remove drop shadow from {_skript-ts displays::*}
+        prevent {_skript-ts displays::*} from being visible through blocks
+        set text alignment of {_skript-ts displays::*} to right aligned
+        send "dspchange: %text of (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))%" to player
+
+command /dspanimate:
+    trigger:
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set interpolation delay of {_skript-ts displays::*} to 0 ticks
+        set interpolation duration of {_skript-ts displays::*} to 20 ticks
+        set display scale of {_skript-ts displays::*} to vector(4)
+        set left rotation of {_skript-ts displays::*} to axisAngle(-90, vector(0, 0, 1))
+        set text opacity of {_skript-ts displays::*} to 255
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set teleport duration of {_skript-ts displays::*} to 1 seconds
+        teleport (first element of (all displays where [input has the scoreboard tag "dsp-sign"])) to location of player ~ vector(0, 3, 2)
+        send "dspanimate: done" to player
+
+command /dspedges:
+    trigger:
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set text of {_skript-ts displays::*} to {_unset}
+        set yaw of {_skript-ts displays::*} to {_unset}
+        set teleport duration of {_skript-ts displays::*} to {_unset}
+        set display scale of {_skript-ts displays::*} to vector(1, {_unset}, 1)
+        set left rotation of {_skript-ts displays::*} to axisAngle({_unset}, vector(1, 0, 0))
+        set view range of {_skript-ts displays::*} to {_unset}
+        add {_unset} to scoreboard tags of {_skript-ts displays::*}
+        set {_big} to 1000
+        set {_small} to -1000
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        set text of {_skript-ts displays::*} to {_big}
+        set pitch of {_skript-ts displays::*} to {_big}
+        set teleport duration of {_skript-ts displays::*} to 1 hours
+        set block light override of {_skript-ts displays::*} to {_big}
+        set sky light override of {_skript-ts displays::*} to {_small}
+        set shadow radius of {_skript-ts displays::*} to {_small}
+        set text opacity of {_skript-ts displays::*} to {_small}
+        set line width of {_skript-ts displays::*} to {_small}
+        spawn villager at location of player ~ vector(3, 0, 3)
+        set {_skript-ts displays::*} to display within last spawned entity
+        set yaw of {_skript-ts displays::*} to 45
+        add "dsp-villager" to scoreboard tags of {_skript-ts displays::*}
+        make (display within last spawned entity) ride player
+        delete display within last spawned entity
+        delete display within {_unset}
+        send "dspedges: done" to player
+
+command /dspwear:
+    trigger:
+        delete displays within (all displays where [input has the scoreboard tag "dsp-name-%uuid of player%"])
+        spawn text display at player
+        set text of last spawned entity to "&aLevel 5"
+        set billboard of last spawned entity to center
+        set display translation of last spawned entity to vector(0, 0.4, 0)
+        add "dsp-name-%uuid of player%" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        make (display within last spawned entity) ride player
+        send "dspwear: done" to player
+
+command /dsptakeoff:
+    trigger:
+        make (display within (first element of (all displays where [input has the scoreboard tag "dsp-name-%uuid of player%"]))) dismount
+        send "dsptakeoff: done" to player
+
+on quit:
+    delete displays within (all displays where [input has the scoreboard tag "dsp-name-%uuid of player%"])
+
+command /dspclear:
+    trigger:
+        delete displays within (all displays where [input has the scoreboard tag "dsp-sign"])
+        delete displays within (all displays where [input has the scoreboard tag "dsp-model"])
+        wait 1 ticks
+        if (first element of (all displays where [input has the scoreboard tag "dsp-sign"])) is set:
+            send "dspclear: left" to player
+        else:
+            send "dspclear: gone" to player
+
+every 1 seconds:
+    if chunk at location(4000.5, -58, 4000.5) is loaded:
+        if (first element of (all displays where [input has the scoreboard tag "dsp-board"])) is not set:
+            spawn text display at location(4000.5, -58, 4000.5)
+            set text of last spawned entity to "Welcome"
+            add "dsp-board" to scoreboard tags of last spawned entity
+            make last spawned entity not persistent

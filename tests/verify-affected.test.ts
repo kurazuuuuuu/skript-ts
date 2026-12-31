@@ -376,10 +376,10 @@ describe("engine changes", () => {
       "state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
-    // `teleport` is only in the spawn sample, which has no suite.
-    const teleport = 'on.statement("teleport", (stmt, ctx, cont) -> {';
-    const teleporting = [...engine.keys()].find((name) => javaSource(name).includes(teleport));
-    expect(change(teleporting as string, teleport, `${teleport} probe();`)).toBe("");
+    // `eventPlayer` is only in the spawn sample, which has no suite.
+    const eventPlayer = 'on.expression("eventPlayer", (expr, ctx) -> ';
+    const owner = [...engine.keys()].find((name) => javaSource(name).includes(eventPlayer));
+    expect(change(owner as string, eventPlayer, `${eventPlayer}probe() ? null : `)).toBe("");
     expect(change("ConsoleFeature", "/** Console:", "/** The console:")).toBeNull();
   });
 
