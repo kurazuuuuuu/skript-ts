@@ -1425,11 +1425,36 @@ final class Engine {
                 // dispatchCommand expects no slash, so exactly
                 // one leading slash is stripped. A missing or
                 // empty command (or a bare "/") is a no-op.
+                //
+                // A command Bukkit throws on (a malformed known
+                // command such as an incomplete vanilla one, or a
+                // plugin command whose executor throws) must not
+                // abort the trigger: probed against the real
+                // Skript 2.17.1, the original logs the failure
+                // and the following statements still run. So the
+                // dispatch alone is wrapped — never cont.run(),
+                // whose own exceptions belong to later statements
+                // and must neither be swallowed nor run twice —
+                // and only Exception is caught, never Error. The
+                // warning names the command and the root cause,
+                // with no stack trace.
                 String command = renderText(node(stmt.get("command")), ctx);
                 if (command != null) {
                     if (command.startsWith("/")) command = command.substring(1);
                     if (!command.isEmpty()) {
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                        try {
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                        } catch (Exception e) {
+                            Throwable cause = e;
+                            while (cause.getCause() != null && cause.getCause() != cause) {
+                                cause = cause.getCause();
+                            }
+                            String detail = cause.getMessage() != null
+                                    ? cause.getMessage()
+                                    : e.getMessage() != null ? e.getMessage() : String.valueOf(cause);
+                            logger.warning(
+                                    "skript-ts: console command '" + command + "' failed: " + detail);
+                        }
                     }
                 }
                 cont.run();

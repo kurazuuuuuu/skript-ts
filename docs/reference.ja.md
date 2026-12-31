@@ -42,6 +42,7 @@
 | ------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `send(target, message)`                           | `send "<text>" to <target>`（任意の式。テキストは引用符つき、それ以外は素の値） |
 | `broadcast(message)`                              | `broadcast "<text>"`（任意の式）                                                |
+| `executeConsoleCommand(command)`                  | `execute console command "<text>"`（任意の式。下記参照）                        |
 | `give(target, itemName, amount)`                  | `give <amount> <item> to <target>`                                              |
 | `teleport(target, location)`                      | `teleport <target> to <location>`                                               |
 | `set(variable, value)`                            | `set {var} to <value>`                                                          |
@@ -64,6 +65,30 @@
 | `setDamage(value)`                                | `set damage to <value>`（`onDamage` 内）                                        |
 | `replaceAllIn(var, find, repl, caseSensitive?)`   | `replace all <find> in {var} with <repl>`（指定時は `with case sensitivity`）   |
 | `replaceFirstIn(var, find, repl, caseSensitive?)` | `replace first <find> in {var} with <repl>`                                     |
+
+**コンソールコマンド実行**（`executeConsoleCommand`）:
+コマンド文字列をサーバーコンソールとして実行します。
+これはサブセットの**最終手段**であり、専用ビルダーの
+代替ではありません。**完全なコンソール権限**で実行さ
+れるため、プレイヤーが影響できる文字列（コマンド引数、
+チャット、変数）はそのまま権限チェックなしのコンソー
+ルコマンドになります。フィードバックはプレイヤーでは
+なくコンソール／サーバーログに行き、結果値はありませ
+ん。先頭の `/` は許容され、エンジンはディスパッチ前に
+ちょうど1つ取り除きます。欠けた／空のコマンドは
+no-op で、未知のコマンドがトリガーを止めることは
+ありません（いずれも本家 Skript 2.17.1 で裏取り済み）。
+引数が不完全な既知のコマンドもトリガーを止めません
+（`setworldspawn 0 61 133 180` は Paper が
+`Incomplete (expected 2 coordinates)` として拒否します
+が、Skript は `Failed to execute command: …` を INFO
+に記録し、次の文へ続行します。実行側が例外を投げる
+プラグインコマンドでも後続の文は実行され、例外自体
+は Paper が記録します）。エンジンはこれに合わせて、
+ディスパッチの周りでのみ `Error` ではなく `Exception`
+を捕捉し、コマンド名と根本原因を含む警告を1件記録
+して続行します（後続の文は捕捉の外にあるため、二重
+実行も握り潰しも起こりません）。
 
 ## 式
 
