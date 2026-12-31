@@ -13,6 +13,7 @@ import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
+import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.inventory.Inventory;
@@ -29,7 +30,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static net.krz.skriptts.Commands.*;
@@ -371,14 +375,55 @@ final class Engine extends Evaluator {
     }
 
     /** Every feature, in the order of {@link Features}. */
-    final List<Feature> features;
+    private final List<Feature> features;
 
     Engine(Variables variables, Logger logger) {
+        this(variables, logger, Features::all);
+    }
+
+    /** An engine with other features, for the unit checks. */
+    Engine(Variables variables, Logger logger, Function<Engine, Feature[]> all) {
         super(logger, new Kinds());
         this.variables = variables;
         this.materialWarnings = new MaterialWarnings(logger);
-        this.features = List.of(Features.all(this));
+        this.features = List.of(all.apply(this));
         for (Feature feature : features) feature.register(kinds);
+    }
+
+    /** The features that listen to server events. */
+    List<Listener> listeners() {
+        return features.stream().filter(Listener.class::isInstance).map(Listener.class::cast).toList();
+    }
+
+    /** Tell every feature that a player joins. */
+    void playerJoins(Player player) {
+        tellFeatures("playerJoins", feature -> feature.playerJoins(player));
+    }
+
+    /** Tell every feature that a player leaves. */
+    void playerQuits(Player player) {
+        tellFeatures("playerQuits", feature -> feature.playerQuits(player));
+    }
+
+    /** Tell every feature that the loaded program ends. */
+    void programEnds() {
+        tellFeatures("programEnds", Feature::programEnds);
+    }
+
+    /**
+     * One feature's failure must not cost the others their cleanup,
+     * the scripts their handlers, or the server its variables: it is
+     * logged, and the rest goes on.
+     */
+    private void tellFeatures(String hook, Consumer<Feature> call) {
+        for (Feature feature : features) {
+            try {
+                call.accept(feature);
+            } catch (Throwable t) {
+                logger.log(Level.SEVERE,
+                        "skript-ts: " + feature.getClass().getSimpleName() + "." + hook + " failed", t);
+            }
+        }
     }
 
     /** Select the variable key form for player indices (called by the plugin on enable). */
