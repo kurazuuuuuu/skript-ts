@@ -1,0 +1,75 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "7829d63a4312f49cee909f0d515d6f7cfa2ab06891627908a82cee042bccd376",
+  "summary": "`verify --container` のホスト側・コンテナ内の処理、引数と環境変数の受け渡し、後始末、イメージの定義、テスト、日英の文書を読み、`verify-sandbox.sh`・`gate.sh`・`cli.ts` と照らしました。Crit に当たるものはありません。生成する `.sk`・IR・エンジンは変わらず、検証の合否の判定も緩んでいません。指定しないときは今までどおりホストで動き、`gate.sh` は `--server-dir` と `--java` を渡すので影響を受けず、合意の発言にも沿っています。指摘は端のケースとテストの抜けだけです。コンテナの実行は試せないため、実機での挙動は PR の「確認したこと」に拠っています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "build/ を消すと実行中のコンテナのログ置き場も消える",
+      "detail": "ログ置き場は `build/verify-container/` です (`container.ts` の `REPORTS_DIR`)。一方 `.githooks/gate.sh` の `run_verify` は `rm -rf build` を実行します。同じチェックアウトでコンテナの検証中に push してサーバー検証が走ると、マウント元のディレクトリごと消えます。`container-entry.ts` の `leave()` の `statSync` と `readdirSync(REPORTS_MOUNT)` は try の外にあるため、ここで例外になると実行の終了コードが失われるおそれもあります。文書は同時に何本でも回せると書いています。",
+      "failureScenario": "`verify --container` の実行中に同じワークツリーで push すると、そのサーバーログが失われます。合格した実行が、後始末の例外で失敗扱いになる可能性もあります。",
+      "file": "src/cli/container-entry.ts",
+      "line": 45
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "コンテナの起動・中断・掃除の経路にテストが無い",
+      "detail": "`tests/container.test.ts` は引数の変換などの純粋な関数と、Docker が使えないときのエラーだけを見ています。`runContainer`・シグナル処理・`removeStaleContainers`・`createReportsDir` の削除対象は、偽の `docker` を使っても確かめていません。CI もコンテナを使わないため、`docker run` の引数や終了コードの対応 (125 以上は 2) が壊れても気づけません。",
+      "failureScenario": "後の変更で `docker run` の引数や中断時の後始末が壊れても、テストと CI は通ったままマージされます。",
+      "file": "tests/container.test.ts",
+      "line": 188
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "build/ や server/ の下を --src にするとコピーされない",
+      "detail": "`isInside` はプロジェクト内の `--src` をすべて受け付けます。しかし `wanted` はルートの `build/` と `server/` をコピーから除くので、その下を指定するとコンテナの中にソースがありません。先に分かるエラーにするか、ホストでの実行に回すと親切です。",
+      "failureScenario": "`SKRIPT_TS_CONTAINER=1` のまま `verify --src build/tmp` を実行すると、ホストにはあるディレクトリが「無い」という分かりにくい失敗になります。",
+      "file": "src/cli/container.ts",
+      "line": 50
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 293379,
+    "outputTokens": 9650,
+    "durationMs": 68355
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "root",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1069,
+        "files": [
+          "src/cli.ts",
+          "src/cli/container-entry.ts",
+          "src/cli/container-image.ts",
+          "src/cli/container.ts",
+          "tests/container.test.ts",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "bin/skript-ts.mjs",
+          "docker/verify/Dockerfile",
+          "docker/verify/Dockerfile.dockerignore",
+          "docker/verify/prepare-server.sh",
+          "skills/skript-ts/verification.md"
+        ]
+      }
+    ]
+  }
+}
