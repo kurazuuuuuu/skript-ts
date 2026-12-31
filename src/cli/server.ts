@@ -118,6 +118,7 @@ export class SandboxServer {
   private readonly lines: string[] = [];
   private waiters: Waiter[] = [];
   private exitInfo: { code: number | null; signal: string | null } | null = null;
+  private closed = false;
   private exitWaiters: ((info: { code: number | null; signal: string | null }) => void)[] = [];
 
   constructor(private readonly opts: SandboxServerOptions) {}
@@ -182,6 +183,7 @@ export class SandboxServer {
     // output lines (often the JVM's own reason for dying) from the
     // tail attached to the error.
     proc.on("close", (code, signal) => {
+      this.closed = true;
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
         w.reject(
@@ -267,6 +269,15 @@ export class SandboxServer {
 
   /** Stop the server: console `stop` first, then SIGTERM, then SIGKILL. */
   async stop(timeoutMs = 120_000): Promise<void> {
+    await this.end(timeoutMs);
+    // The last output can come after the exit (see start); callers judge
+    // the log. A process that outlives the server may hold it open.
+    for (let i = 0; i < 40 && this.proc !== null && !this.closed; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
+  private async end(timeoutMs: number): Promise<void> {
     if (this.proc === null || this.exitInfo !== null) return;
     try {
       this.sendCommand("stop");

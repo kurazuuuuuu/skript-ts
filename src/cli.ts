@@ -1340,8 +1340,8 @@ async function main(): Promise<number> {
                 setTimeout(() => reject(new Error("overall test timeout (120s)")), 120_000).unref(),
               ),
             ]);
-            const failures = newEngineFailures();
-            if (failures.length > 0) throw new Error(`Engine error: ${failures.join("; ")}`);
+            const logged = newEngineFailures();
+            if (logged.length > 0) throw new Error(`Engine error: ${logged.join("; ")}`);
             behaviorResults.push({
               name,
               status: "passed",
@@ -1349,7 +1349,9 @@ async function main(): Promise<number> {
             });
           } catch (err) {
             failures++;
-            const error = err instanceof Error ? err.message : String(err);
+            const message = err instanceof Error ? err.message : String(err);
+            // Read here, too: they belong to this suite, not to the next.
+            const error = [message, ...newEngineFailures()].join("; engine error: ");
             behaviorResults.push({
               name,
               status: "failed",
