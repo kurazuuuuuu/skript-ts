@@ -27,10 +27,12 @@ There is also a copy-paste prompt template in that document
 ## Working rules
 
 - **Stay inside the supported subset.** The canonical list of
-  builders and their semantics is [docs/reference.md](docs/reference.md).
+  builders and their semantics is [docs/reference.md](docs/reference.md),
+  the index of `docs/reference/`.
   Anything not listed there is unsupported. Adding support for a new
   construct is a library change (API + emitter + engine + tests),
-  never a script-level shortcut. A construct that belongs to one
+  never a script-level shortcut. It gets files of its own in
+  `docs/reference/` and `docs/changelog/`. A construct that belongs to one
   project rather than to Skript itself goes in an extension
   ([docs/extensions.md](docs/extensions.md)) instead.
 - **One TypeScript file per emitted `.sk` file**, same relative path

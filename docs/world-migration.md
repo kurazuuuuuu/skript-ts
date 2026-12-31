@@ -2,7 +2,7 @@
 
 What `skript-ts world` writes and how the engine applies it. For
 usage, see
-[reference.md](reference.md#world-migrations-a-world-as-code-engine-only).
+[the reference](reference/world-migrations.md).
 
 ## Migration file (`NNNN-name.stsworld`)
 

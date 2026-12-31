@@ -399,7 +399,8 @@ function evaluateScale(scale: ParticleAnimationOptions["scale"], t: number): num
  * command("aura", null, [
  *   ...animateParticles("DUST", locationOf(player()), spiralCurve(1.5, 3, 2), {
  *     points: 40, frames: 20, intervalTicks: 2, rotate: Math.PI / 8,
- *     scale: (t) => 0.6 + 0.8 * t, color: (t) => hueColor(t),
+ *     scale: (t) => 0.6 + 0.8 * t,
+ *     color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
  *   }),
  * ])
  * ```

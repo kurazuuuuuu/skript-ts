@@ -1,0 +1,5 @@
+### Added: particle shapes from curves, and dust colour/size
+
+`particleShape` turns a curve into one `spawnParticle` statement per sampled point, and `animateParticles` plays a shape frame by frame: drawing on progressively, rotating, growing, and changing dust colour and size per frame. The curve is sampled at build time — presets (`circleCurve`, `spiralCurve`, `lineCurve`, `bezierCurve`, `catmullRomCurve`, `fibonacciSphere`), a plain `(t) => point` function, a ready point list, or any object with `getPoint(t)`, such as three.js's `CatmullRomCurve3` passed through unchanged (`three` stays a devDependency of your own project). Only the fixed offsets from the centre are baked into statements, so the centre stays a runtime expression and no curve math runs on the server. See [Particles and fireworks](/docs/reference/particles.md).
+
+`spawnParticle` takes a `dust` option (colour `"#RRGGBB"` and size) for `DUST` spawns, applied as `Particle.DustOptions`; every `DUST` spawn carries dust options in the engine (white, size 1 by default), because Paper rejects a data-less DUST spawn. An effect past 1000 particles warns at build time with its total.
