@@ -23,6 +23,7 @@ import { blockColor } from "./colors.js";
 import { updateConnections } from "./connect.js";
 import {
   BUILD_HEIGHT,
+  FILL_LIMIT,
   commandName,
   isIrrelevant,
   isVanilla,
@@ -32,7 +33,7 @@ import {
   runBlockCommand,
 } from "./console.js";
 import { mixFill, noiseFill, uniformFill } from "./fill.js";
-import { javaRound, paintShape, walkSize, type Point, type Shape } from "./region.js";
+import { corners, javaRound, paintShape, walkSize, type Point, type Shape } from "./region.js";
 import { Store, indexSegment } from "./store.js";
 import {
   Unknown,
@@ -52,7 +53,7 @@ import {
   type LocationValue,
   type Value,
 } from "./values.js";
-import { Palette, VoxelMap, inWorld, type Bounds } from "./voxels.js";
+import { MAX_Y, MIN_Y, Palette, VoxelMap, inWorld, type Bounds } from "./voxels.js";
 
 /** The world three-argument locations and console commands use. */
 export const MAIN_WORLD = "world";
@@ -110,6 +111,12 @@ const UNDRAWN: Readonly<Partial<Record<Stmt["kind"], readonly [builder: string, 
   dropItem: ["dropItem", "dropped items are not drawn"],
   extStmt: ["extension statement", "extensions run only on the server"],
 };
+
+/** The statements that place blocks by themselves. */
+const PLACING: ReadonlySet<string> = new Set(["paint", "setBlock", "fillBlocks"]);
+
+/** The most blocks one fillBlocks may cover (the engine's FillBlocksFeature). */
+const FILL_BLOCKS_LIMIT = 100_000;
 
 const BUILDER_NAMES: Readonly<Partial<Record<Stmt["kind"], string>>> = {
   setBlock: "setBlockAt",
@@ -495,6 +502,8 @@ class Evaluator {
         return this.paint(stmt, ctx);
       case "setBlock":
         return this.setBlock(stmt, ctx);
+      case "fillBlocks":
+        return this.fillBlocks(stmt, ctx);
       case "executeConsoleCommand":
         return this.consoleCommand(stmt, ctx);
 
@@ -705,6 +714,45 @@ class Evaluator {
     const map = this.world(at.world);
     map.set(x, y, z, this.stateId(material));
     updateConnections(map, x, y, z, false);
+    return undefined;
+  }
+
+  private fillBlocks(stmt: Extract<Stmt, { kind: "fillBlocks" }>, ctx: Context): undefined {
+    const from = this.expr(stmt.from, ctx);
+    const to = this.expr(stmt.to, ctx);
+    const material = this.material(this.expr(stmt.item, ctx));
+    const unknown = firstUnknown(from, to) ?? (material instanceof Unknown ? material : null);
+    if (unknown !== null) return this.skip(stmt, unknown.reason);
+    if (!isLocation(from) || !isLocation(to)) {
+      return this.skip(stmt, "a corner has no value, so nothing is placed");
+    }
+    if (from.world !== to.world) {
+      return this.skip(stmt, "the corners are in different worlds, so nothing is placed");
+    }
+    if (material === null || material instanceof Unknown) {
+      return this.skip(stmt, "the item names no material, so nothing is placed");
+    }
+    const [lo, hi] = corners(blockOf(from), blockOf(to));
+    const area = (hi[0] - lo[0] + 1) * (hi[2] - lo[2] + 1);
+    const height = hi[1] - lo[1] + 1;
+    lo[1] = Math.max(lo[1], MIN_Y);
+    hi[1] = Math.min(hi[1], MAX_Y);
+    const inside = area * Math.max(0, hi[1] - lo[1] + 1);
+    const limit = stmt.physics ? FILL_LIMIT : FILL_BLOCKS_LIMIT;
+    if (inside > limit) {
+      return this.skip(stmt, `it covers ${inside} blocks, over the limit of ${limit}`);
+    }
+    if (inside < area * height) this.noteOutside(stmt, area * height - inside);
+    const map = this.world(from.world);
+    const id = this.stateId(material);
+    for (let y = lo[1]; y <= hi[1]; y++) {
+      for (let x = lo[0]; x <= hi[0]; x++) {
+        for (let z = lo[2]; z <= hi[2]; z++) {
+          map.set(x, y, z, id);
+          if (stmt.physics) updateConnections(map, x, y, z, false);
+        }
+      }
+    }
     return undefined;
   }
 
@@ -1031,9 +1079,7 @@ class Evaluator {
       if (typeof node !== "object" || node === null || seen.has(node)) return false;
       seen.add(node);
       const { kind, name } = node as { kind?: string; name?: string };
-      if (kind === "paint" || kind === "setBlock" || (kind !== undefined && kind in UNDRAWN)) {
-        return true;
-      }
+      if (kind !== undefined && (PLACING.has(kind) || kind in UNDRAWN)) return true;
       if (kind === "executeConsoleCommand") {
         const { command } = node as Extract<Stmt, { kind: "executeConsoleCommand" }>;
         if (command.kind !== "string") return true;

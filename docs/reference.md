@@ -43,6 +43,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
 - [World operations and periodical events](reference/world.md)
+- [Filling boxes](reference/fill-blocks.md) — many blocks in one
+  statement (engine-only)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards

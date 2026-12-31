@@ -118,6 +118,35 @@ describe("preview of paint", () => {
   });
 });
 
+describe("preview of fillBlocks", () => {
+  const box = (item: string, physics?: boolean): Stmt =>
+    t.fillBlocks(
+      at(2, 65, 0),
+      at(0, 64, 0),
+      t.item(item),
+      physics === undefined ? {} : { physics },
+    );
+
+  it("writes the box, and joins fences only with updates", () => {
+    expect(blocks(run([box("stone")]))).toHaveLength(6);
+    expect(blocks(run([box("oak fence", false)]))[0]).toBe("0,64,0 oak_fence");
+    expect(blocks(run([box("stone"), box("air")]))).toEqual([]);
+    const joined = run([t.fillBlocks(at(0, 64, 0), at(1, 64, 0), t.item("oak fence"))]);
+    expect(blocks(joined)).toEqual(
+      blocks(run([place(0, 64, 0, t.item("oak fence")), place(1, 64, 0, t.item("oak fence"))])),
+    );
+  });
+
+  it("notes what is outside the build height and skips what is over the limit", () => {
+    const deep = run([t.fillBlocks(at(0, -70, 0), at(0, -64, 0), stone)]);
+    expect(blocks(deep)).toEqual(["0,-64,0 stone"]);
+    expect(deep.notes).toMatchObject([{ what: "fillBlocks", count: 6 }]);
+    const big = (physics: boolean): number =>
+      run([t.fillBlocks(at(0, 0, 0), at(32, 31, 31), stone, { physics })]).skipped.length;
+    expect([big(true), big(false)]).toEqual([1, 0]);
+  });
+});
+
 describe("preview of console commands", () => {
   it("keeps block states and ignores commands that place nothing", () => {
     const result = run([
