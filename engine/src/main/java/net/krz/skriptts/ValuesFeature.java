@@ -1,5 +1,7 @@
 package net.krz.skriptts;
 
+import java.util.List;
+
 import net.krz.skriptts.Engine.Ctx;
 
 import static net.krz.skriptts.Texts.*;
@@ -30,6 +32,18 @@ final class ValuesFeature extends Feature {
         on.expression("boolean", (expr, ctx) -> Boolean.TRUE.equals(expr.get("value")));
         on.expression("item", (expr, ctx) -> str(expr.get("name")));
         on.expression("format", (expr, ctx) -> engine.renderParts(list(expr.get("parts")), ctx));
+        // orElse (feedback #9): the value when it has one, the
+        // fallback when it has none — the value node evaluates
+        // exactly once either way, and the fallback only when
+        // needed. "None" is null or an empty multi-value (the
+        // isSet contract); a set-but-empty text, 0 or false is
+        // a value and stands (probed on Skript 2.17.1, whose
+        // `x otherwise y` this mirrors).
+        on.expression("otherwise", (expr, ctx) -> {
+            Object value = evalExpr(node(expr.get("value")), ctx);
+            if (value != null && !(value instanceof List<?> l && l.isEmpty())) return value;
+            return evalExpr(node(expr.get("fallback")), ctx);
+        });
     }
 
     /**

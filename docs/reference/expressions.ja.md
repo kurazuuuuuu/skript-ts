@@ -12,6 +12,24 @@
 広がるのは数値だけです。ロケーションなど他の種類の位置に文字列を
 書くのは依然としてコンパイルエラーです。
 
+`orElse(value, fallback)`（フィードバック #9）は、値が
+あればその値、無ければ `fallback` です:
+`orElse(variable("coin", player()), 0)`。これは Skript 自身の
+`x otherwise y` で（本物の 2.17.1 で値の位置と文字列の中の
+両方を実測）、括弧付きで出します —
+`({coin::%player%} otherwise 0)` — `otherwise` は Skript の
+算術より弱く結合するからです（実測: `{v}` が 10 のとき
+`{v} otherwise 2 * 3` は 10 と読み、30 にはなりません）。
+値の式は、値が立つ場合も既定に倒れる場合もちょうど
+1 回だけ評価されます（回数を数える関数で実測）。倒れるのは
+値が無いときだけで、空文字 `""` や `0`、`false` を持つ変数は
+設定済みとしてそのまま立ちます（実測）。エンジンでは、
+空の多値も `isSet` と同じく「無し」として扱います。結果の型は
+既定値から決まります: 数値リテラル（または `num()`）の
+既定値なら `NumExpr`、文字列・真偽値でも同様で、式の
+既定値ならその式の型になります。`examples/orelse.ts` に
+一通りを示します。
+
 | TypeScript                                                       | 値の位置                                                     | 文字列の中                             |
 | ---------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------- |
 | `player()`                                                       | `player`                                                     | `%player%`                             |
@@ -26,6 +44,7 @@
 | `localVar(name)` / `localVar(name, index)`                       | `{_name}` / `{_name::%<index>%}`                             | `%{_name}%`                            |
 | `localList(name)`                                                | `{_name::*}`                                                 | `%{_name::*}%`                         |
 | `call(name, ...args)`                                            | `<name>(<args>)`                                             | `%<name>(<args>)%`                     |
+| `orElse(value, fallback)`                                        | `(<value> otherwise <fallback>)`                             | `%(<value> otherwise <fallback>)%`     |
 | `listSize(list)`                                                 | `size of {name::*}`                                          | `%size of {name::*}%`                  |
 | `loopValue()`                                                    | `loop-value`                                                 | `%loop-value%`                         |
 | `loopIndex()`                                                    | `loop-index`                                                 | `%loop-index%`                         |

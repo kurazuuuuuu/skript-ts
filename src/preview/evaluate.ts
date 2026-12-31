@@ -1380,6 +1380,12 @@ class Evaluator {
       case "format":
         return this.format(expr.parts, ctx);
 
+      case "otherwise": {
+        const value = this.expr(expr.value, ctx);
+        if (value instanceof Unknown) return value;
+        if (value !== null && !(Array.isArray(value) && value.length === 0)) return value;
+        return this.expr(expr.fallback, ctx);
+      }
       case "variable":
       case "localVariable": {
         const key = this.key(expr, ctx);
