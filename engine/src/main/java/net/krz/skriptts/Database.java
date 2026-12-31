@@ -297,7 +297,7 @@ final class Database {
             } else if (value instanceof Boolean booleanValue) {
                 statement.setBoolean(index, booleanValue);
             } else {
-                statement.setString(index, Engine.stringify(value));
+                statement.setString(index, Texts.stringify(value));
             }
             index++;
         }

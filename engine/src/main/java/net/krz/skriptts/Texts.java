@@ -1,0 +1,417 @@
+package net.krz.skriptts;
+
+import net.krz.skriptts.Engine.SlotRef;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import static net.krz.skriptts.Items.*;
+import static net.krz.skriptts.Values.*;
+
+/** Text rendering: color codes, and the text form of every value. Shared by the features. */
+final class Texts {
+
+    private Texts() {
+    }
+
+    /** Whether a value carries an integral number type (long and friends), as opposed to a double. */
+    static boolean isIntegralNumber(Number n) {
+        return n instanceof Long || n instanceof Integer || n instanceof Short
+                || n instanceof Byte || n instanceof java.math.BigInteger;
+    }
+
+    // ------------------------------------------------------------------
+    // Color parsing (phase 15)
+    //
+    // Skript 2.17 texts are components: literals, `colored` and
+    // `formatted` all parse & codes and MiniMessage-style tags.
+    // This engine's values are legacy-coded strings, so parsing
+    // converts to § codes: & + a valid code char becomes § + the
+    // lowercased code (the &x hex sequence falls out of the same
+    // rule), and tags map through the tables below with a style
+    // stack, so a closing tag restores the formatting that was
+    // active outside it (a §r plus the surviving codes — the
+    // legacy encoding of the component tree). Unknown tags,
+    // stray closing tags and the &#RRGGBB form stay literal
+    // text (all probed). Formatting codes at the very end of a
+    // text format no characters and are dropped, which keeps a
+    // parsed value equal to the equivalent hand-written § literal.
+    // ------------------------------------------------------------------
+
+    /** The sixteen named colors as legacy code chars. */
+    private static final Map<String, Character> COLOR_TAGS = Map.ofEntries(
+            Map.entry("black", '0'), Map.entry("dark_blue", '1'),
+            Map.entry("dark_green", '2'), Map.entry("dark_aqua", '3'),
+            Map.entry("dark_red", '4'), Map.entry("dark_purple", '5'),
+            Map.entry("gold", '6'), Map.entry("gray", '7'),
+            Map.entry("dark_gray", '8'), Map.entry("blue", '9'),
+            Map.entry("green", 'a'), Map.entry("aqua", 'b'),
+            Map.entry("red", 'c'), Map.entry("light_purple", 'd'),
+            Map.entry("yellow", 'e'), Map.entry("white", 'f'));
+
+    /** The named styles (and their MiniMessage aliases) as legacy code chars. */
+    private static final Map<String, Character> STYLE_TAGS = Map.ofEntries(
+            Map.entry("bold", 'l'), Map.entry("b", 'l'),
+            Map.entry("italic", 'o'), Map.entry("i", 'o'), Map.entry("em", 'o'),
+            Map.entry("underlined", 'n'), Map.entry("u", 'n'),
+            Map.entry("strikethrough", 'm'), Map.entry("st", 'm'),
+            Map.entry("obfuscated", 'k'), Map.entry("obf", 'k'));
+
+    private static boolean isCodeChar(char c) {
+        return "0123456789abcdefklmnorx".indexOf(Character.toLowerCase(c)) >= 0;
+    }
+
+    /** One open tag on the color parser's stack. */
+    private record TagFrame(String name, boolean color, char code) {}
+
+    /** Mutable style state for one colorize pass. */
+    static final class ColorState {
+        Character color = null;
+        final LinkedHashSet<Character> styles = new LinkedHashSet<>();
+        final List<TagFrame> stack = new ArrayList<>();
+
+        /** Recompute color/styles from the surviving stack frames. */
+        void recompute() {
+            color = null;
+            styles.clear();
+            for (TagFrame f : stack) {
+                if (f.color()) color = f.code();
+                else styles.add(f.code());
+            }
+        }
+
+        /** Append the legacy encoding of the full state: §r, then the color, then the styles. */
+        void emitState(StringBuilder out) {
+            out.append('§').append('r');
+            if (color != null) out.append('§').append(color.charValue());
+            for (char s : styles) out.append('§').append(s);
+        }
+    }
+
+    /** Parse & codes and named tags in a text into § formatting codes. */
+    static String colorize(String s) {
+        StringBuilder out = new StringBuilder();
+        colorizeInto(s, new ColorState(), out);
+        return stripTrailingCodes(out.toString());
+    }
+
+    /**
+     * The colorize parse loop, writing into {@code out} under a
+     * caller-supplied style state and WITHOUT the trailing-code
+     * strip: a format is parsed as one text (see renderParts), so
+     * the state — and codes that format no character YET — must
+     * survive across its parts. Single-value callers use
+     * {@link #colorize(String)}, which strips at the end.
+     */
+    static void colorizeInto(String s, ColorState state, StringBuilder out) {
+        int i = 0;
+        while (i < s.length()) {
+            char c = s.charAt(i);
+            if (c == '&' && i + 1 < s.length() && isCodeChar(s.charAt(i + 1))) {
+                out.append('§').append(Character.toLowerCase(s.charAt(i + 1)));
+                i += 2;
+                continue;
+            }
+            if (c == '<') {
+                int end = s.indexOf('>', i);
+                if (end > i + 1 && applyTag(s.substring(i + 1, end), state, out)) {
+                    i = end + 1;
+                    continue;
+                }
+            }
+            out.append(c);
+            i++;
+        }
+    }
+
+    /**
+     * Apply one tag (the text between < and >) to the parser
+     * state, appending any § codes to out. Returns false when the
+     * tag is not one this parser handles — the caller then keeps
+     * it as literal text, as the original does for unknown tags
+     * and stray closing tags.
+     */
+    private static boolean applyTag(String tag, ColorState state, StringBuilder out) {
+        String name = tag.toLowerCase(Locale.ROOT);
+        if (name.startsWith("/")) {
+            String base = name.substring(1);
+            int colon = base.indexOf(':');
+            if (colon >= 0) base = base.substring(0, colon);
+            int at = -1;
+            for (int j = state.stack.size() - 1; j >= 0; j--) {
+                if (state.stack.get(j).name().equals(base)) {
+                    at = j;
+                    break;
+                }
+            }
+            if (at < 0) return false; // stray closing tag: literal text
+            Character oldColor = state.color;
+            Set<Character> oldStyles = new LinkedHashSet<>(state.styles);
+            state.stack.subList(at, state.stack.size()).clear();
+            state.recompute();
+            if (!java.util.Objects.equals(oldColor, state.color) || !oldStyles.equals(state.styles)) {
+                state.emitState(out);
+            }
+            return true;
+        }
+        if (name.equals("reset")) {
+            state.stack.clear();
+            state.color = null;
+            state.styles.clear();
+            out.append('§').append('r');
+            return true;
+        }
+        int colon = name.indexOf(':');
+        if (colon >= 0) {
+            // Only <color:name> / <colour:name> are handled;
+            // richer tags (gradient, click, ...) stay literal.
+            String head = name.substring(0, colon);
+            if (!head.equals("color") && !head.equals("colour")) return false;
+            Character code = COLOR_TAGS.get(name.substring(colon + 1));
+            if (code == null) return false;
+            openTag(state, out, head, true, code);
+            return true;
+        }
+        Character color = COLOR_TAGS.get(name);
+        if (color != null) {
+            openTag(state, out, name, true, color);
+            return true;
+        }
+        Character style = STYLE_TAGS.get(name);
+        if (style != null) {
+            openTag(state, out, name, false, style);
+            return true;
+        }
+        return false;
+    }
+
+    /** Open a color or style tag: update the state and emit what changed. */
+    private static void openTag(ColorState state, StringBuilder out, String name, boolean isColor, char code) {
+        state.stack.add(new TagFrame(name, isColor, code));
+        if (isColor) {
+            if (state.color == null || state.color.charValue() != code) {
+                state.color = code;
+                out.append('§').append(code);
+                // A legacy color code clears styles on the client;
+                // re-assert the active ones so the tag's meaning
+                // (color ADDED to the current styles) survives.
+                for (char s : state.styles) out.append('§').append(s);
+            }
+        } else if (state.styles.add(code)) {
+            out.append('§').append(code);
+        }
+    }
+
+    /** Drop the § codes at the very end of a text: they format no characters. */
+    static String stripTrailingCodes(String s) {
+        int end = s.length();
+        while (end >= 2 && s.charAt(end - 2) == '§' && isCodeChar(s.charAt(end - 1))) end -= 2;
+        if (end == s.length()) return s;
+        return s.substring(0, end);
+    }
+
+    /** Remove every § formatting code (a § plus a valid code char, Bukkit's stripColor rule). */
+    static String stripColors(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '§' && i + 1 < s.length() && isCodeChar(s.charAt(i + 1))) {
+                i++;
+                continue;
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    /**
+     * String form of a value inside script text. A missing value
+     * renders as {@code <none>} — verified against the real Skript
+     * 2.17.1 (an unset variable, a missing list entry and an empty
+     * list all read "<none>" inside a string).
+     */
+    static String stringifyText(Object value) {
+        return value == null ? "<none>" : stringify(value);
+    }
+
+    /** String form of a value inside messages and variable indices. */
+    static String stringify(Object value) {
+        if (value == null) return "";
+        if (value instanceof List<?> list) return joinList(list);
+        if (value instanceof Database.DataSource ds) return ds.display();
+        if (value instanceof Player p) return p.getName();
+        // A player the server has never seen has no name, only a UUID.
+        if (value instanceof OfflinePlayer op) {
+            return op.getName() == null ? op.getUniqueId().toString() : op.getName();
+        }
+        if (value instanceof Block block) {
+            // A block prints in Skript's own form (probed phase
+            // 18): '<type>' at <center x>, <center y>, <center z>
+            // in world '<name>'.
+            return "'" + materialName(block.getType()) + "' at "
+                    + formatNumber(block.getX() + 0.5) + ", "
+                    + formatNumber(block.getY() + 0.5) + ", "
+                    + formatNumber(block.getZ() + 0.5)
+                    + " in world '" + block.getWorld().getName() + "'";
+        }
+        if (value instanceof SlotRef ref) {
+            // A drag slot value prints as the item currently in
+            // the slot (phase 28, probed: empty slots print
+            // "0 airs").
+            ItemStack stack = ref.index >= 0 && ref.index < ref.inventory.getSize()
+                    ? ref.inventory.getItem(ref.index)
+                    : null;
+            return stringify(stack == null ? new ItemStack(Material.AIR, 0) : stack);
+        }
+        if (value instanceof ItemStack stack) {
+            // An item prints as its type name — pluralized with
+            // its amount above 1 ("3 diamond swords"), or "0 "
+            // plus the plural at amount 0 ("0 airs", phase 28) —
+            // plus " named <name>" when it carries a custom name
+            // (phase 17; probed against the real Skript 2.17.1).
+            // Lore never prints.
+            String base = stack.getAmount() == 1
+                    ? materialName(stack.getType())
+                    : formatNumber(stack.getAmount()) + " " + pluralize(materialName(stack.getType()));
+            String name = displayNameOf(stack);
+            return name == null ? base : base + " named " + name;
+        }
+        if (value instanceof Inventory inv) {
+            // An inventory value prints as its type name in
+            // this subset (its title is read through nameOf;
+            // Skript's own text form of an inventory value was
+            // not probed and no sample prints one).
+            return typeNameOf(inv);
+        }
+        if (value instanceof BossBar) {
+            // A boss bar value prints as its type name in this
+            // subset, like an inventory (its title and progress
+            // are read through bossBarTitleOf / bossBarProgressOf).
+            return typeNameOf(value);
+        }
+        if (value instanceof Entity entity) return typeNameOf(entity);
+        if (value instanceof World w) return w.getName();
+        if (value instanceof Timespan t) return t.toString();
+        if (value instanceof SkriptDate d) return d.toString();
+        if (value instanceof Number n && isIntegralNumber(n)) {
+            // An integral-typed value prints as its exact digits,
+            // as Skript prints a long: formatNumber would switch
+            // to Double.toString (scientific) at 1e15 and lose the
+            // exact form floor/ceil produce at the extremes
+            // (floor(1e19) is 9223372036854775807, phase 29). Below
+            // 1e15 this is identical to formatNumber's output.
+            return n.toString();
+        }
+        if (value instanceof Number n) return formatNumber(n.doubleValue());
+        if (value instanceof Boolean b) return b.toString();
+        if (value instanceof Location l) {
+            // A location prints in Skript's own form (probed
+            // phase 18): "x: <x>, y: <y>, z: <z>, yaw: <yaw>,
+            // pitch: <pitch> in '<world>'".
+            String world = l.getWorld() == null ? "" : l.getWorld().getName();
+            return "x: " + formatNumber(l.getX())
+                    + ", y: " + formatNumber(l.getY())
+                    + ", z: " + formatNumber(l.getZ())
+                    + ", yaw: " + formatNumber(l.getYaw())
+                    + ", pitch: " + formatNumber(l.getPitch())
+                    + " in '" + world + "'";
+        }
+        return String.valueOf(value);
+    }
+
+    /** Whole numbers print without a fraction (1, not 1.0), matching the SPEC's message examples. */
+    /**
+     * A number's script-visible text form. Integral values
+     * below 1e15 print bare; everything else is rounded to two
+     * decimals (half-up, as java.util.Formatter's "%.2f" does on
+     * the shortest decimal digits) with trailing zeros and a
+     * trailing dot stripped — probed against Skript 2.17.1:
+     * 5 / 3 prints "1.67", 0.1 + 0.2 prints "0.3", 1.005
+     * prints "1.01", while Infinity and NaN print as-is.
+     * Integral values at or beyond 1e15 keep Double.toString
+     * (unprobed territory).
+     */
+    static String formatNumber(double d) {
+        if (Double.isFinite(d) && d == Math.rint(d) && Math.abs(d) < 1e15) {
+            return Long.toString((long) d);
+        }
+        if (Double.isFinite(d) && d == Math.rint(d)) {
+            return Double.toString(d);
+        }
+        String formatted = String.format(java.util.Locale.ROOT, "%.2f", d);
+        if (formatted.indexOf('.') >= 0) {
+            int end = formatted.length();
+            while (end > 0 && formatted.charAt(end - 1) == '0') {
+                end--;
+            }
+            if (end > 0 && formatted.charAt(end - 1) == '.') {
+                end--;
+            }
+            formatted = formatted.substring(0, end);
+        }
+        return formatted;
+    }
+
+    /**
+     * Skript's list text form, verified against the real Skript
+     * 2.17.1: one value reads as itself, two read "a and b", and
+     * longer lists read "a, b and c" (comma-separated, "and"
+     * before the last). An empty list never reaches here — it has
+     * no value and renders as a missing value instead.
+     */
+    private static String joinList(List<?> values) {
+        List<String> parts = new ArrayList<>();
+        for (Object v : values) parts.add(stringify(v));
+        if (parts.isEmpty()) return "";
+        if (parts.size() == 1) return parts.get(0);
+        if (parts.size() == 2) return parts.get(0) + " and " + parts.get(1);
+        return String.join(", ", parts.subList(0, parts.size() - 1))
+                + " and " + parts.get(parts.size() - 1);
+    }
+
+    // ------------------------------------------------------------------
+    // Items and inventories (phase 17)
+    // ------------------------------------------------------------------
+
+    /** Legacy-section serializer bridging this engine's §-coded strings and Bukkit components. */
+    static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+
+    /**
+     * The plural of a Skript material name for item printing
+     * ("diamond sword" -> "diamond swords" above amount 1). An
+     * approximation of Skript's alias tables with the regular
+     * English rules on the last word; verified for the forms the
+     * behavior tests print.
+     */
+    private static String pluralize(String typeName) {
+        int split = typeName.lastIndexOf(' ');
+        String head = split < 0 ? "" : typeName.substring(0, split + 1);
+        String last = split < 0 ? typeName : typeName.substring(split + 1);
+        String plural;
+        if (last.endsWith("s") || last.endsWith("x") || last.endsWith("z")
+                || last.endsWith("ch") || last.endsWith("sh")) {
+            plural = last + "es";
+        } else if (last.endsWith("y") && last.length() > 1
+                && "aeiou".indexOf(last.charAt(last.length() - 2)) < 0) {
+            plural = last.substring(0, last.length() - 1) + "ies";
+        } else {
+            plural = last + "s";
+        }
+        return head + plural;
+    }
+}

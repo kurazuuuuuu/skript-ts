@@ -122,7 +122,7 @@ export type Effect =
   | { kind: "suites"; suites: readonly string[]; modes: readonly Mode[]; emit?: true }
   | { kind: "all"; modes: readonly Mode[] };
 
-const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
+export const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
 
 /** The first matching rule decides; a path that matches none runs everything. */
 const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
@@ -202,72 +202,154 @@ export function planEmitted(
 
 // --- the engine -------------------------------------------------------------
 
+const tokensOf = new Map<string, string[]>();
+
 /** Java source as tokens, without comments and white space. */
 function javaTokens(source: string): string[] {
+  const known = tokensOf.get(source);
+  if (known !== undefined) return known;
   const token =
     /\/\/[^\n]*|\/\*[^]*?\*\/|\s+|"""[^]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[\w$]+|->|[^]/g;
-  return (source.match(token) ?? []).filter(
+  const tokens = (source.match(token) ?? []).filter(
     (text) => !/^\s/.test(text) && !text.startsWith("//") && !text.startsWith("/*"),
   );
+  tokensOf.set(source, tokens);
+  return tokens;
 }
 
 export const sameJava = (a: string, b: string): boolean =>
   javaTokens(a).join(" ") === javaTokens(b).join(" ");
 
-interface Dispatch {
-  /** The code of `case "<kind>"` in every `switch (kind(...))`. */
-  cases: Map<string, string>;
-  /** Everything else, `default` included. */
+/** The engine classes of one side of the change: name -> Java source. */
+export type EngineSources = ReadonlyMap<string, string>;
+
+/** A class that registers the handlers of a feature's node kinds (listed in Features.java). */
+const isFeature = (name: string): boolean => /^\w+Feature$/.test(name);
+
+/**
+ * The members of the one type that a file declares; null if it declares
+ * more, as others could use the second without naming the file.
+ */
+function membersOf(tokens: readonly string[]): string[][] | null {
+  const members: string[][] = [];
+  let member: string[] = [];
+  let types = 0;
+  let depth = 0;
+  for (const token of tokens) {
+    if (/^[)}\]]$/.test(token)) depth--;
+    if (depth > 0) member.push(token);
+    if (depth === 0 && token === "{") {
+      types++;
+      member = [];
+    }
+    if (/^[({[]$/.test(token)) depth++;
+    // A block ends a member, unless it belongs to the value of a field.
+    if (depth === 1 && (token === ";" || (token === "}" && valueOf(member) === null))) {
+      members.push(member);
+      member = [];
+    }
+  }
+  return types === 1 ? members : null;
+}
+
+/** The value that a member of a class gives to a field; null if it is not such a field. */
+function valueOf(member: readonly string[]): string | null {
+  let depth = 0; // in the parentheses of an annotation or a method
+  for (const [i, token] of member.entries()) {
+    if (token === "(") depth++;
+    if (token === ")") depth--;
+    if (depth === 0 && token === "{") return null;
+    if (depth === 0 && token === "=") return member.slice(i + 1).join(" ");
+  }
+  return null;
+}
+
+const LITERAL = String.raw`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:- )?\d\w*(?: \. \w+)?|true|false|null)`;
+
+/** Values that do nothing but exist: literals, collections of them and empty collections. */
+const QUIET_VALUE = new RegExp(
+  `^(?:${LITERAL}|(?:List|Map|Set) \\. of \\( (?:${LITERAL}(?: , ${LITERAL})* )?\\)` +
+    `|new (?:(?:Concurrent|Linked|Weak)?HashMap|(?:Linked)?HashSet|Tree(?:Map|Set)|Array(?:List|Deque)) < [^()]*> \\( \\)) ;$`,
+);
+
+/** Does creating the class run code of its own, whatever the program? */
+const actsAtStart = (member: readonly string[]): boolean => {
+  if (member[0] === "{" || (member[0] === "static" && member[1] === "{")) return true;
+  const value = valueOf(member);
+  return value !== null && !QUIET_VALUE.test(value);
+};
+
+interface FeatureClass {
+  /** The code that each node kind is registered with. */
+  handlers: Map<string, string>;
+  /** Everything else. */
   rest: string;
 }
 
-/** Take the engine's switches over the node kind apart; null if they look unfamiliar. */
-function splitDispatch(source: string): Dispatch | null {
+/**
+ * Take `class XFeature` apart; null if it looks unfamiliar. It must be
+ * alone in its file, creating it must do nothing, and `register` nothing
+ * but `on.statement("kind", ...);` and the like.
+ */
+function readFeature(name: string, source: string): FeatureClass | null {
   const tokens = javaTokens(source);
-  const cases = new Map<string, string>();
-  const rest: string[] = [];
-  const step = (token: string | undefined): number =>
-    token === "{" || token === "(" ? 1 : token === "}" || token === ")" ? -1 : 0;
-  let switches = 0;
-  let i = 0;
-  while (i < tokens.length) {
-    if (tokens.slice(i, i + 4).join(" ") !== "switch ( kind (") {
-      rest.push(tokens[i++] as string);
-      continue;
+  if (membersOf(tokens)?.some(actsAtStart) !== false) return null;
+  const find = (code: string): number => {
+    const wanted = javaTokens(code);
+    const at = tokens.findIndex((_, i) => wanted.every((token, j) => tokens[i + j] === token));
+    return at < 0 ? -1 : at + wanted.length;
+  };
+  const start = find("void register(Kinds on) {");
+  if (start < 0 || find(`${name}(Engine engine) { super(engine); }`) < 0) return null;
+  const handlers = new Map<string, string>();
+  let i = start;
+  const next = (...wanted: string[]): boolean =>
+    wanted.every((token, j) => tokens[i + j] === token) && (i += wanted.length) > 0;
+  while (tokens[i] !== "}") {
+    const kindOf = tokens[i + 2] ?? "";
+    if (!/^(statement|expression|condition)$/.test(kindOf)) return null;
+    if (!next("on", ".", kindOf, "(")) return null;
+    const several = next("List", ".", "of", "(");
+    const kinds: string[] = [];
+    do {
+      const label = tokens[i++] ?? "";
+      if (!/^"[^"]+"$/.test(label)) return null;
+      kinds.push(label.slice(1, -1));
+    } while (several && next(","));
+    if ((several && !next(")")) || !next(",")) return null;
+    // The handler, up to the parenthesis that ends the call.
+    const from = i;
+    for (let depth = 0; depth >= 0; i++) {
+      const token = tokens[i];
+      if (token === undefined) return null;
+      if (/^[({[]$/.test(token)) depth++;
+      if (/^[)}\]]$/.test(token)) depth--;
     }
-    switches++;
-    while (tokens[i] !== "{") {
-      if (i >= tokens.length) return null;
-      rest.push(tokens[i++] as string);
-    }
-    rest.push(tokens[i++] as string);
-    while (tokens[i] !== "}") {
-      const labels: string[] = [];
-      const isDefault = tokens[i] === "default";
-      if (!isDefault && tokens[i] !== "case") return null;
-      for (i++; tokens[i] !== "->"; i++) {
-        const label = tokens[i];
-        if (label === ",") continue;
-        if (label === undefined || !/^"[^"]+"$/.test(label)) return null;
-        labels.push(label.slice(1, -1));
-      }
-      i++;
-      // A block, or one expression up to its semicolon.
-      const block = tokens[i] === "{";
-      const body: string[] = [];
-      let depth = 0;
-      do {
-        if (i >= tokens.length) return null;
-        depth += step(tokens[i]);
-        body.push(tokens[i++] as string);
-      } while (depth > 0 || (!block && tokens[i - 1] !== ";"));
-      if (isDefault) rest.push("default", ...body);
-      for (const label of labels) {
-        cases.set(label, `${cases.get(label) ?? ""}\n${switches}: ${body.join(" ")}`);
-      }
-    }
+    const handler = tokens.slice(from, i - 1).join(" ");
+    // Anything but a lambda or a method reference would run at once.
+    if (!/^\([\w ,]*\) ->|^\w+ : : \w+$/.test(handler)) return null;
+    const code = `${kindOf} ${handler}`;
+    if (!next(";")) return null;
+    for (const kind of kinds) handlers.set(kind, `${handlers.get(kind) ?? ""}\n${code}`);
   }
-  return { cases, rest: rest.join(" ") };
+  const rest = [...tokens.slice(0, start), ...tokens.slice(i)].join(" ");
+  return { handlers, rest };
+}
+
+/** The classes whose code names `name`. Strings and comments do not count. */
+const usersOf = (name: string, sources: EngineSources): string[] =>
+  [...sources]
+    .filter(([user, source]) => user !== name && javaTokens(source).includes(name))
+    .map(([user]) => user);
+
+/** The features listed in Features.java, and the code around them. */
+function readRegistry(source: string): { names: string[]; rest: string } {
+  const entry = /new (\w+Feature) \( engine \) , /g;
+  const code = javaTokens(source).join(" ");
+  return {
+    names: [...code.matchAll(entry)].map((m) => m[1] as string),
+    rest: code.replace(entry, ""),
+  };
 }
 
 /**
@@ -284,26 +366,80 @@ export const REWRITTEN_KINDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The node kinds whose code differs between two versions of
- * Engine.java, or null when anything outside of them differs.
+ * The node kinds that a change to an engine class can affect, or null
+ * when that cannot be told. Only code that is reached through the
+ * handlers of certain kinds, and through nothing else, can be told:
+ *
+ * - a feature class: the kinds whose handler differs, or all its kinds
+ *   when anything around the handlers does;
+ * - Features.java: the kinds of the features added or removed;
+ * - a class that only feature classes use: the kinds of these.
  */
-export function changedKinds(base: string, head: string): string[] | null {
-  const before = splitDispatch(base);
-  const after = splitDispatch(head);
-  if (before === null || after === null || before.rest !== after.rest) return null;
-  const changed = [...new Set([...before.cases.keys(), ...after.cases.keys()])].filter(
-    (kind) => before.cases.get(kind) !== after.cases.get(kind),
-  );
-  return [...changed, ...changed.flatMap((kind) => REWRITTEN_KINDS[kind] ?? [])].sort();
+export function changedKinds(
+  name: string,
+  base: EngineSources,
+  head: EngineSources,
+): string[] | null {
+  const sides = [base, head];
+  const kinds = new Set<string>();
+  /** Adds every kind of these features; false if one looks unfamiliar. */
+  const addAll = (features: Iterable<string>): boolean => {
+    for (const feature of features) {
+      for (const sources of sides) {
+        const source = sources.get(feature);
+        if (source === undefined) continue;
+        const read = readFeature(feature, source);
+        if (read === null) return false;
+        for (const kind of read.handlers.keys()) kinds.add(kind);
+      }
+    }
+    return true;
+  };
+  const users = new Set(sides.flatMap((sources) => usersOf(name, sources)));
+  const [before, after] = sides.map((sources) => sources.get(name));
+  if (name === "Features") {
+    if (before === undefined || after === undefined) return null;
+    const [old, now] = [readRegistry(before), readRegistry(after)];
+    if (old.rest !== now.rest) return null;
+    const changed = [
+      ...old.names.filter((feature) => !now.names.includes(feature)),
+      ...now.names.filter((feature) => !old.names.includes(feature)),
+    ];
+    if (!addAll(changed)) return null;
+  } else if (isFeature(name)) {
+    if ([...users].some((user) => user !== "Features")) return null;
+    if (!addAll([name])) return null;
+    const [old, now] = [before, after].map((source) =>
+      source === undefined ? null : readFeature(name, source),
+    );
+    if (old && now && old.rest === now.rest) {
+      for (const kind of kinds) {
+        if (old.handlers.get(kind) === now.handlers.get(kind)) kinds.delete(kind);
+      }
+    }
+  } else {
+    if (users.size === 0 || ![...users].every(isFeature)) return null;
+    for (const source of [before, after]) {
+      if (source !== undefined && membersOf(javaTokens(source)) === null) return null;
+    }
+    for (const user of users) {
+      const others = sides.flatMap((sources) => usersOf(user, sources));
+      if (others.some((other) => other !== "Features")) return null;
+    }
+    if (!addAll(users)) return null;
+  }
+  return [
+    ...new Set([...kinds, ...[...kinds].flatMap((kind) => REWRITTEN_KINDS[kind] ?? [])]),
+  ].sort();
 }
 
 /**
- * Engine classes that only serve certain features, with the features of
- * a program (see featuresOf) that reach them. The test pins who refers
- * to each class; a class that is not listed affects every suite.
+ * Engine classes that only serve certain features although other classes
+ * than feature classes use them, with the features of a program (see
+ * featuresOf) that reach them. The test pins who refers to each class; a
+ * class that is not listed goes by changedKinds.
  */
 export const MODULE_FEATURES: Readonly<Record<string, RegExp>> = {
-  ChunkTags: /^(set|has|delete)?chunkTag$/i,
   Cloudflare: /^ext:cf/,
   Database: /^ext:(db|dataSource)/,
   Files: /^ext:(file|dir)/,
@@ -335,24 +471,21 @@ export function featuresOf(ir: unknown, found = new Set<string>()): Set<string> 
 }
 
 /**
- * Add what a change to one engine class affects. A side is null when
- * the file does not exist there; `programs` maps a sample to its
+ * Add what a change to one engine class affects. A side lacks the class
+ * when the file does not exist there; `programs` maps a sample to its
  * features.
  */
 export function planJava(
   name: string,
-  base: string | null,
-  head: string | null,
+  base: EngineSources,
+  head: EngineSources,
   programs: ReadonlyMap<string, ReadonlySet<string>>,
   suites: ReadonlySet<string>,
   plan: ModePlan,
 ): void {
   const file = `${name}.java`;
-  if (base === null || head === null) {
-    plan.all.push(`${file} was added or removed`);
-    return;
-  }
-  if (sameJava(base, head)) return; // comments and layout
+  const [before, after] = [base.get(name), head.get(name)];
+  if (before !== undefined && after !== undefined && sameJava(before, after)) return; // comments and layout
   let uses: (feature: string) => boolean;
   let what: string;
   const module = MODULE_FEATURES[name];
@@ -360,7 +493,7 @@ export function planJava(
     uses = (feature) => module.test(feature);
     what = file;
   } else {
-    const kinds = name === "Engine" ? changedKinds(base, head) : null;
+    const kinds = changedKinds(name, base, head);
     if (kinds === null) {
       plan.all.push(`${file} changed in code that suites share`);
       return;

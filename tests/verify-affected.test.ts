@@ -8,6 +8,7 @@ import {
   changedKinds,
   CREDENTIAL_SUITES,
   effectOfPath,
+  type EngineSources,
   featuresOf,
   MODES,
   ModePlan,
@@ -35,7 +36,21 @@ const suites = new Set(
 );
 const suiteSource = (name: string): string =>
   readFileSync(join(behaviorDir, `${name}.behavior.ts`), "utf8").replace(/\/\/.*/g, "");
-const javaSource = (name: string): string => readFileSync(join(engineDir, `${name}.java`), "utf8");
+const engine: EngineSources = new Map(
+  readdirSync(engineDir)
+    .filter((name) => name.endsWith(".java"))
+    .map((name) => [basename(name, ".java"), readFileSync(join(engineDir, name), "utf8")]),
+);
+const javaSource = (name: string): string => engine.get(name) as string;
+/** The engine's classes with some of them replaced (null: removed). */
+const engineWith = (classes: Record<string, string | null>): EngineSources => {
+  const sources = new Map(engine);
+  for (const [name, source] of Object.entries(classes)) {
+    if (source === null) sources.delete(name);
+    else sources.set(name, source);
+  }
+  return sources;
+};
 const plansFor = () => ({ skript: new ModePlan(), engine: new ModePlan() });
 
 // The features of the real samples, as verify-plan.ts reads them.
@@ -243,47 +258,88 @@ describe("planEmitted", () => {
 });
 
 describe("engine changes", () => {
-  const engine = `
-    class Engine {
-      void execStmt(Map stmt) {
-        switch (kind(stmt)) {
-          case "send" -> { say("}"); } // }
-          case "give", "giveItem" -> {
-            switch (kind(stmt)) { case "give" -> a(); default -> b(); }
-          }
-          default -> warn();
-        }
+  const feature = `
+    final class DemoFeature extends Feature {
+      DemoFeature(Engine engine) {
+        super(engine);
       }
-      Object evalExpr(Map expr) {
-        return switch (kind(expr)) {
-          case "now" -> { yield clock('"'); }
-          case "sum" -> new Sum() { int n() { return 1; } };
-          default -> null;
-        };
+      @Override void register(Kinds on) {
+        on.statement("send", (stmt, ctx, cont) -> { say("}"); cont.run(); }); // })
+        on.statement(List.of("give", "giveItem"), (stmt, ctx, cont) -> {
+          switch (kind(stmt)) { case "give" -> a(); default -> b(); }
+        });
+        on.expression("now", (expr, ctx) -> clock('"'));
+        on.expression("sum", (expr, ctx) -> new Sum() { int n() { return 1; } });
+        on.condition("isOp", (cond, ctx) -> helper() == 1);
       }
-      int helper() { return 1; }
+      private int helper() { return 1; }
     }`;
-  const edit = (from: string, to: string): string => {
-    expect(engine).toContain(from);
-    return engine.replace(from, to);
+  const ALL = ["give", "giveItem", "isOp", "now", "send", "sum"];
+  const FEATURES = "class Features { all() { return { new DemoFeature(engine), }; } }";
+  const demo: EngineSources = new Map([
+    ["DemoFeature", feature],
+    ["Features", FEATURES],
+  ]);
+  const edited = (from: string, to: string): string[] | null => {
+    expect(feature).toContain(from);
+    const head = new Map(demo).set("DemoFeature", feature.replace(from, to));
+    return changedKinds("DemoFeature", demo, head);
   };
 
-  it("finds the kinds whose code changed", () => {
-    expect(changedKinds(engine, engine)).toEqual([]);
-    expect(changedKinds(engine, edit('say("}")', 'say("{")'))).toEqual(["send"]);
-    expect(changedKinds(engine, edit("b();", "c();"))).toEqual(["give", "giveItem"]);
-    expect(changedKinds(engine, edit("return 1; } };", "return 2; } };"))).toEqual(["sum"]);
-    expect(changedKinds(engine, edit('"give", "giveItem"', '"give"'))).toEqual(["giveItem"]);
-    expect(changedKinds(engine, edit('case "now"', 'case "later" -> null; case "now"'))).toEqual([
-      "later",
-    ]);
+  it("finds the kinds whose handler changed", () => {
+    expect(changedKinds("DemoFeature", demo, demo)).toEqual([]);
+    expect(edited('say("}")', 'say("{")')).toEqual(["send"]);
+    expect(edited("b();", "c();")).toEqual(["give", "giveItem"]);
+    expect(edited("return 1; } });", "return 2; } });")).toEqual(["sum"]);
+    expect(edited('"give", "giveItem"', '"give"')).toEqual(["giveItem"]);
+    expect(edited('on.condition("isOp"', 'on.expression("isOp"')).toEqual(["isOp"]);
+    expect(
+      edited("on.condition", 'on.condition("later", (cond, ctx) -> true); on.condition'),
+    ).toEqual(["later"]);
   });
 
-  it("gives up on anything outside of them", () => {
-    expect(changedKinds(engine, edit("return 1; }\n", "return 2; }\n"))).toBeNull();
-    expect(changedKinds(engine, edit("default -> warn()", "default -> fail()"))).toBeNull();
-    expect(changedKinds(engine, edit('case "now" ->', 'case "now":'))).toBeNull();
-    expect(changedKinds(engine, engine.slice(0, 200))).toBeNull();
+  it("takes all kinds of the class for a change around the handlers", () => {
+    expect(edited("return 1; }\n", "return 2; }\n")).toEqual(ALL);
+  });
+
+  it("gives up on a class it cannot take apart", () => {
+    expect(edited("super(engine);", "super(engine); hook();")).toBeNull();
+    expect(edited("on.condition", "hook(); on.condition")).toBeNull();
+    expect(edited('on.condition("isOp"', "on.condition(NAME")).toBeNull();
+    expect(edited("register(Kinds on)", "register(Kinds to)")).toBeNull();
+    const cut = new Map(demo).set("DemoFeature", feature.slice(0, 500));
+    expect(changedKinds("DemoFeature", demo, cut)).toBeNull();
+  });
+
+  // This code runs in every program, not only in those with its kinds.
+  it("gives up on a feature class that acts when it is created", () => {
+    const field = (code: string): string[] | null =>
+      edited("private int helper", `${code} private int helper`);
+    expect(field("private final Object task = start(engine);")).toBeNull();
+    expect(field("private final Object task = new Task() { void run() { a(); } };")).toBeNull();
+    expect(field("static final Set<String> NAMES = Set.of(load());")).toBeNull();
+    expect(field('@SuppressWarnings("unused") Object task = start();')).toBeNull();
+    expect(field("{ hook(); }")).toBeNull();
+    expect(field("static { hook(); }")).toBeNull();
+    expect(edited("(cond, ctx) -> helper() == 1", "load(engine)")).toBeNull();
+    expect(edited("(cond, ctx) -> helper() == 1", "this::check")).toEqual(["isOp"]);
+    expect(field("private int count;")).toEqual(ALL);
+    expect(field("private static final double STEP = -1.5;")).toEqual(ALL);
+    expect(field('static final Set<String> NAMES = Set.of("a;", "b(");')).toEqual(ALL);
+    expect(field("private final Map<UUID, List<int[]>> open = new HashMap<>();")).toEqual(ALL);
+    expect(field("private static void clear() { x = start(); }")).toEqual(ALL);
+  });
+
+  it("gives up on a second class in a file, which others can use unnoticed", () => {
+    expect(edited("final class", "class Aside {} final class")).toBeNull();
+    const twice = `${javaSource("ChunkTags")} final class Aside {}`;
+    expect(changedKinds("ChunkTags", engine, engineWith({ ChunkTags: twice }))).toBeNull();
+  });
+
+  it("gives up on a feature class that others use", () => {
+    const used = new Map(demo).set("Engine", "class Engine { DemoFeature demo; }");
+    expect(changedKinds("DemoFeature", used, demo)).toBeNull();
+    expect(changedKinds("DemoFeature", demo, used)).toBeNull();
   });
 
   it("sees through comments and layout, not through strings", () => {
@@ -291,46 +347,105 @@ describe("engine changes", () => {
     expect(sameJava('a("//x");', 'a("//y");')).toBe(false);
   });
 
-  const source = javaSource("Engine");
-  const planEngine = (name: string, base: string | null, head: string | null): string | null => {
+  const planEngine = (name: string, base: EngineSources, head: EngineSources): string | null => {
     const plan = new ModePlan();
     planJava(name, base, head, programs, suites, plan);
     return plan.value();
   };
-  const change = (from: string, to: string): string | null => {
-    expect(source).toContain(from);
-    return planEngine("Engine", source, source.replace(from, to));
+  const change = (name: string, from: string, to: string): string | null => {
+    expect(javaSource(name)).toContain(from);
+    return planEngine(name, engine, engineWith({ [name]: javaSource(name).replace(from, to) }));
   };
 
-  it("takes the real Engine.java apart", () => {
-    const consoleCase = 'case "executeConsoleCommand" -> {';
-    expect(change(consoleCase, `${consoleCase} probe();`)).toBe("consolecmd,consolehold");
-    expect(change('case "xOf" -> l.getX();', 'case "xOf" -> l.getY();')).toBe("world");
+  it("takes every real feature class apart", () => {
+    const names = [...engine.keys()].filter((name) => /\wFeature$/.test(name));
+    expect(names.length).toBeGreaterThan(30);
+    for (const name of names) {
+      const head = engineWith({ [name]: `${javaSource(name)};` });
+      expect(changedKinds(name, engine, head), name).not.toBeNull();
+      expect(javaSource("Features")).toContain(`new ${name}(engine),`);
+    }
+  });
+
+  it("runs the suites of the samples that use a changed handler", () => {
+    const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
+    expect(change("ConsoleFeature", line, `${line} probe();`)).toBe("consolecmd,consolehold");
+    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("world");
     // Reached through setHealth as well, which only `state` uses.
-    expect(change("clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe("state");
+    expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
+      "state",
+    );
+    expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `teleport` is only in the spawn sample, which has no suite.
-    expect(change('case "teleport" -> {', 'case "teleport" -> { probe();')).toBe("");
-    expect(change("private static double maxHealth(", "static double maxHealth(")).toBe("all");
-    expect(change("final class Engine {", "final class Engine { // note")).toBeNull();
+    const teleport = 'on.statement("teleport", (stmt, ctx, cont) -> {';
+    const teleporting = [...engine.keys()].find((name) => javaSource(name).includes(teleport));
+    expect(change(teleporting as string, teleport, `${teleport} probe();`)).toBe("");
+    expect(change("ConsoleFeature", "/** Console:", "/** The console:")).toBeNull();
+  });
+
+  it("runs everything for code that the features share", () => {
+    const shared = [
+      "Commands",
+      "Engine",
+      "Evaluator",
+      "Feature",
+      "Items",
+      "Kinds",
+      "Texts",
+      "Values",
+    ];
+    for (const name of [...shared, "Variables", "SkriptTsPlugin"]) {
+      const head = engineWith({ [name]: `${javaSource(name)};` });
+      expect(planEngine(name, engine, head), name).toBe("all");
+    }
+    expect(planEngine("New", engine, engineWith({ New: "class New {}" }))).toBe("all");
+    expect(change("Features", "private Features()", "Features()")).toBe("all");
+  });
+
+  // What adding or removing a feature takes: its class, perhaps a helper
+  // class of its own, and one line in Features.java.
+  it("runs only the feature's suites when one is added or removed", () => {
+    const without = engineWith({
+      Features: javaSource("Features").replace(/ *new ChunkTagsFeature\(engine\),\n/, ""),
+      ChunkTagsFeature: null,
+      ChunkTags: null,
+    });
+    for (const name of ["Features", "ChunkTagsFeature", "ChunkTags"]) {
+      expect(planEngine(name, without, engine), name).toBe("chunktags");
+      expect(planEngine(name, engine, without), name).toBe("chunktags");
+    }
+    // The class was there before: the line alone brings in its kinds.
+    const unlisted = engineWith({ Features: without.get("Features") as string });
+    expect(planEngine("Features", unlisted, engine)).toBe("chunktags");
+    // Its helper class starts to serve others.
+    const helper = `${javaSource("ChunkTags")};`;
+    const spread = { ChunkTags: helper, Values: `${javaSource("Values")} ChunkTags` };
+    expect(planEngine("ChunkTags", engine, engineWith({ ChunkTags: helper }))).toBe("chunktags");
+    expect(planEngine("ChunkTags", engine, engineWith(spread))).toBe("all");
+    // Reordering the list changes nothing: each kind has one handler.
+    const [first, second] = ["new AreasFeature(engine),", "new AudioFeature(engine),"];
+    const swapped = javaSource("Features")
+      .replace(first, "@")
+      .replace(second, first)
+      .replace("@", second);
+    expect(planEngine("Features", engine, engineWith({ Features: swapped }))).toBe("");
   });
 
   it("knows every place that makes up a node of another kind", () => {
+    const places = [...engine].filter(([, source]) => source.includes('.put("kind"'));
+    expect(places.map(([name]) => name)).toEqual(["PlayerStateFeature"]);
+    const source = javaSource("PlayerStateFeature");
     expect(source.match(/\.put\("kind"/g)).toHaveLength(1);
     for (const [kind, statement] of Object.entries(REWRITTEN_KINDS)) {
       if (kind === "levelOf") continue; // the default branch
       expect(source).toContain(`case "${statement}" -> "${kind}";`);
     }
-    const others = readdirSync(engineDir).filter((name) => name.endsWith(".java"));
-    for (const name of others.filter((file) => file !== "Engine.java")) {
-      expect(javaSource(basename(name, ".java")), name).not.toContain('.put("kind"');
-    }
   });
 
   it("maps the self-contained classes to the suites that reach them", () => {
     const changed = (name: string): string | null =>
-      planEngine(name, javaSource(name), `${javaSource(name)};`);
+      planEngine(name, engine, engineWith({ [name]: `${javaSource(name)};` }));
     expect(Object.keys(MODULE_FEATURES).map((name) => `${name}: ${changed(name)}`)).toEqual([
-      "ChunkTags: chunktags",
       "Cloudflare: cfjournal,cloudflare,packdist",
       "Database: skriptdb",
       "Files: http,skutil",
@@ -342,17 +457,12 @@ describe("engine changes", () => {
       "Urls: http",
       "WebSockets: mundosk,mundosk-border",
     ]);
-    expect(changed("Variables")).toBe("all");
-    expect(changed("SkriptTsPlugin")).toBe("all");
-    expect(planEngine("New", null, "class New {}")).toBe("all");
   });
 
   // A new reference may let other suites reach the class: look at it,
   // then adjust MODULE_FEATURES or this list.
   it("pins who refers to them", () => {
-    const names = readdirSync(engineDir)
-      .filter((name) => name.endsWith(".java"))
-      .map((name) => basename(name, ".java"));
+    const names = [...engine.keys()].sort();
     const code = new Map(
       names.map((name) => [name, javaSource(name).replace(/\/\*[^]*?\*\/|\/\/.*|^import.*/gm, "")]),
     );
@@ -364,10 +474,9 @@ describe("engine changes", () => {
       .filter((name) => name !== "Files") // shares its name with java.nio.file.Files
       .map((name) => `${name}: ${users(name)}`);
     expect(pinned).toEqual([
-      "ChunkTags: Engine",
       "Cloudflare: SkriptTsPlugin",
-      "Database: Engine SkriptTsPlugin Variables", // the DataSource type
-      "Paint: Engine Variables", // the Shape and Fill types
+      "Database: SkriptTsPlugin Texts Variables", // the DataSource type
+      "Paint: PaintFeature Variables", // the Shape and Fill types
       "Placeholders: SkriptTsPlugin",
       "R2Signer: Cloudflare",
       "Timers: SkriptTsPlugin",

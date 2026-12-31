@@ -1,0 +1,218 @@
+package net.krz.skriptts;
+
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static net.krz.skriptts.Items.*;
+import static net.krz.skriptts.Values.*;
+
+/** Items: the handlers of its node kinds, and what only they use. */
+final class ItemsFeature extends Feature {
+    ItemsFeature(Engine engine) {
+        super(engine);
+    }
+
+    @Override
+    void register(Kinds on) {
+        on.statement("give", (stmt, ctx, cont) -> {
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
+                Material mat = resolveMaterial(str(stmt.get("itemName")));
+                int amount = (int) num(stmt.get("amount"));
+                if (mat == null) {
+                    logger.warning("skript-ts: unknown item '" + stmt.get("itemName") + "' in give effect");
+                } else if (amount > 0) {
+                    target.getInventory().addItem(new ItemStack(mat, amount));
+                }
+            }
+            cont.run();
+        });
+        on.statement("giveItem", (stmt, ctx, cont) -> {
+            // Give an item-valued expression (phase 17): the
+            // stack — meta included — is cloned into the
+            // player's inventory, so later rewrites of the
+            // source variable do not reach the handed-out copy
+            // (and vice versa).
+            //
+            // Overflow (feedback B5): Inventory.addItem
+            // returns the stacks that did not fit, and its
+            // values already carry the un-fitted amounts
+            // (toItemStack cloned the source stack above, so
+            // the leftovers are safe to hand to the world
+            // as-is). Drop each leftover naturally at the
+            // player's location instead of discarding it —
+            // discarding silently vanished items that did
+            // not fit. This is intended to mirror the give
+            // effect's overflow handling in the original
+            // (the Skript side of this parity is pinned by
+            // the coordinator's verify subset; see
+            // examples/behavior/giveoverflow.behavior.ts).
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
+                ItemStack stack = toItemStack(evalExpr(node(stmt.get("item")), ctx));
+                if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
+                    Map<Integer, ItemStack> leftover = target.getInventory().addItem(stack);
+                    if (!leftover.isEmpty()) {
+                        Location loc = target.getLocation();
+                        World world = loc.getWorld();
+                        if (world != null) {
+                            for (ItemStack overflow : leftover.values()) {
+                                if (overflow != null
+                                        && !overflow.getType().isAir()
+                                        && overflow.getAmount() > 0) {
+                                    world.dropItemNaturally(loc, overflow);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            cont.run();
+        });
+        on.statement(List.of("setItemName", "setItemLore", "setItemAmount"), (stmt, ctx, cont) -> {
+            // Rewrite the meta of the item a scalar variable
+            // holds (phase 17). The current value is
+            // materialized (a bare type name becomes a stack)
+            // and the rewritten stack is stored back; a
+            // variable with no item value is left untouched,
+            // like the text-replace statement above.
+            Map<String, Object> target = node(stmt.get("target"));
+            ItemStack stack = toItemStack(evalExpr(target, ctx));
+            if (stack != null) {
+                boolean changed = true;
+                switch (kind(stmt)) {
+                    case "setItemName" -> {
+                        Object name = evalExpr(node(stmt.get("name")), ctx);
+                        if (name instanceof String s) setDisplayName(stack, s);
+                        else changed = false;
+                    }
+                    case "setItemLore" -> {
+                        List<String> lines = new ArrayList<>();
+                        for (Object lineNode : list(stmt.get("lines"))) {
+                            Object line = evalExpr(node(lineNode), ctx);
+                            if (line instanceof String s) lines.add(s);
+                        }
+                        setLoreLines(stack, lines);
+                    }
+                    default -> { // setItemAmount
+                        Object amount = evalExpr(node(stmt.get("amount")), ctx);
+                        if (amount instanceof Number n) {
+                            stack.setAmount(Math.max(0, (int) Math.round(n.doubleValue())));
+                        } else changed = false;
+                    }
+                }
+                if (changed) storeFor(target, ctx).set(varKey(target, ctx), stack);
+            }
+            cont.run();
+        });
+        // The player's tool (held item): the MAIN hand's
+        // stack, read live — not an event value, so in a
+        // block break this is the digging tool while
+        // event-item is the broken block in item form. An
+        // empty hand reads as the air ITEM (amount 1), NOT
+        // as no value: the tool expressions were probed on
+        // the real Skript to have a value whose type is air
+        // for an empty hand — the deliberate contrast with
+        // event-item, whose empty hand is absent. Bukkit,
+        // however, reports the empty hand as an amount-0 air
+        // stack, whose string form is the useless "0 airs";
+        // feedback G3 asked for that form to be unified, and
+        // the hand is normalized to a plain air stack here
+        // (type, equality and item-parameter binding keep
+        // working exactly as probed; only the amount-0
+        // artifact goes away). Only a non-player target has
+        // no value. As with event items the stack is live;
+        // the meta writers clone before rewriting.
+        on.expression("toolOf", (expr, ctx) -> {
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            return target instanceof Player p
+                    ? normalizeHand(p.getInventory().getItemInMainHand())
+                    : null;
+        });
+        // The OFF hand's stack, under exactly the toolOf
+        // rules above: an empty off hand is the air item
+        // too, normalized the same way.
+        on.expression("offHandToolOf", (expr, ctx) -> {
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            return target instanceof Player p
+                    ? normalizeHand(p.getInventory().getItemInOffHand())
+                    : null;
+        });
+        on.expression("itemWithName", (expr, ctx) -> {
+            // Materialize the base item and (re)write its
+            // display name (phase 17). The text is this
+            // engine's §-coded string form of Skript's
+            // component name, converted at the meta boundary.
+            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            Object name = evalExpr(node(expr.get("name")), ctx);
+            if (stack == null || !(name instanceof String s)) return null;
+            setDisplayName(stack, s);
+            return stack;
+        });
+        on.expression("itemWithLore", (expr, ctx) -> {
+            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            if (stack == null) return null;
+            List<String> lines = new ArrayList<>();
+            for (Object lineNode : list(expr.get("lines"))) {
+                Object line = evalExpr(node(lineNode), ctx);
+                if (line instanceof String s) lines.add(s);
+            }
+            setLoreLines(stack, lines);
+            return stack;
+        });
+        on.expression("itemWithAmount", (expr, ctx) -> {
+            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            Object amount = evalExpr(node(expr.get("amount")), ctx);
+            if (stack == null || !(amount instanceof Number n)) return null;
+            stack.setAmount(Math.max(0, (int) Math.round(n.doubleValue())));
+            return stack;
+        });
+        on.expression("nameOf", (expr, ctx) -> {
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            if (target instanceof ItemStack stack) return displayNameOf(stack);
+            if (target instanceof Inventory inv) return inventoryTitle(inv);
+            if (target instanceof OfflinePlayer op) return op.getName();
+            return null;
+        });
+        on.expression("uuidOf", (expr, ctx) -> {
+            // Feedback B6-3: a player's UUID as text; a
+            // non-player target has no value, like nameOf.
+            // Player is an OfflinePlayer, so one check covers
+            // both (an offline player value keys the same way).
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            return target instanceof OfflinePlayer op ? op.getUniqueId().toString() : null;
+        });
+        on.expression("loreOf", (expr, ctx) -> {
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            return target instanceof ItemStack stack ? loreOf(stack) : null;
+        });
+        on.expression("amountOf", (expr, ctx) -> {
+            Object target = evalExpr(node(expr.get("target")), ctx);
+            if (target instanceof ItemStack stack) return (double) stack.getAmount();
+            if (target instanceof List<?> listValue) return (double) listValue.size();
+            return null;
+        });
+    }
+
+    /**
+     * The title of an inventory for nameOf: the registry's title
+     * for script-created GUIs, else a current viewer's view
+     * title (Bukkit's own title for real containers — a chest
+     * reads "Chest"), else no value.
+     */
+    private String inventoryTitle(Inventory inv) {
+        String registered = engine.guiTitles.get(inv);
+        if (registered != null) return registered;
+        if (!inv.getViewers().isEmpty()) {
+            return inv.getViewers().get(0).getOpenInventory().getTitle();
+        }
+        return null;
+    }
+}
