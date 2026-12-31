@@ -1,0 +1,15 @@
+#!/bin/bash
+# Started by the hook that install.sh writes, from a copy of origin/main:
+# run the gates here before a branch is pushed, and record the pass on
+# GitHub so CI does not repeat them (gate.sh). A failure stops
+# the push. `git push --no-verify` skips this; CI then runs everything.
+set -euo pipefail
+
+zero='^0+$'
+while read -r _ sha remote_ref _; do
+    [[ "$sha" =~ $zero ]] && continue # a deletion
+    case "$remote_ref" in
+        refs/heads/main) ;;
+        refs/heads/*) "$(dirname "$0")/gate.sh" "$sha" --remote "$1" --branch "${remote_ref#refs/heads/}" </dev/null ;;
+    esac
+done

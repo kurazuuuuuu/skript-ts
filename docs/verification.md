@@ -31,7 +31,7 @@ non-TTY output falls back to append-only lines.
 bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--engine-jar <path>] [--server-dir server] [--json]
 
 # full verification against the throwaway sandbox server in server/
-bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--json]
 ```
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
@@ -96,7 +96,12 @@ a suite is in the sample when the FNV-1a hash of its file name is
 divisible by 3, which keeps membership stable as suites are added or
 removed. The JSON result records a per-suite `durationMs` either way,
 and the stage note names the slowest suite. `--fast` is a dev-loop
-signal only — the full run without it remains the gate.
+signal only and never decides whether a change may be merged.
+
+`verify --suites kit,gui` runs just the named suites (file names
+without `.behavior.ts`); an unknown name is an error, and an empty
+list (`--suites ""`) stops after the load check. The default is every
+suite.
 
 ### Behavior tests
 
@@ -124,11 +129,80 @@ always reports the combined result. `pnpm check`
 is the Vite+ toolchain check: Oxfmt format check, Oxlint, and the
 tsgolint type check in one pass (see `vite.config.ts`). The server-backed
 `verify` above has its own workflow, `.github/workflows/verify.yml`:
-on every pull request and every push to `main` it boots a real Paper
-server and runs `verify` (Skript mode), then `verify --engine`. The
-Cloudflare suites run against their local stubs there, so no
-credentials are needed. When a run fails, the server logs and the
-`--json` results are attached to it as the `verify-logs` artifact.
+it boots a real Paper server and runs `verify` (Skript mode) and
+`verify --engine` as two parallel jobs. A pull request runs only the
+suites it can affect (see below). Merging does not run them again; a
+daily run covers every suite when `main` has moved, and the workflow
+can be started by hand. The `Verify (Skript + engine)` job always
+reports the combined result. The Cloudflare suites run against their
+local stubs there, so no credentials are needed. When a run fails, the server logs and the
+`--json` results are attached to it as a
+`verify-logs-<mode>` artifact.
+A failed daily run opens an issue, or comments on the one that is
+still open; the next run that passes closes it.
+
+A pre-push hook can do this work before the push. Install it once per
+clone:
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+It goes into the shared `.git/hooks`, so it covers linked worktrees,
+and it runs the scripts of `origin/main`, whatever is checked out. Do
+not set `core.hooksPath` to `.githooks` instead, and unset it where it
+is set (`git config --unset core.hooksPath`): checking out someone's
+branch would then run the hooks that branch brings, with your rights.
+
+With the hook installed,
+the same gates and the AI review run on this machine before a branch
+is pushed (`.githooks/gate.sh`), and the pass is recorded as the
+commit statuses `local/gate` (the checks of `ci.yml`), `local/verify`
+and `local/ai-review`, together with the commit of `main` it was tested
+on. Each workflow accepts its own when the repository owner set it and
+`main` is still that commit, and does not run the same again. Two things
+still run on GitHub:
+
+- The jobs of the AI review harness, because the tests of its sandbox
+  need Linux. The hook runs the others only as an early warning.
+- The AI review, unless nothing is lost without it. The hook sets
+  `local/ai-review` only when it found no Crit, Major or Minor, and
+  notes a hash of the title and body it judged. GitHub judges again
+  when either has changed since, when the change has to wait for a
+  human, when `ai-review` already failed on that commit, or when the
+  pull request has a label of an earlier review
+  (`.github/scripts/local-review-rules.ts`).
+
+When more than ten suites are planned, the hook leaves the server verification to CI and
+sets no `local/verify`, because GitHub closes a connection that waits
+too long for the push. `git push --no-verify` skips the hook and leaves the work to
+GitHub, as do pull requests from Dependabot and forks.
+
+### Which suites a change runs
+
+`main` is known good, so a suite none of whose inputs changed would
+only repeat a known result. `.github/scripts/verify-plan.ts` compares
+a pull request with `main` and picks the suites for each mode, for CI
+and the hook alike, and logs the reason for each. The rules are in
+`verify-affected.ts` next to it:
+
+| Change                                                                      | Runs                                                                                                                                        |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| library, samples                                                            | both sides are built; a changed `X.sk` runs the suites of sample `X` in Skript mode, a changed `X.ir.json` in engine mode                   |
+| the example resource pack                                                   | the suites that look into it                                                                                                                |
+| `examples/behavior/X.behavior.ts`                                           | suite `X`, both modes                                                                                                                       |
+| `Engine.java`, only inside `case "<kind>"` blocks of `switch (kind(...))`   | engine mode: the suites of the samples whose IR contains such a node                                                                        |
+| an engine class that serves one feature (`Timers`, `Urls`, `Paint`, ...)    | engine mode: the suites of the samples that use the feature                                                                                 |
+| anything else in the engine (comments aside)                                | engine mode: every suite                                                                                                                    |
+| the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript` | both modes: five quick suites that each depend on something the CLI sets up; for the CLI the output is compared as well, as for the library |
+| the bot library `src/behavior.ts`                                           | both modes: a set of suites that together call everything in it that any suite uses                                                         |
+| mineflayer and its dependencies, the Paper and Skript builds                | everything                                                                                                                                  |
+| documents, unit tests, other workflows, development tools                   | nothing                                                                                                                                     |
+| an unknown path, or a comparison that fails                                 | everything                                                                                                                                  |
+
+A sample without a suite only has its loading checked. Samples share
+one server, so a change to one can in principle disturb the suite of
+another; the daily run is there to catch that.
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 re-runs the fast gates and the dependency audit, builds
 `skript-ts.jar`, and publishes a GitHub Release (as a prerelease)

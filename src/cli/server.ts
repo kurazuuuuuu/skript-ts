@@ -88,6 +88,8 @@ export class SandboxServer {
       }
     });
     proc.on("error", (err) => {
+      // A process that could not be started never reports an exit.
+      if (proc.pid === undefined) this.exitInfo = { code: null, signal: null };
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
         w.reject(err);

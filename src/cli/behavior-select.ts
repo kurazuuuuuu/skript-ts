@@ -1,5 +1,6 @@
 /**
- * Deterministic behavior-suite selection for `verify --fast`.
+ * Behavior-suite selection for `verify --suites` (by name) and
+ * `verify --fast` (a deterministic sample).
  *
  * The behavior stage dominates a full verify run (measured: ~348s of a
  * ~380s engine-mode run for 27 suites), so the dev loop needs a cheaper
@@ -27,6 +28,28 @@ export function fnv1a32(text: string): number {
 /** True when the suite file belongs to the deterministic --fast sample. */
 export function inFastSample(fileName: string): boolean {
   return fnv1a32(fileName) % FAST_SAMPLE_MODULUS === 0;
+}
+
+/**
+ * The suites named by a `--suites` value: "all", or suite names (file
+ * names without `.behavior.ts`) separated by commas, in the order of
+ * `files`. An empty value names none. Throws on a name without a file.
+ */
+export function namedBehaviorSuites(files: string[], value: string): string[] {
+  if (value === "all") return files;
+  const wanted = new Set(
+    value
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => name !== "")
+      .map((name) => `${name}.behavior.ts`),
+  );
+  const selected = files.filter((file) => wanted.delete(file));
+  if (wanted.size > 0) {
+    const unknown = [...wanted].map((file) => file.replace(/\.behavior\.ts$/, ""));
+    throw new Error(`unknown behavior suite: ${unknown.join(", ")}`);
+  }
+  return selected;
 }
 
 /**

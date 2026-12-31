@@ -68,20 +68,62 @@ Every change must pass, in order:
    that the emitted scripts load under Skript 2.17.1 with no
    errors, and runs the mineflayer behavior suites in
    `examples/behavior/`. Engine-side changes also need
-   `bin/skript-ts.mjs verify --engine`.
+   `bin/skript-ts.mjs verify --engine`. `main` is known good, so the
+   suites your change can affect are enough: `--suites kit,gui` runs
+   only those, and the hook below picks them for you.
 
 Load checks only prove a script parses; behavior tests are what
 catch semantic bugs. A change that is green on 1–3 but untested on
 a real server is not done.
 
+### The pre-push hook
+
+Install it once per clone; it covers the linked worktrees, too:
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+Never set `core.hooksPath` to `.githooks`, and unset it where it is
+set (`git config --unset core.hooksPath`): with it, checking out
+someone's branch runs the hooks that branch brings. The installed hook
+always runs the scripts of `origin/main`. Pushing a branch then runs these gates and the AI review here, on
+the commit merged into `main`, and records the pass on GitHub; CI
+and the AI review accept that record and do not run again, unless
+`main` has moved in between. Only the repository owner's records count. The tests of `tools/ai-review` run
+on GitHub in any case. Notes for agents:
+
+- `verify` runs only the suites the change can affect, chosen by
+  `.github/scripts/verify-plan.ts`, which logs why. The hook runs up
+  to ten of them itself; a longer plan it leaves to CI, and says so.
+  Run the push in the background.
+- A new sample or suite whose names do not match needs an entry in
+  `.github/scripts/verify-affected.ts`; a unit test says so.
+- Write the pull request body to a file first and push with
+  `PR_BODY_FILE=<file> git push`; without a body the AI review is
+  left to GitHub. Later pushes read the open pull request. For a new
+  one, give its title as `PR_TITLE` unless it is the subject of the
+  last commit: GitHub judges again when the title or the body differs
+  from what was judged here, or when there was a Major or Minor.
+- `git push --no-verify` skips the hook, for work in progress. CI
+  then runs everything as usual. Never set the `local/*` statuses by
+  hand.
+
 ### Pull requests and AI review
 
-Pull requests auto-merge once CI and the AI review
-(`tools/ai-review`) pass; only changes to CI, the review harness,
-`AGENTS.md` and `CLAUDE.md` wait for a human. The review cannot read
-your conversation, so the PR body must have `## 概要`,
-`## 合意したこと` (quote the owner or link the thread for each item)
-and `## 確認したこと` (commands you ran and their results, including
+Pull requests auto-merge once the gates and the AI review
+(`tools/ai-review`) pass; only changes to CI, the hook, the review
+harness, `AGENTS.md` and `CLAUDE.md` wait for a human.
+
+The title is `type(scope): 日本語の説明` and becomes the subject of the
+squash commit on `main`. `type` is one of feat, fix, docs, test,
+refactor, ci, build, chore; `scope` is a short lowercase area such as
+cli, engine, items or verify.
+
+The review cannot read your conversation, so the PR body has exactly
+these sections: `## 概要` (remarks go here too), `## 合意したこと`
+(quote the owner or link the thread for each item) and
+`## 確認したこと` (commands you ran and their results, including
 `verify` for emitter or engine changes). Run the same review locally
 before opening the PR — see
 [tools/ai-review/README.md](tools/ai-review/README.md).
