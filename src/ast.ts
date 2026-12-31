@@ -54,6 +54,9 @@ export type WorldExpr = Expr & { readonly [exprKindBrand]: "world" };
 /** An expression known to evaluate to an inventory. */
 export type InventoryExpr = Expr & { readonly [exprKindBrand]: "inventory" };
 
+/** What is inside an item (contentsOf()): a list of items to loop over or count in, not an inventory. */
+export type ContentsExpr = Expr & { readonly [exprKindBrand]: "contents" };
+
 /** An expression known to evaluate to a boss bar. */
 export type BossBarExpr = Expr & { readonly [exprKindBrand]: "bossbar" };
 

@@ -1,0 +1,561 @@
+{
+  "kind": "script",
+  "body": [
+    {
+      "kind": "command",
+      "name": "bagcount",
+      "args": [],
+      "body": [
+        {
+          "kind": "setVar",
+          "variable": {
+            "kind": "localVariable",
+            "name": "total"
+          },
+          "value": {
+            "kind": "itemCountIn",
+            "target": {
+              "kind": "player"
+            },
+            "item": {
+              "kind": "item",
+              "name": "diamond"
+            }
+          }
+        },
+        {
+          "kind": "loopList",
+          "list": {
+            "kind": "itemsIn",
+            "inventory": {
+              "kind": "player"
+            }
+          },
+          "body": [
+            {
+              "kind": "setVar",
+              "variable": {
+                "kind": "localVariable",
+                "name": "held"
+              },
+              "value": {
+                "kind": "loopValue"
+              }
+            },
+            {
+              "kind": "addVar",
+              "variable": {
+                "kind": "localVariable",
+                "name": "total"
+              },
+              "value": {
+                "kind": "itemCountIn",
+                "target": {
+                  "kind": "contentsOf",
+                  "item": {
+                    "kind": "localVariable",
+                    "name": "held"
+                  }
+                },
+                "item": {
+                  "kind": "item",
+                  "name": "diamond"
+                }
+              }
+            },
+            {
+              "kind": "loopList",
+              "list": {
+                "kind": "contentsOf",
+                "item": {
+                  "kind": "localVariable",
+                  "name": "held"
+                }
+              },
+              "body": [
+                {
+                  "kind": "addVar",
+                  "variable": {
+                    "kind": "localVariable",
+                    "name": "total"
+                  },
+                  "value": {
+                    "kind": "itemCountIn",
+                    "target": {
+                      "kind": "contentsOf",
+                      "item": {
+                        "kind": "loopValue"
+                      }
+                    },
+                    "item": {
+                      "kind": "item",
+                      "name": "diamond"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "diamonds: ",
+              {
+                "kind": "localVariable",
+                "name": "total"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "baglist",
+      "args": [],
+      "body": [
+        {
+          "kind": "loopList",
+          "list": {
+            "kind": "contentsOf",
+            "item": {
+              "kind": "slotItem",
+              "inventory": {
+                "kind": "player"
+              },
+              "slot": {
+                "kind": "number",
+                "value": 0
+              }
+            }
+          },
+          "body": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "format",
+                "parts": [
+                  "inside: ",
+                  {
+                    "kind": "amountOf",
+                    "target": {
+                      "kind": "loopValue"
+                    }
+                  },
+                  " ",
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "loopValue"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "hasItem",
+            "target": {
+              "kind": "contentsOf",
+              "item": {
+                "kind": "slotItem",
+                "inventory": {
+                  "kind": "player"
+                },
+                "slot": {
+                  "kind": "number",
+                  "value": 0
+                }
+              }
+            },
+            "item": {
+              "kind": "itemWithAmount",
+              "base": {
+                "kind": "item",
+                "name": "diamond"
+              },
+              "amount": {
+                "kind": "number",
+                "value": 3
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "three diamonds"
+              }
+            }
+          ],
+          "else": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "less than three diamonds"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "bagtax",
+      "args": [],
+      "body": [
+        {
+          "kind": "loopRange",
+          "from": {
+            "kind": "number",
+            "value": 0
+          },
+          "to": {
+            "kind": "number",
+            "value": 40
+          },
+          "body": [
+            {
+              "kind": "setVar",
+              "variable": {
+                "kind": "localVariable",
+                "name": "held"
+              },
+              "value": {
+                "kind": "slotItem",
+                "inventory": {
+                  "kind": "player"
+                },
+                "slot": {
+                  "kind": "loopValue"
+                }
+              }
+            },
+            {
+              "kind": "if",
+              "cond": {
+                "kind": "hasItem",
+                "target": {
+                  "kind": "contentsOf",
+                  "item": {
+                    "kind": "localVariable",
+                    "name": "held"
+                  }
+                },
+                "item": {
+                  "kind": "item",
+                  "name": "diamond"
+                }
+              },
+              "then": [
+                {
+                  "kind": "setVar",
+                  "variable": {
+                    "kind": "localVariable",
+                    "name": "slot"
+                  },
+                  "value": {
+                    "kind": "loopValue"
+                  }
+                },
+                {
+                  "kind": "deleteVar",
+                  "target": {
+                    "kind": "localVariableList",
+                    "name": "rest"
+                  }
+                },
+                {
+                  "kind": "loopList",
+                  "list": {
+                    "kind": "contentsOf",
+                    "item": {
+                      "kind": "localVariable",
+                      "name": "held"
+                    }
+                  },
+                  "body": [
+                    {
+                      "kind": "if",
+                      "cond": {
+                        "kind": "not",
+                        "cond": {
+                          "kind": "equals",
+                          "left": {
+                            "kind": "typeOf",
+                            "target": {
+                              "kind": "loopValue"
+                            }
+                          },
+                          "right": {
+                            "kind": "string",
+                            "value": "diamond"
+                          }
+                        }
+                      },
+                      "then": [
+                        {
+                          "kind": "listAdd",
+                          "list": {
+                            "kind": "localVariableList",
+                            "name": "rest"
+                          },
+                          "value": {
+                            "kind": "loopValue"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "setSlot",
+                  "inventory": {
+                    "kind": "player"
+                  },
+                  "slot": {
+                    "kind": "localVariable",
+                    "name": "slot"
+                  },
+                  "item": {
+                    "kind": "withContents",
+                    "base": {
+                      "kind": "localVariable",
+                      "name": "held"
+                    },
+                    "list": {
+                      "kind": "localVariableList",
+                      "name": "rest"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "string",
+            "value": "bagtax: done"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "bagempty",
+      "args": [],
+      "body": [
+        {
+          "kind": "setSlot",
+          "inventory": {
+            "kind": "player"
+          },
+          "slot": {
+            "kind": "number",
+            "value": 0
+          },
+          "item": {
+            "kind": "withContents",
+            "base": {
+              "kind": "slotItem",
+              "inventory": {
+                "kind": "player"
+              },
+              "slot": {
+                "kind": "number",
+                "value": 0
+              }
+            },
+            "items": []
+          }
+        },
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "string",
+            "value": "bagempty: done"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "bagkit",
+      "args": [],
+      "body": [
+        {
+          "kind": "giveItem",
+          "target": {
+            "kind": "player"
+          },
+          "item": {
+            "kind": "withContents",
+            "base": {
+              "kind": "item",
+              "name": "shulker box"
+            },
+            "items": [
+              {
+                "kind": "itemWithAmount",
+                "base": {
+                  "kind": "item",
+                  "name": "diamond"
+                },
+                "amount": {
+                  "kind": "number",
+                  "value": 5
+                }
+              },
+              {
+                "kind": "item",
+                "name": "stick"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "stone with contents: ",
+              {
+                "kind": "withContents",
+                "base": {
+                  "kind": "item",
+                  "name": "stone"
+                },
+                "items": [
+                  {
+                    "kind": "item",
+                    "name": "stick"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "bagfull",
+      "args": [],
+      "body": [
+        {
+          "kind": "loopTimes",
+          "count": {
+            "kind": "number",
+            "value": 30
+          },
+          "body": [
+            {
+              "kind": "listAdd",
+              "list": {
+                "kind": "localVariableList",
+                "name": "rest"
+              },
+              "value": {
+                "kind": "itemWithAmount",
+                "base": {
+                  "kind": "item",
+                  "name": "stone"
+                },
+                "amount": {
+                  "kind": "number",
+                  "value": 64
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "inside: ",
+              {
+                "kind": "itemCountIn",
+                "target": {
+                  "kind": "contentsOf",
+                  "item": {
+                    "kind": "withContents",
+                    "base": {
+                      "kind": "item",
+                      "name": "shulker box"
+                    },
+                    "list": {
+                      "kind": "localVariableList",
+                      "name": "rest"
+                    }
+                  }
+                },
+                "item": {
+                  "kind": "item",
+                  "name": "stone"
+                }
+              },
+              " and ",
+              {
+                "kind": "itemCountIn",
+                "target": {
+                  "kind": "contentsOf",
+                  "item": {
+                    "kind": "withContents",
+                    "base": {
+                      "kind": "item",
+                      "name": "bundle"
+                    },
+                    "list": {
+                      "kind": "localVariableList",
+                      "name": "rest"
+                    }
+                  }
+                },
+                "item": {
+                  "kind": "item",
+                  "name": "stone"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

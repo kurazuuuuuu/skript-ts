@@ -11,6 +11,7 @@ export { emitters as combatEvents } from "./combat-events/emit.js";
 export { emitters as commands } from "./commands/emit.js";
 export { emitters as conditions } from "./conditions/emit.js";
 export { emitters as console } from "./console/emit.js";
+export { emitters as containers } from "./containers/emit.js";
 export { emitters as control } from "./control/emit.js";
 export { emitters as displays } from "./displays/emit.js";
 export { emitters as enchantments } from "./enchantments/emit.js";

@@ -1,4 +1,5 @@
 import type {
+  ContentsExpr,
   Cond,
   EntityExprInput,
   Expr,
@@ -311,12 +312,15 @@ export function onInventoryClose(
 // ---------------------------------------------------------------------------
 
 /** Test whether a target inventory holds at least the pattern item's amount of matching items. */
-export function hasItem(target: InventoryExprInput, item: ItemExprInput): Cond {
+export function hasItem(target: InventoryExprInput | ContentsExpr, item: ItemExprInput): Cond {
   return { kind: "hasItem", target, item };
 }
 
 /** Read how many items matching the pattern a target inventory holds (armor and offhand included for players); 0 when the target has no inventory. */
-export function itemCountIn(target: InventoryExprInput, item: ItemExprInput): NumExpr {
+export function itemCountIn(
+  target: InventoryExprInput | ContentsExpr,
+  item: ItemExprInput,
+): NumExpr {
   return { kind: "itemCountIn", target, item } as NumExpr;
 }
 

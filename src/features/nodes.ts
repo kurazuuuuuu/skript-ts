@@ -12,6 +12,7 @@ export type FeatureNodes =
   | import("./commands/ast.js").Nodes
   | import("./conditions/ast.js").Nodes
   | import("./console/ast.js").Nodes
+  | import("./containers/ast.js").Nodes
   | import("./control/ast.js").Nodes
   | import("./displays/ast.js").Nodes
   | import("./enchantments/ast.js").Nodes

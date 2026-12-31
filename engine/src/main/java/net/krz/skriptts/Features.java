@@ -17,6 +17,7 @@ final class Features {
             new CombatEventsFeature(engine),
             new ConditionsFeature(engine),
             new ConsoleFeature(engine),
+            new ContainersFeature(engine),
             new ControlFeature(engine),
             new DisplaysFeature(engine),
             new EnchantmentsFeature(engine),

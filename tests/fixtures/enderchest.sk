@@ -1,0 +1,24 @@
+command /ecstat:
+    trigger:
+        send "diamonds in the chest: %amount of diamond in player's ender chest%" to player
+        loop items in player's ender chest:
+            send "in it: %amount of loop-value% %type of loop-value%" to player
+        send "slot 4: %type of slot 4 of player's ender chest%" to player
+        send "ecstat: done" to player
+
+command /ectake:
+    trigger:
+        remove all diamond from player's ender chest
+        add 2 of emerald to player's ender chest
+        set slot 26 of player's ender chest to stick
+        send "ectake: done" to player
+
+command /ecopen:
+    trigger:
+        open player's ender chest to player
+
+command /ecworn:
+    trigger:
+        loop items in player:
+            send "worn: %type of loop-value%" to player
+        send "ecworn: done" to player
