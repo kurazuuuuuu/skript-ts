@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2407a32b09e4f99b856e330b6664ae07522e87dbf91956b12bd4a22ab24a903d",
+  "summary": "`AreasFeature.java` の tick 末判定・参加と退出の扱い・リロードの引き継ぎ・`inArea` 条件を、`Engine.java` やほかの Feature の後始末の順序と照らして確認した。あわせて `src` の builder・AST・エミッタ、テスト、日英の文書の差分も見た。Crit に当たる問題は見つからなかった。`inArea` は `.sk` 側が engine-only でエンジン側にも解釈があり、判定タイミングと参加時の挙動の変更は本文と文書の説明に合っていて、振る舞いテストは削られず広がっている。指摘は、ハンドラが例外を投げたときに出入りの通知が欠けうる点の 1 件 (minor) である。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ハンドラの例外で残りの出入り通知が欠ける",
+      "detail": "`lookAt` と `playerQuits` は、`fire`/`fireLeave` の例外を区切らずに呼んでいる。`lookAt` では先に `places.put` で新しい位置を記録する。そのため、途中で例外が出ると残りの leave/enter は、次の tick では `isStill` が真になって処理されず、そのプレイヤーがブロックを移るまで遅れる。同じ tick の後続プレイヤーの処理も打ち切られる。`playerQuits` では先に `places.remove` するので、残りの leave は二度と出ず、`docs/reference/areas.md` の「Every enter is followed by exactly one leave」が崩れる。`Engine.attempt` のように 1 件ごとに区切る扱いが考えられる。",
+      "failureScenario": "重なった 2 区域の中でプレイヤーが退出し、1 つ目の `onAreaLeave` ハンドラが実行時例外を投げると、2 つ目の区域の leave が呼ばれず、その区域で始めた状態が片付かない。",
+      "file": "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+      "line": 139
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 310272,
+    "outputTokens": 8579,
+    "durationMs": 59828
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs",
+          "examples",
+          "src",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 721,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+          "engine/test.sh",
+          "engine/tests/AreasTest.java",
+          "docs/changelog/area-transitions.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/areas.ja.md",
+          "docs/reference/areas.md",
+          "docs/reference/events.md",
+          "examples/areas.ts",
+          "examples/behavior/areas.behavior.ts",
+          "src/features/areas/api.ts",
+          "src/features/areas/ast.ts",
+          "src/features/areas/emit.ts",
+          "tests/golden/areas.test.ts"
+        ]
+      }
+    ]
+  }
+}
