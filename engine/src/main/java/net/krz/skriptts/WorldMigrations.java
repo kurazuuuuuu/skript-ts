@@ -357,9 +357,10 @@ final class WorldMigrations {
                 fail(e.code, e.getMessage());
                 return;
             } catch (IOException e) {
-                fail("state", "cannot record the world's Ver.: " + e);
+                fail("state", "cannot read the world's Ver. record: " + e);
                 return;
             }
+            if (ended) return;
             task = Bukkit.getScheduler().runTaskTimer(plugin, () -> guarded(this::tick), 1L, 1L);
         }
 
@@ -401,11 +402,16 @@ final class WorldMigrations {
             }
         }
 
-        private void startWriting() throws IOException {
+        private void startWriting() {
             telling = null;
             chunks = patch.chunks();
             nextChunk = 0;
-            new State(from.version, from.hash, patch.version(), patch.hash()).write(world);
+            try {
+                new State(from.version, from.hash, patch.version(), patch.hash()).write(world);
+            } catch (IOException e) {
+                fail("state", "cannot record the world's Ver.: " + e);
+                return;
+            }
             plugin.getLogger().info("world migration: Ver." + patch.version() + (up ? " up" : " down")
                     + " on " + world.getName() + ", " + patch.changed() + " block(s)");
         }

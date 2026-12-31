@@ -120,6 +120,8 @@ export default defineBehavior(async (t) => {
     await matches(first, "Ver.1");
     // A player's blocks: one far from any drawing, one on a drawn floor.
     // The bot stands there, so the chunks are loaded and in its view.
+    // Creative, as the samples talk about every hit a mob lands.
+    await t.console("gamemode creative WorldMapBot");
     await t.console(`tp WorldMapBot ${X + 15} ${Y} ${Z + 5}`);
     await t.sleep(1500);
     await t.console(`setblock ${X + 30} ${Y} ${Z} gold_block`);

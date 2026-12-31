@@ -370,7 +370,7 @@ export async function worldUp(options: {
           err.code,
           `nothing was written: ${err.message}\n` +
             "If the world is built already, record the Ver. it is at: skript-ts world baseline <Ver.>\n" +
-            "To write every drawn block again, over what players changed: skript-ts world up --from-scratch",
+            "If it is new and its terrain only happens to match, or to write every drawn block again over what players changed: skript-ts world up --from-scratch",
         );
       }
       if (err instanceof WorldRequestError && (err.code === "block" || err.code === "height")) {

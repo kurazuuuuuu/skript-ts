@@ -2106,8 +2106,10 @@ record `up` first looks at up to 64 chunks of the drawing,
 and stops before writing when a quarter or more of its
 blocks are there already (air and blocks equal to `base` do
 not count). `--from-scratch` skips that look and writes
-everything. The look cannot recognize a world that has
-become very different from Ver.1.
+everything; a new world needs it when the drawing mostly
+repeats the terrain, such as grass on a flat world's
+surface. The look cannot recognize a world that has become
+very different from Ver.1.
 
 `up` over several Vers. applies and records them one at a
 time. If the server stops halfway, only the Ver. it was
