@@ -1,0 +1,52 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "b00c18e9d629ddfe53bed6c8ee7945f6e7cc352c504d9680c167584b3a28ca1c",
+  "summary": "engine の `Variables.java` と `Engine.java` の変更を、周りのコード・`Json.java`・テスト・例・golden・文書と照らして確認し、Crit に当たる問題は見つかりませんでした。読めない項目の書き戻し、置き換えによる保存、退避と復旧、`listAdd` の添字の回避、プレイヤーの UUID 比較は、本文の依頼事項と `docs/reference.md`・`docs/engine.md`(日本語版を含む)の記述に対応しています。golden の変更は例に足した `/varsame` と `listAdd` の分だけで、テストを緩める変更はありません。指摘は、手で壊した JSON の非有限数で読み込みや保存が例外になる端のケース 1 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "非有限数を含む壊れた項目で読み込み・保存が例外になる",
+      "detail": "`Json.parse` は `1e999` のような数を `Infinity` として受け付けますが、`Json.write` は非有限数で `IllegalArgumentException` を投げます。この PR で足した 2 か所の `Json.write(raw 系)` は try の外にあります。1 つは `load()` の `savedLocations.put(loc, Json.write(raw))`(226 行)、もう 1 つは `save()` の unread の書き戻し `Json.write(e.getValue())`(451 行)です。エンジン自身はこの形を書かないので、手で編集したファイルや壊れたファイルに限られます。変更前は、こうした項目があっても読み込みと保存は続きました。",
+      "failureScenario": "`variables.json` の、存在しないワールドを指す位置の `x` が `1e999` だと、unread に入り、以後の保存がすべて例外で失敗して変数の変更が残りません。ワールドが存在する場合は `load()` が例外で中断し、プラグインの有効化に失敗します。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 451
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 176440,
+    "outputTokens": 6332,
+    "durationMs": 45872
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 465,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesValuesTest.java",
+          "examples/behavior/varrestart.behavior.ts",
+          "examples/varrestart.ts",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "tests/fixtures/varrestart.sk"
+        ]
+      }
+    ]
+  }
+}
