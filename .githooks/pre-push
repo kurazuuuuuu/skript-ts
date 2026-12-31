@@ -5,6 +5,25 @@
 # the push. `git push --no-verify` skips this; CI then runs everything.
 set -euo pipefail
 
+# git connects before it starts the hook, and GitHub closes a connection
+# that was silent for 6 minutes. git then ends on SIGPIPE, without a word,
+# so note who holds the connection: the other children of git, which
+# started the installed hook ($PPID).
+git_pid="$(ps -o ppid= -p "$PPID" | tr -d ' ')" || git_pid=""
+connection=""
+case "$(ps -o comm= -p "${git_pid:-0}" || true)" in
+    git | */git) connection="$(pgrep -P "$git_pid" | grep -vx "$PPID" || true)" ;;
+esac
+connected() {
+    [ -n "$connection" ] || return 0 # not known
+    local pid state
+    for pid in $connection; do
+        state="$(ps -o stat= -p "$pid" || true)"
+        case "$state" in "" | Z*) ;; *) return 0 ;; esac
+    done
+    return 1
+}
+
 zero='^0+$'
 while read -r _ sha remote_ref _; do
     [[ "$sha" =~ $zero ]] && continue # a deletion
@@ -13,3 +32,10 @@ while read -r _ sha remote_ref _; do
         refs/heads/*) "$(dirname "$0")/gate.sh" "$sha" --remote "$1" --branch "${remote_ref#refs/heads/}" </dev/null ;;
     esac
 done
+
+if ! connected; then
+    echo "pre-push: nothing was pushed: the connection closed during the checks (GitHub ends it after 6 silent minutes)." >&2
+    echo "pre-push: Push again. The passes are recorded, so it is quick unless main has moved." >&2
+    echo "pre-push: To keep the connection, see ServerAliveInterval in docs/verification.md." >&2
+    exit 1
+fi

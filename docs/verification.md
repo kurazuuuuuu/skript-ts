@@ -281,6 +281,17 @@ together: five suites in both modes are ten. `git push --no-verify`
 skips the hook and leaves the work to GitHub, as do pull requests from
 Dependabot and forks.
 
+GitHub ends an SSH connection after 6 silent minutes (measured). The
+checks can take longer, also because they wait for those of another
+push. The hook then says that nothing was pushed; push again, which is
+quick because the passes are recorded. To avoid it, let ssh send
+something now and then, for example in your `~/.ssh/config`:
+
+```text
+Host github.com
+  ServerAliveInterval 30
+```
+
 ### Which suites a change runs
 
 `main` is known good, so a suite none of whose inputs changed would

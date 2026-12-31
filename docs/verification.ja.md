@@ -278,6 +278,17 @@ git fetch origin main && git show origin/main:.githooks/install.sh | bash
 `git push --no-verify` ならフックを飛ばして GitHub に任せます。
 Dependabot と fork の PR も、これまでどおり GitHub で実行します。
 
+GitHub は、6分間何も流れない SSH 接続を切ります（実測）。ほかの push の
+検査を待つ時間もあるので、これより長くかかることがあります。切れたら、
+フックが「何も push されていない」と知らせます。合格は記録されている
+ので、もう一度 push すればすぐ終わります。避けるには、ssh がときどき
+信号を送るようにします。たとえば `~/.ssh/config` に書きます。
+
+```text
+Host github.com
+  ServerAliveInterval 30
+```
+
 ### 変更ごとに実行するスイート
 
 `main` は正常なので、入力が何も変わっていないスイートを実行しても、
