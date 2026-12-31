@@ -524,7 +524,7 @@ describe("engine changes", () => {
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
       "consolecmd,consolehold,mobcontrol",
     );
-    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,world");
+    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,terrain,world");
     // Reached through healthOf as well, which only these four use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
       "conversions,mobcontrol,stale,state",
