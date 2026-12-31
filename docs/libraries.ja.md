@@ -716,7 +716,7 @@ export const musicTonalScript: Script = script(
   います。
 - ノートブロック楽器はそれぞれ2オクターブだけをカバーし、その
   範囲も楽器ごとに違います（ハープは F#3-F#5、ベースは F#1-F#3。
-  [音と音楽](reference.ja.md#音と音楽) を参照）。楽器の範囲外の音は
+  [音と音楽](reference/audio.ja.md) を参照）。楽器の範囲外の音は
   ビルド時エラーになり、別オクターブへ移されることはありません。
 - tonal の音名は通常の文字列なので、型が必要な場所では
   `NoteName` へキャストしています。
@@ -947,7 +947,7 @@ export const musicNbsScript: Script = script(
   （`deepslate` レシピの貪欲な結合、ピクセルアートレシピの横方向
   ラン結合）、部屋や通路は 1 つの直方体に（`rot-js` レシピ）、輪郭の
   辺 1 本は 1 つの `blockLine(...)` になります（SVG の枠）。
-  形状については [ワールドペイント](reference.ja.md) を参照してください。
+  形状については [ワールドペイント](reference/paint.ja.md) を参照してください。
 - `paint` は領域全体を 1 回のエンジン操作で書くので、100 ブロックが
   1 つの直方体に入れば文は 100 文ではなく 1 文です。
 - パーティクルだけが例外で、点ごとに `spawnParticle` が 1 文必要です。

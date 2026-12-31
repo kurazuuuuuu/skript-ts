@@ -64,7 +64,7 @@ Lists are sorted, and identical entries appear once.
 ## World definitions
 
 A source file that exports a
-[`defineWorld(...)`](reference.md#world-migrations-a-world-as-code-engine-only)
+[`defineWorld(...)`](reference/world-migrations.md)
 is not a script and builds to nothing, but when it is in the source
 folder (`--src`) it is listed, so that a deployer sees which world its
 migrations may rewrite. `build` does not look elsewhere: a `world.ts`

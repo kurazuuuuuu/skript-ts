@@ -131,7 +131,7 @@ server in both modes.
   `skript-ts.capabilities.json` that `build` writes: commands,
   permissions, outbound URLs, env, databases and extensions per
   script.
-- [World migrations](docs/reference.md#world-migrations-a-world-as-code-engine-only)
+- [World migrations](docs/reference/world-migrations.md)
   — describe a world in TypeScript and apply only what changed, with
   `skript-ts world make` / `up` / `status`.
 - [Engine jar and engine builtins](docs/engine.md) — the clean-room

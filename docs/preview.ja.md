@@ -73,7 +73,7 @@ NOT SHOWN: 4 statements
 - `setBlockAt` と、`executeConsoleCommand` の `setblock` / `fill`。
   すべてのモードとブロック状態に対応します。コマンド本体の中では、
   サーバーと同じく、これらは本体の残りが終わってから動きます
-  （[コンソールコマンド実行](reference.ja.md#エフェクト文)を参照）。
+  （[コンソールコマンド実行](reference/effects.ja.md)を参照）。
 - フェンス、板ガラス、鉄格子、塀は、`setBlockAt`・`setblock`・`fill`
   のあとは隣とつながり、`paint` と `strict` のあとは1本ずつの柱の
   ままです。
