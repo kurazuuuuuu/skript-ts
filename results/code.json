@@ -1,0 +1,60 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9d92a8eb7e18817fe4250ba3238b4e44388205500aee45762fc14f045c2caeda",
+  "summary": "配置エンティティ (actor) の builder、エンジン実装 `ActorsFeature`、サンプルと動作テスト、文書を確認し、Crit を含めて指摘するほどの問題は見つからなかった。actor の構文は `sk` を持たないので `.sk` の出力には影響せず、engine-only であることは英日の文書と単体テストで揃っている。`tests/verify-affected.test.ts` の変更は、`register` が空の機能クラスでも周辺の変更で全スイートが回ること (null) を確かめる形で、`verify-affected.ts` の判定も確認した限り関所を緩めていない。動作テストの別サーバーは 127.0.0.1 の一時フォルダで動き、使い捨てサンドボックスの外には接続しない。名前と engine-only の扱いは「合意したこと」に沿い、`verify --engine` の結果も本文に書かれている。Bukkit/Paper の実行時の挙動は、コードを読んで確かめただけで、実機では確認していない。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 620678,
+    "outputTokens": 8804,
+    "durationMs": 63151
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs",
+          "src",
+          "tests",
+          ".github",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1310,
+        "files": [
+          "examples/actors.ts",
+          "examples/behavior/actors.behavior.ts",
+          "examples/behavior/actorserver.ts",
+          "examples/behavior/actorsrestart.behavior.ts",
+          "engine/src/main/java/net/krz/skriptts/ActorsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Feature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "docs/changelog/actors.md",
+          "docs/extensions.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/actors.ja.md",
+          "docs/reference/actors.md",
+          "docs/reference/displays.ja.md",
+          "docs/reference/displays.md",
+          "src/api.ts",
+          "src/builder.ts",
+          "src/features/actors/api.ts",
+          "src/features/entities/api.ts",
+          "tests/actors.test.ts",
+          "tests/verify-affected.test.ts",
+          ".github/scripts/verify-affected.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
