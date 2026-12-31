@@ -22,6 +22,10 @@ README から移設しました。
    `server/plugins/Skript/scripts/` へ再生成できます。全サンプルの
    配置は CLI の `build --deploy` と `verify` が行います。
 
+まだどのテストも確かめていない違いは、手元で探します。
+[tools/parity](parity.ja.md) は、自動で作った1つのプログラムを両方の
+モードで動かし、違う結果を並べます。
+
 ## ビルド／検証 CLI
 
 `bin/skript-ts.mjs`（プロジェクトルートで実行）がパイプライン全体を

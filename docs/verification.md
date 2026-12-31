@@ -22,6 +22,9 @@ Two stages, both required:
    `server/plugins/Skript/scripts/` for manual runs; the CLI's
    `build --deploy` and `verify` deploy the full sample set.
 
+What no test covers yet is looked for by hand: [tools/parity](parity.md)
+runs one generated program in both runtimes and lists what differs.
+
 ## Build & verify CLI
 
 `bin/skript-ts.mjs` (run from the project root) drives the whole
