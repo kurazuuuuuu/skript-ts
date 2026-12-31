@@ -48,6 +48,10 @@ echo "eula=true" >"$server/eula.txt"
 # are written for an empty flat world (surface at y=-60): villagers
 # of a generated village get picked up by tests that look for their own.
 # The seed is fixed so that every run gets the same world.
+# view-distance / simulation-distance stay at the low end that still
+# covers every suite's own setup spot: at the defaults (10) each bot
+# alone keeps a 21x21 chunk area resident, which is the single biggest
+# chunk of the sandbox footprint.
 cat >"$server/server.properties" <<PROPS
 server-port=${SANDBOX_PORT:-25565}
 online-mode=false
@@ -55,7 +59,31 @@ server-ip=127.0.0.1
 level-type=minecraft\\:flat
 generate-structures=false
 level-seed=1
+view-distance=4
+simulation-distance=3
 PROPS
+
+# No suite touches the nether or the end (checked: nothing references
+# them), so do not load those worlds at all; the bundled spark
+# profiler is likewise unused by the suites. Paper fills in the
+# defaults for the keys omitted here on first boot. Chunk IO/worker
+# threads are pinned to 1: on a flat world there is nothing for a
+# thread farm to parallelize, and every extra thread costs stacks.
+cat >"$server/bukkit.yml" <<'YAML'
+settings:
+  allow-end: false
+YAML
+mkdir -p "$server/config"
+cat >"$server/config/paper-global.yml" <<'YAML'
+_version: 31
+chunk-system:
+  io-threads: 1
+  worker-threads: 1
+misc:
+  enable-nether: false
+spark:
+  enabled: false
+YAML
 
 # The HTTP behavior suite fetches from a stub on loopback, which the
 # engine's URL policy refuses unless this is on.

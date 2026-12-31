@@ -67,6 +67,9 @@ export default defineBehavior(async (t) => {
     join(serverDir, "plugins", "skript-ts.jar"),
   );
   writeFileSync(join(serverDir, "eula.txt"), "eula=true\n");
+  // Same low-memory server settings as the sandbox (see
+  // .github/scripts/verify-sandbox.sh): this second server runs
+  // next to it, so it should not be the one that blows the budget.
   writeFileSync(
     join(serverDir, "server.properties"),
     [
@@ -75,6 +78,24 @@ export default defineBehavior(async (t) => {
       `server-port=${await freePort()}`,
       "level-type=minecraft\\:flat",
       "generate-structures=false",
+      "view-distance=4",
+      "simulation-distance=3",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(join(serverDir, "bukkit.yml"), "settings:\n  allow-end: false\n");
+  mkdirSync(join(serverDir, "config"), { recursive: true });
+  writeFileSync(
+    join(serverDir, "config", "paper-global.yml"),
+    [
+      "_version: 31",
+      "chunk-system:",
+      "  io-threads: 1",
+      "  worker-threads: 1",
+      "misc:",
+      "  enable-nether: false",
+      "spark:",
+      "  enabled: false",
       "",
     ].join("\n"),
   );

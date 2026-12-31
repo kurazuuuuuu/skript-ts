@@ -78,7 +78,34 @@ Paper サーバーを起動します。初回だけ用意してください。
    level-type=minecraft\:flat
    generate-structures=false
    level-seed=1
+   view-distance=4
+   simulation-distance=3
    PROPS
+   ```
+
+   view-distance / simulation-distance を小さく保つのは、常駐する
+   チャンク領域を小さくするためです（下記のメモリ制限の注記を参照）。
+   また、どのスイートも使わないネザーとエンドは読み込まず、付属の
+   spark プロファイラも無効にします — `verify-sandbox.sh` がこれら
+   2ファイルを用意します。手作業で用意したサンドボックスでは自分で
+   作ってください（省略したキーの既定値は初回起動時に Paper が補います）:
+
+   ```sh
+   cat > server/bukkit.yml <<'YAML'
+   settings:
+     allow-end: false
+   YAML
+   mkdir -p server/config
+   cat > server/config/paper-global.yml <<'YAML'
+   _version: 31
+   chunk-system:
+     io-threads: 1
+     worker-threads: 1
+   misc:
+     enable-nether: false
+   spark:
+     enabled: false
+   YAML
    ```
 
 6. ループバックの HTTP スタブへのアクセスをエンジンに許可する
@@ -99,6 +126,28 @@ CLI が Java を探す順序は、`--java <path>` フラグ、`SKRIPT_TS_JAVA`
 それ、`PATH` 上の `java` です。JDK 21 がデフォルトの `java` で
 ない場合は、ステップ4で明示してください
 （例: `--java /path/to/jdk21/bin/java`）。
+
+サンドボックスサーバーはメモリ上限付きの JVM 設定で起動します
+（`src/cli/server.ts`、`verify` と probe ホストで共有）:
+`-Xmx512m`（従来の既定 `-Xmx1G` から変更。`-Xms` は小さく）、
+SerialGC、メタスペース（192m）、コードキャッシュ（192m 予約 —
+数えるのは触られたページのみで、実行中にフラッシュされない
+大きさ）、ダイレクトメモリ（64m）、スレッドスタック
+（1m — Linux x64 の JVM 既定値。再帰するスクリプトのスタック余裕を
+本番に近づけるため、これより小さくしません）の明示的な上限、
+C2 コンパイルの無効化です。上のサーバー設定と合わせて、
+サーバープロセス全体で 1 GiB 未満（macOS の `footprint`）に収まる
+ので、開発マシンで複数のサンドボックスを並行して動かせます。
+これらのサーバー設定が導入される前に用意したサンドボックスでは
+旧設定のままで（JVM 側の上限はすぐ効きますが）1 GiB を少し超える
+ことがあります。設定を適用し直す（`verify-sandbox.sh` の再実行か
+上のファイルの手作業）までそのままです。ヒープを上書きする場合は
+`SKRIPT_TS_SERVER_HEAP`（平坦でないワールドやプラグインの多い
+サーバーで 512m に収まらない場合は `SKRIPT_TS_SERVER_HEAP=1G`）、
+JVM 引数を追加する場合は `SKRIPT_TS_SERVER_JVM_ARGS` を使って
+ください。（GC 自体を切り替える場合は `-XX:-UseSerialGC
+-XX:+UseG1GC` のように両方のフラグが必要です。SerialGC を外さずに
+別の GC を選ぶと JVM が起動しません。）
 
 ## 4. 初回検証（Skript モード）
 

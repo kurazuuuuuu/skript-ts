@@ -79,7 +79,34 @@ directory (gitignored). Provision it once:
    level-type=minecraft\:flat
    generate-structures=false
    level-seed=1
+   view-distance=4
+   simulation-distance=3
    PROPS
+   ```
+
+   The low view/simulation distances keep the resident chunk area
+   small (see the memory note below). Also keep the nether and the
+   end unloaded (no suite uses them) and the bundled spark profiler
+   off — `verify-sandbox.sh` writes these two files for you; on a
+   hand-provisioned sandbox, create them yourself (Paper fills in
+   the defaults for omitted keys on first boot):
+
+   ```sh
+   cat > server/bukkit.yml <<'YAML'
+   settings:
+     allow-end: false
+   YAML
+   mkdir -p server/config
+   cat > server/config/paper-global.yml <<'YAML'
+   _version: 31
+   chunk-system:
+     io-threads: 1
+     worker-threads: 1
+   misc:
+     enable-nether: false
+   spark:
+     enabled: false
+   YAML
    ```
 
 6. Let the engine reach HTTP stubs on loopback (the HTTP suite needs
@@ -102,6 +129,29 @@ The CLI finds Java in this order: the `--java <path>` flag, the
 `java` on your `PATH`.
 If your JDK 21 is not the default `java`, pass it explicitly in
 step 4 (for example `--java /path/to/jdk21/bin/java`).
+
+The sandbox server is booted with capped JVM memory settings
+(`src/cli/server.ts`, shared by `verify` and the probe host):
+`-Xmx512m` (the default was `-Xmx1G` until now) with a small
+`-Xms`, SerialGC, and explicit caps on metaspace (192m), the code
+cache (192m reserved — only touched pages count; sized so it is
+not flushed mid-run), direct memory (64m) and thread stacks (1m —
+the Linux x64 JVM default, kept so recursive scripts still have
+production-like stack headroom), with C2 compilation off. Together
+with the server settings above, the whole server process stays
+below 1 GiB (macOS `footprint`), so several sandboxes can run side
+by side on a developer machine. A sandbox provisioned before these
+server settings existed keeps the old ones — and can exceed 1 GiB
+by a little — until they are reapplied (re-run
+`verify-sandbox.sh` or apply the files above by hand); the JVM
+caps apply immediately either way. Override the heap with
+`SKRIPT_TS_SERVER_HEAP` (`SKRIPT_TS_SERVER_HEAP=1G` for a non-flat
+world or a server with many plugins, where 512m may not hold) and
+append extra JVM arguments with `SKRIPT_TS_SERVER_JVM_ARGS` when a
+suite genuinely needs more. (Switching the GC itself takes both
+flags, e.g. `-XX:-UseSerialGC -XX:+UseG1GC` — selecting a second
+collector without deselecting SerialGC makes the JVM refuse to
+start.)
 
 ## 4. First verification (Skript mode)
 

@@ -9,10 +9,62 @@ export interface SandboxServerOptions {
   javaPath: string;
   /** Server jar file name inside serverDir. Default "paper.jar". */
   jarName?: string;
-  /** Max heap passed as -Xmx. Default "1G". */
+  /**
+   * Max heap passed as -Xmx. Default: the SKRIPT_TS_SERVER_HEAP
+   * environment variable when set, otherwise "512m".
+   */
   maxHeap?: string;
+  /**
+   * Extra JVM arguments appended after the defaults (for example to
+   * raise a specific limit). Default: SKRIPT_TS_SERVER_JVM_ARGS,
+   * split on whitespace, when set. Later occurrences of a size flag
+   * win, but selecting another GC also needs -XX:-UseSerialGC, or
+   * the JVM refuses to start with both collectors selected.
+   */
+  jvmArgs?: string[];
   /** Called for every output line (stdout and stderr merged). */
   onLine?: (line: string) => void;
+}
+
+/**
+ * Default max heap for the sandbox server. The whole process (heap,
+ * metaspace, code cache, direct buffers, thread stacks) has to stay
+ * below 1 GiB — with several sandboxes running side by side on a
+ * developer machine, the old -Xmx1G alone already reached ~1.3 GiB
+ * of footprint. Raise it with SKRIPT_TS_SERVER_HEAP (e.g. "1G") when
+ * a suite genuinely needs more.
+ */
+export const DEFAULT_SERVER_HEAP = "512m";
+
+/**
+ * JVM arguments for the sandbox server: every way the CLI boots a
+ * server (verify, the probe host) goes through SandboxServer, so the
+ * memory limits live here in one place. SerialGC (single-threaded,
+ * no GC thread stacks) plus explicit caps on the off-heap areas that
+ * otherwise sit on top of -Xmx keep the footprint close to the heap.
+ * Thread stacks stay at 1m (the Linux x64 JVM default) instead of
+ * going lower, so recursive scripts get close to production headroom.
+ * The code cache is sized generously (192m reserved; only touched
+ * pages count) so the JVM does not flush it mid-run — a flush is a
+ * Full GC pause long enough to disturb timing-sensitive suites.
+ */
+export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {}): string[] {
+  const heap =
+    [opts.maxHeap, process.env["SKRIPT_TS_SERVER_HEAP"]].map((v) => v?.trim()).find((v) => v) ??
+    DEFAULT_SERVER_HEAP;
+  const extra =
+    opts.jvmArgs ?? (process.env["SKRIPT_TS_SERVER_JVM_ARGS"] ?? "").split(/\s+/).filter(Boolean);
+  return [
+    `-Xms32m`,
+    `-Xmx${heap}`,
+    "-XX:+UseSerialGC",
+    "-XX:MaxMetaspaceSize=192m",
+    "-XX:ReservedCodeCacheSize=192m",
+    "-XX:MaxDirectMemorySize=64m",
+    "-Xss1m",
+    "-XX:TieredStopAtLevel=1",
+    ...extra,
+  ];
 }
 
 interface Waiter {
@@ -60,11 +112,22 @@ export class SandboxServer {
     return this.lines.slice(-count).join("\n");
   }
 
+  /**
+   * Error for a start or wait that failed because the server went
+   * away, with the last output lines attached: a JVM that refuses
+   * its flags (an invalid -Xmx, conflicting GC selection) prints
+   * the reason as its final lines and exits with code 1, which is
+   * otherwise reported as a bare exit code.
+   */
+  private exitedError(message: string): Error {
+    const tail = this.tail(20);
+    return new Error(tail === "" ? message : `${message}\n--- last server output ---\n${tail}`);
+  }
+
   start(): void {
     if (this.proc !== null) throw new Error("server already started");
     const jar = this.opts.jarName ?? "paper.jar";
-    const heap = this.opts.maxHeap ?? "1G";
-    const proc = spawn(this.opts.javaPath, [`-Xmx${heap}`, "-jar", jar, "nogui"], {
+    const proc = spawn(this.opts.javaPath, [...serverJvmArgs(this.opts), "-jar", jar, "nogui"], {
       cwd: this.opts.serverDir,
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -80,10 +143,18 @@ export class SandboxServer {
       const waiters = this.exitWaiters;
       this.exitWaiters = [];
       for (const w of waiters) w(this.exitInfo);
+    });
+    // Reject waiters on close, not exit: exit can fire while the
+    // stdio streams are still flushing, which would drop the final
+    // output lines (often the JVM's own reason for dying) from the
+    // tail attached to the error.
+    proc.on("close", (code, signal) => {
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
         w.reject(
-          new Error(`server exited (code=${code}, signal=${signal}) while waiting for ${w.re}`),
+          this.exitedError(
+            `server exited (code=${code}, signal=${signal}) while waiting for ${w.re}`,
+          ),
         );
       }
     });
@@ -92,7 +163,7 @@ export class SandboxServer {
       if (proc.pid === undefined) this.exitInfo = { code: null, signal: null };
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
-        w.reject(err);
+        w.reject(this.exitedError(err.message));
       }
     });
   }
@@ -126,7 +197,9 @@ export class SandboxServer {
     }
     if (this.exitInfo !== null) {
       return Promise.reject(
-        new Error(`server already exited (code=${this.exitInfo.code}) while waiting for ${re}`),
+        this.exitedError(
+          `server already exited (code=${this.exitInfo.code}) while waiting for ${re}`,
+        ),
       );
     }
     return new Promise((resolve, reject) => {

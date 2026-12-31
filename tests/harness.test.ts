@@ -18,7 +18,7 @@ import {
   victim,
 } from "../src/index.js";
 import { stripAnsi } from "../src/cli/ansi.js";
-import { SandboxServer } from "../src/cli/server.js";
+import { DEFAULT_SERVER_HEAP, SandboxServer, serverJvmArgs } from "../src/cli/server.js";
 import { SkriptLogParser, mapError } from "../src/cli/skript-log.js";
 import type { SourceMapFile } from "../src/source-map.js";
 
@@ -189,6 +189,91 @@ describe("stripAnsi", () => {
     expect(verifyPattern.test(raw)).toBe(false);
     expect(verifyPattern.test(stripAnsi(raw))).toBe(true);
   });
+});
+
+describe("serverJvmArgs", () => {
+  const heapArg = (args: string[]): string | undefined => args.find((a) => a.startsWith("-Xmx"));
+
+  function withEnv(env: Record<string, string | undefined>, fn: () => void): void {
+    const prev = new Map<string, string | undefined>();
+    for (const key of Object.keys(env)) {
+      prev.set(key, process.env[key]);
+      const value = env[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    try {
+      fn();
+    } finally {
+      for (const [key, value] of prev) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
+  it("defaults to the capped set with the default heap", () => {
+    withEnv({ SKRIPT_TS_SERVER_HEAP: undefined, SKRIPT_TS_SERVER_JVM_ARGS: undefined }, () => {
+      const args = serverJvmArgs();
+      expect(heapArg(args)).toBe(`-Xmx${DEFAULT_SERVER_HEAP}`);
+      expect(args).toContain("-XX:+UseSerialGC");
+      expect(args).toContain("-XX:MaxMetaspaceSize=192m");
+      expect(args).toContain("-XX:ReservedCodeCacheSize=192m");
+      expect(args).toContain("-Xss1m");
+      expect(args).toContain("-XX:TieredStopAtLevel=1");
+    });
+  });
+
+  it("heap precedence is option, then env, then default; blank values are skipped", () => {
+    withEnv({ SKRIPT_TS_SERVER_HEAP: "1G" }, () => {
+      expect(heapArg(serverJvmArgs())).toBe("-Xmx1G");
+      expect(heapArg(serverJvmArgs({ maxHeap: "768m" }))).toBe("-Xmx768m");
+      expect(heapArg(serverJvmArgs({ maxHeap: "  " }))).toBe("-Xmx1G");
+    });
+    withEnv({ SKRIPT_TS_SERVER_HEAP: " " }, () => {
+      expect(heapArg(serverJvmArgs())).toBe(`-Xmx${DEFAULT_SERVER_HEAP}`);
+    });
+  });
+
+  it("extra args come from the option, or the env var split on whitespace", () => {
+    withEnv({ SKRIPT_TS_SERVER_JVM_ARGS: "-XX:MaxMetaspaceSize=256m  -Xss2m" }, () => {
+      expect(serverJvmArgs().slice(-2)).toEqual(["-XX:MaxMetaspaceSize=256m", "-Xss2m"]);
+      expect(serverJvmArgs({ jvmArgs: ["-XX:MaxMetaspaceSize=256m"] }).slice(-1)).toEqual([
+        "-XX:MaxMetaspaceSize=256m",
+      ]);
+      expect(serverJvmArgs({ jvmArgs: [] })).not.toContain("-Xss2m");
+    });
+  });
+});
+
+describe("SandboxServer (server exits during startup)", () => {
+  it("attaches the last output lines to the wait failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "skript-ts-fake-server-"));
+    const fakeJava = join(dir, "fake-java");
+    writeFileSync(
+      fakeJava,
+      [
+        "#!/bin/sh",
+        "echo 'Error: Invalid maximum heap size: -Xmx1GB' >&2",
+        "echo 'Error: Could not create the Java Virtual Machine.' >&2",
+        "exit 1",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(fakeJava, 0o755);
+    const server = new SandboxServer({ serverDir: dir, javaPath: fakeJava });
+    try {
+      server.start();
+      await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow(
+        "Could not create the Java Virtual Machine.",
+      );
+      // A wait registered after the exit reports the same tail.
+      await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow("-Xmx1GB");
+    } finally {
+      await server.stop(1_000);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 });
 
 describe("SandboxServer (java cannot be started)", () => {
