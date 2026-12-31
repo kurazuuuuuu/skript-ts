@@ -1,8 +1,6 @@
 import type {
   Cond,
   Expr,
-  ItemExpr,
-  LocalVariableExpr,
   PlayerExpr,
   PlayerExprInput,
   Stmt,
@@ -13,7 +11,6 @@ import type {
 import { equals } from "../builder.js";
 import { and, not } from "../features/conditions/api.js";
 import { ifElse, stopIf, unless, when } from "../features/control/api.js";
-import { dropItem } from "../features/entities/api.js";
 import {
   asPlayer,
   asText,
@@ -23,12 +20,13 @@ import {
   param,
   returnValue,
 } from "../features/functions/api.js";
-import { canHoldItem } from "../features/inventories/api.js";
-import { giveItem, uuidOf, withAmount } from "../features/items/api.js";
+import { canHoldItem, chestInventory } from "../features/inventories/api.js";
+import { giveItem, uuidOf } from "../features/items/api.js";
 import { min, plus } from "../features/math/api.js";
-import { fmt, item, str } from "../features/values/api.js";
+import { fmt, str } from "../features/values/api.js";
 import { deleteVar, isSet, localVar, set, variable } from "../features/variables/api.js";
 import { locationOf } from "../features/world/api.js";
+import { amountIn, dropInStacks, givenItem, nodesOf, requireReadyItem } from "./reward.js";
 
 type Key<T> = Extract<keyof T, string>;
 
@@ -92,6 +90,8 @@ export interface Quest<S> {
 const DONE = "done";
 /** The parameter of every function that holds the player. */
 const PLAYER = "p";
+/** As many slots as a player has, without anything in them. */
+const EMPTY = chestInventory(4);
 /** Text equality and variable names ignore case, so names that differ only by case would be one. */
 const NAME = /^[a-z][a-z0-9_]*$/;
 
@@ -206,26 +206,32 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
 
   /** The last step: the items have to fit, then the stage is saved, then the reward is paid. */
   const finish = (): Stmt[] => {
-    const items: { local: LocalVariableExpr; value: ItemExpr }[] = [];
+    const items: Stmt[] = [];
+    const fits = localVar("quest_fits");
     const paid = requireOwnPlayer(id, "reward", reward(p)).map((stmt, i, all): Stmt => {
-      const value = givenItem(stmt);
+      const value = givenItem(stmt, PLAYER);
       if (value === null) return stmt;
-      requireKnownItem(id, value, all.slice(0, i));
-      const local = localVar(`quest_item${items.length + 1}`);
-      items.push({ local, value });
+      requireReadyItem(id, value, all.slice(0, i), PLAYER);
+      const local = localVar(`quest_item${i + 1}`);
+      // What not even an empty inventory holds is no item, or too many:
+      // waiting for room would never end.
+      items.push(
+        set(local, value),
+        when(canHoldItem(EMPTY, local), unless(canHoldItem(p, local), set(fits, false))),
+      );
       // Several items can each fit on their own but not together. Skript
       // destroys what does not fit, so it goes to the player's feet.
-      return ifElse(canHoldItem(p, local), [giveItem(p, local)], [dropItem(local, locationOf(p))]);
+      return ifElse(
+        canHoldItem(p, local),
+        [giveItem(p, local)],
+        dropInStacks(local, amountIn(value), locationOf(p)),
+      );
     });
     const pay = [set(stageOf(p), DONE), deleteVar(countOf(p)), ...paid];
     if (items.length === 0) return pay;
-    const fits = localVar("quest_fits");
     return [
       set(fits, true),
-      ...items.flatMap(({ local, value }) => [
-        set(local, value),
-        unless(canHoldItem(p, local), set(fits, false)),
-      ]),
+      ...items,
       ifElse(
         equals(fits, true),
         pay,
@@ -326,66 +332,4 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
       ),
     reset: (player) => callStmt(name("reset"), player),
   };
-}
-
-const isLocal = (value: unknown, name?: string): boolean => {
-  const { kind, name: actual } = value as { kind?: unknown; name?: unknown };
-  return kind === "localVariable" && (name === undefined || actual === name);
-};
-
-/** The item a statement of the reward gives to the player of the quest, or null for any other statement. */
-function givenItem(stmt: Stmt): ItemExpr | null {
-  if ((stmt.kind !== "give" && stmt.kind !== "giveItem") || !isLocal(stmt.target, PLAYER)) {
-    return null;
-  }
-  return stmt.kind === "give"
-    ? withAmount(item(stmt.itemName), stmt.amount)
-    : (stmt.item as ItemExpr);
-}
-
-/** The statements that change a variable, and so an item read from it. */
-const WRITES: ReadonlySet<string> = new Set([
-  "setVar",
-  "addVar",
-  "removeVar",
-  "deleteVar",
-  "listAdd",
-  "listRemove",
-  "setItemName",
-  "setItemLore",
-  "setItemAmount",
-  "setItemTag",
-  "enchantItem",
-]);
-
-/** The value and everything inside it that has a kind. */
-function nodesOf(value: unknown): Readonly<Record<string, unknown>>[] {
-  if (typeof value !== "object" || value === null) return [];
-  const inner = Object.values(value).flatMap(nodesOf);
-  return "kind" in value ? [value as Record<string, unknown>, ...inner] : inner;
-}
-
-/**
- * Items are worked out before the reward runs. One that the statements
- * before it make is not there yet: from a local variable, which only
- * they can set, or from a global one they change.
- */
-function requireKnownItem(id: string, given: ItemExpr, before: readonly Stmt[]): void {
-  const changed = new Set(
-    nodesOf(before)
-      .filter(({ kind }) => WRITES.has(kind as string))
-      .map((stmt) => ((stmt.variable ?? stmt.target ?? stmt.list) as { name: string }).name),
-  );
-  for (const node of nodesOf(given)) {
-    const isGlobal = node.kind === "variable" || node.kind === "variableList";
-    if (
-      (isLocal(node) && !isLocal(node, PLAYER)) ||
-      (isGlobal && changed.has(node.name as string))
-    ) {
-      throw new RangeError(
-        `quest "${id}": an item of the reward cannot come from a variable the reward sets; ` +
-          "build it in place, for example with withName()",
-      );
-    }
-  }
 }

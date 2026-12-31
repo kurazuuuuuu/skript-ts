@@ -2,7 +2,7 @@ import { defineBehavior } from "../../src/behavior.js";
 
 // quest.ts: a quest from start to reward, and what must not happen on
 // the way: steps taken twice, early or late, a reload in the middle, a
-// stage name of an earlier version, an inventory without room.
+// stage name of an earlier version, an inventory without room for all of it.
 //
 // Everything the quest says is awaited from the step that causes it.
 // That a step does nothing is checked with /quest status after it: the
@@ -156,7 +156,27 @@ export default defineBehavior(async (t) => {
     await expectItems(3, 5);
 
     await expect("a reset", quest("reset"), untouched);
+
+    // --- a big reward: what does not fit is dropped in stacks, and an
+    // item without a value does not keep the quest from ending ---
+    await t.console("clear QuestBot");
+    await t.console("give QuestBot minecraft:dirt 2048"); // four free slots: enough for the gold alone
+    await t.console("gamemode spectator QuestBot"); // so that it picks nothing up
+    const mark = bot.messages.length;
+    bot.chat("/quest hoard");
+    await waitNew(mark, "蓄えをもらった!");
+    await t.console(
+      `execute as @e[type=minecraft:item,nbt={Item:{id:"minecraft:gold_ingot"}}] run tellraw QuestBot ["gold ",{"nbt":"Item.count","entity":"@s"}]`,
+    );
+    await t.console('tellraw QuestBot "that was the gold"');
+    await waitNew(mark, "that was the gold");
+    const stacks = bot.messages.slice(mark).filter((m) => m.startsWith("gold "));
+    if (stacks.sort().join() !== "gold 64,gold 64,gold 64,gold 8") {
+      throw new Error(`200 gold ingots must lie there in stacks, got ${stacks.join() || "none"}`);
+    }
   } finally {
+    await t.console("gamemode survival QuestBot");
+    await t.console('kill @e[type=minecraft:item,nbt={Item:{id:"minecraft:gold_ingot"}}]');
     await t.console("kill @e[tag=questprey]");
     await t.console("kill @e[tag=questrival]");
     bot.disconnect();
