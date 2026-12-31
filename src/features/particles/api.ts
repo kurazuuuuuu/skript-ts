@@ -199,6 +199,25 @@ export function spawnParticles(
   points: readonly (readonly [number, number, number])[],
   options: SpawnParticlesOptions = {},
 ): Stmt {
+  const stmt = spawnParticlesNode(particle, center, points, options);
+  // Direct use warns too (per-tick particles and baked points);
+  // the shape builders warn once per effect instead, through
+  // frameStatement, which builds the node without warning.
+  warnBudgets(
+    points.length * (options.count ?? 1),
+    points.length,
+    `spawnParticles("${particle}", …)`,
+  );
+  return stmt;
+}
+
+/** The spawnParticles node builder, without budget warnings (the shape builders warn per effect). */
+function spawnParticlesNode(
+  particle: string,
+  center: LocationExprInput,
+  points: readonly (readonly [number, number, number])[],
+  options: SpawnParticlesOptions = {},
+): Stmt {
   const name = requireParticleName(particle);
   if (!Array.isArray(points) || points.length === 0) {
     throw new RangeError("spawnParticles needs at least one point");
@@ -531,7 +550,7 @@ function frameStatement(
   options: ParticleStyleOptions,
 ): Stmt {
   const hasDust = dusts.some((d) => d !== undefined);
-  return spawnParticles(
+  return spawnParticlesNode(
     particle,
     center,
     points.map((p) => [p.x, p.y, p.z] as const),

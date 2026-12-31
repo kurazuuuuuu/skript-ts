@@ -510,11 +510,13 @@ export const particlesSvgScript: Script = script(
 
 Limits:
 
-- All 30 sampled points ride in one `spawnParticles` statement, so the
-  file stays small however many points you sample; the cost moves to
-  run time (one spawn call per point in one tick — the builder warns
-  past 1000 particles in a tick). The block frame exists precisely
-  because a line is one `paint` per edge instead.
+- All 30 sampled points ride in one `spawnParticles` statement, but
+  every point is still baked into the file as an `[x, y, z]` triple
+  (~157 bytes of IR per point, measured), so the file grows in
+  proportion to the sample count — past 10000 points the build warns.
+  The run-time cost is one spawn call per point in one tick (the
+  builder warns past 1000 particles in a tick). The block frame exists
+  precisely because a line is one `paint` per edge instead.
 - The particle star is tilted with `gl-matrix` at build time; the frame
   is the flat outline, scaled by 2. Both are static — nothing is animated
   at run time.
@@ -924,7 +926,8 @@ Limits:
   call per point inside it): `/ribbonsin` draws on
   progressively (`reveal`), so it spawns about half of
   40 × 16 in total. The builders warn at build time past
-  1000 particles in one tick, or past 10000 baked points.
+  1000 particles in one tick, or past 10000 baked points
+  (`spawnParticles` used directly warns under the same budgets).
 - `three` is a devDependency of your project only, and only
   its curve classes: importing the renderer would need a DOM
   the build does not have (see the pitfalls below).
