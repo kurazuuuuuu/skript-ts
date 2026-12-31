@@ -508,8 +508,10 @@ export const particlesSvgScript: Script = script(
 
 ### 5. PNG からのピクセルアート — `fast-png` + `culori`
 
-Minecraft で得られるもの：`/heartart` は実行プレイヤーの前上方に
-`data/heart.png` をペイントします。各ピクセルは色距離で最も近い
+Minecraft で得られるもの：`/heartart` は `data/heart.png` を、実行
+プレイヤーの位置にワールド軸の固定オフセット (2, 1, 0) を足した場所
+から +X 方向へ、立てた絵としてペイントします（プレイヤーの向きには
+依存しません）。各ピクセルは色距離で最も近い
 パレットのブロックに写像されます。同じビルドで、変換結果のプレビュー
 を `data/heart-preview.png` にも書き出すので、サーバーを起動せずに
 確認できます。対象は、ビルドしたい大きさにリサイズした任意の

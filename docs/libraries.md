@@ -502,9 +502,10 @@ Limits:
 
 ### 5. Pixel art from PNG — `fast-png` + `culori`
 
-What you get in Minecraft: `/heartart` paints `data/heart.png` standing
-in front of and above the executing player, each pixel mapped to the
-closest palette block by colour distance. The same build also writes a
+What you get in Minecraft: `/heartart` paints `data/heart.png` as an
+upright picture running along +X from the executing player plus a fixed
+(2, 1, 0) world-axis offset (not facing-relative), each pixel mapped to
+the closest palette block by colour distance. The same build also writes a
 quantized preview to `data/heart-preview.png` so you can check the
 mapping without booting a server. Point it at any small 8-bit RGB/RGBA
 PNG of your own, resized to the size you want to build first.
