@@ -170,9 +170,10 @@ git fetch origin main && git show origin/main:.githooks/install.sh | bash
   すでに失敗しているとき、前のレビューのラベルが PR に付いているときは、
   GitHub で判定します（`.github/scripts/local-review-rules.ts`）。
 
-実行するスイートが10個を超えるときは、
-push を待つ接続を GitHub が切ってしまうので、フックはサーバー検証を
-CI に任せ、`local/verify` を付けません。
+実行するスイートが両モードの合計で10個を超えるときは（5つのスイートを
+両モードで実行すると10個と数えます）、push を待つ接続を GitHub が
+切ってしまうので、フックはサーバー検証を CI に任せ、`local/verify` を
+付けません。
 `git push --no-verify` ならフックを飛ばして GitHub に任せます。
 Dependabot と fork の PR も、これまでどおり GitHub で実行します。
 

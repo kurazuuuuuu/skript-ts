@@ -173,10 +173,12 @@ still run on GitHub:
   pull request has a label of an earlier review
   (`.github/scripts/local-review-rules.ts`).
 
-When more than ten suites are planned, the hook leaves the server verification to CI and
-sets no `local/verify`, because GitHub closes a connection that waits
-too long for the push. `git push --no-verify` skips the hook and leaves the work to
-GitHub, as do pull requests from Dependabot and forks.
+When more than ten suites are planned, the hook leaves the server
+verification to CI and sets no `local/verify`, because GitHub closes a
+connection that waits too long for the push. The ten count both modes
+together: five suites in both modes are ten. `git push --no-verify`
+skips the hook and leaves the work to GitHub, as do pull requests from
+Dependabot and forks.
 
 ### Which suites a change runs
 
