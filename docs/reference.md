@@ -799,7 +799,9 @@ arguments are a mapped tuple over the parameters' type literals:
   every other singular type an expression only, and a plural
   parameter one expression or an array of expressions (flattened
   into the call's arguments, so a plural call through a handle
-  reads `f([a, b])` where `call("f", a, b)` spreads them).
+  reads `f([a, b])` where `call("f", a, b)` spreads them). A
+  plural `numbers` parameter also takes JS numbers, alone or in
+  the array.
 - One argument per declared parameter is the type-level shape.
   At runtime the handle validates the count again (a `RangeError`
   on the wrong arity, for callers that bypass the types), lets
