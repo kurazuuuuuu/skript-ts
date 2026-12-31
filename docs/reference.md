@@ -2076,12 +2076,12 @@ skript-ts world status --server-dir ./server
   goes on afterwards: grass under a solid block still
   turns to dirt, for example.
 
-| Command                 | Notes                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `world make <name>`     | needs no server; makes nothing when nothing changed                                                               |
-| `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25) |
-| `world status`          | without `--server-dir`, lists the files only; warns when the world's Ver. is not from these files                 |
-| `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it; refused once a Ver. is recorded    |
+| Command                 | Notes                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `world make <name>`     | needs no server; makes nothing when nothing changed                                                                                            |
+| `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25); `--from-scratch`, see below |
+| `world status`          | without `--server-dir`, lists the files only; warns when the world's Ver. is not from these files                                              |
+| `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it; refused once a Ver. is recorded                                 |
 
 All take `--file` (default `world.ts`), `--dir` (default:
 the definition's name with `.migrations`) and `--json`.
@@ -2093,11 +2093,23 @@ anywhere, delete its file and `make` again.
 
 `make` refuses names and states that Minecraft 1.21.11
 does not have. If the server still refuses a Ver. for its
-blocks or its height, `up` stops before writing any of it
-and names the file; Vers. made on top of it cannot get past
+blocks or its height, `up` stops before writing any more of
+it and names the file; Vers. made on top of it cannot get past
 it. As long as no server has it, delete that file and any
 newer ones, fix the definition, and `make` again. `up`
 without any migration files is an error.
+
+A world that is already built but has no record needs
+`baseline`, not `up`: starting over would write every drawn
+cell, players' changes included. So on a world without a
+record `up` first looks at up to 64 chunks of the drawing,
+and stops before writing when a quarter or more of its
+blocks are there already (air and blocks equal to `base` do
+not count). `--from-scratch` skips that look and writes
+everything; a new world needs it when the drawing mostly
+repeats the terrain, such as grass on a flat world's
+surface. The look cannot recognize a world that has become
+very different from Ver.1.
 
 `up` over several Vers. applies and records them one at a
 time. If the server stops halfway, only the Ver. it was
