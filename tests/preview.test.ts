@@ -149,6 +149,7 @@ describe("preview of fillBlocks", () => {
     const big = (physics: boolean): number =>
       run([t.fillBlocks(at(0, 0, 0), at(32, 31, 31), stone, { physics })]).skipped.length;
     expect([big(true), big(false)]).toEqual([1, 0]);
+    expect(run([t.fillBlocks(at(3e9, 0, 0), at(3e9, 0, 0), stone)]).skipped).toHaveLength(1);
   });
 });
 

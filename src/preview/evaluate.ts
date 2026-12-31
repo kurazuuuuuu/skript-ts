@@ -117,6 +117,7 @@ const PLACING: ReadonlySet<string> = new Set(["paint", "setBlock", "fillBlocks"]
 
 /** The most blocks one fillBlocks may cover (the engine's FillBlocksFeature). */
 const FILL_BLOCKS_LIMIT = 100_000;
+const WORLD_EDGE = 30_000_000;
 
 const BUILDER_NAMES: Readonly<Partial<Record<Stmt["kind"], string>>> = {
   setBlock: "setBlockAt",
@@ -733,6 +734,9 @@ class Evaluator {
       return this.skip(stmt, "the item names no material, so nothing is placed");
     }
     const [lo, hi] = corners(blockOf(from), blockOf(to));
+    if ([lo[0], lo[2], hi[0], hi[2]].some((n) => Math.abs(n) > WORLD_EDGE)) {
+      return this.skip(stmt, "a corner lies beyond the edge of the world, so nothing is placed");
+    }
     const area = (hi[0] - lo[0] + 1) * (hi[2] - lo[2] + 1);
     const height = hi[1] - lo[1] + 1;
     lo[1] = Math.max(lo[1], MIN_Y);
