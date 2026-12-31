@@ -218,6 +218,7 @@ describe("serverJvmArgs", () => {
       expect(heapArg(args)).toBe(`-Xmx${DEFAULT_SERVER_HEAP}`);
       expect(args).toContain("-XX:+UseSerialGC");
       expect(args).toContain("-XX:MaxMetaspaceSize=192m");
+      expect(args).toContain("-XX:ReservedCodeCacheSize=192m");
       expect(args).toContain("-Xss1m");
       expect(args).toContain("-XX:TieredStopAtLevel=1");
     });
@@ -243,6 +244,36 @@ describe("serverJvmArgs", () => {
       expect(serverJvmArgs({ jvmArgs: [] })).not.toContain("-Xss2m");
     });
   });
+});
+
+describe("SandboxServer (server exits during startup)", () => {
+  it("attaches the last output lines to the wait failure", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "skript-ts-fake-server-"));
+    const fakeJava = join(dir, "fake-java");
+    writeFileSync(
+      fakeJava,
+      [
+        "#!/bin/sh",
+        "echo 'Error: Invalid maximum heap size: -Xmx1GB' >&2",
+        "echo 'Error: Could not create the Java Virtual Machine.' >&2",
+        "exit 1",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(fakeJava, 0o755);
+    const server = new SandboxServer({ serverDir: dir, javaPath: fakeJava });
+    try {
+      server.start();
+      await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow(
+        "Could not create the Java Virtual Machine.",
+      );
+      // A wait registered after the exit reports the same tail.
+      await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow("-Xmx1GB");
+    } finally {
+      await server.stop(1_000);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
 });
 
 describe("SandboxServer (java cannot be started)", () => {

@@ -44,6 +44,9 @@ export const DEFAULT_SERVER_HEAP = "512m";
  * otherwise sit on top of -Xmx keep the footprint close to the heap.
  * Thread stacks stay at 1m (the Linux x64 JVM default) instead of
  * going lower, so recursive scripts get close to production headroom.
+ * The code cache is sized generously (192m reserved; only touched
+ * pages count) so the JVM does not flush it mid-run — a flush is a
+ * Full GC pause long enough to disturb timing-sensitive suites.
  */
 export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {}): string[] {
   const heap =
@@ -56,7 +59,7 @@ export function serverJvmArgs(opts: { maxHeap?: string; jvmArgs?: string[] } = {
     `-Xmx${heap}`,
     "-XX:+UseSerialGC",
     "-XX:MaxMetaspaceSize=192m",
-    "-XX:ReservedCodeCacheSize=64m",
+    "-XX:ReservedCodeCacheSize=192m",
     "-XX:MaxDirectMemorySize=64m",
     "-Xss1m",
     "-XX:TieredStopAtLevel=1",
@@ -109,6 +112,18 @@ export class SandboxServer {
     return this.lines.slice(-count).join("\n");
   }
 
+  /**
+   * Error for a start or wait that failed because the server went
+   * away, with the last output lines attached: a JVM that refuses
+   * its flags (an invalid -Xmx, conflicting GC selection) prints
+   * the reason as its final lines and exits with code 1, which is
+   * otherwise reported as a bare exit code.
+   */
+  private exitedError(message: string): Error {
+    const tail = this.tail(20);
+    return new Error(tail === "" ? message : `${message}\n--- last server output ---\n${tail}`);
+  }
+
   start(): void {
     if (this.proc !== null) throw new Error("server already started");
     const jar = this.opts.jarName ?? "paper.jar";
@@ -131,7 +146,9 @@ export class SandboxServer {
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
         w.reject(
-          new Error(`server exited (code=${code}, signal=${signal}) while waiting for ${w.re}`),
+          this.exitedError(
+            `server exited (code=${code}, signal=${signal}) while waiting for ${w.re}`,
+          ),
         );
       }
     });
@@ -140,7 +157,7 @@ export class SandboxServer {
       if (proc.pid === undefined) this.exitInfo = { code: null, signal: null };
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
-        w.reject(err);
+        w.reject(this.exitedError(err.message));
       }
     });
   }
@@ -174,7 +191,9 @@ export class SandboxServer {
     }
     if (this.exitInfo !== null) {
       return Promise.reject(
-        new Error(`server already exited (code=${this.exitInfo.code}) while waiting for ${re}`),
+        this.exitedError(
+          `server already exited (code=${this.exitInfo.code}) while waiting for ${re}`,
+        ),
       );
     }
     return new Promise((resolve, reject) => {

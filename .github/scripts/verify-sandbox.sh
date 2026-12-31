@@ -75,8 +75,7 @@ settings:
 YAML
 mkdir -p "$server/config"
 cat >"$server/config/paper-global.yml" <<'YAML'
-chunk-loading-advanced:
-  auto-config-send-distance: false
+_version: 31
 chunk-system:
   io-threads: 1
   worker-threads: 1

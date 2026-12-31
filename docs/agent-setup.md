@@ -133,19 +133,26 @@ step 4 (for example `--java /path/to/jdk21/bin/java`).
 
 The sandbox server is booted with capped JVM memory settings
 (`src/cli/server.ts`, shared by `verify` and the probe host):
-`-Xmx512m` with a small `-Xms`, SerialGC, and explicit caps on
-metaspace (192m), the code cache (64m), direct memory (64m) and
-thread stacks (1m — the Linux x64 JVM default, kept so recursive
-scripts still have production-like stack headroom), with C2
-compilation off. Together with the
-server settings above, the whole server process stays below 1 GiB
-(macOS `footprint`), so several sandboxes can run side by side on a
-developer machine. Override the heap with `SKRIPT_TS_SERVER_HEAP`
-(for example `SKRIPT_TS_SERVER_HEAP=1G`) and append extra JVM
-arguments with `SKRIPT_TS_SERVER_JVM_ARGS` when a suite genuinely
-needs more. (Switching the GC itself takes both flags, e.g.
-`-XX:-UseSerialGC -XX:+UseG1GC` — selecting a second collector
-without deselecting SerialGC makes the JVM refuse to start.)
+`-Xmx512m` (the default was `-Xmx1G` until now) with a small
+`-Xms`, SerialGC, and explicit caps on metaspace (192m), the code
+cache (192m reserved — only touched pages count; sized so it is
+not flushed mid-run), direct memory (64m) and thread stacks (1m —
+the Linux x64 JVM default, kept so recursive scripts still have
+production-like stack headroom), with C2 compilation off. Together
+with the server settings above, the whole server process stays
+below 1 GiB (macOS `footprint`), so several sandboxes can run side
+by side on a developer machine. A sandbox provisioned before these
+server settings existed keeps the old ones — and can exceed 1 GiB
+by a little — until they are reapplied (re-run
+`verify-sandbox.sh` or apply the files above by hand); the JVM
+caps apply immediately either way. Override the heap with
+`SKRIPT_TS_SERVER_HEAP` (`SKRIPT_TS_SERVER_HEAP=1G` for a non-flat
+world or a server with many plugins, where 512m may not hold) and
+append extra JVM arguments with `SKRIPT_TS_SERVER_JVM_ARGS` when a
+suite genuinely needs more. (Switching the GC itself takes both
+flags, e.g. `-XX:-UseSerialGC -XX:+UseG1GC` — selecting a second
+collector without deselecting SerialGC makes the JVM refuse to
+start.)
 
 ## 4. First verification (Skript mode)
 

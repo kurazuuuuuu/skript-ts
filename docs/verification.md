@@ -59,9 +59,12 @@ see `src/cli/server.ts` and the memory note in
 settings are the low-memory ones from that setup, so the whole
 process stays below 1 GiB even with several sandboxes running side
 by side. A sandbox provisioned before those settings existed keeps
-the old server settings until they are applied (re-running
-`.github/scripts/verify-sandbox.sh` or the manual steps in the
-setup guide rewrites them).
+the old server settings — and can exceed 1 GiB by a little — until
+they are applied (re-running `.github/scripts/verify-sandbox.sh`
+or the manual steps in the setup guide rewrites them); the JVM
+caps apply either way. The default max heap is 512m (was 1G);
+use `SKRIPT_TS_SERVER_HEAP=1G` for a non-flat world or a server
+with many plugins, where 512m may not hold.
 `SKRIPT_TS_SERVER_HEAP` and `SKRIPT_TS_SERVER_JVM_ARGS` override
 the heap and append extra JVM arguments.
 

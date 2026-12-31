@@ -127,6 +127,10 @@ async function main(): Promise<void> {
           unexpected: true,
           reason: err instanceof Error ? err.message : String(err),
         });
+        // The CLI shows the host log tail on failure; the reason
+        // (with the server's last output lines attached) must reach
+        // it, not only stopped.json.
+        console.error(err instanceof Error ? err.message : String(err));
         removePidFiles();
         logStream.end();
         process.exit(1);
