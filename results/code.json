@@ -1,0 +1,96 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2bb137d323853e34b3a40efff339639b8af72864ba5315b38919dffcb01c7483",
+  "summary": "**src・engine・examples・root・skills**: src・engine・examples・root・skills の差分を読み、混ぜ塗りのハッシュと形の走査を Paint.java と照合し、差分ファイルの書き出し・再生と WorldPatch の読み込み、適用の順番 (pending の記録→書き込み→保存→Ver. 更新)、文書との一致を確認しました。`.sk` とエミッタ・IR には触れておらず、Crit に当たる問題は見つかりませんでした。実害がありうる Major も無く、端のケースの指摘が 2 件あります。block-states.ts の表の中身は 1 件ずつの照合をしておらず、サーバーは実行していません。`tests/`・`docs/capabilities.md` などの範囲外は文脈として読むだけにしました。\n\n**tests・docs**: tests/world.test.ts と 4 つの docs (capabilities、reference の日英、world-migration) を、src/cli/world.ts、src/world/*、エンジンの WorldMigrations・WorldPatch・Paint と照らしました。文書に書かれたファイル形式、要求のやり取り、適用の順番、中断からの再開、replace と塗りの扱いは、読んだ範囲では実装と合っていて、日英の reference にも食い違いは見つかりませんでした。テストは追加だけで、既存の関所を緩める変更はなく、Crit に当たるものはありません。指摘は `world baseline` の成功する経路にテストが無いことの 1 件です。テストや verify の実行はしておらず、src/cli/block-states.ts の表の中身は確認していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "再開した適用の拒否で「何も適用していない」と出る",
+      "detail": "`worldUp` は code が `block` か `height` の拒否に一律で「Ver.N cannot be applied, and none of it was」と付け、ファイルを消すよう案内します。一方エンジンの `begin()` は、`pending` がある再開の場合も同じ検査をします。途中まで書いた後に拒否されると (サーバーの版やワールドの高さ設定が変わった場合など)、案内が事実と合いません。from.pending を見て文面を分けるべきです。",
+      "failureScenario": "Ver.2 の適用中にサーバーが落ち、ブロックを受け付けない版で起動し直して `up` すると、半分書かれているのに「何も適用していない、ファイルを消せ」と案内されます。消すと pending と合うファイルが無くなり、`up` が進めなくなります。",
+      "file": "src/cli/world.ts"
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "world baseline が成功する経路のテストがない",
+      "detail": "docs/reference.md と reference.ja.md は、`world baseline <Ver.>` を「ブロックを変えずに Ver. だけを記録する」と説明しています。tests/ と examples/behavior/ を baseline で検索すると、見つかるのは worldmap.behavior.ts の 154〜157 行目にある、記録済みのワールドで断られる確認だけです。記録の無いワールドで成功する場合は確かめられていません。具体的には、WorldMigrations.baseline が書く version と hash で、その後の up / down がつながることです。tests/world.test.ts にも baseline の引数処理のテストはありません。",
+      "failureScenario": "baseline の記録内容や CLI が渡す version・hash を壊す変更が入ってもテストは通ります。既存のワールドを移した利用者は、次の `world up` が version の不一致で止まるか、違う Ver. から適用されて初めて気づきます。",
+      "file": "tests/world.test.ts",
+      "line": 297
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "`height` の範囲を検証していない",
+      "detail": "`sectionKey` は y のセクション番号を `sy + 128` の 8 ビットに詰めるため、y が -2048〜2047 の外になるとキーが衝突します。`WorldCanvas` の `options.height` はこの範囲も min <= max も確かめていません。",
+      "failureScenario": "`height` に極端な値を指定して描くと、別の高さのセクションが黙って上書きされます。",
+      "file": "src/world/canvas.ts"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 878188,
+    "outputTokens": 20007,
+    "durationMs": 83794
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "engine",
+          "examples",
+          "root",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 2994,
+        "files": [
+          "src/behavior.ts",
+          "src/capabilities.ts",
+          "src/cli.ts",
+          "src/cli/block-states.ts",
+          "src/cli/project.ts",
+          "src/cli/world.ts",
+          "src/index.ts",
+          "src/world/canvas.ts",
+          "src/world/define.ts",
+          "src/world/migration.ts",
+          "src/world/pattern.ts",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java",
+          "engine/src/main/java/net/krz/skriptts/WorldPatch.java",
+          "examples/behavior/anvil.ts",
+          "examples/behavior/worldcrash.behavior.ts",
+          "examples/behavior/worldmap.behavior.ts",
+          "examples/worldmap.ts",
+          "CHANGELOG.md",
+          "README.ja.md",
+          "README.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      },
+      {
+        "units": [
+          "tests",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 656,
+        "files": [
+          "tests/world.test.ts",
+          "docs/capabilities.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/world-migration.md"
+        ]
+      }
+    ]
+  }
+}
