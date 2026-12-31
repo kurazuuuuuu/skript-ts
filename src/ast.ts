@@ -54,6 +54,21 @@ export type WorldExpr = Expr & { readonly [exprKindBrand]: "world" };
 /** An expression known to evaluate to an inventory. */
 export type InventoryExpr = Expr & { readonly [exprKindBrand]: "inventory" };
 
+declare const itemListBrand: unique symbol;
+
+/**
+ * A list of items that only a loop or a builder for lists takes (itemsIn()). Not an Expr on purpose:
+ * Skript cannot put it into a variable or a text, so set() and fmt() must not accept it.
+ */
+export interface ItemListExpr {
+  readonly [itemListBrand]: "items" | "contents";
+}
+
+/** What is inside an item (contentsOf()): an ItemListExpr that itemCountIn() and hasItem() take as well. */
+export interface ContentsExpr extends ItemListExpr {
+  readonly [itemListBrand]: "contents";
+}
+
 /** An expression known to evaluate to a boss bar. */
 export type BossBarExpr = Expr & { readonly [exprKindBrand]: "bossbar" };
 

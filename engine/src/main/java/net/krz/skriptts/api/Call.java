@@ -35,6 +35,7 @@ public interface Call {
 
     Entity entity(String arg);
 
+    /** Also an entity's position, the center of a block, or where an offline player left. */
     Location location(String arg);
 
     ItemStack item(String arg);

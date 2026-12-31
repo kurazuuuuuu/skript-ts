@@ -87,9 +87,10 @@ directory (gitignored). Provision it once:
    The low view/simulation distances keep the resident chunk area
    small (see the memory note below). Also keep the nether and the
    end unloaded (no suite uses them) and the bundled spark profiler
-   off — `verify-sandbox.sh` writes these two files for you; on a
-   hand-provisioned sandbox, create them yourself (Paper fills in
-   the defaults for omitted keys on first boot):
+   off, and exempt the bots from the kick Paper gives players who send
+   commands in quick succession — `verify-sandbox.sh` writes these
+   files for you; on a hand-provisioned sandbox, create them yourself
+   (Paper fills in the defaults for omitted keys on first boot):
 
    ```sh
    cat > server/bukkit.yml <<'YAML'
@@ -106,6 +107,12 @@ directory (gitignored). Provision it once:
      enable-nether: false
    spark:
      enabled: false
+   YAML
+   cat > server/spigot.yml <<'YAML'
+   commands:
+     enable-spam-exclusions: true
+     spam-exclusions:
+     - /
    YAML
    ```
 

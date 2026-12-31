@@ -1,0 +1,20 @@
+on chat:
+    set {_price} to (message parsed as number)
+    if {_price} is set:
+        send "price: %({_price} * 2)%" to player
+
+command /pnlist [<text>]:
+    trigger:
+        loop split arg-1 at "|":
+            send "pn [%loop-value%] %(loop-value parsed as number)%" to player
+        send "pnlist: done" to player
+
+command /pnuse [<text>]:
+    trigger:
+        set {_sum} to 0
+        loop (arg-1 parsed as number) times:
+            add 2 to {_sum}
+        if (arg-1 parsed as number) is greater than 3:
+            send "pn: more than 3" to player
+        send "pn: %{_sum}%, %((arg-1 parsed as number) * 1000)%" to player
+        send "pnuse: done" to player
