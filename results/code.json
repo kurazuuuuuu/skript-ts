@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ae25888bbace6a9f5ebea2fb3ed618e1d0702844ef67981e11c2f243478ac16f",
+  "summary": "エンジン専用の `loadChunk` の追加を、builder・AST・`.sk` 側の拒否・エンジンの `LoadChunkFeature`・プレビュー・文書・テストにわたって確認し、Crit と Major に当たる問題は見つかりませんでした。`.sk` エミッタは `engine-only` として拒否するので、生成する `.sk` と両者の挙動の一致には影響しません。待ちの扱いは `execRange` の継続の仕組みに正しく載っていて、ループや関数の中でも `wait` と同じように続きます。本文には `verify --engine` の合格が記載され、golden や既存テストを緩める変更もありません。指摘は文書の細かい点 1 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "マイグレーション中にも保持が早く切れる点の記述",
+      "detail": "文書は、ワールドマイグレーションが「終わると」保つ時間が早く終わると書いています(`load-chunk.ja.md` も同じ)。実際には `WorldMigrations` の `release(chunk)` が、書き終えたチャンクごとに `removePluginChunkTicket` を呼びます。チケットはプラグインとチャンクにつき 1 つなので、`loadChunk` の保持はマイグレーションの終了前にも外れます。英日両方を「書き終えたチャンクと、終了時」のように直すと正確になります。",
+      "failureScenario": "長いマイグレーションの途中で、書き終わったチャンクを `loadChunk` で保っていた作者は、終了まで保たれると考えますが、実際にはその前に外れることがあります。",
+      "file": "docs/reference/load-chunk.md",
+      "line": 44
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 186959,
+    "outputTokens": 5837,
+    "durationMs": 40061
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "engine",
+          "src",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 454,
+        "files": [
+          "examples/behavior/loadchunk.behavior.ts",
+          "examples/loadchunk.ts",
+          "docs/changelog/load-chunk.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/load-chunk.ja.md",
+          "docs/reference/load-chunk.md",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/LoadChunkFeature.java",
+          "src/api.ts",
+          "src/features/emitters.ts",
+          "src/features/load-chunk/api.ts",
+          "src/features/load-chunk/ast.ts",
+          "src/features/load-chunk/emit.ts",
+          "src/features/nodes.ts",
+          "src/preview/evaluate.ts",
+          "tests/load-chunk.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
