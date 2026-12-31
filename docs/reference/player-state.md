@@ -90,7 +90,10 @@ server console (see the development log):
 - **Drop**: `dropItem(itemExpr, at)` drops an
   item-valued expression (phase-17 stacks compose,
   meta included) into the world at a location or
-  entity.
+  entity. It stays one piece whatever its amount, in
+  both runtimes, and the server cannot save a piece of
+  more than 99: it is gone once its chunk is unloaded.
+  Drop larger amounts in several pieces.
 - **Sound**: `playSound(name, at, options?)` and the
   rest of the audio builders have their own section,
   [Sound and music](audio.md#sound-and-music).

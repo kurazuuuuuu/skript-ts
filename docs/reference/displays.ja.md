@@ -108,6 +108,10 @@ removeDisplay(displaysTagged("shop"));
   `fmt("name-", uuidOf(player()))` のように計算もできます。
 - どちらも、読み込まれているチャンクだけを探します。`displayTagged` は、
   無ければ値なし（`isSet` で調べます）、複数あればそのうちの 1 つです。
+- `typeOf(display)` は 3 種類とも `display` で、表示をテキストにしたときも
+  同じです。関数の中では、表示そのものは自分の種類
+  （`item("text display")`）とも等しくなります。それ以外の場所で種類を
+  見分けるには、タグを付けます。
 - ループするには、`set(list, displaysTagged("shop"))` のあと `loopList` です。
 - 変数よりタグを使ってください。チャンクが一度外れて読み直されると、表示は
   別のオブジェクトになります。変数に残るのは古いほうで、変更しても何も
@@ -153,8 +157,6 @@ removeDisplay(displaysTagged("shop"));
 
 ## モードによる違い
 
-- `typeOf(display)` は、Skript では `display`、エンジンでは `text display`、
-  `block display`、`item display` です。
 - エンティティをグローバル変数に入れると、Skript は保存できないと警告します。
   エンジンは警告しません。
 

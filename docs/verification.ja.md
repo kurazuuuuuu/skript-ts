@@ -49,11 +49,15 @@ bin/skript-ts.mjs init [フォルダー] [--json]
 場合はローカルの pack（`npm pack` の tarball）に置き換えてください。
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
-skript-ts パッケージ自身から解決し、振る舞いテスト用の bot
-ライブラリは `verify` の振る舞いステージでのみ遅延ロード
-します。そのため skript-ts を消費するだけのプロジェクト
-（git サブモジュール配置など）は、自前の tsx / TypeScript /
-mineflayer のインストールを持たなくて構いません。エンジン
+skript-ts パッケージ自身から解決します。そのため skript-ts を
+消費するだけのプロジェクト（git サブモジュール配置など）は、
+自前の tsx / TypeScript のインストールを持たなくて構いません。
+振る舞いテスト用の bot ライブラリ（mineflayer。そのインストール
+サイズの大部分は `minecraft-data` のツリーです）は任意の peer 依存で、
+`verify` の振る舞いステージでのみ遅延ロードされます。本番用の
+インストールでは完全に省略されます（実測: 入れた場合約592MB、無い場合約49MB）。
+振る舞い実行時に見つからなければ、入れるコマンドを示して止まります
+（`pnpm add -D mineflayer`）。`build` と `verify --no-behavior` は無くても動きます。エンジン
 jar の解決順序は、明示の `--engine-jar <path>` →
 `<プロジェクト>/engine/build/skript-ts.jar` →
 skript-ts パッケージ内でビルドされた jar、です。サブモジュール

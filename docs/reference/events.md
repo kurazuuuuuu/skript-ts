@@ -191,6 +191,13 @@ Skript type name (`grass block`, `dirt`, `player`, `number`,
 ...; a missing value has no type), and comparing it against an
 `item("...")` literal is the supported way to test what a block
 or item is. A block or item used as text reads as that name.
+For an entity, compare the type as text:
+`equals(fmt(typeOf(e)), str("zombie"))`. Skript reads a bare
+`zombie` in a command, and in an event with an entity of its
+own such as `on spawn`, as the zombie of that event, so
+`equals(typeOf(e), item("zombie"))` is false there. It works in
+functions and in damage and death events (all probed), and
+everywhere in the engine.
 Function parameters and return types accept the singular types
 `block`, `item` and `entity` (no plurals in this slice). One
 typing quirk, pinned by a load error on the real Skript:

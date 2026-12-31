@@ -44,7 +44,9 @@ rounds in the lane findings):
   with AI off stands still and does not act), and
   `addEntityTag` / `removeEntityTag` / `hasEntityTag` edit
   and test the entity's Bukkit scoreboard tag set (the
-  original's `scoreboard tags of %entity%` list).
+  original's `scoreboard tags of %entity%` list). `hasEntityTag`
+  ignores case, while adding and removing are exact:
+  `removeEntityTag(e, "BOSS")` leaves the tag `boss` (probed).
 - **General attributes**: `attributeOf(entity, name)` reads
   the **base** value and `setAttribute(entity, name,
   value)` writes the **base** value of one validated

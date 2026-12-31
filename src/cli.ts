@@ -71,7 +71,9 @@ import { containerByDefault, verifyInContainer } from "./cli/container.js";
 import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { scaffoldProject } from "./cli/init.js";
+import { spawnSync } from "node:child_process";
 import { installSkillPack } from "./cli/skills.js";
+import { tsxLoaderUrl } from "./cli/toolchain.js";
 import { runWatch } from "./cli/watch.js";
 import { WORLD_USAGE, runWorldCommand } from "./cli/world.js";
 import { createProgress, type ProgressReporter, type StageHandle } from "./cli/progress.js";
@@ -808,6 +810,7 @@ async function runInitCommand(
             dir: res.dir,
             created: res.created,
             skipped: res.skipped,
+            missing: res.missing,
           },
           null,
           2,
@@ -816,9 +819,25 @@ async function runInitCommand(
     } else {
       for (const f of res.created) console.log(`  created ${f}`);
       for (const f of res.skipped) console.log(`  skipped (already exists) ${f}`);
+      if (res.missing.length > 0) {
+        console.log("  Your existing package.json is missing:");
+        for (const m of res.missing) console.log(`    ${m}`);
+      }
       console.log(`  Project: ${res.dir}`);
+      if (res.missing.length > 0) {
+        console.log(
+          "  Next: add the missing entries above to package.json (or delete it and re-run init), clone skript-ts beside this project if needed (file:../skript-ts; build it once there with `pnpm install && pnpm build`), then `pnpm install && pnpm run build` here.",
+        );
+      } else {
+        console.log(
+          "  Next: clone skript-ts beside this project if needed (the dependency is file:../skript-ts; build it once there with `pnpm install && pnpm build`), then `pnpm install && pnpm run build` here.",
+        );
+      }
       console.log(
-        "  Next: clone skript-ts beside this project if needed (the dependency is file:../skript-ts; build it once there with `pnpm install && pnpm build`), then `pnpm install && pnpm run build` here.",
+        "  Note: `pnpm run watch` needs an already-running server in ./server with the engine jar deployed (see docs/verification.md in the skript-ts checkout); `build` needs no server.",
+      );
+      console.log(
+        "  Note: behavior tests (`skript-ts verify`) additionally need mineflayer (optional, not installed by default): pnpm add -D mineflayer",
       );
     }
     return 0;
@@ -917,7 +936,39 @@ async function main(): Promise<number> {
     return runPreviewCommand(process.argv.slice(3));
   }
   const startedAt = Date.now();
-  if (process.argv[2] === "world") return runWorldCommand(process.argv.slice(3), process.cwd());
+  if (process.argv[2] === "world") {
+    // A world definition is user TypeScript imported in-process;
+    // that needs the tsx loader active. Source mode (bin ->
+    // src/cli.ts) already runs under it; dist mode (plain node)
+    // does not, and tsx refuses programmatic registration other
+    // than its CJS path (which hides the definition's default
+    // export). Re-exec self once with the loader — the same
+    // shape probe/project child processes use. (This is why
+    // `world make` failed whenever a dist build was present.)
+    const loaderActive =
+      process.env["SKRIPT_TS_WORLD_LOADER"] === "1" ||
+      process.execArgv.some((arg) => arg.includes("tsx"));
+    if (!loaderActive) {
+      const res = spawnSync(
+        process.execPath,
+        ["--import", tsxLoaderUrl(), fileURLToPath(import.meta.url), ...process.argv.slice(2)],
+        {
+          stdio: "inherit",
+          env: { ...process.env, SKRIPT_TS_WORLD_LOADER: "1" },
+        },
+      );
+      if (res.error !== undefined) {
+        console.error(`world: failed to relaunch with the tsx loader: ${res.error.message}`);
+        return 1;
+      }
+      if (res.signal !== null) {
+        console.error(`world: terminated by ${res.signal}`);
+        return 1;
+      }
+      return res.status ?? 1;
+    }
+    return runWorldCommand(process.argv.slice(3), process.cwd());
+  }
   if (process.argv[2] === "--help" || process.argv[2] === "-h" || process.argv[2] === "help") {
     console.log(USAGE);
     return 0;

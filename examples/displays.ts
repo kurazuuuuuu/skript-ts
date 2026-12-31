@@ -8,6 +8,7 @@ import {
   displayTagged,
   dismountDisplay,
   dividedBy,
+  equals,
   equipmentOf,
   every,
   fmt,
@@ -35,9 +36,11 @@ import {
   spawnEntity,
   spawnItemDisplay,
   spawnTextDisplay,
+  str,
   teleport,
   textOfDisplay,
   timespan,
+  typeOf,
   uuidOf,
   wait,
   when,
@@ -178,6 +181,21 @@ const notFinite = command("dspnan", null, [
   send(player(), "dspnan: done"),
 ]);
 
+// The three kinds share one type.
+const types = command("dsptypes", null, [
+  set(localVar("sign"), displayTagged("dsp-sign")),
+  send(player(), fmt("dsptypes: ", typeOf(localVar("sign")), ", ", localVar("sign"))),
+  when(
+    equals(typeOf(localVar("sign")), typeOf(lastSpawnedEntity())),
+    send(player(), "dsptypes: same as an item display"),
+  ),
+  when(
+    equals(fmt(typeOf(localVar("sign"))), str("display")),
+    send(player(), "dsptypes: compared as text"),
+  ),
+  send(player(), "dsptypes: done"),
+]);
+
 const nameTag = (): TextExpr => fmt("dsp-name-", uuidOf(player()));
 
 /** A second line over the player's head. It sits on the player, so the client moves it. */
@@ -236,6 +254,7 @@ export const displaysScript: Script = script(
   animate,
   edges,
   notFinite,
+  types,
   wear,
   step,
   takeOff,
