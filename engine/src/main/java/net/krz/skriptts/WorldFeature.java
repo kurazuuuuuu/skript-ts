@@ -108,6 +108,16 @@ final class WorldFeature extends Feature {
                 default -> l.getZ();
             };
         });
+        on.expression("yawOf", (expr, ctx) -> {
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            if (l == null) return null;
+            float yaw = l.getYaw() % 360;
+            return exact(yaw < 0 ? yaw + 360 : yaw);
+        });
+        on.expression("pitchOf", (expr, ctx) -> {
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            return l == null ? null : exact(l.getPitch());
+        });
         on.expression("offsetLoc", (expr, ctx) -> {
             Location l = asLocation(evalExpr(node(expr.get("location")), ctx));
             Object dx = evalExpr(node(expr.get("dx")), ctx);

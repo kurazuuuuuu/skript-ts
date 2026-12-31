@@ -114,6 +114,16 @@ export function zOf(target: PlaceExprInput): NumExpr {
   return { kind: "zOf", target } as NumExpr;
 }
 
+/** Construct a yaw expression: the compass direction an entity or a location looks in, in degrees from 0 up to 360. 0 is south, 90 west, 180 north and 270 east. */
+export function yawOf(target: PlaceExprInput): NumExpr {
+  return { kind: "yawOf", target } as NumExpr;
+}
+
+/** Construct a pitch expression: how far down an entity or a location looks, in degrees. -90 is straight up, 0 level and 90 straight down. */
+export function pitchOf(target: PlaceExprInput): NumExpr {
+  return { kind: "pitchOf", target } as NumExpr;
+}
+
 /** Construct an offset-location expression: a location shifted by the given vector components (`<loc> ~ vector(<dx>, <dy>, <dz>)`). */
 export function offsetLocation(
   location: PlaceExprInput,

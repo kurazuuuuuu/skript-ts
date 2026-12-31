@@ -74,6 +74,10 @@ export type WorldExpr =
   | { kind: "xOf"; target: Expr }
   | { kind: "yOf"; target: Expr }
   | { kind: "zOf"; target: Expr }
+  // The direction something looks in, in degrees. Skript reads
+  // the yaw as 0 to 360 whatever the game keeps (probed).
+  | { kind: "yawOf"; target: Expr }
+  | { kind: "pitchOf"; target: Expr }
   | { kind: "offsetLoc"; location: Expr; dx: Expr; dy: Expr; dz: Expr }
   | { kind: "relativeBlock"; target: Expr; direction: RelativeDirection; amount: Expr }
   | { kind: "world"; name: string }

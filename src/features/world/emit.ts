@@ -14,6 +14,8 @@ export const emitters: Emitters<Nodes> = {
     xOf: (e) => `x-coordinate of ${emitValue(e.target)}`,
     yOf: (e) => `y-coordinate of ${emitValue(e.target)}`,
     zOf: (e) => `z-coordinate of ${emitValue(e.target)}`,
+    yawOf: (e) => `yaw of ${emitValue(e.target)}`,
+    pitchOf: (e) => `pitch of ${emitValue(e.target)}`,
     offsetLoc: (e) =>
       `${emitValue(e.location)} ~ vector(${emitValue(e.dx)}, ${emitValue(e.dy)}, ${emitValue(e.dz)})`,
     relativeBlock: (e) => {

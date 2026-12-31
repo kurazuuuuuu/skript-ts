@@ -2,6 +2,9 @@ import type { Expr, SourceLoc } from "../../ast.js";
 
 export type EntitiesExpr =
   | { kind: "lastSpawnedEntity" }
+  // How far an entity has fallen since it last stood on
+  // something, in blocks; the damage of the landing depends on it.
+  | { kind: "fallDistanceOf"; target: Expr }
   // Entity equipment, custom name, attributes and velocity
   // (ext-entity wave, feedback D). Semantics probed against the
   // real Skript 2.17.1 in the sandbox (see the lane findings):
@@ -82,6 +85,7 @@ export type EntitiesStmt =
   | { kind: "removeEntityTag"; target: Expr; tag: string; loc?: SourceLoc }
   | { kind: "setAttribute"; target: Expr; attribute: string; value: Expr; loc?: SourceLoc }
   | { kind: "setVelocity"; target: Expr; x: Expr; y: Expr; z: Expr; loc?: SourceLoc }
+  | { kind: "setFallDistance"; target: Expr; value: Expr; loc?: SourceLoc }
   | { kind: "spawnEntity"; entityType: string; at: Expr; count?: number; loc?: SourceLoc }
   | { kind: "dropItem"; item: Expr; at: Expr; loc?: SourceLoc };
 

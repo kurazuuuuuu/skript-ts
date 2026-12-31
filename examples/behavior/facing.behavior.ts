@@ -1,0 +1,61 @@
+import { defineBehavior } from "../../src/behavior.js";
+
+// facing.ts: yaw and pitch, and what a fall costs after a teleport
+// with and without setFallDistance(). Runs under both runtimes.
+export default defineBehavior(async (t) => {
+  const bot = await t.connect("FacingBot");
+  const ask = async (command: string): Promise<string> => {
+    await t.sleep(600); // pace commands (Paper command-spam kick)
+    const mark = bot.messages.length;
+    const fresh = (): readonly string[] => bot.messages.slice(mark);
+    const done = `${command.split(" ")[0]!}: done`;
+    bot.chat(`/${command}`);
+    for (let i = 0; i < 80 && !fresh().includes(done); i++) await t.sleep(100);
+    if (!fresh().includes(done)) throw new Error(`no answer to /${command}`);
+    return fresh()
+      .filter((m) => /^(facing|fall|hearts)\b/.test(m) && m !== done)
+      .join(" | ");
+  };
+  const expect = async (command: string, want: string): Promise<void> => {
+    const got = await ask(command);
+    if (got !== want) throw new Error(`/${command}: expected ${want}, got ${got}`);
+  };
+  /** Let the bot fall from high up, bring it to the camp on the way, and return the hearts it has after that. */
+  const heartsAfter = async (rescue: string): Promise<number> => {
+    await t.console("effect give FacingBot instant_health 1 5");
+    await t.console("execute in overworld run tp FacingBot 400.5 150 400.5");
+    await t.sleep(300);
+    await ask(rescue);
+    await t.sleep(700);
+    return Number((await ask("hearts")).replace("hearts: ", ""));
+  };
+  try {
+    await t.console("difficulty peaceful");
+    await t.console("gamemode survival FacingBot");
+    await t.console("forceload add 400 400");
+    await t.console("fill 396 100 396 404 100 404 stone");
+    const look = (yaw: number, pitch: number): Promise<void> =>
+      t.console(`execute in overworld run tp FacingBot 400.5 101 400.5 ${yaw} ${pitch}`);
+    await look(12.3, 30.5);
+    await expect("facing", "facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing: 12.3");
+    // The game keeps -90; a script reads 270.
+    await look(-90, -45);
+    await expect("facing", "facing: yaw 270, pitch -45 | facing at: 270, 0");
+    await look(360, 90);
+    await expect("facing", "facing: yaw 0, pitch 90 | facing at: 0, 0");
+
+    await expect("fallset 7.3", "fall: as set | fall: 7.3 | fall of a stand: 7.3");
+    await expect("fallset -2", "fall: as set | fall: -2 | fall of a stand: -2");
+
+    const hurt = await heartsAfter("camp");
+    if (!(hurt < 10)) throw new Error("a teleport should not end the fall");
+    const safe = await heartsAfter("safecamp");
+    if (safe !== 10) throw new Error(`setFallDistance(0) should save the player, hearts: ${safe}`);
+  } finally {
+    bot.disconnect();
+    await t.console("fill 396 100 396 404 100 404 air");
+    await t.console("kill @e[type=armor_stand,x=400,y=80,z=400,distance=..40]");
+    await t.console("forceload remove 400 400");
+    await t.console("difficulty easy");
+  }
+});

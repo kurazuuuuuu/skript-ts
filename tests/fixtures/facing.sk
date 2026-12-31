@@ -1,0 +1,37 @@
+command /facing:
+    trigger:
+        send "facing: yaw %yaw of player%, pitch %pitch of player%" to player
+        send "facing at: %yaw of location of player%, %yaw of block at location(400.5, 101, 400.5)%" to player
+        if yaw of player is 12.3:
+            send "facing: 12.3" to player
+        if yaw of {_nobody} is set:
+            send "facing: nobody" to player
+        send "facing: done" to player
+
+command /camp:
+    trigger:
+        teleport player to location(400.5, 101, 400.5)
+        send "camp: done" to player
+
+command /safecamp:
+    trigger:
+        teleport player to location(400.5, 101, 400.5)
+        set fall distance of player to 0
+        send "safecamp: done" to player
+
+command /fallset [<number>]:
+    trigger:
+        set fall distance of player to arg-1
+        if fall distance of player is arg-1:
+            send "fall: as set" to player
+        send "fall: %fall distance of player%" to player
+        spawn armor stand at location(400.5, 101, 400.5)
+        set fall distance of last spawned entity to arg-1
+        send "fall of a stand: %fall distance of last spawned entity%" to player
+        set fall distance of player to 0
+        send "fallset: done" to player
+
+command /hearts:
+    trigger:
+        send "hearts: %health of player%" to player
+        send "hearts: done" to player

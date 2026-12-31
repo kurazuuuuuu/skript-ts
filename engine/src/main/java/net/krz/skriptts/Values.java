@@ -57,6 +57,11 @@ final class Values {
      * incomparable pair is "not equal" — matching Skript's negated
      * compare patterns.
      */
+    /** A float as the number that is written the same way: 12.3f is 12.3, which a script can compare with. */
+    static double exact(float value) {
+        return Double.parseDouble(Float.toString(value));
+    }
+
     static boolean valuesEqual(Object a, Object b) {
         if (a == null || b == null) return false;
         // A timespan equals only another timespan with the

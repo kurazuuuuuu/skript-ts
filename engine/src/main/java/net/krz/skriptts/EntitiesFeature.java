@@ -154,6 +154,15 @@ final class EntitiesFeature extends Feature {
             return target instanceof Entity e && e.isCustomNameVisible();
         });
         on.expression("lastSpawnedEntity", (expr, ctx) -> engine.lastSpawned);
+        on.expression("fallDistanceOf", (expr, ctx) ->
+                evalExpr(node(expr.get("target")), ctx) instanceof Entity e ? exact(e.getFallDistance()) : null);
+        on.statement("setFallDistance", (stmt, ctx, cont) -> {
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Entity e
+                    && evalExpr(node(stmt.get("value")), ctx) instanceof Number n) {
+                e.setFallDistance(n.floatValue());
+            }
+            cont.run();
+        });
         // Entity equipment (ext-entity wave): one slot of
         // a living entity's equipment. An empty slot reads
         // as the air item, exactly like the hands (probed:
