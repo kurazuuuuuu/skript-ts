@@ -863,7 +863,7 @@ Minecraft で得られるもの: `/ribbons` は実行するプレイヤーの周
 少しずつ描かれながら回転し、ダストの色がオレンジからピンクへ移ります。
 
 ```sh
-pnpm add -D three
+pnpm add -D three @types/three
 ```
 
 実行系: **エンジン専用**（`spawnParticle` はエンジンのビルトインです）。

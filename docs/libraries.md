@@ -851,7 +851,7 @@ drawn on progressively while it turns and its dust shifts from
 orange to pink.
 
 ```sh
-pnpm add -D three
+pnpm add -D three @types/three
 ```
 
 Runtime: **engine only** (`spawnParticle` is an engine builtin).
