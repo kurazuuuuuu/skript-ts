@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 /**
  * Actors: entities that belong to the program instead of the world. The
@@ -253,6 +254,9 @@ final class ActorsFeature extends Feature implements Listener {
                 ran[0] |= first;
                 return first;
             });
+        } catch (RuntimeException e) {
+            // The other actors, and the looks after them, go on.
+            logger.log(Level.SEVERE, "skript-ts: the spawn handler of actor '" + actor.id + "' failed", e);
         } finally {
             actor.appearing = false;
         }
