@@ -15,6 +15,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
+- [Logic in while loops](reference/while-logic.md) — `and`, `or` and `not`
+  in the head
 - [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option

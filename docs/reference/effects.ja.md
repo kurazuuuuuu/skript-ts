@@ -19,7 +19,7 @@
 | `loopList(list, body)`                            | `loop {list::*}:`                                                               |
 | `loopTimes(count, body)`                          | `loop <n> times:`                                                               |
 | `loopRange(from, to, body)`                       | `loop numbers from <a> to <b>:`                                                 |
-| `whileLoop(cond, body)`                           | `while <cond>:`（葉条件のみ、[ループ](lists-and-loops.ja.md)を参照）            |
+| `whileLoop(cond, body)`                           | `while <cond>:`（どの条件でも。[while の条件の論理](while-logic.ja.md)を参照）  |
 | `wait(amount, unit)`                              | `wait <n> ticks` / `seconds` / `minutes`                                        |
 | `returnValue(value)`                              | `return <value>`（`defineFunction` 内）                                         |
 | `stopTrigger()`                                   | `stop`（トリガー／関数からの早期終了）                                          |

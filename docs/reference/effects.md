@@ -22,7 +22,7 @@ Part of the [supported subset](../reference.md).
 | `loopList(list, body)`                            | `loop {list::*}:`                                                                       |
 | `loopTimes(count, body)`                          | `loop <n> times:`                                                                       |
 | `loopRange(from, to, body)`                       | `loop numbers from <a> to <b>:`                                                         |
-| `whileLoop(cond, body)`                           | `while <cond>:` (leaf conditions only, see [loops](lists-and-loops.md))                 |
+| `whileLoop(cond, body)`                           | `while <cond>:` (any condition, see [while logic](while-logic.md))                      |
 | `wait(amount, unit)`                              | `wait <n> ticks` / `seconds` / `minutes`                                                |
 | `returnValue(value)`                              | `return <value>` (inside `defineFunction`)                                              |
 | `stopTrigger()`                                   | `stop` (early exit from a trigger or function)                                          |
