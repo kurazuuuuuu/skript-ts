@@ -368,8 +368,8 @@ export function launchFirework(location: LocationExprInput, options: FireworkOpt
 // took ~15 ms; baseline chat round-trip is a few ms), and clients
 // render every particle, so past 1000 in one tick the build
 // warns. Total points: each point is a baked [x, y, z] triple in
-// the emitted file (measured ~157 bytes of IR per point, against
-// ~720 for a whole statement per particle), loaded and parsed
+// the emitted file (measured ~19 bytes of IR per point for a
+// sampled circle), loaded and parsed
 // on every reload, so past 10000 points the build warns by file
 // size. Both are warnings, not errors — raise the effect knowingly.
 // ---------------------------------------------------------------------------
