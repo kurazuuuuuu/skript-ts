@@ -106,6 +106,8 @@ Not printed, because it holds for every preview:
   one after another, never interleaved.
 - No physics: sand does not fall, water does not flow, and plants without
   support stay.
+- Block states are not checked. A server refuses a `setblock` or `fill`
+  with a state the block does not have; the preview draws the block.
 - Doors, stairs, plants and similar blocks have simplified shapes. Stairs
   do not turn corners unless the script writes `shape=`.
 

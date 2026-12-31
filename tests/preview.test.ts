@@ -237,6 +237,12 @@ describe("preview of the logic around blocks", () => {
     expect(blocks(guarded)).toEqual(["0,64,0 stone"]);
     expect(guarded.notes[0]?.why).toContain("as if the script went on");
     expect(run([guard, t.send(t.player(), t.str("hi"))]).notes).toEqual([]);
+    // An entry that only sets a variable matters as soon as the picture depends on it.
+    const size = t.variable("size");
+    const resize = t.command("resize", null, [guard, t.set(size, t.num(1))]);
+    const build = t.command("build", null, [t.loopTimes(size, [place(0, 64, 0)])]);
+    expect(preview([resize]).notes).toEqual([]);
+    expect(preview([resize, build]).notes).toHaveLength(1);
   });
 
   it("follows the scripts' own commands where they are issued", () => {
@@ -360,6 +366,23 @@ describe("preview of the logic around blocks", () => {
     const nine = changed(t.send(t.player(), t.fmt(unseen, t.call("bump"))));
     expect(blocks(nine)).toHaveLength(1);
     expect(nine.skipped).toEqual([]);
+  });
+
+  it("does not work out results that nothing needs", () => {
+    const m = t.localVar("m");
+    const again = (): Expr => t.call("fib", t.fmt(m));
+    const fib = t.defineFunction("fib", [t.param("m", "text")], "text", [
+      t.ifElse(t.equals(m, t.httpBody()), [t.returnValue(m)]),
+      t.returnValue(t.fmt(again(), again())),
+    ]);
+    const started = performance.now();
+    const forever = t.defineFunction("forever", [], null, [
+      t.whileLoop(t.equals(t.num(1), t.num(1)), [t.add(t.variable("rounds"), t.num(1))]),
+    ]);
+    const body = [t.send(t.player(), again()), t.callStmt("forever"), place(0, 64, 0)];
+    const go = t.command("go", null, body);
+    expect(blocks(preview([fib, forever, go]))).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("does not take entries deep below a list it lost as unset", () => {

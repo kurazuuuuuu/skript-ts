@@ -42,7 +42,8 @@ For scripts that place blocks (`paint`, `setBlockAt`, console
 bin/skript-ts.mjs preview examples/paint.ts --at 0,64,0 --view iso,south
 ```
 
-It writes PNGs to `build/preview/` in about a second. Open them
+It writes PNGs to `build/preview/`, for a small build in about a
+second (seconds for hundreds of thousands of blocks). Open them
 and check proportions, gaps and orientation, then fix the script
 and repeat. Useful options: `--run "/command args"` to preview one
 command (by default all entries run, so a clearing command wipes

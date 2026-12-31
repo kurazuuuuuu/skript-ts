@@ -121,20 +121,42 @@ type ExtensionNode =
 type ActingNode =
   | Extract<Expr, { kind: "functionCall" | "extExpr" }>
   | Extract<Cond, { kind: "extCond" }>;
-type VariableWrite = Extract<
-  Stmt,
-  {
-    kind:
-      | "setVar"
-      | "addVar"
-      | "removeVar"
-      | "listAdd"
-      | "listRemove"
-      | "deleteVar"
-      | "textReplace"
-      | "createBossBarSection";
+
+/** The variable or list a statement writes, or null for any other node. */
+function writeTarget(node: object): { kind: string; name: string } | null {
+  const stmt = node as Stmt;
+  switch (stmt.kind) {
+    case "setVar":
+    case "addVar":
+    case "removeVar":
+      return stmt.variable;
+    case "listAdd":
+    case "listRemove":
+      return stmt.list;
+    case "deleteVar":
+    case "textReplace":
+    case "createBossBarSection":
+      return stmt.target;
+    default:
+      return null;
   }
->;
+}
+
+/** What some code does to global variables, by the names of the outermost lists. */
+interface Reach {
+  mentions: ReadonlySet<string>;
+  writes: ReadonlySet<string>;
+  /** It runs code that is not in the previewed files. */
+  anything: boolean;
+}
+
+function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return [...a].some((name) => b.has(name));
+}
+
+function rootName(variable: string): string {
+  return (variable.split("::", 1)[0] as string).toLowerCase();
+}
 
 /** The variables handed to an extension as they are, which is how it can write them. */
 function variableSlots(args: ExtArgs): VariableExpr[] {
@@ -248,6 +270,8 @@ class Evaluator {
   private readonly skipped = new Remarks();
   private readonly notes = new Remarks();
   private readonly showing = new WeakMap<object, boolean>();
+  private readonly reached = new WeakMap<object, Reach>();
+  private relevant: ReadonlySet<string> | null = null;
   private readonly nested = new WeakMap<object, readonly ActingNode[]>();
   private readonly here: LocationValue | Unknown;
   /**
@@ -256,7 +280,7 @@ class Evaluator {
    * where they run at once (events, periodicals, after a wait).
    */
   private held: (() => void)[] | null = null;
-  /** Does the running entry place anything? If not, its assumptions do not matter. */
+  /** Can the running entry change the picture? If not, its assumptions do not matter. */
   private placing = false;
   /** How many commands deep the running one was dispatched by another. */
   private nesting = 0;
@@ -351,10 +375,10 @@ class Evaluator {
     player: EntityValue | null = { type: "entity", player: true, at: this.here },
   ): void {
     const { placing } = this;
-    this.placing = this.shows(entry.body);
+    this.placing = this.matters(entry.body);
     if (entry.commands.length > 0) this.held = [];
     try {
-      this.runBody(entry, args, player);
+      if (this.placing) this.runBody(entry, args, player);
     } finally {
       this.releaseHeld();
       this.placing = placing;
@@ -558,7 +582,8 @@ class Evaluator {
         return this.whileLoop(stmt, ctx);
 
       case "callStmt":
-        this.call(stmt.name, stmt.args, ctx, stmt);
+        if (this.callMatters(stmt.name)) this.call(stmt.name, stmt.args, ctx, stmt);
+        else this.runNested(stmt, ctx);
         return undefined;
       case "return":
         return { value: this.expr(stmt.value, ctx) };
@@ -787,22 +812,12 @@ class Evaluator {
     seen.add(node);
     const { kind } = node as { kind?: string };
     const reason = (name: string): Unknown => new Unknown(`{${name}} is changed by ${by}`);
+    const target = writeTarget(node);
+    if (target !== null) {
+      const store = target.kind.startsWith("local") ? ctx?.locals : this.globals;
+      store?.lose(target.name.toLowerCase(), reason(target.name));
+    }
     switch (kind) {
-      case "setVar":
-      case "addVar":
-      case "removeVar":
-      case "listAdd":
-      case "listRemove":
-      case "deleteVar":
-      case "textReplace":
-      case "createBossBarSection": {
-        const stmt = node as VariableWrite;
-        const target =
-          "variable" in stmt ? stmt.variable : "list" in stmt ? stmt.list : stmt.target;
-        const store = target.kind.startsWith("local") ? ctx?.locals : this.globals;
-        store?.lose(target.name.toLowerCase(), reason(target.name));
-        break;
-      }
       case "extStmt":
       case "extExpr":
       case "extCond":
@@ -852,7 +867,9 @@ class Evaluator {
       const visit = (value: unknown): void => {
         if (typeof value !== "object" || value === null) return;
         const { kind } = value as { kind?: string };
-        if (kind === "functionCall" || kind === "extExpr" || kind === "extCond") {
+        if (kind === "functionCall" && !this.callMatters((value as { name: string }).name)) {
+          Object.values(value).forEach(visit); // its result is all it has, and that is not needed
+        } else if (kind === "functionCall" || kind === "extExpr" || kind === "extCond") {
           found.push(value as ActingNode);
         } else Object.values(value).forEach(visit);
       };
@@ -873,6 +890,73 @@ class Evaluator {
         new Unknown(`{${variable.name}} was given to the extension "${node.id}", which may set it`),
       );
     }
+  }
+
+  /** Can this code change the picture, now or through a global variable? */
+  private matters(code: readonly Stmt[]): boolean {
+    if (this.shows(code)) return true;
+    this.relevant ??= this.relevantGlobals();
+    const { writes, anything } = this.reach(code);
+    return anything ? this.relevant.size > 0 : overlap(writes, this.relevant);
+  }
+
+  /** The global variables that code which shows something depends on, however indirectly. */
+  private relevantGlobals(): Set<string> {
+    const relevant = new Set<string>();
+    const pending = new Set(this.entries.map(({ body }) => body));
+    for (let size = -1; size !== relevant.size;) {
+      size = relevant.size;
+      for (const body of pending) {
+        const { mentions, writes, anything } = this.reach(body);
+        if (!this.shows(body) && !anything && !overlap(writes, relevant)) continue;
+        for (const name of mentions) relevant.add(name);
+        pending.delete(body);
+      }
+    }
+    return relevant;
+  }
+
+  /** The globals some code touches, also through functions and commands. */
+  private reach(code: readonly Stmt[]): Reach {
+    const known = this.reached.get(code);
+    if (known !== undefined) return known;
+    const found = { mentions: new Set<string>(), writes: new Set<string>(), anything: false };
+    const seen = new Set<object>();
+    const visit = (node: unknown): void => {
+      if (typeof node !== "object" || node === null || seen.has(node)) return;
+      seen.add(node);
+      const { kind, name } = node as { kind?: string; name?: string };
+      const target = writeTarget(node);
+      if (target !== null && !target.kind.startsWith("local")) {
+        found.writes.add(rootName(target.name));
+      }
+      if (kind === "variable" || kind === "variableList") {
+        found.mentions.add(rootName(name as string));
+      } else if (kind === "extStmt" || kind === "extExpr" || kind === "extCond") {
+        for (const slot of variableSlots((node as ExtensionNode).args)) {
+          found.writes.add(rootName(slot.name));
+        }
+      } else if (kind === "callStmt" || kind === "functionCall") {
+        const overloads = this.functions.get(name as string);
+        if (overloads === undefined) found.anything = true;
+        for (const fn of overloads ?? []) visit(fn);
+      } else if (kind === "executeConsoleCommand") {
+        const issued = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
+        const own = this.entries.filter((e) => issued !== null && e.commands.includes(issued));
+        for (const { body } of own) visit(body);
+        if (issued === null || (own.length === 0 && !isVanilla(issued))) found.anything = true;
+      }
+      Object.values(node).forEach(visit);
+    };
+    visit(code);
+    this.reached.set(code, found);
+    return found;
+  }
+
+  /** Can calling this function change the picture by more than its result? */
+  private callMatters(name: string): boolean {
+    const overloads = this.functions.get(name);
+    return overloads === undefined || overloads.some((fn) => this.matters(fn.body));
   }
 
   /** Would running these statements change (or fail to change) the picture? */
@@ -1407,10 +1491,13 @@ class Evaluator {
   private format(parts: readonly (string | Expr)[], ctx: Context): string | Unknown {
     let out = "";
     let unknown: Unknown | null = null;
-    // Evaluate every part, also after an unknown one: it may call a function.
     for (const part of parts) {
+      if (unknown !== null) {
+        if (typeof part !== "string") this.runNested({ kind: "format", parts: [part] }, ctx);
+        continue;
+      }
       const text = typeof part === "string" ? part : stringify(this.expr(part, ctx));
-      if (text instanceof Unknown) unknown ??= text;
+      if (text instanceof Unknown) unknown = text;
       else out += text;
     }
     return unknown ?? out;
