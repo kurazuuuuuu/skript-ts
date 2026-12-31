@@ -9,6 +9,7 @@ import type {
   VariableExpr,
 } from "../ast.js";
 import { equals } from "../builder.js";
+import { requireOwnPlayer } from "../callbacks.js";
 import { and, not } from "../features/conditions/api.js";
 import { ifElse, stopIf, unless, when } from "../features/control/api.js";
 import {
@@ -26,7 +27,7 @@ import { min, plus } from "../features/math/api.js";
 import { fmt, str } from "../features/values/api.js";
 import { deleteVar, isSet, localVar, set, variable } from "../features/variables/api.js";
 import { locationOf } from "../features/world/api.js";
-import { amountIn, dropInStacks, givenItem, nodesOf, requireReadyItem } from "./reward.js";
+import { amountIn, dropInStacks, givenItem, requireReadyItem } from "./reward.js";
 
 type Key<T> = Extract<keyof T, string>;
 
@@ -138,18 +139,6 @@ function requireStages(
   }
 }
 
-/** The callbacks run in functions, where Skript rejects `player` and the engine has no value for it. */
-function requireOwnPlayer(id: string, option: string, body: readonly Stmt[]): readonly Stmt[] {
-  for (const { kind } of nodesOf(body)) {
-    if (kind === "player" || kind === "eventPlayer") {
-      throw new RangeError(
-        `quest "${id}": ${option} must use the player it is given, not ${kind}()`,
-      );
-    }
-  }
-  return body;
-}
-
 /**
  * Define a quest: stages a player goes through once, in order, and a
  * reward at the end. The state is kept per player in ordinary variables,
@@ -208,7 +197,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   const finish = (): Stmt[] => {
     const items: Stmt[] = [];
     const fits = localVar("quest_fits");
-    const paid = requireOwnPlayer(id, "reward", reward(p)).map((stmt, i, all): Stmt => {
+    const paid = requireOwnPlayer(`quest "${id}": reward`, reward(p)).map((stmt, i, all): Stmt => {
       const value = givenItem(stmt, PLAYER);
       if (value === null) return stmt;
       requireReadyItem(id, value, all.slice(0, i), PLAYER);
@@ -235,7 +224,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
       ifElse(
         equals(fits, true),
         pay,
-        noRoom === undefined ? undefined : requireOwnPlayer(id, "noRoom", noRoom(p)),
+        noRoom === undefined ? undefined : requireOwnPlayer(`quest "${id}": noRoom`, noRoom(p)),
       ),
     ];
   };
@@ -301,7 +290,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
         name("entered"),
         [param(PLAYER, "player"), param("goal", "text")],
         null,
-        requireOwnPlayer(id, "onStage", onStage(p, asText(localVar("goal")))),
+        requireOwnPlayer(`quest "${id}": onStage`, onStage(p, asText(localVar("goal")))),
       ),
     );
   }

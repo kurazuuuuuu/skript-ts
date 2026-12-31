@@ -64,6 +64,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards
+- [Bosses](reference/bosses.md) (engine-only) — phases, skills, a boss bar
+  and a reward
 - [Choices in the chat](reference/choices.md) — clickable answers
   (engine-only)
 - [NPCs](reference/npcs.md) — characters with a conversation

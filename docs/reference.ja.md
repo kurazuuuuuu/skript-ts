@@ -62,6 +62,8 @@
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
+- [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
+  報酬
 - [チャットの選択肢](reference/choices.ja.md) — 押して答える文字(エンジン専用)
 - [NPC](reference/npcs.ja.md) — 会話するキャラクター(エンジン専用)
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
