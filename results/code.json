@@ -1,0 +1,67 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "96e6d4bb8aa180caa7d0e5d2d4835fb1a6508470ace4c4dc775a239bea4d4983",
+  "summary": "`skript-ts init` の追加 (CLI、足場の生成、テスト、README と verification 文書の日英) を確認し、Crit に当たる問題はありませんでした。エミッタ・IR・エンジンと既存テストは変わっておらず、既存ファイルを上書きしないこと、対話なしで動くこと、フォルダー引数を受け取ることは合意どおりです。指摘は、足場の見本がビルドできるかを確かめるテストが無いことなど、minor 3 件です。`pnpm install` での esbuild のビルドスクリプトの扱いは読むだけでは確かめられず、本文の「通った」という報告を前提にしました。既存の問題: `dist/cli.js` は利用者の `.ts` を素の Node で読み込むため、`engines` が許す Node 22.15〜22.17 ではビルドが失敗しうるので、今回の README の手順もその影響を受けます。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "既存の package.json を残した場合も同じ次手順を案内する",
+      "detail": "runInitCommand は、何を skipped にしたかに関係なく「`pnpm install && pnpm run build`」を案内します。既存の package.json を残した場合、そこには `build` スクリプトも `skript-ts` の依存も無いことがありますが、足りない内容は示されません。",
+      "failureScenario": "`npm init` 済みのフォルダーで `skript-ts init` を実行して案内どおりに進むと、`pnpm run build` がスクリプト無しで失敗します。作られた `src/hello.ts` も `skript-ts` を解決できません。",
+      "file": "src/cli.ts",
+      "line": 821
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "足場の watch スクリプトの前提が案内されていない",
+      "detail": "足場の `watch` は `--server-dir server` を指定します。src/cli/watch.ts は `server/server.properties` が無いと失敗し、docs/verification.md によると、エンジン jar を入れて起動済みのサーバーが必要です。init はサーバーを用意せず、README と init の出力はこの前提に触れずに「build/watch スクリプト」とだけ書いています。",
+      "failureScenario": "利用者が init と install の直後に `pnpm run watch` を実行すると、`server.properties not found` で失敗し、何を用意すればよいか分かりません。",
+      "file": "src/cli/init.ts",
+      "line": 41
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "足場の見本がビルドできるかのテストが無い",
+      "detail": "tests/init.test.ts は、見本 `SCAFFOLD_SAMPLE` に `onJoin` と `command(\"hello\"` の文字列が含まれることしか確かめていません。見本は src/cli/init.ts の文字列リテラルなので型検査の対象外で、生成した `src/hello.ts` を型検査や `.sk` への変換にかけるテストもありません。",
+      "failureScenario": "誰かが `command`・`onJoin`・`fmt` のシグネチャや export を変えても CI は通り、`skript-ts init` した利用者の最初の `pnpm run build` が型エラーで失敗します。",
+      "file": "tests/init.test.ts",
+      "line": 76
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 310956,
+    "outputTokens": 7121,
+    "durationMs": 48044
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "root",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 408,
+        "files": [
+          "src/cli.ts",
+          "src/cli/init.ts",
+          "tests/init.test.ts",
+          "README.ja.md",
+          "README.md",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
