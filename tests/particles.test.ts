@@ -465,6 +465,40 @@ describe("particleShape and animateParticles", () => {
     ]);
   });
 
+  it("spawnParticles used directly warns under both budgets, without doubling the shape builders'", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const at = locationOf(player());
+    try {
+      // 2000 points in one call: past the per-tick budget (and under the points budget).
+      spawnParticles(
+        "FLAME",
+        at,
+        Array.from({ length: 2000 }, () => [0, 0, 0] as const),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("2000 particles in one tick"));
+      warn.mockClear();
+      // 15000 points in one call: past the baked-points budget.
+      spawnParticles(
+        "FLAME",
+        at,
+        Array.from({ length: 15000 }, () => [0, 0, 0] as const),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("15000 points"));
+      warn.mockClear();
+      // Through particleShape the same points warn once (the builder's
+      // own warning), not once per frame statement.
+      particleShape("FLAME", at, circleCurve(1), { points: 2000 });
+      const tickWarnings = warn.mock.calls.filter(([m]) => String(m).includes("in one tick"));
+      expect(tickWarnings).toHaveLength(1);
+      warn.mockClear();
+      animateParticles("FLAME", at, circleCurve(1), { points: 2000, frames: 3 });
+      const animWarnings = warn.mock.calls.filter(([m]) => String(m).includes("in one tick"));
+      expect(animWarnings).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("particles per point must be a whole number (the engine truncates fractions)", () => {
     const at = locationOf(player());
     expect(() => particleShape("FLAME", at, circleCurve(1), { count: 1.5 })).toThrow(RangeError);

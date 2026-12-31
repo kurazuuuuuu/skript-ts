@@ -154,7 +154,10 @@ Options (all evaluated at build time):
 | `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                               |
 
 `color`/`size` on a particle other than `"DUST"` warn once at
-build time and are dropped. A shape is one `spawnParticles`
+build time and are dropped. Direct `spawnParticles` calls warn
+under the same two budgets (its own points are one tick's worth);
+the shape builders warn once per effect instead of per frame, so
+an effect never warns twice for the same points. A shape is one `spawnParticles`
 statement per frame: the centre expression is evaluated once
 per frame by the engine (a shape cannot tear mid-frame if the
 player moves), then one spawn call per point — the same
