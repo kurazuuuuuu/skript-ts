@@ -1118,12 +1118,60 @@ final class Engine extends Evaluator {
 
     /** Parse a finite number from text, or null (used for index typing and ordering). */
     private static Double parseNumberText(String s) {
+        if (s == null || !looksLikeNumber(s)) return null;
         try {
             double d = Double.parseDouble(s);
             return Double.isFinite(d) ? d : null;
-        } catch (NumberFormatException | NullPointerException e) {
+        } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /**
+     * Whether Double.parseDouble might read this text as a finite
+     * number. Most text indices (names, UUIDs) are no numbers, and
+     * an exception for each costs microseconds, more the deeper the
+     * stack is. May say yes to a text that is none, never the other
+     * way round; NumberTextsTest compares the two.
+     */
+    private static boolean looksLikeNumber(String s) {
+        int i = 0;
+        int end = s.length();
+        // The same characters that String.trim removes.
+        while (i < end && s.charAt(i) <= ' ') i++;
+        while (end > i && s.charAt(end - 1) <= ' ') end--;
+        if (i < end && isSign(s.charAt(i))) i++;
+        // Hexadecimal: rare, so leave it to the parser.
+        if (i + 1 < end && s.charAt(i) == '0' && (s.charAt(i + 1) | 32) == 'x') return true;
+        int start = i;
+        i = skipDigits(s, i, end);
+        int digits = i - start;
+        if (i < end && s.charAt(i) == '.') {
+            start = ++i;
+            i = skipDigits(s, i, end);
+            digits += i - start;
+        }
+        if (digits == 0) return false;
+        if (i < end && (s.charAt(i) | 32) == 'e') {
+            i++;
+            if (i < end && isSign(s.charAt(i))) i++;
+            start = i;
+            i = skipDigits(s, i, end);
+            if (i == start) return false;
+        }
+        // The type suffix of a Java literal, as in "1d".
+        if (i < end && ((s.charAt(i) | 32) == 'f' || (s.charAt(i) | 32) == 'd')) i++;
+        return i == end;
+    }
+
+    private static boolean isSign(char c) {
+        return c == '+' || c == '-';
+    }
+
+    private static int skipDigits(String s, int from, int end) {
+        int i = from;
+        while (i < end && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        return i;
     }
 
     /**
