@@ -74,7 +74,10 @@ describe("defineNpc", () => {
     expect(own).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 20/);
     expect(own).not.toContain('"kind": "distanceBetween"');
     for (const range of [0, -1, Number.NaN]) expect(() => ir({ range })).toThrow("range");
-    expect(() => ir({ secondsToChoose: 0 })).toThrow(RangeError);
+    // Also while there is nothing to choose.
+    expect(() => loose({ bye: { say: ["Bye"] } }, ["bye"], { secondsToChoose: 0 })).toThrow(
+      "secondsToChoose",
+    );
   });
 
   it("takes an answer only from the node that offered it", () => {

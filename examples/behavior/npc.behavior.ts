@@ -122,6 +122,13 @@ export default defineBehavior(async (t) => {
       return after;
     };
 
+    // Without a body nobody speaks.
+    await cut("a kill", async () => {
+      await t.console("kill @e[type=mannequin,name=Baker]");
+      return other;
+    });
+    while (other.countEntities("mannequin") !== 1) await t.sleep(25);
+
     // A reload ends the conversation, and leaves one body.
     await t.console("op NpcBen");
     await cut("a reload", async () => {

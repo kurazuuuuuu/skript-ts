@@ -66,14 +66,14 @@ body, without a value while its chunk is not loaded. It is the actor
 ## Conversations
 
 - A player is in one conversation at a time, and each player in their own.
-  Another click on the NPC starts over; a click on another NPC ends the first
-  conversation. What was left to say is not said, and choices from before no
+  Another click on the NPC starts over, and a click on another NPC ends the first
+  conversation, unless that NPC does not answer. What was left to say is not said, and choices from before no
   longer work.
 - A conversation is not saved. It ends when the player leaves the server, on a
   reload of the scripts and on a restart. What `run` did stays.
 - The body is there whenever its chunk is loaded, and only once; see
-  [actors](actors.md#when-it-is-there). Lines not yet said are dropped when the body
-  has appeared anew by then.
+  [actors](actors.md#when-it-is-there). Without its body the NPC says no more, and it
+  does not go on when it is back.
 - A click on the NPC does not use the item in the player's hand on it.
 - The NPC cannot be pushed, and only creative players, `/kill` and the void can
   hurt it.

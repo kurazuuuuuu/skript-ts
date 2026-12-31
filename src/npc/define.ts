@@ -124,12 +124,17 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     name,
     onSpawn,
     secondsPerLine = 1.5,
-    secondsToChoose,
+    secondsToChoose = 60,
     range = 8,
   } = options;
   const { format = (line) => fmt(`${name}&r: `, line) } = options;
   if (!(secondsPerLine >= 0 && secondsPerLine < Infinity)) {
     throw new RangeError(`npc "${id}": secondsPerLine must be 0 or more, not ${secondsPerLine}`);
+  }
+  if (!(secondsToChoose > 0 && secondsToChoose < Infinity)) {
+    throw new RangeError(
+      `npc "${id}": secondsToChoose must be a finite number above 0, not ${secondsToChoose}`,
+    );
   }
   if (!(range > 0)) throw new RangeError(`npc "${id}": range must be greater than 0, not ${range}`);
   const dialog: Readonly<Record<string, NpcNode>> = options.dialog;
@@ -170,7 +175,10 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     set(body, bodies),
     deleteVar(offered),
   ];
-  const stopIfOver = stopIf(not(and(equals(current, talk), equals(bodies, body))));
+  // A reload while the chunk is not loaded brings no new body: then there is none.
+  const stopIfOver = stopIf(
+    not(and(equals(current, talk), equals(bodies, body), isSet(actor(own)))),
+  );
 
   // --- the nodes --------------------------------------------------------------
 
@@ -186,7 +194,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
             player(),
             own,
             Object.fromEntries(Object.entries(choices).map(([key, { label }]) => [key, label])),
-            secondsToChoose === undefined ? {} : { seconds: secondsToChoose },
+            { seconds: secondsToChoose },
           ),
           set(offered, `${id}/${node}`),
         ]),
