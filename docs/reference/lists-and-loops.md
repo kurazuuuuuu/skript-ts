@@ -68,7 +68,8 @@ unloaded:
   can be read back through the variable, and that is all. The one
   exception is a player who is dead and has not respawned: they are
   still connected, so a health written or healed is stored on them,
-  although `healthOf` keeps reading `0` until they respawn.
+  although `healthOf` keeps reading `0` until they respawn. (In the
+  first second after the death, a written health is read back.)
 - **A chunk that is loaded again brings a new entity.** It does not
   equal the one in the variable, which stays gone. To find an entity
   again, tag it (`addEntityTag`) and look for the tag.

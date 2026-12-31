@@ -32,6 +32,8 @@
 - [テキスト操作](reference/text.ja.md) — 文字列のエスケープも
 - [時間](reference/time.ja.md) — タイムスパン、日付、現在時刻
 - [アイテム・インベントリ・GUI](reference/items.ja.md)
+- [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
+  — 位置やインベントリになるもの、名前
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度

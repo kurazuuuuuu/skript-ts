@@ -48,6 +48,7 @@ import type { Script } from "../src/index.js";
 //   /stalewait    (player) keep the player in variables, and greet
 //                 them through these after /stalego
 //   /staleplayer  (console) the health of the kept player
+//   /stalehealplayer  (console) set and heal the health of that player
 const report = (step: string) =>
   broadcast(
     fmt(
@@ -96,6 +97,13 @@ export const staleScript: Script = script(
   ]),
   command("staleplayer", null, [
     broadcast(fmt("stale player: ", healthOf(variable("staleplayer")))),
+  ]),
+  // The player is dead and has not respawned: healing counts from 0,
+  // and what is written stays on the player.
+  command("stalehealplayer", null, [
+    setHealth(variable("staleplayer"), num(3)),
+    heal(variable("staleplayer"), num(2)),
+    broadcast(fmt("stale healed player: ", healthOf(variable("staleplayer")))),
   ]),
   command("stalego", null, [set(variable("stalego"), num(1))]),
 );

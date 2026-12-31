@@ -12,12 +12,16 @@ import {
   spawnEntity,
   withAmount,
 } from "../../src/index.js";
+import { conversionsScript } from "../../examples/conversions.js";
 import { entityScript } from "../../examples/entity.js";
 import { fixture } from "./fixture.js";
 
 describe("whole sample programs (golden fixtures)", () => {
   it("entity", () => {
     expect(emit(entityScript)).toBe(fixture("entity.sk"));
+  });
+  it("conversions", () => {
+    expect(emit(conversionsScript)).toBe(fixture("conversions.sk"));
   });
 });
 

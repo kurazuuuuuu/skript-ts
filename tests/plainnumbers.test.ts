@@ -262,8 +262,8 @@ function plainNumberTypeChecks(): void {
   needsNums("5");
   // @ts-expect-error a number is not a location
   teleport(player(), 5);
-  // @ts-expect-error a player is not an item to place
-  setBlockAt(player(), item("stone"));
+  // @ts-expect-error a world is not a place
+  setBlockAt(world("world"), item("stone"));
   // @ts-expect-error a plain number is not an item to place
   setBlockAt(location(1, 2, 3), 5);
 

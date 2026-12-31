@@ -70,7 +70,9 @@ clicking through a live GUI; see the development log):
   corrected it.)
 - **Meta reads**: `nameOf(item)` is the custom name — no
   value when the item is unnamed (for an inventory it is
-  the title; for a player, their name). `loreOf(item)`
+  the title; for a player, their name; for others see
+  [Entities, blocks and players as other
+  values](value-conversions.md)). `loreOf(item)`
   is the lore lines as a list — no value when there is
   no lore. `amountOf(item)` is the stack size (for a
   list value it is the list size, like the original's
@@ -200,7 +202,7 @@ clicking through a live GUI; see the development log):
   cannot fully parse the 1.21 score packets' custom
   display names).
 - **Held items**: `toolOf(player)` is the item in the
-  player's main hand (`tool of %player%`, Skript's
+  main hand of a player or another living entity (`tool of %player%`, Skript's
   player-tool expression) and `offHandToolOf(player)` the
   item in the off hand (`offhand tool of %player%`). An
   empty hand reads as the `air` item (the tool expressions
@@ -278,7 +280,8 @@ clicking through a live GUI; see the development log):
   pattern matches named stacks, a named pattern
   matches only its own. A player target reads the
   player's whole inventory — main storage, armor and
-  offhand all count. `removeItem(target, item)`
+  offhand all count. Entities and blocks with an inventory
+  work as well ([details](value-conversions.md)). `removeItem(target, item)`
   removes up to the pattern's amount in slot order
   and `removeAllItems(target, item)` removes every
   match (`remove <item> from <target>` / `remove all
