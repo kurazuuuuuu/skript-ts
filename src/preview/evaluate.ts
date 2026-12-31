@@ -104,6 +104,7 @@ const UNDRAWN: Readonly<Partial<Record<Stmt["kind"], readonly [builder: string, 
   spawnParticle: ["spawnParticle", "particles are not drawn"],
   launchFirework: ["launchFirework", "fireworks are not drawn"],
   spawnEntity: ["spawnEntity", "entities are not drawn"],
+  spawnDisplay: ["display entity", "entities are not drawn"],
   dropItem: ["dropItem", "dropped items are not drawn"],
   extStmt: ["extension statement", "extensions run only on the server"],
 };

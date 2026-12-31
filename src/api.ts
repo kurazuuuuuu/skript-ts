@@ -15,6 +15,7 @@ export * from "./features/conditions/api.js";
 export * from "./features/console/api.js";
 export * from "./features/control/api.js";
 export * from "./features/database/api.js";
+export * from "./features/displays/api.js";
 export * from "./features/enchantments/api.js";
 export * from "./features/entities/api.js";
 export * from "./features/event-values/api.js";

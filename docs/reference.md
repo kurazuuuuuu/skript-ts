@@ -32,6 +32,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
+- [Display entities](reference/displays.md) — floating texts, block and
+  item models, their animation
 - [World operations and periodical events](reference/world.md)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code

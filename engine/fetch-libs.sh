@@ -106,6 +106,11 @@ fetch "annotations-${ANNOTATIONS_VERSION}.jar" \
 GUAVA_VERSION="33.3.1-jre"
 fetch "guava-${GUAVA_VERSION}.jar" \
     "$CENTRAL/com/google/guava/guava/${GUAVA_VERSION}/guava-${GUAVA_VERSION}.jar"
+# JOML: the vectors and rotations in the signatures of Paper's display
+# entity API. Version per the paper-api POM.
+JOML_VERSION="1.10.8"
+fetch "joml-${JOML_VERSION}.jar" \
+    "$CENTRAL/org/joml/joml/${JOML_VERSION}/joml-${JOML_VERSION}.jar"
 # PlaceholderAPI (phase 10, Ersatz slice): compile-time dependency of
 # the engine's placeholder bridge, and the jar the CLI deploys next
 # to the engine in the sandbox so the bridge has its runtime plugin.

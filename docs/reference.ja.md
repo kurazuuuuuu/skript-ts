@@ -32,6 +32,8 @@
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
+- [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
+  アイテムの模型、その動き
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
