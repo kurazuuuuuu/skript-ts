@@ -134,6 +134,25 @@ describe("findItemNameIssues", () => {
     expect(issues.map((issue) => issue.hard)).toEqual([false, true]);
   });
 
+  it("warns about an entity type, even one close to an item name", () => {
+    for (const name of ["zombie", "cow", "llama", "Text_Display", "ender crystal"]) {
+      const [issue] = findItemNameIssues({ kind: "item", name });
+      expect(issue).toMatchObject({ name, hard: false, entity: true });
+      expect(formatItemNameIssue("a.ts", issue!)).toContain(
+        `warning: "${name}" is an entity type, not an item`,
+      );
+    }
+    expect(
+      formatItemNameIssue(
+        "a.ts",
+        findItemNameIssues({ kind: "item", name: "zombified_piglin" })[0]!,
+      ),
+    ).toContain('str("zombie pigmans")');
+    // An item, too: nothing to tell.
+    expect(findItemNameIssues({ kind: "item", name: "armor stand" })).toEqual([]);
+    expect(findItemNameIssues({ kind: "give", itemName: "cow" })[0]).not.toHaveProperty("entity");
+  });
+
   it("ignores non-string item names and unrelated kinds", () => {
     const issues = findItemNameIssues({
       itemWithBadName: { kind: "item", name: 42 },

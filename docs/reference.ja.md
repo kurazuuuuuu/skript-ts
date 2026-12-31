@@ -37,6 +37,8 @@
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
+- [エンティティの種類の名前](reference/entity-types.ja.md) — 種類ごとの
+  `typeOf` の値と、その比べ方
 - [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
   アイテムの模型、その動き
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱

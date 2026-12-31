@@ -1,7 +1,9 @@
 package net.krz.skriptts;
 
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.PigZombie;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.TraderLlama;
 import org.bukkit.entity.Zombie;
 
 import java.lang.reflect.Proxy;
@@ -36,6 +38,15 @@ public final class EntityNamesTest {
         Object zombie = fake(Zombie.class, EntityType.ZOMBIE);
         check(Values.valuesEqual(zombie, "zombie") && !Values.valuesEqual(zombie, "display"),
                 "any other entity equals its type name");
+
+        Object trader = fake(TraderLlama.class, EntityType.TRADER_LLAMA);
+        check("llama".equals(Values.typeNameOf(trader)), "a trader llama's type is llama");
+        check(Values.isEntityNamed(trader, "llama") && Values.isEntityNamed(trader, "Trader Llama"),
+                "a trader llama goes by both names");
+        Object piglin = fake(PigZombie.class, EntityType.ZOMBIFIED_PIGLIN);
+        check(Values.isEntityNamed(piglin, "zombie pigman") && Values.isEntityNamed(piglin, "zombified piglin")
+                && !Values.isEntityNamed(piglin, "piglin"), "a zombified piglin goes by its old name, too");
+        check(!Values.isEntityNamed("llama", "llama"), "a text is no entity");
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

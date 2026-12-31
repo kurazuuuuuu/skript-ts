@@ -7,10 +7,8 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.boss.BossBar;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.FishHook;
-import org.bukkit.entity.Item;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -84,8 +82,8 @@ final class Values {
         // direct `event-item is dirt` must agree with Skript too.
         String aType = typeNameOf(a);
         String bType = typeNameOf(b);
-        if (aType != null && b instanceof String sb) return aType.equalsIgnoreCase(sb) || isDisplayKind(a, sb);
-        if (bType != null && a instanceof String sa) return bType.equalsIgnoreCase(sa) || isDisplayKind(b, sa);
+        if (aType != null && b instanceof String sb) return aType.equalsIgnoreCase(sb) || isEntityNamed(a, sb);
+        if (bType != null && a instanceof String sa) return bType.equalsIgnoreCase(sa) || isEntityNamed(b, sa);
         if (a instanceof Block ba && b instanceof Block bb) {
             return ba.getType() == bb.getType()
                     && ba.getX() == bb.getX() && ba.getY() == bb.getY() && ba.getZ() == bb.getZ()
@@ -128,16 +126,7 @@ final class Values {
         if (value instanceof Player) return "player";
         if (value instanceof OfflinePlayer) return "offline player";
         if (value instanceof BossBar) return "boss bar";
-        // Two entity kinds have Skript names that are not their
-        // Bukkit type names (both probed live in phase 22): a
-        // dropped item entity reads "dropped item" (not "item"),
-        // and a fishing bobber reads "fish hook" (not "fishing
-        // bobber").
-        if (value instanceof Item) return "dropped item";
-        if (value instanceof FishHook) return "fish hook";
-        // The three kinds share one name (probed).
-        if (value instanceof Display) return "display";
-        if (value instanceof Entity entity) return bukkitName(entity);
+        if (value instanceof Entity entity) return SKRIPT_ENTITY_NAMES.getOrDefault(entity.getType(), bukkitName(entity));
         if (value instanceof Timespan) return "timespan";
         if (value instanceof SkriptDate) return "date";
         if (value instanceof Number) return "number";
@@ -149,11 +138,78 @@ final class Values {
     }
 
     /**
-     * A display is also equal to its own kind, "text display".
-     * Its type, a text here, is only "display" (both probed).
+     * The kinds that Skript does not call by their Bukkit name.
+     * Every other kind was compared and has the same name; age,
+     * color, profession and the like never change it. All probed
+     * with /summon on Skript 2.17.1.
      */
-    private static boolean isDisplayKind(Object value, String name) {
-        return value instanceof Display display && bukkitName(display).equalsIgnoreCase(name);
+    private static final Map<EntityType, String> SKRIPT_ENTITY_NAMES = Map.ofEntries(
+            Map.entry(EntityType.BLOCK_DISPLAY, "display"),
+            Map.entry(EntityType.ITEM_DISPLAY, "display"),
+            Map.entry(EntityType.TEXT_DISPLAY, "display"),
+            Map.entry(EntityType.CHEST_MINECART, "minecart"),
+            Map.entry(EntityType.COMMAND_BLOCK_MINECART, "minecart"),
+            Map.entry(EntityType.FURNACE_MINECART, "minecart"),
+            Map.entry(EntityType.HOPPER_MINECART, "minecart"),
+            Map.entry(EntityType.SPAWNER_MINECART, "minecart"),
+            Map.entry(EntityType.TNT_MINECART, "minecart"),
+            Map.entry(EntityType.END_CRYSTAL, "ender crystal"),
+            Map.entry(EntityType.EXPERIENCE_BOTTLE, "bottle of enchanting"),
+            Map.entry(EntityType.EYE_OF_ENDER, "ender eye"),
+            Map.entry(EntityType.FIREBALL, "large fireball"),
+            Map.entry(EntityType.FISHING_BOBBER, "fish hook"),
+            Map.entry(EntityType.ITEM, "dropped item"),
+            Map.entry(EntityType.LEASH_KNOT, "leash hitch"),
+            Map.entry(EntityType.LINGERING_POTION, "thrown potion"),
+            Map.entry(EntityType.SPLASH_POTION, "thrown potion"),
+            Map.entry(EntityType.PUFFERFISH, "puffer fish"),
+            Map.entry(EntityType.TNT, "TNT"),
+            Map.entry(EntityType.TRADER_LLAMA, "llama"),
+            Map.entry(EntityType.ZOMBIE_HORSE, "undead horse"),
+            Map.entry(EntityType.ZOMBIFIED_PIGLIN, "zombie pigmans"));
+
+    /**
+     * Whether an entity goes by a name in a comparison or an event
+     * filter: that of its type, or its own, so a trader llama is a
+     * "llama" and a "trader llama", and a text display is a
+     * "display" and a "text display" (probed).
+     */
+    static boolean isEntityNamed(Object value, String name) {
+        return value instanceof Entity entity
+                && (name.equalsIgnoreCase(typeNameOf(entity))
+                        || name.equalsIgnoreCase(bukkitName(entity))
+                        || entity.getType() == EntityType.ZOMBIFIED_PIGLIN && name.equalsIgnoreCase("zombie pigman"));
+    }
+
+    /**
+     * The type that a name written with item() means, as typeNameOf
+     * gives it: a few kinds may be written in two ways, and a type
+     * equals both (probed), while a trader llama's is only "llama".
+     */
+    static String writtenTypeName(String name) {
+        return switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "eye of ender" -> "ender eye";
+            case "pufferfish" -> "puffer fish";
+            case "zombie horse" -> "undead horse";
+            case "zombified piglin", "zombie pigman" -> "zombie pigmans";
+            default -> name;
+        };
+    }
+
+    /** The kind that Skript spawns for one of its own names (probed), or null for any other name. */
+    static EntityType skriptEntityType(String name) {
+        return switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "bottle of enchanting" -> EntityType.EXPERIENCE_BOTTLE;
+            case "ender crystal" -> EntityType.END_CRYSTAL;
+            case "ender eye" -> EntityType.EYE_OF_ENDER;
+            case "large fireball" -> EntityType.FIREBALL;
+            case "leash hitch" -> EntityType.LEASH_KNOT;
+            case "puffer fish" -> EntityType.PUFFERFISH;
+            case "thrown potion" -> EntityType.SPLASH_POTION;
+            case "undead horse" -> EntityType.ZOMBIE_HORSE;
+            case "zombie pigman" -> EntityType.ZOMBIFIED_PIGLIN;
+            default -> null;
+        };
     }
 
     private static String bukkitName(Entity entity) {

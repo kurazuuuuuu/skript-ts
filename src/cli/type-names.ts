@@ -1,4 +1,5 @@
 import type { SourceLoc } from "../ast.js";
+import { ENTITY_NAMES, ENTITY_TYPE_TEXTS } from "./entity-names.js";
 import { MATERIAL_NAMES } from "./material-names.js";
 
 /**
@@ -15,7 +16,8 @@ import { MATERIAL_NAMES } from "./material-names.js";
  * name the list does not know at all may be a Skript alias or a
  * newer-version block, and `amount` marks a known name written
  * with a leading amount ("3 stone"), which Skript resolves but
- * the engine does not. `loc` is the item() (or give()) call site
+ * the engine does not. `entity` marks the name of an entity type,
+ * which means the kind only in some places. `loc` is the item() (or give()) call site
  * when the builder captured one.
  */
 export interface ItemNameIssue {
@@ -23,6 +25,8 @@ export interface ItemNameIssue {
   suggestions: string[];
   hard: boolean;
   amount?: true;
+  /** The name is that of an entity type, not of an item. */
+  entity?: true;
   /** The name was written in give(), which takes the amount as an argument. */
   give?: true;
   loc?: SourceLoc;
@@ -68,10 +72,12 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
       continue;
     }
     const suggestions = known ? [] : suggestMaterialNames(lookup);
+    const entity = !known && !entry.give && !amount && ENTITY_NAMES.has(lookup);
     issues.push({
       name: entry.name,
       suggestions,
-      hard: suggestions.length > 0 && !entry.give && !amount,
+      hard: suggestions.length > 0 && !entry.give && !amount && !entity,
+      ...(entity ? { entity: true as const } : {}),
       ...(known ? { amount: true as const } : {}),
       ...(entry.give ? { give: true as const } : {}),
       ...(entry.loc !== undefined ? { loc: entry.loc } : {}),
@@ -89,6 +95,11 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
 export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): string {
   const where =
     issue.loc !== undefined ? `${issue.loc.file}:${issue.loc.line}:${issue.loc.column}` : relSource;
+  if (issue.entity) {
+    const lookup = normalizeItemName(issue.name);
+    const text = ENTITY_TYPE_TEXTS.get(lookup) ?? lookup;
+    return `${where}: warning: "${issue.name}" is an entity type, not an item: in a command and in some events Skript reads it as an entity of the event, and the comparison is never true — compare as text, which works everywhere: equals(fmt(typeOf(entity)), str("${text}"))`;
+  }
   if (issue.suggestions.length > 0) {
     const suggestions = issue.suggestions.map((suggestion) => `"${suggestion}"`).join(", ");
     return `${where}: ${issue.hard ? "" : "warning: "}unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;

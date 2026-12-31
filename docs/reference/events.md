@@ -198,7 +198,8 @@ For an entity, compare the type as text:
 own such as `on spawn`, as the zombie of that event, so
 `equals(typeOf(e), item("zombie"))` is false there. It works in
 functions and in damage and death events (all probed), and
-everywhere in the engine.
+everywhere in the engine. Some kinds have a
+[name of their own](entity-types.md), like `TNT`.
 Function parameters and return types accept the singular types
 `block`, `item` and `entity` (no plurals in this slice). One
 typing quirk, pinned by a load error on the real Skript:
