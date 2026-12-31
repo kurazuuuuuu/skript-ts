@@ -1,0 +1,71 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "f0b747fb3dda7f0bd22bc7e40fcae9db68b8dd764610d986e894bda40a988597",
+  "summary": "右クリックの配送（`BlockEventsFeature`・`Click`・`Engine.isCancelled`・`filterMatches`）、`hand`／`clickedHand()` の builder・IR・エミッタ、追加の golden とテストを確認し、Crit に当たる問題は見つかりませんでした。`hand` を付けたスクリプトは IR で engine-only と判定され、`emit()` はエラーになります。`.sk` の既存の出力は変わらず、テストの変更は追加だけです。`hand` なしのハンドラが 1 tick に 1 回だけ動くようになる変更は、Skript 2.17.1 に合わせたものとして本文と文書に書かれています。指摘は、`hand: \"main\"` の取り消しに関する文書が端の場合で実装と合わない minor 1 件だけです。実機の挙動（Skript の probe 結果と verify）は本文の記載を読んだだけで、この判定では再現していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "main の取り消しが off を止めない場合がある（文書と不一致）",
+      "detail": "`docs/reference/clicks.md`（`clicks.ja.md` も同じ）は「メインハンドのイベントを取り消すとオフハンドも止まるので、`hand: \"off\"` のハンドラは動きません」と無条件に書いています。実装の `BlockEventsFeature.fireClick` では、別の手に取り消しが伝わるのは、取り消されたイベントがその tick で最初のもの（`start.event()`）の場合だけです。2 番目以降の判定 `before` は、同じ kind と同じ手のイベントしか見ません。そのため、同じ tick に左クリックや別のブロックへのクリックが先にあると、main を取り消しても off は止まりません。",
+      "failureScenario": "`onRightClick([cancelEvent()], { block: \"oak log\", hand: \"main\" })` で守っているとき、同じ tick で左クリックの後に両手で右クリックすると、main は取り消されますが off は通り、オフハンドの斧で皮がむけます。文書を信じて `hand: \"main\"` だけで守った作者はこれを防げません。",
+      "file": "docs/reference/clicks.md",
+      "line": 88
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 193074,
+    "outputTokens": 7497,
+    "durationMs": 50775
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests",
+          "docs",
+          "engine",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1035,
+        "files": [
+          "examples/behavior/clickhands.behavior.ts",
+          "examples/behavior/clicks.behavior.ts",
+          "examples/behavior/gameplay.behavior.ts",
+          "examples/clickhands.ts",
+          "examples/clicks.ts",
+          "tests/fixtures/clickhands.ir.json",
+          "tests/fixtures/clicks.sk",
+          "tests/golden/block-events.test.ts",
+          "docs/changelog/right-click-hands.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/clicks.ja.md",
+          "docs/reference/clicks.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Click.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "src/ast.ts",
+          "src/behavior.ts",
+          "src/emit-core.ts",
+          "src/emit.ts",
+          "src/features/block-events/api.ts",
+          "src/features/block-events/ast.ts",
+          "src/features/block-events/emit.ts",
+          "src/ir.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
