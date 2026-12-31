@@ -150,6 +150,10 @@ function writeTarget(node: object): { kind: string; name: string } | null {
  */
 const POSITION = "\0position";
 
+function issuedName(command: string | null): string | null {
+  return command === null ? null : commandName(issuedCommand(command));
+}
+
 function unknownArgument(index: number): Unknown {
   return new Unknown(`argument ${index} is only known at run time (pass --run "/command value")`);
 }
@@ -707,7 +711,7 @@ class Evaluator {
   ): undefined {
     const text = this.expr(stmt.command, ctx);
     if (text instanceof Unknown) {
-      const known = this.issued(stmt);
+      const known = issuedName(this.issued(stmt));
       this.dispatch(() => this.forget(stmt, null, "a command only known at run time"));
       const own = this.entries.find((entry) => known !== null && entry.commands.includes(known));
       if (known !== null && (own === undefined ? isIrrelevant(known) : !this.shows(own.body))) {
@@ -723,7 +727,7 @@ class Evaluator {
       return undefined;
     }
     const parsed = parseCommand(text);
-    this.dispatch(() => this.forgetCommand(issuedCommand(text), "a command not followed here"));
+    this.dispatch(() => this.forgetCommand(text, "a command not followed here"));
     if (parsed.kind === "irrelevant") return undefined;
     if (parsed.kind === "unsupported") return this.skip(stmt, parsed.reason);
     if (blockColor(parsed.block.name) === null) {
@@ -740,14 +744,19 @@ class Evaluator {
     return undefined;
   }
 
-  /** The name of the command a statement issues, often literal even when the rest is not. */
+  /**
+   * The command a statement issues, or null when not even its name is
+   * literal. Only the start of it may be: `tp @a ` for `tp @a <x> 0 0`.
+   */
   private issued({ command }: Extract<Stmt, { kind: "executeConsoleCommand" }>): string | null {
-    if (command.kind === "string") return issuedCommand(command.value);
+    if (command.kind === "string") return command.value;
     const head = command.kind === "format" ? command.parts[0] : undefined;
     const literal = typeof head === "object" && head.kind === "string" ? head.value : head;
-    if (typeof literal !== "string" || !/^\S+\s/.test(literal)) return null;
-    const name = issuedCommand(literal);
-    return name === "execute" || name === "return" ? null : name;
+    if (typeof literal !== "string") return null;
+    const inner = issuedCommand(literal);
+    if (!/^\S+\s/.test(inner)) return null;
+    const name = commandName(inner);
+    return name === "execute" || name === "return" ? null : literal;
   }
 
   private dispatch(run: () => void): void {
@@ -879,13 +888,14 @@ class Evaluator {
     for (const child of Object.values(node)) this.forget(child, ctx, by, seen);
   }
 
-  /** Give up on what a console command may write; `name` is null when it is not known. */
-  private forgetCommand(name: string | null, by: string, seen = new Set<unknown>()): void {
+  /** Give up on what a console command may change; null when it is not known. */
+  private forgetCommand(command: string | null, by: string, seen = new Set<unknown>()): void {
+    const name = issuedName(command);
     const own = this.entries.filter(({ commands }) => name !== null && commands.includes(name));
     for (const { body } of own) this.forget(body, null, by, seen);
     // Another script or a plugin may define it.
     if (name === null || (own.length === 0 && !isVanilla(name))) this.loseEverything();
-    else if (own.length === 0 && mayMove(name)) this.loseTrack(`the console command "${name}"`);
+    else if (command !== null && mayMove(command)) this.loseTrack(`the console command "${name}"`);
   }
 
   /** Code that is not in the previewed files ran, and may have done anything. */
@@ -991,7 +1001,8 @@ class Evaluator {
         for (const fn of this.functions.get(name as string) ?? []) visit(fn);
       } else if (kind === "executeConsoleCommand") {
         const issued = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
-        const own = this.entries.filter((e) => issued !== null && e.commands.includes(issued));
+        const name = issuedName(issued);
+        const own = this.entries.filter((e) => name !== null && e.commands.includes(name));
         for (const { body } of own) visit(body);
         if (issued !== null && own.length === 0 && mayMove(issued)) found.writes.add(POSITION);
       }

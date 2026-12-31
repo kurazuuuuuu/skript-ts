@@ -442,6 +442,14 @@ describe("preview of the logic around blocks", () => {
       con("spreadplayers 0 0 1 9 false @a"),
       con("own"),
       t.executeConsoleCommand(t.fmt("tp @a ", unseen, " 70 50")),
+      t.executeConsoleCommand(t.fmt("execute as @a run ", unseen)),
+      con("data merge entity @e[limit=1] {Pos:[50d,70d,50d]}"),
+      con("data modify entity @e[limit=1] Pos[1] set value 70d"),
+      con("data remove entity @e[limit=1] Motion"),
+      con("execute as @e run data modify entity @s Pos[1] set value 70d"),
+      con("execute store result entity @e[limit=1] Pos[1] double 1 run data get storage kit:a y"),
+      t.executeConsoleCommand(t.fmt("data modify entity ", unseen, " Pos[1] set value 70d")),
+      t.executeConsoleCommand(t.fmt("data modify ", unseen, " Pos[1] set value 70d")),
     ]) {
       const result = go(move, t.wait(1, "ticks"), below, inWorldOf);
       expect(blocks(result), JSON.stringify(move)).toEqual([]);
@@ -449,6 +457,17 @@ describe("preview of the logic around blocks", () => {
         result.skipped.filter(({ what }) => what === "setBlockAt"),
         JSON.stringify(move),
       ).toHaveLength(2);
+    }
+    for (const still of [
+      con("data get entity @e[limit=1] Pos"),
+      con("data modify storage kit:a y set from entity @e[limit=1] Pos[1]"),
+      con("data merge storage kit:a {y:1}"),
+      con("data merge block 0 0 0 {}"),
+      con("execute as @e run data modify storage kit:a y set value 1"),
+      t.executeConsoleCommand(t.fmt("data modify storage kit:a y set value ", unseen)),
+    ]) {
+      const result = go(still, t.wait(1, "ticks"), below);
+      expect(blocks(result), JSON.stringify(still)).toEqual(["0,64,0 stone"]);
     }
     // Before the move, or with a location read before it, the position is known.
     const spot = t.localVar("spot");
