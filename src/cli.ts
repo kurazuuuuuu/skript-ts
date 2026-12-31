@@ -895,15 +895,35 @@ async function main(): Promise<number> {
     opts.command === "verify" &&
     (opts.container ?? containerByDefault(process.env, verifyArgs, { rootDir, srcDir }))
   ) {
-    return verifyInContainer({
-      rootDir,
-      srcDir,
-      args: verifyArgs,
-      engine: opts.engine,
-      engineJar: opts.engineJar,
-      progress,
-      tty,
-    });
+    try {
+      return await verifyInContainer({
+        rootDir,
+        srcDir,
+        args: verifyArgs,
+        engine: opts.engine,
+        engineJar: opts.engineJar,
+        progress,
+        tty,
+        json: opts.json,
+      });
+    } catch (err) {
+      if (opts.json) {
+        const errors = [err instanceof Error ? err.message : String(err)];
+        const durationMs = Date.now() - startedAt;
+        const result: RunResult = {
+          command: opts.command,
+          mode: opts.engine ? "engine" : "skript",
+          ok: false,
+          durationMs,
+          stages: [{ name: "Container", status: "failed", durationMs, errors }],
+          skriptErrors: [],
+          behavior: [],
+          warnings: [],
+        };
+        console.log(JSON.stringify(result, null, 2));
+      }
+      throw err;
+    }
   }
 
   // Under --json, stdout must carry exactly one JSON document.

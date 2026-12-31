@@ -1,10 +1,10 @@
 // `verify --container`: what goes into the container and what does not.
-// Running one needs Docker and is not part of the unit tests.
+// How it is started, stopped and cleaned up is in container-run.test.ts.
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindMount,
   containerArgs,
@@ -12,7 +12,7 @@ import {
   forwardedVariables,
   resolveImage,
 } from "../src/cli/container.js";
-import { wanted } from "../src/cli/container-entry.js";
+import { handOverReports, wanted } from "../src/cli/container-entry.js";
 import { verifyImageTag } from "../src/cli/container-image.js";
 import { packageRootDir } from "../src/cli/toolchain.js";
 
@@ -37,6 +37,7 @@ describe("wanted", () => {
       "tools/ai-review/node_modules",
       "server",
       "build",
+      ".verify-container",
       "engine/build/classes",
     ]) {
       expect(copied(path), path).toBe(false);
@@ -54,6 +55,15 @@ describe("wanted", () => {
     ]) {
       expect(copied(path), path).toBe(true);
     }
+  });
+});
+
+describe("handOverReports", () => {
+  it("does not fail when the logs were deleted during the run", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => handOverReports(join(dir, "gone"))).not.toThrow();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("Could not hand over"));
+    error.mockRestore();
   });
 });
 
@@ -199,7 +209,10 @@ describe("verify --container without a usable Docker", () => {
   it("says so when it is not installed", () => {
     const res = verify();
     expect(res.stderr).toContain("there is no `docker` command");
-    expect(res.stdout).toBe("");
+    expect(JSON.parse(res.stdout)).toMatchObject({
+      ok: false,
+      stages: [{ name: "Container", status: "failed" }],
+    });
     expect(res.status).toBe(2);
   });
 

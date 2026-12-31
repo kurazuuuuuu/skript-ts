@@ -22,8 +22,13 @@ const DEFAULT_IMAGE = "ghcr.io/kurazuuuuuu/skript-ts-verify";
 const DEFAULT_MEMORY = "3g";
 /** Label on everything this file creates: "image", "server" (volume) or "run" (container). */
 const LABEL = "dev.skript-ts.verify";
-/** Where the server logs of the runs go, relative to the project. */
-const REPORTS_DIR = join("build", "verify-container");
+/**
+ * Where the server logs of the runs go, relative to the project. Not in
+ * build/, which others delete while a run is going (.githooks/gate.sh).
+ */
+const REPORTS_DIR = ".verify-container";
+/** `<time>-<mode>-<pid>`; nothing else in that directory is ours to delete. */
+const REPORT_NAME = /^\d{14}-(?:skript|engine)-(\d+)$/;
 const KEPT_REPORTS = 10;
 
 /** Options that name things on this machine, which a container does not use. */
@@ -250,7 +255,10 @@ async function provideImage(
 function createReportsDir(rootDir: string, mode: string): string {
   const parent = join(rootDir, REPORTS_DIR);
   mkdirSync(parent, { recursive: true });
-  const ended = readdirSync(parent).filter((name) => !isAlive(Number(name.split("-").at(-1))));
+  const ended = readdirSync(parent).filter((name) => {
+    const pid = REPORT_NAME.exec(name)?.[1];
+    return pid !== undefined && !isAlive(Number(pid));
+  });
   for (const old of ended.sort().slice(0, 1 - KEPT_REPORTS)) {
     try {
       rmSync(join(parent, old), { recursive: true, force: true });
@@ -276,6 +284,8 @@ export interface ContainerVerifyOptions {
   progress: ProgressReporter;
   /** Whether progress goes to a terminal, so that the inner CLI draws it the same way. */
   tty: boolean;
+  /** Whether stdout carries the JSON result; a run without one is then an error. */
+  json: boolean;
 }
 
 export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<number> {
@@ -331,7 +341,7 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
     const reports = createReportsDir(rootDir, opts.engine ? "engine" : "skript");
     const memory = process.env["SKRIPT_TS_CONTAINER_MEMORY"] || DEFAULT_MEMORY;
     const name = `skript-ts-verify-${process.pid}-${randomBytes(3).toString("hex")}`;
-    const code = await runContainer(
+    const { code, output } = await runContainer(
       name,
       [
         `--label=${LABEL}=run`,
@@ -354,6 +364,7 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
         ...verifyArgs,
       ],
       abort.signal,
+      opts.json,
     );
     if (code !== 0 && !abort.signal.aborted) {
       console.error(`Server logs of this run: ${relative(rootDir, reports)}`);
@@ -361,6 +372,9 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
     // 125 and up are docker's own, for a container it could not run or
     // that was killed. The CLI's code for "could not run" is 2.
     if (!abort.signal.aborted) exitCode = code >= 125 ? 2 : code;
+    if (opts.json && !output && !abort.signal.aborted) {
+      throw new Error(`The container ended without a result (exit code ${code}, reason above)`);
+    }
   } catch (err) {
     if (!abort.signal.aborted) throw err;
   }
@@ -371,9 +385,15 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
 /**
  * Run the container in the foreground. Its stdin is a pipe from this
  * process: when the pipe closes, for whatever reason, the entry ends the
- * container.
+ * container. With `watchOutput` it also finds out whether the container
+ * wrote anything to stdout.
  */
-function runContainer(name: string, args: string[], signal: AbortSignal): Promise<number> {
+function runContainer(
+  name: string,
+  args: string[],
+  signal: AbortSignal,
+  watchOutput: boolean,
+): Promise<{ code: number; output: boolean }> {
   return new Promise((res, reject) => {
     const child = spawn(
       "docker",
@@ -387,25 +407,39 @@ function runContainer(name: string, args: string[], signal: AbortSignal): Promis
         `--name=${name}`,
         ...args,
       ],
-      { detached: true, stdio: ["pipe", "inherit", "inherit"] },
+      { detached: true, stdio: ["pipe", watchOutput ? "pipe" : "inherit", "inherit"] },
     );
-    child.stdin.on("error", () => {}); // The container ended first.
+    child.stdin?.on("error", () => {}); // The container ended first.
+    let output = false;
+    child.stdout?.on("data", (chunk: Buffer) => {
+      output = true;
+      process.stdout.write(chunk);
+    });
     let ended = false;
     const end = async (): Promise<void> => {
-      child.stdin.end();
+      child.stdin?.end();
       // Normally gone within a second. Otherwise insist.
       for (let i = 0; i < 50 && !ended; i++) await new Promise((r) => setTimeout(r, 100));
-      if (!ended) {
-        await docker(["rm", "--force", name], { timeoutMs: 20_000 });
-        child.kill("SIGKILL");
+      if (ended) return;
+      const failure = await docker(["rm", "--force", name], { timeoutMs: 20_000 }).then(
+        (removed) =>
+          removed.code === 0 ? null : removed.stderr.trim() || "docker does not answer",
+        (err: Error) => err.message,
+      );
+      if (failure !== null && !ended) {
+        console.error(
+          `Could not remove the container (${failure}). ` +
+            `If it is still there, run: docker rm --force ${name}`,
+        );
       }
+      child.kill("SIGKILL");
     };
     if (signal.aborted) void end();
     else signal.addEventListener("abort", () => void end(), { once: true });
     child.on("error", reject);
     child.on("close", (code) => {
       ended = true;
-      res(code ?? 1);
+      res({ code: code ?? 1, output });
     });
   });
 }

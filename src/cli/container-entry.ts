@@ -31,26 +31,38 @@ const IMAGE_NODE_MODULES = "/opt/skript-ts-deps/node_modules";
 /** Files `verify` updates in the project; the copy's changes are lost with it. */
 const REGISTRIES = ["resourcepack-registry.json", "fontchar-registry.json"];
 
+/** Relative to the project: servers, build output and the logs of runs. */
+const HOST_DIRS = ["server", "build", ".verify-container", join("engine", "build", "classes")];
+
 /** False for what is built or installed on the host, private to it, or not needed. */
 export function wanted(path: string): boolean {
   const rel = relative(PROJECT_MOUNT, path);
-  if (rel === "server" || rel === "build" || rel === join("engine", "build", "classes")) {
-    return false;
-  }
+  if (HOST_DIRS.includes(rel)) return false;
   const name = basename(path);
   return name !== "node_modules" && name !== ".git" && name !== ".env" && !name.startsWith(".env.");
 }
 
-/** Give the reports to whoever owns their directory, then end the container. */
-function leave(code: number): never {
-  const owner = statSync(REPORTS_MOUNT);
-  for (const entry of readdirSync(REPORTS_MOUNT, { recursive: true, encoding: "utf8" })) {
-    try {
-      chownSync(join(REPORTS_MOUNT, entry), owner.uid, owner.gid);
-    } catch {
-      // A log the server just rotated away.
+/**
+ * Give the reports to whoever owns their directory. Never throws: the
+ * run is over, and its result counts whatever became of the logs.
+ */
+export function handOverReports(dir: string): void {
+  try {
+    const owner = statSync(dir);
+    for (const entry of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
+      try {
+        chownSync(join(dir, entry), owner.uid, owner.gid);
+      } catch {
+        // A log the server just rotated away.
+      }
     }
+  } catch (err) {
+    console.error(`Could not hand over the server logs: ${(err as Error).message}`);
   }
+}
+
+function leave(code: number): never {
+  handOverReports(REPORTS_MOUNT);
   process.exit(code);
 }
 

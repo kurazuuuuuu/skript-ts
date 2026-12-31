@@ -137,6 +137,8 @@ export SKRIPT_TS_CONTAINER=1   # make it your default; --no-container overrides 
 ```
 
 Exit code and `--json` result are those of a run without a container.
+When the container does not get as far as a result, the exit code is 2
+and `--json` reports one failed stage, `Container`.
 What differs:
 
 - **Files.** The project is mounted read-only and copied inside, without
@@ -149,8 +151,8 @@ What differs:
   first as usual. It works in a checkout of this repository only, not in
   a project that uses skript-ts.
 - **Logs.** The server's logs go to
-  `build/verify-container/<time>-<mode>-<pid>/` while it runs; the ten
-  newest of ended runs are kept.
+  `.verify-container/<time>-<mode>-<pid>/` while it runs; the ten
+  newest of ended runs are kept. Deleting `build/` does not affect them.
 - **Environment.** Only variables whose names start with `SKRIPTTS_`
   are passed on, which are those the engine and the suites read, and
   the server's memory settings (`SKRIPT_TS_SERVER_*`). A script that
