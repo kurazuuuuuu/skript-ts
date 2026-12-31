@@ -1,0 +1,45 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c11b4d69b21c380d81b6d8a126a3c061b5236dce74487e96fd6cbaf6d4335483",
+  "summary": "examples/behavior の 6 スイートの差分を読み、src/behavior.ts の waitForMessage・messages の実装と照らした。waitForMessage が受信済みのメッセージにも一致するのは実装どおりで、4 スイートの ask はコマンド送信後の新着だけを完全一致で見るため、検査は厳しくなっている。検査の削除・skip・期待値の緩和は見当たらず、events2 と events3 の準備手順の追加も「合意したこと」の不安定なテストの修正の範囲に収まる。Crit・Major は無く、失敗時の診断についての nit が 1 件だけある。実サーバーでの実行結果は自分では確かめていない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "ask はボットの切断・キックの理由を報告しない",
+      "detail": "置き換え前の waitForMessage は、src/behavior.ts の setFailure によりキックや接続終了の時点で、その理由を付けてすぐに失敗した。新しい ask は bot.messages を見て回るだけなので、15 秒待ってから「no \"…\" after …; fresh messages: (none)」になる。inventory・sidebar・varhandles の ask も同じ。共通化するときに BehaviorBot 側へ「印より後を待つ」機能を置けば、切断の理由も残せる。",
+      "failureScenario": "コマンド連投でボットがキックされると、テストは落ちるが、エラーにはキックの理由が出ず、返事が無かったことしか分からない。",
+      "file": "examples/behavior/varindex.behavior.ts",
+      "line": 27
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 63369,
+    "outputTokens": 1914,
+    "durationMs": 14714
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 246,
+        "files": [
+          "examples/behavior/events2.behavior.ts",
+          "examples/behavior/events3.behavior.ts",
+          "examples/behavior/inventory.behavior.ts",
+          "examples/behavior/sidebar.behavior.ts",
+          "examples/behavior/varhandles.behavior.ts",
+          "examples/behavior/varindex.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
