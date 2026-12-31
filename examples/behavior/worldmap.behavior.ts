@@ -307,10 +307,16 @@ export default defineBehavior(async (t) => {
       bounds.minZ = Math.min(bounds.minZ, z);
       bounds.maxZ = Math.max(bounds.maxZ, z);
     });
+    // /fill refuses unloaded positions and t.console does not check
+    // the result, so force-load the drawing's chunks first (the
+    // bot is not necessarily near them) and release them after.
+    await t.console(`forceload add ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
+    await t.sleep(500);
     await t.console(
       `fill ${bounds.minX} ${bounds.minY} ${bounds.minZ} ${bounds.maxX} ${bounds.maxY} ${bounds.maxZ} air`,
     );
     await t.sleep(500);
+    await t.console(`forceload remove ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
     await up([sample], 1);
     await matches(example, "sample");
 
