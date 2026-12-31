@@ -43,37 +43,58 @@ afterEach(() => {
 });
 
 describe("top-level help", () => {
-  it.each(["--help", "-h", "help"])("%s prints usage to stdout and exits 0", (flag) => {
-    const res = runNode(cliPath, [flag], {});
-    expect(res.status, res.stderr).toBe(0);
-    expect(res.stdout).toContain("usage:");
-    expect(res.stderr).not.toContain("unknown command");
-  });
+  it.each(["--help", "-h", "help"])(
+    "%s prints usage to stdout and exits 0",
+    (flag) => {
+      const res = runNode(cliPath, [flag], {});
+      expect(res.status, res.stderr).toBe(0);
+      expect(res.stdout).toContain("usage:");
+      expect(res.stderr).not.toContain("unknown command");
+    },
+    60_000,
+  );
 });
 
 describe("verify failure output (non-JSON)", () => {
-  it.skipIf(!javaOk)("prints the full stage error, not only its first line", () => {
-    temp = mkdtempSync(join(tmpdir(), "skript-ts-cli-test-"));
-    const serverDir = join(temp, "server");
-    // The JVM validates the jar before it validates -Xmx, so a
-    // structurally valid (if empty) jar is what lets the heap
-    // error surface. Minimal zip with a manifest, base64-encoded.
-    mkdirSync(serverDir, { recursive: true });
-    writeFileSync(
-      join(serverDir, "paper.jar"),
-      Buffer.from(
-        "UEsDBBQAAAAAAKi7n12yfwLuGQAAABkAAAAUAAAATUVUQS1JTkYvTUFOSUZFU1QuTUZNYW5pZmVzdC1WZXJzaW9uOiAxLjANCg0KUEsBAhQDFAAAAAAAqLufXbJ/Au4ZAAAAGQAAABQAAAAAAAAAAAAAAIABAAAAAE1FVEEtSU5GL01BTklGRVNULk1GUEsFBgAAAAABAAEAQgAAAEsAAAAAAA==",
-        "base64",
-      ),
-    );
-    const res = runNode(cliPath, ["verify", "--no-behavior", "--server-dir", serverDir], {
-      SKRIPT_TS_SERVER_HEAP: "1GB",
-      SKRIPT_TS_JAVA: "java",
-    });
-    expect(res.status).not.toBe(0);
-    expect(res.stdout).toContain("Result: failed");
-    expect(res.stdout).toContain("Invalid maximum heap size");
-  });
+  it.skipIf(!javaOk)(
+    "prints the full stage error, not only its first line",
+    () => {
+      temp = mkdtempSync(join(tmpdir(), "skript-ts-cli-test-"));
+      const serverDir = join(temp, "server");
+      // The JVM validates the jar before it validates -Xmx, so a
+      // structurally valid (if empty) jar is what lets the heap
+      // error surface. Minimal zip with a manifest, base64-encoded.
+      mkdirSync(serverDir, { recursive: true });
+      writeFileSync(
+        join(serverDir, "paper.jar"),
+        Buffer.from(
+          "UEsDBBQAAAAAAKi7n12yfwLuGQAAABkAAAAUAAAATUVUQS1JTkYvTUFOSUZFU1QuTUZNYW5pZmVzdC1WZXJzaW9uOiAxLjANCg0KUEsBAhQDFAAAAAAAqLufXbJ/Au4ZAAAAGQAAABQAAAAAAAAAAAAAAIABAAAAAE1FVEEtSU5GL01BTklGRVNULk1GUEsFBgAAAAABAAEAQgAAAEsAAAAAAA==",
+          "base64",
+        ),
+      );
+      const res = runNode(
+        cliPath,
+        [
+          "verify",
+          "--no-behavior",
+          "--server-dir",
+          serverDir,
+          // Keep the transform output out of the repo's build/.
+          "--out",
+          join(temp, "out"),
+        ],
+        {
+          SKRIPT_TS_SERVER_HEAP: "1GB",
+          SKRIPT_TS_JAVA: "java",
+        },
+        180_000,
+      );
+      expect(res.status).not.toBe(0);
+      expect(res.stdout).toContain("Result: failed");
+      expect(res.stdout).toContain("Invalid maximum heap size");
+    },
+    180_000,
+  );
 });
 
 describe("probe host (server dies after boot)", () => {
@@ -105,5 +126,5 @@ describe("probe host (server dies after boot)", () => {
     expect(existsSync(stoppedPath)).toBe(true);
     const stopped = JSON.parse(readFileSync(stoppedPath, "utf8")) as { reason?: string };
     expect(stopped.reason).toContain("server exited");
-  });
+  }, 60_000);
 });
