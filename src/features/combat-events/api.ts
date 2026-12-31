@@ -162,7 +162,7 @@ export function attacker(): EntityExpr {
   return { kind: "attacker" } as EntityExpr;
 }
 
-/** Construct a damage-amount expression: the current damage of the damage event being handled. */
+/** Construct a damage-amount expression: the current damage of the damage event being handled, in hearts, before armor and effects. */
 export function damageAmount(): NumExpr {
   return { kind: "damageAmount" } as NumExpr;
 }
@@ -172,7 +172,7 @@ export function damageCause(): TextExpr {
   return { kind: "damageCause" } as TextExpr;
 }
 
-/** Construct a set-damage statement: rewrite the amount of the damage event being handled. */
+/** Construct a set-damage statement: rewrite the amount of the damage event being handled, in hearts, before armor and effects. */
 export function setDamage(value: Value): Stmt {
   return withLoc({ kind: "setDamage", value: toExpr(value) });
 }

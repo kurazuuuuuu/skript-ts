@@ -167,9 +167,13 @@ scripts and the behavior test):
   The engine mirrors this for entity shooters; a projectile
   from a non-entity source (a dispenser) keeps the projectile
   itself as the attacker.
+- `damageAmount()` and `setDamage()` are in **hearts**, like
+  `healthOf()`: `/damage <player> 5` reads `2.5`, and
+  `setDamage(3)` takes six health points (probed). It is the
+  amount before armor, effects and absorption.
 - `damageAmount()` is the event's _current_ amount: it reflects
   `setDamage()` writes made earlier in the same handler. The
-  amount itself is the server's computation (a fist hit is `1`
+  amount itself is the server's computation (a fist hit is `0.5`
   only at full attack charge), identical under both runtimes
   because the engine reads the same Bukkit event.
 - `damageCause()` is the cause as a text. Most causes read as
