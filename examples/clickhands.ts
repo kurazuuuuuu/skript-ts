@@ -1,10 +1,12 @@
 import type { Script } from "../src/index.js";
 import {
   cancelEvent,
+  clickedEntity,
   clickedHand,
   equals,
   eventItem,
   fmt,
+  hasEntityTag,
   onRightClick,
   player,
   script,
@@ -39,5 +41,10 @@ export const clickHandsScript: Script = script(
     block: "oak log",
     item: "golden axe",
     hand: "off",
+  }),
+  // Protected from both hands, and so is the item in the hand, which
+  // would be used in the air after the click.
+  onRightClick([when(hasEntityTag(clickedEntity(), "untouchable"), cancelEvent())], {
+    hand: "any",
   }),
 );

@@ -71,7 +71,29 @@ export default defineBehavior(async (t) => {
     if (bot.blockNameAt(661, -60, 642) !== "oak_log") {
       throw new Error("the off hand's axe stripped the log although its event was cancelled");
     }
+
+    // The item in the hand shares the fate of the hand's click, also when
+    // something else came first in the tick.
+    await t.console("summon pig 660.5 -60 642.5 {NoAI:1b,Tags:[untouchable]}");
+    let kept = false;
+    for (let attempt = 0; attempt < 3 && !kept; attempt++) {
+      await t.console("item replace entity HandBot weapon.offhand with snowball 5");
+      await t.sleep(500);
+      const mark = bot.messages.length;
+      bot.swingArm();
+      const first = bot.rightClick({ entity: "pig" }, ["off"]);
+      await bot.rightClick("air", ["off"]);
+      await first;
+      await t.sleep(300);
+      await t.console(
+        'execute if items entity HandBot weapon.offhand snowball[count=5] run tellraw HandBot "kept"',
+      );
+      await t.sleep(300);
+      kept = bot.messages.slice(mark).includes("kept");
+    }
+    if (!kept) throw new Error("the snowball was thrown after its click was cancelled");
   } finally {
+    await t.console("kill @e[type=pig,tag=untouchable]");
     bot.disconnect();
   }
 });

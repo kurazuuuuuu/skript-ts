@@ -320,7 +320,8 @@ handler itself calls `cancelEvent()`, false again after
 `uncancelEvent()`**. In an event that cannot be cancelled
 (respawn, bed leave) it always reads false — the condition
 parses there too — and outside an event (a command, a
-function body) the engine reads false.
+function body) the engine reads false. One event starts out
+cancelled: [a click into the air](clicks.md#clicks-into-the-air).
 
 **Priorities.** Every event builder accepts a `priority`:
 the filtered builders carry it in their filter object

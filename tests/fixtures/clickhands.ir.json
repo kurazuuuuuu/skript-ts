@@ -141,6 +141,30 @@
         "withTypes": ["golden axe"],
         "hand": "off"
       }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "hasEntityTag",
+            "target": {
+              "kind": "clickedEntity"
+            },
+            "tag": "untouchable"
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "hand": "any"
+      }
     }
   ]
 }
