@@ -18,6 +18,7 @@ export type FeatureNodes =
   | import("./entities/ast.js").Nodes
   | import("./event-values/ast.js").Nodes
   | import("./extensions/ast.js").Nodes
+  | import("./fill-blocks/ast.js").Nodes
   | import("./fishing/ast.js").Nodes
   | import("./functions/ast.js").Nodes
   | import("./interactions/ast.js").Nodes
