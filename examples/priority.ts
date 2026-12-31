@@ -61,8 +61,7 @@ export const priorityScript: Script = script(
   ),
   onDamage([broadcast(fmt("[prio] normal-1 ran for ", victim()))], { priority: "normal" }),
   // The guard: cancels hits on GuardBot, then reads the state
-  // back inside the same handler — the one place the cancelled
-  // condition can read true on entry-free logic.
+  // back inside the same handler.
   onDamage(
     [
       ifElse(equals(fmt(victim()), str("GuardBot")), [

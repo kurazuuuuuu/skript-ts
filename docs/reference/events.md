@@ -387,7 +387,7 @@ say, the high phase therefore cannot hold back engine
 handlers the way it holds back a high-priority Skript
 trigger.
 
-`examples/priority.ts` exercises all of it — eight damage
+`examples/priority.ts` exercises all of it — nine damage
 handlers declared out of order around a low-priority guard
 that cancels hits on one named bot, including an undeclared
 handler pinning the high-slot rule — and
