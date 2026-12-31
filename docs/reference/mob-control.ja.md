@@ -8,7 +8,7 @@
 測ったもので、`examples/mobcontrol.ts` とその動作テストで固定しています。
 
 ```ts
-lookAt(guard, player());
+lookAt(guard, locationOf(player()));
 moveTo(guard, gate, 1.2);
 setTargetOf(guard, attacker());
 when(lessThan(distanceBetween(guard, player()), 5), send(player(), "止まれ！"));
@@ -71,6 +71,7 @@ when(lessThan(distanceBetween(guard, player()), 5), send(player(), "止まれ！
 - モブは、自分で選んだ相手と同じように向かっていきます。クリエイティブの
   プレイヤーなど、自分では選ばない相手にも向かいます。牛のように攻撃を
   持たないモブは、だれも傷つけません。
+- 表示用エンティティのように生き物でないものを渡すと、標的が無くなります。
 - モブはあとで別の相手を選ぶことがあります。ハチのように、自分からやめる
   ものもあります。
 

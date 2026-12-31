@@ -9,7 +9,7 @@ were measured on Skript 2.17.1 and Paper 1.21.11; `examples/mobcontrol.ts`
 and its behavior suite pin them.
 
 ```ts
-lookAt(guard, player());
+lookAt(guard, locationOf(player()));
 moveTo(guard, gate, 1.2);
 setTargetOf(guard, attacker());
 when(lessThan(distanceBetween(guard, player()), 5), send(player(), "Halt!"));
@@ -72,6 +72,7 @@ location; a victim is an entity.
 - The mob goes for the victim as it does by its own choice, also for one
   it would not choose, such as a player in creative mode. A mob that has no
   attack, like a cow, does not hurt anybody.
+- A victim that is not alive, such as a display, clears the target.
 - The mob may choose another target later, and some give theirs up by
   themselves, such as bees.
 

@@ -55,7 +55,7 @@ A click that meets no block runs the handlers as well; `eventBlock()` has
 no value. The server marks it as cancelled from the start, because there is
 no block to use, so `eventCancelled()` is **true** at the start of such a
 handler. `cancelEvent()` still matters: it keeps the item from being used
-(the pearl is not thrown), and no later handler runs. A client sends no
+(the pearl is not thrown), and no later slot of handlers runs. A client sends no
 right click into the air when both hands are empty.
 
 ## The hand (engine-only)
