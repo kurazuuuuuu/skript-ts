@@ -22,6 +22,7 @@ import {
   SMOKE_SUITES,
   SUITES_OF_SAMPLE,
   suitesOfSample,
+  WORLD_SUITES,
 } from "../.github/scripts/verify-affected.js";
 
 const root = join(import.meta.dirname, "..");
@@ -63,8 +64,26 @@ describe("samples and suites", () => {
 
   it("reaches every suite from a sample", () => {
     const reached = new Set([...programs.keys()].flatMap((name) => suitesOfSample(name, suites)));
-    const missed = [...suites].filter((name) => !reached.has(name));
-    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual([]);
+    const missed = [...suites].filter((name) => !reached.has(name)).sort();
+    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(WORLD_SUITES);
+  });
+
+  it("runs a suite for a change to what it imports", () => {
+    // The library itself is judged by its output, the bot library by
+    // BOT_SUITES, and how the CLI runs a server by SMOKE_SUITES.
+    const general = ["src/index.ts", "src/behavior.ts", "src/cli/server.ts"];
+    const missed: string[] = [];
+    for (const name of suites) {
+      const imports = suiteSource(name).matchAll(/from "(\.\.?\/[^"]+)\.js"/g);
+      for (const [, path] of imports) {
+        const file = `${join("examples/behavior", path as string).replaceAll("\\", "/")}.ts`;
+        if (general.includes(file)) continue;
+        const effect = effectOfPath(file);
+        const runs = effect.kind === "suites" && effect.suites.includes(name);
+        if (!runs && effect.kind !== "all") missed.push(`${name}: ${file}`);
+      }
+    }
+    expect(missed, "add a rule to PATH_RULES").toEqual([]);
   });
 
   it("lists only samples and suites that exist", () => {
@@ -110,6 +129,9 @@ describe("samples and suites", () => {
       }
       parts.push(...fields.map((field) => [method as string, field]));
     }
+    // What a suite is given besides bots.
+    const context = membersOf(interfaces.get("BehaviorContext") ?? "");
+    parts.push(...context.map((m) => [m[1] as string]));
     const names = parts.map((part) => part.join("."));
     for (const name of ["waitForMessage", "position.x", "windowSlotItem.lore", "cursorItem.lore"]) {
       expect(names).toContain(name);
@@ -123,7 +145,7 @@ describe("samples and suites", () => {
         )
         .map((part) => part.join("."));
     };
-    expect(usedBy(suites)).toContain("windowSlotItem.lore");
+    expect(usedBy(suites)).toEqual(expect.arrayContaining(["windowSlotItem.lore", "javaPath"]));
     expect(usedBy(BOT_SUITES)).toEqual(usedBy(suites));
   });
 });
