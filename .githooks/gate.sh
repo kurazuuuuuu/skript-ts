@@ -102,9 +102,13 @@ cd "$tree"
 plan="$(mktemp)"
 GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash .github/scripts/ci-plan.sh >"$logs/plan.log"
 pnpm install --frozen-lockfile >"$logs/install.log" 2>&1 || { cat "$logs/install.log" >&2 && exit 1; }
-GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash .github/scripts/verify-plan.sh >>"$logs/plan.log" 2>&1
+GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" node .github/scripts/verify-plan.ts >"$logs/verify-plan.log" 2>&1
 planned() { grep -q "^$1=true$" "$plan"; }
-mode() { grep -q "^modes=.*\"$1\"" "$plan"; }
+# The --suites argument for a mode; fails when the mode is not planned.
+suites() {
+    sed -n 's/^plan=//p' "$plan" | jq -er --arg mode "$1" '.[] | select(.mode == $mode) | .suites'
+}
+log "$(grep -E '^(skript|engine): ' "$logs/verify-plan.log" | paste -sd ';' - | sed 's/;/; /g') (reasons: $logs/verify-plan.log)"
 
 names=()
 pids=()
@@ -146,16 +150,16 @@ run_engine_jar() {
 }
 # Each mode has a server directory and a port of its own.
 run_verify() {
-    local name="$1" port="$2" args=()
+    local name="$1" port="$2" args=(--suites "$3")
     SANDBOX_DIR="$cache/server-$name" SANDBOX_PORT="$port" bash .github/scripts/verify-sandbox.sh
     if [ "$name" = engine ]; then
-        args=(--engine)
+        args+=(--engine)
         set -a
         # shellcheck source=/dev/null
         . .github/scripts/verify-engine.env
         set +a
     fi
-    node bin/skript-ts.mjs verify ${args[@]+"${args[@]}"} --java "$SKRIPT_TS_JDK/bin/java" \
+    node bin/skript-ts.mjs verify "${args[@]}" --java "$SKRIPT_TS_JDK/bin/java" \
         --server-dir "$cache/server-$name" --out "$cache/out-$name"
 }
 
@@ -171,27 +175,33 @@ if ! passed gate; then
         start harness run_harness
         done_list+=", harness"
     fi
-    if planned engine || mode engine || mode skript; then
+    skript="$(suites skript)" && skript_planned=true || skript_planned=false
+    engine="$(suites engine)" && engine_planned=true || engine_planned=false
+    if planned engine || $engine_planned || $skript_planned; then
         if [ -z "${SKRIPT_TS_JDK:-}" ] && [ -x /usr/libexec/java_home ]; then
             SKRIPT_TS_JDK="$(/usr/libexec/java_home -v 21)"
         fi
         export SKRIPT_TS_JDK="${SKRIPT_TS_JDK:-${JAVA_HOME:-}}"
         [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
     fi
-    if planned engine || mode engine; then
+    if planned engine || $engine_planned; then
         start engine-jar run_engine_jar
         done_list+=", engine"
     fi
     finish || exit 1
 
     # Only now, because engine mode needs the jar.
-    if mode skript; then
-        start verify-skript run_verify skript 28571
-        done_list+=", verify"
+    if $engine_planned || $skript_planned; then
+        # Some suites look at the pack in build/, whatever --out says.
+        node bin/skript-ts.mjs build >"$logs/build.log" 2>&1 || { cat "$logs/build.log" >&2 && exit 1; }
     fi
-    if mode engine; then
-        start verify-engine run_verify engine 28572
-        done_list+=", verify --engine"
+    if $skript_planned; then
+        start verify-skript run_verify skript 28571 "$skript"
+        done_list+=", verify [${skript:-load}]"
+    fi
+    if $engine_planned; then
+        start verify-engine run_verify engine 28572 "$engine"
+        done_list+=", verify --engine [${engine:-load}]"
     fi
     finish || exit 1
     echo "$done_list" >"$cache/passed/$sha.gate"

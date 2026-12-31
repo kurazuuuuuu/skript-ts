@@ -1,0 +1,350 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildProject } from "../src/cli/project.js";
+import {
+  BOT_SUITES,
+  changedKinds,
+  CREDENTIAL_SUITES,
+  effectOfPath,
+  featuresOf,
+  MODES,
+  ModePlan,
+  MODULE_FEATURES,
+  PACK_SUITES,
+  planDependencies,
+  planEmitted,
+  planJava,
+  REWRITTEN_KINDS,
+  sameJava,
+  SMOKE_SUITES,
+  SUITES_OF_SAMPLE,
+  suitesOfSample,
+} from "../.github/scripts/verify-affected.js";
+
+const root = join(import.meta.dirname, "..");
+const behaviorDir = join(root, "examples/behavior");
+const engineDir = join(root, "engine/src/main/java/net/krz/skriptts");
+const suites = new Set(
+  readdirSync(behaviorDir)
+    .filter((name) => name.endsWith(".behavior.ts"))
+    .map((name) => basename(name, ".behavior.ts")),
+);
+const suiteSource = (name: string): string =>
+  readFileSync(join(behaviorDir, `${name}.behavior.ts`), "utf8").replace(/\/\/.*/g, "");
+const javaSource = (name: string): string => readFileSync(join(engineDir, `${name}.java`), "utf8");
+const plansFor = () => ({ skript: new ModePlan(), engine: new ModePlan() });
+
+// The features of the real samples, as verify-plan.ts reads them.
+const programs = new Map<string, Set<string>>();
+let outDir = "";
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "verify-affected-"));
+  await buildProject({
+    rootDir: root,
+    srcDir: join(root, "examples"),
+    outDir,
+    ignore: ["to-sk-files.ts"],
+  });
+  for (const file of readdirSync(outDir).filter((name) => name.endsWith(".ir.json"))) {
+    const ir: unknown = JSON.parse(readFileSync(join(outDir, file), "utf8"));
+    programs.set(basename(file, ".ir.json"), featuresOf(ir));
+  }
+});
+afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+
+describe("samples and suites", () => {
+  it("knows the suites of every sample", () => {
+    const unknown = [...programs.keys()].filter((name) => suitesOfSample(name, suites) === null);
+    expect(unknown, "add a suite, or an entry to SUITES_OF_SAMPLE").toEqual([]);
+  });
+
+  it("reaches every suite from a sample", () => {
+    const reached = new Set([...programs.keys()].flatMap((name) => suitesOfSample(name, suites)));
+    const missed = [...suites].filter((name) => !reached.has(name));
+    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual([]);
+  });
+
+  it("lists only samples and suites that exist", () => {
+    expect(Object.keys(SUITES_OF_SAMPLE).filter((name) => !programs.has(name))).toEqual([]);
+    const named = [
+      ...Object.values(SUITES_OF_SAMPLE).flat(),
+      ...Object.values(PACK_SUITES).flat(),
+      ...SMOKE_SUITES,
+      ...BOT_SUITES,
+      ...CREDENTIAL_SUITES,
+    ];
+    expect(named.filter((name) => !suites.has(name))).toEqual([]);
+  });
+
+  it("lists every suite that looks into the pack or the credentials", () => {
+    const using = (text: string): string[] =>
+      [...suites].filter((name) => suiteSource(name).includes(text)).sort();
+    const pack = [...using("example.zip"), ...using("example.resourcepack.json")].sort();
+    expect(PACK_SUITES.engine).toEqual([...new Set(pack)]);
+    expect(CREDENTIAL_SUITES).toEqual(using("process.env.SKRIPTTS_CF_"));
+  });
+
+  it("covers the bot library as far as suites use it", () => {
+    const library = readFileSync(join(root, "src/behavior.ts"), "utf8");
+    const from = library.indexOf("export interface BehaviorBot {");
+    const api = library.slice(from, library.indexOf("\n}", from));
+    const methods = [...api.matchAll(/^ {2}(?:readonly )?(\w+)[(:]/gm)].map((m) => m[1] as string);
+    expect(methods).toContain("waitForMessage");
+    const usedBy = (names: Iterable<string>): string[] => {
+      const text = [...names].map(suiteSource).join("\n");
+      return methods.filter((method) => new RegExp(`\\.${method}\\b`).test(text));
+    };
+    expect(usedBy(BOT_SUITES)).toEqual(usedBy(suites));
+  });
+});
+
+describe("effectOfPath", () => {
+  it.each([
+    ["docs/reference.md", "none"],
+    ["README.md", "none"],
+    ["tests/fixtures/kit.sk", "none"],
+    ["tools/ai-review/src/cli.ts", "none"],
+    [".github/workflows/ci.yml", "none"],
+    ["engine/tests/VariablesSaveTest.java", "none"],
+    ["src/emit.ts", "emit"],
+    ["src/cli/watch.ts", "emit"],
+    ["src/cli/type-names.ts", "emit"],
+    ["examples/kit.ts", "emit"],
+    ["examples/art/coin.png", "emit"],
+    ["resourcepack-registry.json", "emit"],
+    ["pnpm-lock.yaml", "dependencies"],
+  ])("%s: %s", (path, kind) => {
+    expect(effectOfPath(path).kind).toBe(kind);
+  });
+
+  it("runs a changed suite in both modes", () => {
+    expect(effectOfPath("examples/behavior/kit.behavior.ts")).toEqual({
+      kind: "suites",
+      suites: ["kit"],
+      modes: MODES,
+    });
+  });
+
+  it("runs a few suites for the CLI and the bot library", () => {
+    expect(effectOfPath("src/cli.ts")).toMatchObject({ suites: SMOKE_SUITES, modes: MODES });
+    expect(effectOfPath("src/cli/server.ts")).toMatchObject({ suites: SMOKE_SUITES });
+    expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: BOT_SUITES, modes: MODES });
+  });
+
+  it("runs everything for the server and for unknown paths", () => {
+    for (const path of [
+      ".github/scripts/verify-sandbox.sh",
+      "examples/behavior/helper.ts",
+      "something/new.txt",
+      "new.config.js",
+    ]) {
+      expect(effectOfPath(path)).toEqual({ kind: "all", modes: MODES });
+    }
+    for (const path of ["engine/build.sh", "engine/src/main/resources/plugin.yml"]) {
+      expect(effectOfPath(path)).toEqual({ kind: "all", modes: ["engine"] });
+    }
+  });
+});
+
+describe("planEmitted", () => {
+  const plan = (file: string): (string | null)[] => {
+    const plans = plansFor();
+    planEmitted(file, suites, plans);
+    return [plans.skript.value(), plans.engine.value()];
+  };
+
+  it("runs the sample's suites in the mode that reads the file", () => {
+    expect(plan("kit.sk")).toEqual(["kit", null]);
+    expect(plan("kit.ir.json")).toEqual([null, "kit"]);
+    expect(plan("events3.sk")).toEqual(["events3,fishing,fishing2", null]);
+  });
+
+  it("only checks that a sample without suites loads", () => {
+    expect(plan("spawn.sk")).toEqual(["", null]);
+  });
+
+  it("ignores what no server reads", () => {
+    expect(plan("kit.sk.map.json")).toEqual([null, null]);
+    expect(plan("skript-ts.capabilities.json")).toEqual([null, null]);
+  });
+
+  it("knows the example pack, and runs everything for other output", () => {
+    expect(plan("example.zip")).toEqual(["fontui", "cfjournal,fontui,packdist"]);
+    expect(plan("other.zip")).toEqual(["all", "all"]);
+    expect(plan("brandnew.sk")).toEqual(["all", "all"]);
+  });
+});
+
+describe("engine changes", () => {
+  const engine = `
+    class Engine {
+      void execStmt(Map stmt) {
+        switch (kind(stmt)) {
+          case "send" -> { say("}"); } // }
+          case "give", "giveItem" -> {
+            switch (kind(stmt)) { case "give" -> a(); default -> b(); }
+          }
+          default -> warn();
+        }
+      }
+      Object evalExpr(Map expr) {
+        return switch (kind(expr)) {
+          case "now" -> { yield clock('"'); }
+          case "sum" -> new Sum() { int n() { return 1; } };
+          default -> null;
+        };
+      }
+      int helper() { return 1; }
+    }`;
+  const edit = (from: string, to: string): string => {
+    expect(engine).toContain(from);
+    return engine.replace(from, to);
+  };
+
+  it("finds the kinds whose code changed", () => {
+    expect(changedKinds(engine, engine)).toEqual([]);
+    expect(changedKinds(engine, edit('say("}")', 'say("{")'))).toEqual(["send"]);
+    expect(changedKinds(engine, edit("b();", "c();"))).toEqual(["give", "giveItem"]);
+    expect(changedKinds(engine, edit("return 1; } };", "return 2; } };"))).toEqual(["sum"]);
+    expect(changedKinds(engine, edit('"give", "giveItem"', '"give"'))).toEqual(["giveItem"]);
+    expect(changedKinds(engine, edit('case "now"', 'case "later" -> null; case "now"'))).toEqual([
+      "later",
+    ]);
+  });
+
+  it("gives up on anything outside of them", () => {
+    expect(changedKinds(engine, edit("return 1; }\n", "return 2; }\n"))).toBeNull();
+    expect(changedKinds(engine, edit("default -> warn()", "default -> fail()"))).toBeNull();
+    expect(changedKinds(engine, edit('case "now" ->', 'case "now":'))).toBeNull();
+    expect(changedKinds(engine, engine.slice(0, 200))).toBeNull();
+  });
+
+  it("sees through comments and layout, not through strings", () => {
+    expect(sameJava("a(); // x", "a();\n/* y */")).toBe(true);
+    expect(sameJava('a("//x");', 'a("//y");')).toBe(false);
+  });
+
+  const source = javaSource("Engine");
+  const planEngine = (name: string, base: string | null, head: string | null): string | null => {
+    const plan = new ModePlan();
+    planJava(name, base, head, programs, suites, plan);
+    return plan.value();
+  };
+  const change = (from: string, to: string): string | null => {
+    expect(source).toContain(from);
+    return planEngine("Engine", source, source.replace(from, to));
+  };
+
+  it("takes the real Engine.java apart", () => {
+    const consoleCase = 'case "executeConsoleCommand" -> {';
+    expect(change(consoleCase, `${consoleCase} probe();`)).toBe("consolecmd");
+    expect(change('case "xOf" -> l.getX();', 'case "xOf" -> l.getY();')).toBe("world");
+    // Reached through setHealth as well, which only `state` uses.
+    expect(change("clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe("state");
+    // `teleport` is only in the spawn sample, which has no suite.
+    expect(change('case "teleport" -> {', 'case "teleport" -> { probe();')).toBe("");
+    expect(change("private static double maxHealth(", "static double maxHealth(")).toBe("all");
+    expect(change("final class Engine {", "final class Engine { // note")).toBeNull();
+  });
+
+  it("knows every place that makes up a node of another kind", () => {
+    expect(source.match(/\.put\("kind"/g)).toHaveLength(1);
+    for (const [kind, statement] of Object.entries(REWRITTEN_KINDS)) {
+      if (kind === "levelOf") continue; // the default branch
+      expect(source).toContain(`case "${statement}" -> "${kind}";`);
+    }
+    const others = readdirSync(engineDir).filter((name) => name.endsWith(".java"));
+    for (const name of others.filter((file) => file !== "Engine.java")) {
+      expect(javaSource(basename(name, ".java")), name).not.toContain('.put("kind"');
+    }
+  });
+
+  it("maps the self-contained classes to the suites that reach them", () => {
+    const changed = (name: string): string | null =>
+      planEngine(name, javaSource(name), `${javaSource(name)};`);
+    expect(Object.keys(MODULE_FEATURES).map((name) => `${name}: ${changed(name)}`)).toEqual([
+      "ChunkTags: chunktags",
+      "Cloudflare: cfjournal,cloudflare,packdist",
+      "Database: skriptdb",
+      "Files: http,skutil",
+      "Paint: paint",
+      "Placeholders: ersatz",
+      "R2Signer: cfjournal,cloudflare,packdist",
+      "Timers: sharpsk",
+      "UrlPolicy: http",
+      "Urls: http",
+      "WebSockets: mundosk,mundosk-border",
+    ]);
+    expect(changed("Variables")).toBe("all");
+    expect(changed("SkriptTsPlugin")).toBe("all");
+    expect(planEngine("New", null, "class New {}")).toBe("all");
+  });
+
+  // A new reference may let other suites reach the class: look at it,
+  // then adjust MODULE_FEATURES or this list.
+  it("pins who refers to them", () => {
+    const names = readdirSync(engineDir)
+      .filter((name) => name.endsWith(".java"))
+      .map((name) => basename(name, ".java"));
+    const code = new Map(
+      names.map((name) => [name, javaSource(name).replace(/\/\*[^]*?\*\/|\/\/.*|^import.*/gm, "")]),
+    );
+    const users = (module: string): string =>
+      names
+        .filter((name) => name !== module && new RegExp(`\\b${module}\\b`).test(code.get(name)!))
+        .join(" ");
+    const pinned = Object.keys(MODULE_FEATURES)
+      .filter((name) => name !== "Files") // shares its name with java.nio.file.Files
+      .map((name) => `${name}: ${users(name)}`);
+    expect(pinned).toEqual([
+      "ChunkTags: Engine",
+      "Cloudflare: SkriptTsPlugin",
+      "Database: Engine SkriptTsPlugin Variables", // the DataSource type
+      "Paint: Engine Variables", // the Shape and Fill types
+      "Placeholders: SkriptTsPlugin",
+      "R2Signer: Cloudflare",
+      "Timers: SkriptTsPlugin",
+      "UrlPolicy: Urls",
+      "Urls: SkriptTsPlugin",
+      "WebSockets: SkriptTsPlugin",
+    ]);
+    expect(names.filter((name) => code.get(name)!.includes("net.krz.skriptts.Files"))).toEqual([
+      "SkriptTsPlugin",
+    ]);
+  });
+});
+
+describe("planDependencies", () => {
+  const lock = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
+  const plan = (head: string): (string | null)[] => {
+    const plans = plansFor();
+    planDependencies(lock, head, plans);
+    return [plans.skript.value(), plans.engine.value()];
+  };
+  // Give a package another hash, as a new version would.
+  const bump = (name: string): string => {
+    const entry = new RegExp(`(\\n  '?${name}@[^\\n]*:\\n    resolution: \\{integrity: sha512-)`);
+    expect(lock).toMatch(entry);
+    return lock.replace(entry, "$1x");
+  };
+
+  it("runs everything when the bots change, however indirectly", () => {
+    expect(plan(bump("mineflayer"))).toEqual(["all", "all"]);
+    expect(plan(bump("minecraft-data"))).toEqual(["all", "all"]);
+  });
+
+  it("runs a few suites when the CLI's own tools change", () => {
+    expect(plan(bump("tsx"))).toEqual([SMOKE_SUITES.join(), SMOKE_SUITES.join()]);
+  });
+
+  it("runs nothing for the development tools", () => {
+    expect(plan(lock)).toEqual([null, null]);
+    expect(plan(bump("vitest"))).toEqual([null, null]);
+  });
+
+  it("does not guess when the lockfile looks unfamiliar", () => {
+    expect(() => plan("lockfileVersion: '99'\n")).toThrow();
+  });
+});

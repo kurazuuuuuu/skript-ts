@@ -5,11 +5,12 @@ name: Verify
 # the Skript plugin and once with the engine jar instead, as two jobs
 # side by side.
 #
-# A mode takes about ten minutes, so Plan runs only those whose inputs
-# the pull request changes (see verify-plan.sh), and merging does not
-# run them again. Neither does a commit that already passed on the
-# owner's machine (.githooks/gate.sh). The daily run catches what two pull requests that
-# passed on their own break together.
+# All suites of a mode take about ten minutes, so Plan picks those the
+# pull request can affect (see verify-plan.ts), and merging does not run
+# them again. Neither does a commit that already passed on the owner's
+# machine (.githooks/gate.sh) run here. The daily run covers every
+# suite: it catches what two pull requests break together, and what
+# Plan misjudged.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -40,12 +41,13 @@ jobs:
       actions: read
       statuses: read
     outputs:
-      modes: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.plan.outputs.modes }}
+      # [{"mode": "skript"|"engine", "suites": "all"|"a,b"|""}, ...]
+      plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The merge commit and its parents, for verify-plan.sh.
+          # The merge commit and its parents, for verify-plan.ts.
           fetch-depth: 2
 
       # Already tested on the owner's machine (.githooks/gate.sh)?
@@ -72,7 +74,7 @@ jobs:
 
       - id: plan
         if: steps.local.outputs.pass != 'true'
-        run: bash .github/scripts/verify-plan.sh
+        run: node .github/scripts/verify-plan.ts
         env:
           # Only the daily run needs it; on a pull request the script
           # builds the pull request's code.
@@ -81,12 +83,12 @@ jobs:
   verify:
     name: Verify ${{ matrix.mode }}
     needs: plan
-    if: needs.plan.outputs.modes != '[]'
+    if: needs.plan.outputs.plan != '[]'
     strategy:
       # One run reports both modes.
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON(needs.plan.outputs.modes) }}
+        include: ${{ fromJSON(needs.plan.outputs.plan) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -132,19 +134,23 @@ jobs:
       - name: Verify (Skript mode)
         if: matrix.mode == 'skript'
         timeout-minutes: 25
+        env:
+          SUITES: ${{ matrix.suites }}
         run: |
           mkdir -p verify-results
-          bin/skript-ts.mjs verify --json >verify-results/skript.json
+          bin/skript-ts.mjs verify --suites "$SUITES" --json >verify-results/skript.json
 
       - name: Verify (engine mode)
         if: matrix.mode == 'engine'
         timeout-minutes: 25
+        env:
+          SUITES: ${{ matrix.suites }}
         run: |
           mkdir -p verify-results
           set -a
           . .github/scripts/verify-engine.env
           set +a
-          bin/skript-ts.mjs verify --engine --json >verify-results/engine.json
+          bin/skript-ts.mjs verify --engine --suites "$SUITES" --json >verify-results/engine.json
 
       # The JSON goes to files, so show the outcome in the log as well.
       # A failed suite or stage also becomes an error annotation, so
@@ -210,9 +216,9 @@ jobs:
       - name: Verify job results
         env:
           PLAN: ${{ needs.plan.result }}
-          MODES: ${{ needs.plan.outputs.modes }}
+          PLANNED: ${{ needs.plan.outputs.plan }}
           VERIFY: ${{ needs.verify.result }}
         run: |
-          echo "plan: $PLAN, modes: $MODES, verify: $VERIFY"
+          echo "plan: $PLAN $PLANNED, verify: $VERIFY"
           [ "$PLAN" = success ]
-          [ "$VERIFY" = success ] || { [ "$MODES" = '[]' ] && [ "$VERIFY" = skipped ]; }
+          [ "$VERIFY" = success ] || { [ "$PLANNED" = '[]' ] && [ "$VERIFY" = skipped ]; }

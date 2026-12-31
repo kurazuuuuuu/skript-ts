@@ -32,7 +32,8 @@ if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && git rev-parse -q --verify 'HEA
             .github/workflows/audit.yml | .github/workflows/release.yml) ;;
             .github/workflows/ai-review*.yml | .github/scripts/ai-review-*.sh) ;;
             .github/scripts/needs-human.ts | .githooks/*) ;;
-            engine/*) engine=true ;;
+            .github/scripts/verify-*.ts) test=true ;;
+            engine/*) engine=true && test=true ;;
             src/* | tests/* | examples/* | bin/*) test=true ;;
             fontchar-registry.json | resourcepack-registry.json) test=true ;;
             tsconfig.json | tsconfig.build.json | vite.config.ts) test=true ;;

@@ -5,7 +5,8 @@
  *   skript-ts build  [--src <dir>] [--out <dir>] [--deploy] [--engine] [--engine-jar <path>]
  *                    [--server-dir <dir>] [--json]
  *   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
- *                    [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+ *                    [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
+ *                    [--fast] [--json]
  *   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
  *   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>]
  *                    [--pace-ms <n>] [--settle-ms <n>] [--server-dir <dir>] [--json]
@@ -26,6 +27,8 @@
  *         programs run with no Skript plugin present. The load check is
  *         `skript reload all` in Skript mode and `skript-ts reload`
  *         (engine summary line) in engine mode.
+ *         --suites runs only the named behavior suites ("" runs none:
+ *         a load check); the default is all of them.
  * probe:  boots the sandbox once and keeps it running (a detached host
  *         process owns it, state in <server-dir>/.probe). Each
  *         `probe run` swaps the .sk files in the Skript scripts folder
@@ -56,7 +59,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BehaviorTest } from "./behavior.js";
-import { selectBehaviorSuites } from "./cli/behavior-select.js";
+import { namedBehaviorSuites, selectBehaviorSuites } from "./cli/behavior-select.js";
 import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { installSkillPack } from "./cli/skills.js";
@@ -91,6 +94,8 @@ interface CliOptions {
   behavior: boolean;
   fresh: boolean;
   fast: boolean;
+  /** Behavior suites to run (--suites): "all", or names separated by commas. */
+  suites: string;
   // watch only
   yes: boolean;
   debounceMs: number;
@@ -141,7 +146,8 @@ const USAGE = `usage:
   skript-ts build  [--src <dir>] [--out <dir>] [--deploy] [--engine] [--engine-jar <path>]
                    [--server-dir <dir>] [--json]
   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
-                   [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+                   [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
+                   [--fast] [--json]
   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>] [--pace-ms <n>] [--settle-ms <n>]
                    [--server-dir <dir>] [--json]
@@ -370,6 +376,7 @@ function parseArgs(argv: string[]): CliOptions {
     behavior: true,
     fresh: true,
     fast: false,
+    suites: "all",
     yes: false,
     debounceMs: 400,
     noEngineJar: false,
@@ -443,6 +450,9 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case "--fast":
         opts.fast = true;
+        break;
+      case "--suites":
+        opts.suites = value();
         break;
       case "--help":
       case "-h":
@@ -836,6 +846,15 @@ async function main(): Promise<number> {
     });
   }
 
+  const behaviorDir = join(srcDir, "behavior");
+  const behaviorFiles = existsSync(behaviorDir)
+    ? readdirSync(behaviorDir)
+        .filter((f) => f.endsWith(".behavior.ts"))
+        .sort()
+    : [];
+  // Before anything starts, so that a misspelled name fails at once.
+  const namedSuites = namedBehaviorSuites(behaviorFiles, opts.suites);
+
   // Under --json, stdout must carry exactly one JSON document.
   // Libraries that log through console.log would land in front of
   // it and break parsing — mineflayer prints bot errors that way
@@ -1041,16 +1060,12 @@ async function main(): Promise<number> {
     // 6. Behavior tests
     if (!opts.behavior) {
       skipStage("振る舞いテスト", "--no-behavior");
+    } else if (opts.suites !== "all" && namedSuites.length === 0) {
+      skipStage("振る舞いテスト", "--suites の指定なし");
     } else {
       await runStage("振る舞いテスト", async (h) => {
         if (build === null) throw new Error("build result missing");
-        const behaviorDir = join(srcDir, "behavior");
-        const files = existsSync(behaviorDir)
-          ? readdirSync(behaviorDir)
-              .filter((f) => f.endsWith(".behavior.ts"))
-              .sort()
-          : [];
-        if (files.length === 0) return { note: "テストなし（スキップ扱い）" };
+        if (behaviorFiles.length === 0) return { note: "テストなし（スキップ扱い）" };
         // Loaded only here: behavior.js pulls in mineflayer (lazily,
         // at connect), and no other command should pay for it
         // (feedback A2).
@@ -1065,7 +1080,7 @@ async function main(): Promise<number> {
         // --fast runs a deterministic subsample (see behavior-select.ts);
         // the full set remains the gate. Per-suite durations are recorded
         // either way so slow suites are visible in the JSON result.
-        const selected = selectBehaviorSuites(files, opts.fast);
+        const selected = selectBehaviorSuites(namedSuites, opts.fast);
         let failures = 0;
         for (const [index, file] of selected.entries()) {
           const name = basename(file, ".behavior.ts");
@@ -1127,10 +1142,11 @@ async function main(): Promise<number> {
             : "";
         if (opts.fast) {
           return {
-            note: `${selected.length}/${files.length} 件合格（--fast 決定的サブサンプル${slowestNote}）`,
+            note: `${selected.length}/${behaviorFiles.length} 件合格（--fast 決定的サブサンプル${slowestNote}）`,
           };
         }
-        return { note: `${selected.length} 件合格${slowestNote}` };
+        const total = opts.suites === "all" ? "" : `/${behaviorFiles.length}`;
+        return { note: `${selected.length}${total} 件合格${slowestNote}` };
       });
     }
 
