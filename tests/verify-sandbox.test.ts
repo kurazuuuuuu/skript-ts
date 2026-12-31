@@ -80,6 +80,10 @@ describe("verify-sandbox.sh", () => {
     expect(paperGlobal).toContain("enable-nether: false");
     expect(paperGlobal).toContain("enabled: false");
     expect(paperGlobal).toContain("worker-threads: 1");
+    const spigot = readFileSync(join(sandbox, "spigot.yml"), "utf8");
+    expect(spigot).toContain("enable-spam-exclusions: true");
+    // Every command, so that no bot is kicked for sending them quickly.
+    expect(spigot).toContain("spam-exclusions:\n  - /\n");
     expect(readFileSync(join(sandbox, "plugins/skript-ts/config.json"), "utf8")).toContain(
       "allowPrivateAddresses",
     );
