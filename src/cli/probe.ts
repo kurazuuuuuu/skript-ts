@@ -117,7 +117,7 @@ async function sendRequest(
   writeFileSync(join(stateDir, "requests", `${id}.json`), JSON.stringify(request) + "\n", "utf8");
   const responsePath = join(stateDir, "responses", `${id}.json`);
   const found = await waitForCondition(() => existsSync(responsePath), timeoutMs, 100);
-  if (!found) throw new Error(`プローブホストが ${timeoutMs}ms 以内に応答しませんでした`);
+  if (!found) throw new Error(`Probe host did not respond within ${timeoutMs}ms`);
   const parsed = JSON.parse(readFileSync(responsePath, "utf8")) as ProbeResponse;
   return parsed;
 }
@@ -151,7 +151,7 @@ export async function startProbeServer(opts: {
     const state = readProbeState(serverDir);
     if (state.running) {
       throw new Error(
-        `プローブサーバーは既に起動しています (host pid ${state.hostPid})。先に probe stop を実行してください`,
+        `Probe server is already running (host pid ${state.hostPid}). Run probe stop first.`,
       );
     }
     // Stale state from a crashed host: reclaim the sandbox. A leftover
@@ -171,13 +171,13 @@ export async function startProbeServer(opts: {
           process.kill(state.serverPid, "SIGKILL");
           await waitForPidDeath(state.serverPid, 5_000);
         }
-        reclaimed.push(`残留サーバープロセス ${state.serverPid} を終了しました`);
+        reclaimed.push(`Terminated leftover server process ${state.serverPid}`);
       } else {
-        reclaimed.push(`別プロセスが pid ${state.serverPid} を使用中のため終了しませんでした`);
+        reclaimed.push(`pid ${state.serverPid} is now used by another process; left it alone`);
       }
     }
     for (const rel of removeStaleSessionLocks(serverDir)) {
-      reclaimed.push(`古い session.lock を除去しました: ${rel}`);
+      reclaimed.push(`Removed stale session.lock: ${rel}`);
     }
     rmSync(stateDir, { recursive: true, force: true });
   }
@@ -205,7 +205,7 @@ export async function startProbeServer(opts: {
   child.unref();
   closeSync(hostLogFd);
   const hostPid = child.pid;
-  if (hostPid === undefined) throw new Error("プローブホストの起動に失敗しました");
+  if (hostPid === undefined) throw new Error("Failed to start the probe host");
 
   const readyPath = join(stateDir, "ready");
   const booted = await waitForCondition(
@@ -220,7 +220,9 @@ export async function startProbeServer(opts: {
     } catch {
       tail = "";
     }
-    throw new Error(`プローブサーバーの起動を確認できませんでした。host.log 末尾:\n${tail}`);
+    throw new Error(
+      `Could not confirm that the probe server started. Last lines of host.log:\n${tail}`,
+    );
   }
   const ready = JSON.parse(readFileSync(readyPath, "utf8")) as {
     bootMs: number;
@@ -253,14 +255,14 @@ export async function runProbeRound(opts: {
   const settleMs = opts.settleMs ?? 3000;
   const state = readProbeState(opts.serverDir);
   if (!state.running) {
-    throw new Error("プローブサーバーが起動していません。先に probe start を実行してください");
+    throw new Error("Probe server is not running. Run probe start first.");
   }
   const { stateDir } = state;
 
   // Swap the probe scripts: remove every top-level .sk in the scripts
   // folder, then copy this round's probe files in (same discipline as
   // the ad-hoc phase probe drivers; `verify` redeploys its own set).
-  opts.onUpdate?.("プローブ配置");
+  opts.onUpdate?.("Deploying probe scripts");
   const scriptsDir = join(opts.serverDir, "plugins", "Skript", "scripts");
   mkdirSync(scriptsDir, { recursive: true });
   for (const f of readdirSync(scriptsDir)) {
@@ -270,7 +272,7 @@ export async function runProbeRound(opts: {
     .filter((f) => f.endsWith(".sk"))
     .sort();
   if (probeFiles.length === 0) {
-    throw new Error(`プローブファイル (.sk) が ${opts.probeDir} にありません`);
+    throw new Error(`No probe files (.sk) in ${opts.probeDir}`);
   }
   for (const f of probeFiles) {
     copyFileSync(join(opts.probeDir, f), join(scriptsDir, f));
@@ -281,7 +283,7 @@ export async function runProbeRound(opts: {
   opts.onUpdate?.("skript reload all");
   const reloadStart = Date.now();
   const ack = await sendRequest(stateDir, { type: "command", command: "skript reload all" });
-  if (!ack.ok) throw new Error(`リロードコマンドの送信に失敗しました: ${ack.error ?? "unknown"}`);
+  if (!ack.ok) throw new Error(`Failed to send the reload command: ${ack.error ?? "unknown"}`);
   const reloaded = await waitForCondition(
     () =>
       readLogLines(stateDir)
@@ -293,7 +295,7 @@ export async function runProbeRound(opts: {
     opts.reloadTimeoutMs ?? 180_000,
     200,
   );
-  if (!reloaded) throw new Error("リロード完了を確認できませんでした");
+  if (!reloaded) throw new Error("Could not confirm that the reload finished");
   const reloadMs = Date.now() - reloadStart;
 
   // Let `on load` triggers settle before driving console commands.
@@ -308,8 +310,7 @@ export async function runProbeRound(opts: {
     for (const cmd of commands) {
       opts.onUpdate?.(cmd);
       const res = await sendRequest(stateDir, { type: "command", command: cmd });
-      if (!res.ok)
-        throw new Error(`コマンド ${cmd} の送信に失敗しました: ${res.error ?? "unknown"}`);
+      if (!res.ok) throw new Error(`Failed to send command ${cmd}: ${res.error ?? "unknown"}`);
       commandCount++;
       await sleep(paceMs);
     }
@@ -337,7 +338,7 @@ export async function stopProbeServer(opts: {
   const serverDir = opts.serverDir;
   const stateDir = probeStateDir(serverDir);
   if (!existsSync(stateDir)) {
-    return { wasRunning: false, notes: ["プローブサーバーは起動していません"] };
+    return { wasRunning: false, notes: ["Probe server is not running"] };
   }
   const notes: string[] = [];
   const state = readProbeState(serverDir);
@@ -353,7 +354,7 @@ export async function stopProbeServer(opts: {
     if (!(await waitForPidDeath(state.hostPid, 180_000))) {
       process.kill(state.hostPid, "SIGKILL");
       await waitForPidDeath(state.hostPid, 5_000);
-      notes.push("応答しないホストプロセスを強制終了しました");
+      notes.push("Force-terminated the unresponsive host process");
     }
   }
   if (state.serverPid !== null && pidAlive(state.serverPid)) {
@@ -362,23 +363,23 @@ export async function stopProbeServer(opts: {
       process.kill(state.serverPid, "SIGKILL");
       await waitForPidDeath(state.serverPid, 5_000);
     }
-    notes.push(`サーバープロセス ${state.serverPid} を終了しました`);
+    notes.push(`Terminated server process ${state.serverPid}`);
   }
 
   // Never claim success while a process survives.
   if (state.hostPid !== null && pidAlive(state.hostPid)) {
-    throw new Error(`ホストプロセス ${state.hostPid} を終了できませんでした`);
+    throw new Error(`Could not terminate host process ${state.hostPid}`);
   }
   if (state.serverPid !== null && pidAlive(state.serverPid)) {
-    throw new Error(`サーバープロセス ${state.serverPid} を終了できませんでした`);
+    throw new Error(`Could not terminate server process ${state.serverPid}`);
   }
-  if (state.hostPid !== null) notes.push("ホストプロセスの終了を確認");
-  if (state.serverPid !== null) notes.push("サーバープロセスの終了を確認");
+  if (state.hostPid !== null) notes.push("Host process exit confirmed");
+  if (state.serverPid !== null) notes.push("Server process exit confirmed");
 
   // The server process is confirmed dead, so any remaining lock file
   // is stale by definition.
   for (const rel of removeStaleSessionLocks(serverDir)) {
-    notes.push(`session.lock を除去しました: ${rel}`);
+    notes.push(`Removed session.lock: ${rel}`);
   }
   // Remove the probe scripts this session deployed, so a later
   // `verify` run starts from a clean scripts folder (it redeploys its
@@ -393,10 +394,12 @@ export async function stopProbeServer(opts: {
       }
     }
     if (removedScripts > 0) {
-      notes.push(`プローブスクリプト ${removedScripts} 件を scripts フォルダから除去しました`);
+      notes.push(
+        `Removed ${removedScripts} probe script${removedScripts === 1 ? "" : "s"} from the scripts folder`,
+      );
     }
   }
   rmSync(stateDir, { recursive: true, force: true });
-  notes.push("状態ディレクトリを削除しました");
+  notes.push("Deleted the state directory");
   return { wasRunning, notes };
 }
