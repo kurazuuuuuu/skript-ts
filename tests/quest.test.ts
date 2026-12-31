@@ -198,7 +198,12 @@ describe("defineQuest: mistakes found when the script is built", () => {
     const sword = localVar("sword");
     expect(() =>
       simple({ reward: (p) => [set(sword, item("diamond sword")), giveItem(p, asItem(sword))] }),
-    ).toThrow("cannot come from a local variable");
+    ).toThrow("cannot come from a variable the reward sets");
+    const prize = variable("prize");
+    expect(() =>
+      simple({ reward: (p) => [set(prize, item("diamond")), giveItem(p, asItem(prize))] }),
+    ).toThrow("cannot come from a variable the reward sets");
+    simple({ reward: (p) => [giveItem(p, asItem(prize)), set(prize, item("dirt"))] });
     simple({ reward: (p) => [giveItem(p, withName(item("diamond sword"), fmt("Of ", p)))] });
   });
 

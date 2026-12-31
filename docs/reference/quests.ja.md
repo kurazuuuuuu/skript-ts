@@ -78,8 +78,8 @@ export default script(
 `noRoom` を実行します。次の `advance` か `progress` でもう一度試します。
 1 つずつなら入るが全部は入らないときは報酬を渡し、残りを足元に落とします。
 
-- これらのアイテムは、`reward` のほかの文より先に作られます。ローカル変数から
-  取るとエラーになるので、`giveItem(p, withName(item("diamond sword"), str("誓い")))`
+- これらのアイテムは、`reward` のほかの文より先に作られます。`reward` の
+  中で先に設定した変数から取るとエラーになるので、`giveItem(p, withName(item("diamond sword"), str("誓い")))`
   のように、その場で作ってください。
 - ほかの人に渡すアイテムと、`when` などほかの文の中に書いたアイテムは
   確かめません。入らない分は消えます。エンジンの `giveItem` だけは、足元に

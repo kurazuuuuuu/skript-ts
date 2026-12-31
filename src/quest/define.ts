@@ -140,17 +140,13 @@ function requireStages(
 
 /** The callbacks run in functions, where Skript rejects `player` and the engine has no value for it. */
 function requireOwnPlayer(id: string, option: string, body: readonly Stmt[]): readonly Stmt[] {
-  const visit = (value: unknown): void => {
-    if (typeof value !== "object" || value === null) return;
-    const { kind } = value as { kind?: unknown };
+  for (const { kind } of nodesOf(body)) {
     if (kind === "player" || kind === "eventPlayer") {
       throw new RangeError(
         `quest "${id}": ${option} must use the player it is given, not ${kind}()`,
       );
     }
-    Object.values(value).forEach(visit);
-  };
-  visit(body);
+  }
   return body;
 }
 
@@ -211,10 +207,10 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   /** The last step: the items have to fit, then the stage is saved, then the reward is paid. */
   const finish = (): Stmt[] => {
     const items: { local: LocalVariableExpr; value: ItemExpr }[] = [];
-    const paid = requireOwnPlayer(id, "reward", reward(p)).map((stmt): Stmt => {
+    const paid = requireOwnPlayer(id, "reward", reward(p)).map((stmt, i, all): Stmt => {
       const value = givenItem(stmt);
       if (value === null) return stmt;
-      requireKnownItem(id, value);
+      requireKnownItem(id, value, all.slice(0, i));
       const local = localVar(`quest_item${items.length + 1}`);
       items.push({ local, value });
       // Several items can each fit on their own but not together. Skript
@@ -347,17 +343,49 @@ function givenItem(stmt: Stmt): ItemExpr | null {
     : (stmt.item as ItemExpr);
 }
 
-/** Items are worked out before the reward runs, so a local variable the reward sets is still empty. */
-function requireKnownItem(id: string, given: ItemExpr): void {
-  const visit = (value: unknown): void => {
-    if (typeof value !== "object" || value === null) return;
-    if (isLocal(value) && !isLocal(value, PLAYER)) {
+/** The statements that change a variable, and so an item read from it. */
+const WRITES: ReadonlySet<string> = new Set([
+  "setVar",
+  "addVar",
+  "removeVar",
+  "deleteVar",
+  "listAdd",
+  "listRemove",
+  "setItemName",
+  "setItemLore",
+  "setItemAmount",
+  "setItemTag",
+  "enchantItem",
+]);
+
+/** The value and everything inside it that has a kind. */
+function nodesOf(value: unknown): Readonly<Record<string, unknown>>[] {
+  if (typeof value !== "object" || value === null) return [];
+  const inner = Object.values(value).flatMap(nodesOf);
+  return "kind" in value ? [value as Record<string, unknown>, ...inner] : inner;
+}
+
+/**
+ * Items are worked out before the reward runs. One that the statements
+ * before it make is not there yet: from a local variable, which only
+ * they can set, or from a global one they change.
+ */
+function requireKnownItem(id: string, given: ItemExpr, before: readonly Stmt[]): void {
+  const changed = new Set(
+    nodesOf(before)
+      .filter(({ kind }) => WRITES.has(kind as string))
+      .map((stmt) => ((stmt.variable ?? stmt.target ?? stmt.list) as { name: string }).name),
+  );
+  for (const node of nodesOf(given)) {
+    const isGlobal = node.kind === "variable" || node.kind === "variableList";
+    if (
+      (isLocal(node) && !isLocal(node, PLAYER)) ||
+      (isGlobal && changed.has(node.name as string))
+    ) {
       throw new RangeError(
-        `quest "${id}": an item of the reward cannot come from a local variable; ` +
+        `quest "${id}": an item of the reward cannot come from a variable the reward sets; ` +
           "build it in place, for example with withName()",
       );
     }
-    Object.values(value).forEach(visit);
-  };
-  visit(given);
+  }
 }

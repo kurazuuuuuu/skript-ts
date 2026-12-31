@@ -85,7 +85,8 @@ tries again. Items that fit one by one but not together are paid, and
 those left over are dropped at the player's feet.
 
 - These items are worked out before the rest of `reward` runs. An item
-  from a local variable is an error; build it in place instead, as in
+  from a variable that `reward` sets first is an error; build it in
+  place instead, as in
   `giveItem(p, withName(item("diamond sword"), str("Oath")))`.
 - Items for somebody else, and items inside another statement such as
   `when`, are not checked. What does not fit is destroyed, except by
