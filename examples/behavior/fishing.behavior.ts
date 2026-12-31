@@ -5,7 +5,8 @@ import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 // caught — plus the early reel-in state. The pond is deep and wide on purpose: in a shallow
 // 1-deep pool the approaching fish never completes its swim
 // and the bite never comes (found by probing the original).
-// A Lure III rod keeps the cycle near 15 seconds; even so
+// A Lure III rod keeps the full cycle near 15 seconds (the
+// early-reel cast uses a plain rod instead, see there); even so
 // the bite timing is the original's random draw, so every
 // wait here carries a generous timeout. All constructs are
 // core language: this test runs under BOTH runtimes with
@@ -114,7 +115,20 @@ export default defineBehavior(async (t) => {
     // ---------------------------------------------------------
     // Early reel: a cast into the pond reeled in well before
     // any bite is the plain reel-in state.
+    //
+    // This cast uses a rod WITHOUT Lure. Lure takes 5 seconds
+    // per level off the wait before a fish starts to approach
+    // (5-30 seconds by default), so with Lure III that wait can
+    // drop to nothing and a fish can bite within the 2.5 seconds
+    // below: Verify run 48233261326 (engine) went approaching ->
+    // bite 2 seconds after the cast, and the reel caught a cod
+    // instead of reeling in. Without Lure the wait is at least
+    // 5 seconds before the 1-4 second approach even starts, so
+    // no bite can come before the reel.
     // ---------------------------------------------------------
+    await t.console("clear FishBot minecraft:fishing_rod");
+    await t.console("give FishBot fishing_rod 1");
+    await bot.equipItem("fishing_rod");
     await readyCast(508, -61.3, 500.5);
     const r = bot.messages.length;
     bot.activateItem();
@@ -124,6 +138,12 @@ export default defineBehavior(async (t) => {
     bot.deactivateItem();
     await waitNew(bot, r, "reel in", 15_000);
     await waitNew(bot, r, "fish state reel in", 10_000);
+    const early = bot.messages
+      .slice(r)
+      .filter((msg) => msg === "fish bite" || msg.startsWith("fish caught"));
+    if (early.length > 0) {
+      throw new Error(`early reel: a fish bit before the reel: ${early.join(" | ")}`);
+    }
   } finally {
     bot.disconnect();
   }
