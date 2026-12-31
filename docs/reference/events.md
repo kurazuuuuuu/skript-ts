@@ -555,16 +555,13 @@ dependency.
 
 ## Smelt, move and area events
 
-| TypeScript API                            | Emitted as                               | Tier   |
-| ----------------------------------------- | ---------------------------------------- | ------ |
-| `onSmelt(body, { item }?)`                | `on smelt [of <types>]:`                 | core   |
-| `onMove(body)`                            | `on player move:`                        | core   |
-| `defineArea(name, corner1, corner2)`      | —                                        | engine |
-| `onAreaEnter(body)` / `onAreaLeave(body)` | —                                        | engine |
-| `smeltedItem()`                           | `smelted item`                           | core   |
-| `setSmeltedItem(item)`                    | `set the smelted item to <item>`         | core   |
-| `eventLocation()` / `pastEventLocation()` | `event-location` / `past event-location` | core   |
-| `areaName()`                              | —                                        | engine |
+| TypeScript API                            | Emitted as                               | Tier |
+| ----------------------------------------- | ---------------------------------------- | ---- |
+| `onSmelt(body, { item }?)`                | `on smelt [of <types>]:`                 | core |
+| `onMove(body)`                            | `on player move:`                        | core |
+| `smeltedItem()`                           | `smelted item`                           | core |
+| `setSmeltedItem(item)`                    | `set the smelted item to <item>`         | core |
+| `eventLocation()` / `pastEventLocation()` | `event-location` / `past event-location` | core |
 
 Semantics, probed against the real Skript 2.17.1 (the area
 events are engine-only by design, so they have no original
@@ -587,18 +584,4 @@ counterpart to probe):
   move simply does not happen. The subset ships the player
   form only; the original's entity-type forms and its
   turn-around variant stay out of scope.
-- **areas** — `defineArea` is a top-level declaration; its
-  two corner expressions are evaluated once when the engine
-  loads the program (a definition whose corners are not two
-  locations in one world is dropped with a warning). The
-  engine tracks each player's block position as they move
-  and fires `areaEnter` / `areaLeave` on transitions, with
-  `areaName()`, `eventLocation()` and `pastEventLocation()`
-  set; a move cancelled by an `onMove` handler produces no
-  transition. A player who joins inside an area is recorded
-  as inside silently — entering is a transition, and there
-  is none at join. Definitions are not persisted: the script
-  is the source of truth. This replaces the once-a-second
-  position polling scripts used to write by hand.
-  `examples/areas.ts` defines one zone and announces both
-  transitions.
+- **areas** — see [Areas](areas.md).

@@ -14,7 +14,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
-  smelting, moves and areas
+  smelting and moves
+- [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Commands](reference/commands.md) — arguments, permissions, cooldowns
 - [Script load order](reference/load-order.md)
 - [Effects (statements)](reference/effects.md) — the core statements,

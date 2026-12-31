@@ -42,3 +42,4 @@ find src/main/java tests -name '*.java' | sort > "$OUT/sources.txt"
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.EntityNamesTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.FeatureHooksTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.NumberTextsTest
+"$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.AreasTest
