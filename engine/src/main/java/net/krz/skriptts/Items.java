@@ -7,7 +7,6 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -237,11 +236,12 @@ final class Items {
      * The inventory that adding or removing items changes: that of
      * {@link #asInventory}, except that the original leaves the
      * ones of entities and blocks alone there, but for a player
-     * and a double chest (probed; their slots can be written).
+     * (probed; their slots can be written). Of a double chest the
+     * original changes only the half that was not named; the
+     * builders do not accept blocks, so that is not reproduced.
      */
     static Inventory changeableInventory(Object value) {
-        Inventory inv = asInventory(value);
-        return value instanceof Inventory || value instanceof Player || inv instanceof DoubleChestInventory ? inv : null;
+        return value instanceof Inventory || value instanceof Player ? asInventory(value) : null;
     }
 
     static Material resolveMaterial(String itemName) {

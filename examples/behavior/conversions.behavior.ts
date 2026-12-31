@@ -64,9 +64,26 @@ export default defineBehavior(async (t) => {
       // In Skript it changes with the server start.
       t.mode === "engine" ? "air 1" : /^air [01]$/,
     ]);
+    await t.console("setblock 630 -60 623 chest[facing=north,type=left]");
+    await t.console("setblock 631 -60 623 chest[facing=north,type=right]");
+    await expectSaid("cvchests", ["has 3", "has none", "holds", "single 3", "double 5"]);
+    const dropped = (): boolean => bot.messages.some((m) => m.includes("conversions: dropped"));
+    for (let i = 0; i < 100 && !dropped(); i++) {
+      await t.console(
+        'execute positioned 626.5 -59.5 620.5 if entity @e[type=item,distance=..5,nbt={Item:{id:"minecraft:emerald"}}] run say conversions: dropped',
+      );
+      await t.sleep(100);
+    }
+    if (!dropped()) throw new Error("the emerald must drop at the chest");
+    await t.console("kill @e[type=item,x=616,y=-64,z=616,dx=18,dy=10,dz=8]");
     bot.chat("/cvopen");
     await bot.waitForWindow();
-    if (bot.windowSlotItem(3)?.name !== "dirt") throw new Error("the chest must open");
+    // The contents can come a moment after the window.
+    const inside = (): string | undefined => bot.windowSlotItem(3)?.name;
+    for (let i = 0; i < 40 && inside() !== "dirt"; i++) await t.sleep(50);
+    if (inside() !== "dirt") {
+      throw new Error(`the chest must open, but slot 3 of ${bot.windowTitle()} has ${inside()}`);
+    }
     bot.closeWindow();
 
     await expectSaid("/cvnames", [

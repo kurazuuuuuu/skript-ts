@@ -58,6 +58,29 @@ command /cvitems:
         set {_air} to block above block at location(626, -60, 620)
         broadcast "cv air %amount of {_air}%"
 
+command /cvchests:
+    trigger:
+        add dirt to slot 3 of block at location(626, -60, 620)
+        if block at location(626, -60, 620) has 3 of dirt:
+            broadcast "cv has 3"
+        else:
+            broadcast "cv has less"
+        if block at location(620, -60, 620) has dirt:
+            broadcast "cv has"
+        else:
+            broadcast "cv has none"
+        if block at location(626, -60, 620) can hold stone:
+            broadcast "cv holds"
+        else:
+            broadcast "cv is full"
+        set {_chest} to block at location(626, -60, 620)
+        remove dirt from {_chest}
+        broadcast "cv single %amount of dirt in block at location(626, -60, 620)%"
+        set {_double} to block at location(630, -60, 623)
+        set slot 30 of block at location(631, -60, 623) to 5 of dirt
+        broadcast "cv double %amount of dirt in {_double}%"
+        drop emerald at block above block at location(626, -60, 620)
+
 command /cvopen:
     trigger:
         open block at location(626, -60, 620) to player

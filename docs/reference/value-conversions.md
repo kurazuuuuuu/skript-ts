@@ -24,7 +24,8 @@ inventory.
 - `addToInventory`, `removeItem`, `removeAllItems` and
   `removeFromInventory` only work with an inventory value or a player.
   Skript does nothing for an entity or a single chest there, so the
-  types do not accept them; use `setSlot`.
+  types do not accept them; use `setSlot`. Of a double chest Skript
+  changes only the half you did not name; the engine changes nothing.
 - A player who left has no inventory. `itemCountIn` is `0` whenever
   there is no inventory or no item, and never without a value.
 

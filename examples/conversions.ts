@@ -1,4 +1,9 @@
 import {
+  addToSlot,
+  canHoldItem,
+  dropItem,
+  hasItem,
+  removeItem,
   add,
   num,
   playSound,
@@ -144,6 +149,24 @@ export const conversionsScript: Script = script(
     say("amount ", amountOf(localVar("chest"))),
     set(localVar("air"), relativeBlock(chest, "above")),
     say("air ", amountOf(localVar("air"))),
+  ]),
+  // Run after /cvitems. The suite places a double chest at (630, -60, 623).
+  command("cvchests", null, [
+    addToSlot(chest, 3, item("dirt")),
+    ifElse(hasItem(chest, withAmount(item("dirt"), 3)), [say("has 3")], [say("has less")]),
+    ifElse(
+      hasItem(blockAt(location(620, -60, 620)), item("dirt")),
+      [say("has")],
+      [say("has none")],
+    ),
+    ifElse(canHoldItem(chest, item("stone")), [say("holds")], [say("is full")]),
+    set(localVar("chest"), chest),
+    removeItem(localVar("chest"), item("dirt")),
+    say("single ", itemCountIn(chest, item("dirt"))),
+    set(localVar("double"), blockAt(location(630, -60, 623))),
+    setSlot(blockAt(location(631, -60, 623)), 30, withAmount(item("dirt"), 5)),
+    say("double ", itemCountIn(localVar("double"), item("dirt"))),
+    dropItem(item("emerald"), relativeBlock(chest, "above")),
   ]),
   command("cvopen", null, [openInventory(player(), chest)]),
   command("cvnames", null, [

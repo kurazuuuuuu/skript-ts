@@ -305,11 +305,9 @@ export function onInventoryClose(
 //   ENGINE-ONLY expression: a script using it deploys IR-only,
 //   like the other engine builtins. canHoldItem is the portable
 //   boolean form of the same number.
-// - A target or pattern with no value (an unset item variable, a
-//   non-player target) reads as: has = false, count / free
-//   space = no value, remove = a no-op (engine micro-choice,
-//   mirroring how the other item operations treat missing
-//   values).
+// - A target without an inventory, or a pattern with no value (an
+//   unset item variable), reads as: has = false, count = 0, free
+//   space = no value, remove = a no-op.
 // ---------------------------------------------------------------------------
 
 /** Test whether a target inventory holds at least the pattern item's amount of matching items. */
