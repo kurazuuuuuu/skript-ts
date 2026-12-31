@@ -1,0 +1,95 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "5cbc5480d39536b0514cdf673eac19056d7893d05b7150c3113ba172a650def7",
+  "summary": "手元ゲート (.githooks)、影響スイートの選定 (verify-affected.ts、verify-plan.ts)、CI と AI 判定の省略条件、verify の CLI の変更を、周りのコードと照らして確かめた。Crit に当たるものは見つからなかった。関所を省く変更は「合意したこと」の発言と概要の説明に沿っており、省く条件はおおむね安全側に倒れている。指摘は、手元ゲートが前回の生成物を持ち越すこと (minor) と、小さな食い違い 2 件 (nit)。テストと verify は実行しておらず、テストファイルと文書は差分で確認した範囲にとどまる。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "手元ゲートの build/ に前回の生成物が残る",
+      "detail": ".githooks/gate.sh は検証用のチェックアウトを使い回し、掃除は `git clean -fdq` だけなので、ignore されている `build/` は残る。`buildProject` (src/cli/project.ts) も出力先の古いファイルを消さない。一方、fontui・packdist・cfjournal のスイートは `build/example.zip` や `build/example.resourcepack.json` を直接読む。CI のまっさらなチェックアウトと条件が違うのに、合格すると `local/verify` が付いて CI は実行を省く。ビルドの前に `$tree/build` を消すと揃う。",
+      "failureScenario": "リソースパックが出力されなくなる (またはファイル名が変わる) コミットを push すると、前回の実行で残った example.zip を読んでスイートが通り、CI も省かれてそのままマージされうる。",
+      "file": ".githooks/gate.sh",
+      "line": 122
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "「10 スイート」はモードごとに重ねて数えている",
+      "detail": "gate.sh は `$skript,$engine` を連結して数えるので、同じスイートが両モードにあると 2 件になる。AGENTS.md・docs/verification.md・docs/verification.ja.md・PR の本文は「10 スイート以下なら手元で実行」とだけ書いている。文書に「両モードの合計」と書き足すと実装と合う。",
+      "failureScenario": "6 スイートを両モードで実行する計画 (合計 12) は、文書からは手元で実行されると読めるが、実際には CI に任される。",
+      "file": ".githooks/gate.sh",
+      "line": 220
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "CODE.md の前提に手元の合格による省略が無い",
+      "detail": "直した文は「必須チェックの `Verify (Skript + engine)` が、影響するスイートだけ回す」としている。実際には `local/verify` があると CI では回らず、オーナーの手元の実行が代わりになる。判定役の前提なので、この場合も一言書いておくと正確になる。",
+      "failureScenario": "判定役が、実サーバー検証は常に CI が回すと読み、手元の検証だけで通った PR の確認を甘くする。",
+      "file": "tools/ai-review/CODE.md",
+      "line": 19
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 1654972,
+    "outputTokens": 22920,
+    "durationMs": 158662
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github",
+          "tests",
+          "root",
+          "docs",
+          "src",
+          "tools/ai-review"
+        ],
+        "mode": "diff",
+        "lines": 2562,
+        "files": [
+          ".github/pull_request_template.md",
+          ".github/scripts/ai-review-target.sh",
+          ".github/scripts/ci-plan.sh",
+          ".github/scripts/local-pass.sh",
+          ".github/scripts/local-review-rules.ts",
+          ".github/scripts/local-review.ts",
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-engine.env",
+          ".github/scripts/verify-plan.ts",
+          ".github/scripts/verify-report.sh",
+          ".github/scripts/verify-sandbox.sh",
+          ".github/workflows/ai-review.yml",
+          ".github/workflows/ci.yml",
+          ".github/workflows/verify.yml",
+          "tests/behavior-select.test.ts",
+          "tests/harness.test.ts",
+          "tests/hook.test.ts",
+          "tests/local-review.test.ts",
+          "tests/verify-affected.test.ts",
+          ".githooks/gate.sh",
+          ".githooks/install.sh",
+          ".githooks/pre-push",
+          "AGENTS.md",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "src/cli.ts",
+          "src/cli/behavior-select.ts",
+          "src/cli/server.ts",
+          "tools/ai-review/CODE.md",
+          "tools/ai-review/README.md",
+          "tools/ai-review/human-review-paths.yml"
+        ]
+      }
+    ]
+  }
+}
