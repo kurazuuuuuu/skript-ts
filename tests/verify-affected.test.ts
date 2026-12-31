@@ -401,16 +401,21 @@ describe("engine changes", () => {
       ["all() {", "all() { DemoFeature.prepare(engine);"],
       ["new DemoFeature(engine),", "DemoFeature.create(engine),"],
       ["new DemoFeature(engine),", "DemoFeature.wrap(new DemoFeature(engine)),"],
+      ["new DemoFeature(engine),", "wrap(new DemoFeature(engine), other),"],
+      ["new DemoFeature(engine),", "wrap(other, new DemoFeature(engine), other),"],
       ["new DemoFeature(engine),", "new DemoFeature(engine), new DemoFeature.Inner(engine),"],
     ] as const) {
       expect(FEATURES).toContain(from);
       const base = new Map(demo).set("Features", FEATURES.replace(from, to));
-      const head = new Map(base).set(
-        "DemoFeature",
-        feature.replace("return 1; }\n", "return 2; }\n"),
-      );
-      expect(changedKinds("DemoFeature", base, head), to).toBeNull();
-      expect(changedKinds("DemoFeature", demo, head), to).toBeNull();
+      // Around the handlers, and in one handler only.
+      for (const [was, is] of [
+        ["return 1; }\n", "return 2; }\n"],
+        ["b();", "c();"],
+      ] as const) {
+        const head = new Map(base).set("DemoFeature", feature.replace(was, is));
+        expect(changedKinds("DemoFeature", base, head), to).toBeNull();
+        expect(changedKinds("DemoFeature", demo, head), to).toBeNull();
+      }
     }
     // The same goes for a class that such a feature uses.
     const helped = new Map(demo)

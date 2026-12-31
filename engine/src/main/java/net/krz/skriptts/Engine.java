@@ -405,9 +405,9 @@ final class Engine extends Evaluator {
         tellFeatures("playerQuits", feature -> feature.playerQuits(player));
     }
 
-    /** Tell every feature that the loaded program ends. */
-    void programEnds() {
-        tellFeatures("programEnds", Feature::programEnds);
+    /** Tell every feature that the loaded program ends; returns the hooks that failed. */
+    List<String> programEnds() {
+        return tellFeatures("programEnds", Feature::programEnds);
     }
 
     /**
@@ -415,14 +415,27 @@ final class Engine extends Evaluator {
      * the scripts their handlers, or the server its variables: it is
      * logged, and the rest goes on.
      */
-    private void tellFeatures(String hook, Consumer<Feature> call) {
+    private List<String> tellFeatures(String hook, Consumer<Feature> call) {
+        List<String> failed = new ArrayList<>();
         for (Feature feature : features) {
-            try {
-                call.accept(feature);
-            } catch (Throwable t) {
-                logger.log(Level.SEVERE,
-                        "skript-ts: " + feature.getClass().getSimpleName() + "." + hook + " failed", t);
-            }
+            String name = feature.getClass().getSimpleName() + "." + hook;
+            if (!attempt(logger, name, () -> call.accept(feature))) failed.add(name);
+        }
+        return failed;
+    }
+
+    /**
+     * Run a step that must not keep the next ones from running. Its
+     * failure is logged in the form that `verify` looks for
+     * (engineFailures in src/cli/engine.ts).
+     */
+    static boolean attempt(Logger logger, String name, Runnable step) {
+        try {
+            step.run();
+            return true;
+        } catch (Throwable t) {
+            logger.log(Level.SEVERE, "skript-ts: " + name + " failed", t);
+            return false;
         }
     }
 

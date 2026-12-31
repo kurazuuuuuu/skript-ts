@@ -68,7 +68,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BehaviorTest } from "./behavior.js";
 import { namedBehaviorSuites, selectBehaviorSuites } from "./cli/behavior-select.js";
 import { containerByDefault, verifyInContainer } from "./cli/container.js";
-import { installEngine, uninstallEngine } from "./cli/engine.js";
+import { engineFailures, installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { scaffoldProject } from "./cli/init.js";
 import { spawnSync } from "node:child_process";
@@ -1206,6 +1206,13 @@ async function main(): Promise<number> {
       onLine: (line) => parser.feed(line),
     });
     let serverStarted = false;
+    let judged = 0;
+    /** The engine's failures since the last call. Skript mode has none. */
+    const newEngineFailures = (): string[] => {
+      const lines = server.logLines.slice(judged);
+      judged += lines.length;
+      return engineFailures(lines);
+    };
 
     // 4. Server start
     await runStage("Server start", async (h) => {
@@ -1258,12 +1265,8 @@ async function main(): Promise<number> {
         );
         const loadedCount = Number(m[1]);
         const expected = build.scripts.length;
-        const failures = server.logLines
-          .slice(mark)
-          .filter((l) => l.includes("[skript-ts]") && l.includes("Failed to load"));
-        if (failures.length > 0) {
-          throw new Error(`Engine load error: ${failures[0]?.trim()}`);
-        }
+        const failures = newEngineFailures();
+        if (failures.length > 0) throw new Error(`Engine load error: ${failures.join("; ")}`);
         if (loadedCount !== expected) {
           throw new Error(
             `Engine loaded ${loadedCount} script${loadedCount === 1 ? "" : "s"} (expected ${expected})`,
@@ -1337,6 +1340,8 @@ async function main(): Promise<number> {
                 setTimeout(() => reject(new Error("overall test timeout (120s)")), 120_000).unref(),
               ),
             ]);
+            const failures = newEngineFailures();
+            if (failures.length > 0) throw new Error(`Engine error: ${failures.join("; ")}`);
             behaviorResults.push({
               name,
               status: "passed",
@@ -1393,6 +1398,8 @@ async function main(): Promise<number> {
       const t0 = Date.now();
       try {
         await server.stop();
+        const failures = newEngineFailures();
+        if (failures.length > 0) throw new Error(`Engine error: ${failures.join("; ")}`);
         handle.finish("passed");
         stages.push({ name: "Stop", status: "passed", durationMs: Date.now() - t0 });
       } catch (err) {
