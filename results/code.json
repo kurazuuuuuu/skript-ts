@@ -1,0 +1,63 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "a335f372fb5c4eb1e5b051210d5dd4044aea99e70e024957c06e2755467c34a2",
+  "summary": "Crit に当たる問題はありません。`Engine.fireEvent` は段が変わるときだけ取り消しを確認するようになっていて、英日の reference、コメント、見本、動作テスト、golden の説明と合っています。golden の追加分は見本に足した同じ段のハンドラによるもので、本文に理由があり、期待値も緩めていません。エミッタと IR は変わっておらず、本文には `verify` と `verify --engine` の通過が書かれています。既存の問題として、1 つの Bukkit イベントから `fireEvent` を 2 回呼ぶ経路 (pickup と entityPickup、釣りの各状態と fishingStateChange) では、1 回目で取り消すと 2 回目の同じ段のハンドラが今も動きません。この PR で足した説明との食い違いは、下の指摘に挙げました。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "2回に分けて発火するイベントは同じ段でも止まる",
+      "detail": "この PR は「同じ段のハンドラは取り消し後も動く」「優先度の無い 2 つのハンドラはどちらが取り消しても両方動く」と文書に書いています (`docs/reference/events.md` の 355〜361 行と日本語版、changelog)。しかし `ItemEventsFeature.onPickup` は `pickup` と `entityPickup` を、`FishingFeature.onFish` は各状態と `fishingStateChange` を、同じ `cancellable` で別々に `fireEvent` します。2 回目の呼び出しは `slot = -1` から始まるため、1 回目で取り消されると同じ段のハンドラも全部飛ばされます。挙動そのものは変更前からですが、今回の修正と新しい説明はこの経路に当てはまりません。Skript 側でこれらが同じ段になることは、PR が述べる段の規則からの推定で、実測はしていません。直すなら、両方の kind のハンドラを 1 回の呼び出しにまとめて優先度順に並べる方法があります。",
+      "failureScenario": "優先度を付けない `onPickup([cancelEvent()])` と `onEntityPickup([broadcast(...)])` を書いてプレイヤーがアイテムを拾うと、エンジンでは後者が動きません。段の規則どおりなら Skript では動きます。",
+      "file": "engine/src/main/java/net/krz/skriptts/Engine.java",
+      "line": 645
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "「トリガーごとに別リスナー」の記述が残っている",
+      "detail": "`docs/reference/events.md` の 375 行は「Skript はトリガーごとに、その優先度で Bukkit リスナーを登録する」と書いたままです (`events.ja.md` の対応する段落も同じ)。今回足した「状態を見るのは段の始まりで 1 回だけで、同じ段のハンドラは全部動く」という説明と合わず、トリガーごとに取り消しを確認するように読めます。優先度の段ごとにまとめて処理する、という書き方に直すと揃います。",
+      "failureScenario": "読み手がこの段落から、Skript ではトリガーごとに取り消しを確認すると理解し、同じ段の後続ハンドラは止まると誤解します。",
+      "file": "docs/reference/events.md",
+      "line": 375
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 168408,
+    "outputTokens": 5688,
+    "durationMs": 38913
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "src",
+          "engine",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 120,
+        "files": [
+          "docs/changelog/handler-slots.md",
+          "docs/reference/clicks.ja.md",
+          "docs/reference/clicks.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "examples/behavior/priority.behavior.ts",
+          "examples/priority.ts",
+          "src/features/block-events/api.ts",
+          "src/features/event-values/api.ts",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "tests/fixtures/priority.sk"
+        ]
+      }
+    ]
+  }
+}
