@@ -747,7 +747,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * The MundoSK-slice builtins (phase 6) on the extension
      * mechanism: WebSocket client connections (commands go to the
      * connection manager; open / message / close come back through
-     * fireWsEvent) and world borders.
+     * fireWsEvent).
      */
     private void registerMundoBuiltins() {
         builtins
@@ -760,29 +760,12 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     if (message != null) websockets.send(String.valueOf(call.value("id")), message);
                 })
                 .statement("wsDisconnect", call -> websockets.disconnect(String.valueOf(call.value("id"))))
-                .statement("setBorderSize", call -> {
-                    World world = call.world("world");
-                    Double size = call.number("size");
-                    if (world != null && size != null) world.getWorldBorder().setSize(size);
-                })
-                .statement("setBorderCenter", call -> {
-                    World world = call.world("world");
-                    Object center = call.value("center");
-                    if (world != null && center instanceof Location loc) world.getWorldBorder().setCenter(loc);
-                })
                 .expression("wsText", call -> call.eventValue("wsText"))
                 .expression("wsId", call -> call.eventValue("wsId"))
-                .expression("borderSize", call -> {
-                    World world = call.world("world");
-                    return world == null ? null : world.getWorldBorder().getSize();
-                })
-                .expression("borderCenter", call -> {
-                    World world = call.world("world");
-                    return world == null ? null : world.getWorldBorder().getCenter();
-                })
                 .event("wsOpen")
                 .event("wsMessage")
                 .event("wsClose");
+        WorldBorders.register(builtins);
     }
 
     /** Control command from plugin.yml: `/skript-ts reload` re-reads the IR scripts folder. */

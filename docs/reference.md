@@ -59,6 +59,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   (engine-only)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one
   statement (engine-only)
+- [World borders](reference/world-border.md) — size and center, at once or
+  over a time
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards
