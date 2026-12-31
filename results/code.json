@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1edd781213f660fa4770602f4bc1672a85921ce906b1c5c834b75873c3067941",
+  "summary": "`src/preview` の 3 ファイルを周辺の実装 (`evaluate.ts` 全体・`console.ts`・`store.ts`) と照らし、追加されたサンプル・golden・テスト・文書も確認しましたが、Crit・Major に当たる問題は見つかりませんでした。差分は `.sk` のエミッタ・IR・エンジンを変えていません。`verify-affected.test.ts` の期待値の変更は本文で理由が説明されており、関所を緩めるものではありません。テストと実サーバー検証は実行できないため、結果は確認していません。既存の問題として、`itemWithName` などは `base` だけを評価するため、名前や lore の引数の中にある未定義の関数呼び出しは `NOT SHOWN` に出ず、変数や位置も不明になりません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "コンソールの data による移動に気づかず、文書にも無い",
+      "detail": "`src/preview/console.ts` の `data` は `IRRELEVANT` にあり、`MOVING` にはありません。そのため `data merge entity` や `data modify entity ... Pos` でエンティティを動かしても、位置は `--at` のままになります。本文はこれを「残る制限」としていますが、`docs/preview.md` と `docs/preview.ja.md` の位置の項には書かれていません。",
+      "failureScenario": "`on rightClick` などでコンソールから `data merge entity` を使って対象の座標を書き換え、そのあと `setBlockAt(locationOf(victim()), ...)` をプレビューすると、注記なしに `--at` の位置へ描かれます。",
+      "file": "src/preview/console.ts",
+      "line": 54
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 496222,
+    "outputTokens": 11386,
+    "durationMs": 94280
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 328,
+        "files": [
+          "src/preview/console.ts",
+          "src/preview/evaluate.ts",
+          "src/preview/values.ts",
+          "tests/fixtures/consolehold.sk",
+          "tests/golden.test.ts",
+          "tests/preview-render.test.ts",
+          "tests/preview.test.ts",
+          "tests/verify-affected.test.ts",
+          "examples/behavior/consolehold.behavior.ts",
+          "examples/consolehold.ts",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md"
+        ]
+      }
+    ]
+  }
+}
