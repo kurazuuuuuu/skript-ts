@@ -23,7 +23,6 @@ interface ParticlePacket {
   amount: number;
   color?: number;
   scale?: number;
-  at: number;
 }
 
 /** A packet plus the bot's position when its command was sent (the effect centre for player-centred shapes). */
@@ -61,13 +60,27 @@ function watchParticles(bot: BehaviorBot): ParticlePacket[] {
       amount: p.amount ?? 0,
       color: p.particle?.data?.color,
       scale: p.particle?.data?.scale,
-      at: Date.now(),
     });
   });
   return packets;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Split received packets into frames of `perFrame` packets, in
+ * arrival (statement) order, dropping a trailing partial frame.
+ * Count-based on purpose: arrival times must never decide frame
+ * boundaries, or a server hiccup that batches frames together
+ * flakes the test.
+ */
+export function chunkFrames<T>(packets: readonly T[], perFrame: number): T[][] {
+  const frames: T[][] = [];
+  for (let i = 0; i + perFrame <= packets.length; i += perFrame) {
+    frames.push(packets.slice(i, i + perFrame));
+  }
+  return frames;
+}
 
 function check(cond: boolean, what: string): void {
   if (!cond) throw new Error(`particles: ${what}`);
@@ -130,10 +143,13 @@ export default defineBehavior(async (t) => {
       `/wave heights ${Math.min(...waveY).toFixed(2)}..${Math.max(...waveY).toFixed(2)}, want within 0.5..1.5`,
     );
 
-    // /spiral: 6 frames of dust. Bursts arrive in statement order,
-    // one per frame: the first point of each burst sits at angle
-    // k*30deg (rotate PI/6 per frame) with radius 1.2*(0.5+k/5)
-    // (scale grows), orange then pink, scale 1.5 throughout.
+    // /spiral: 6 frames of dust, 20 points per frame in statement
+    // order. Frames are chunked by COUNT, never by arrival time:
+    // a lagging server can deliver several frames in one burst,
+    // and a time-gap split would merge them and flake. The first
+    // point of frame k sits at angle k*30deg (rotate PI/6 per
+    // frame) with radius 1.2*(0.5+k/5) (scale grows), orange then
+    // pink, scale 1.5 throughout.
     const spiral = await run("/spiral", "spiral done");
     const dust = spiral.filter((p) => p.type === "dust");
     check(dust.length >= 100, `/spiral sent ${dust.length} dust packets, want >= 100`);
@@ -145,13 +161,7 @@ export default defineBehavior(async (t) => {
       dust.every((p) => p.scale === 1.5),
       `/spiral dust scale should be 1.5`,
     );
-    const bursts: CenteredPacket[][] = [];
-    for (const p of dust) {
-      const last = bursts[bursts.length - 1];
-      if (last === undefined || p.at - (last[last.length - 1] as CenteredPacket).at > 40)
-        bursts.push([p]);
-      else last.push(p);
-    }
+    const bursts = chunkFrames(dust, 20);
     check(bursts.length >= 5, `/spiral arrived in ${bursts.length} frame bursts, want >= 5`);
     const first = (bursts[0] as CenteredPacket[])[0] as CenteredPacket;
     const last = (bursts[bursts.length - 1] as CenteredPacket[])[0] as CenteredPacket;
