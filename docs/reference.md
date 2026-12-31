@@ -1377,21 +1377,19 @@ clicking through a live GUI; see the development log):
   in `src/cli/material-names.ts`, generated from the
   Paper API jar). Normalization folds case, underscores
   vs spaces, surrounding whitespace, a leading amount
-  (`3 stone`) and a `minecraft:` namespace, so those
-  spellings never warn at build time. (The amount form is a
-  Skript-side spelling — a stack of 3 there — which the
-  engine cannot resolve; in engine-only fills it draws the
-  once-per-name engine warning below instead.) An unknown name is a **warning
-  only** (the build still exits 0 and the warnings ride
-  along in the `--json` result): it prints the TypeScript
-  call-site location recorded by `item()` and, for a near
-  miss (edit distance at most 2 after normalization), a
-  did-you-mean suggestion (`"stnoe"` → `"stone"`). It is
-  a warning rather than an error because Skript resolves
-  aliases this list does not know, and newer Minecraft
-  versions add blocks: a name Skript would resolve can
-  still be a silent no-op under the engine, which knows
-  material names only. The engine therefore also logs
+  (`3 stone`) and a `minecraft:` namespace. A **near miss**
+  (edit distance at most 2 after normalization) is a **build
+  error** that prints the TypeScript call-site location
+  recorded by `item()` and a did-you-mean suggestion
+  (`"stnoe"` → `"stone"`). Any other unknown name is a
+  **warning only** (the build still exits 0 and the warnings
+  ride along in the `--json` result), because Skript resolves
+  aliases this list does not know and newer Minecraft versions
+  add blocks. A known name with a leading amount also warns:
+  Skript reads `3 stone` as a stack of 3, but the engine does
+  not resolve it — use `withAmount()`. A name Skript would
+  resolve can still be a silent no-op under the engine, which
+  knows material names only. The engine therefore also logs
   **one warning per distinct name** when a name in a
   paint fill, the paint `replace` option, or
   `setBlockAt` resolves to no material — the operation

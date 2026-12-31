@@ -181,10 +181,10 @@ function toExpr(v: Value): Expr {
  * `name` accepts any string: known names (the spaced lowercase
  * canonical forms, see ItemName) are offered as editor
  * completions, but aliases, namespaced ids and future-version
- * names stay legal through the plain-string arm. A name nothing
- * recognizes does not fail the build — the CLI warns with the
- * call-site location and a did-you-mean suggestion, because
- * Skript may still resolve it — and in the engine a name that
+ * names stay legal through the plain-string arm. A near
+ * miss of a known name fails the build with the call-site
+ * location and a did-you-mean suggestion; any other unknown name
+ * only warns, because Skript may still resolve it. In the engine a name that
  * resolves to no material is a warned no-op in paint fills,
  * the paint replace option and setBlockAt.
  */

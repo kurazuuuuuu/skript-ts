@@ -2,20 +2,23 @@ import type { SourceLoc } from "../ast.js";
 import { MATERIAL_NAMES } from "./material-names.js";
 
 /**
- * An unknown item/block name found while validating a Script
+ * An item/block name problem found while validating a Script
  * value.
  *
- * Every issue here is a WARNING, never a build failure: the name
- * is not a canonical material name, but Skript may still resolve
- * it (its own aliases) and a newer Minecraft version may add
- * blocks this list does not know. `suggestions` carries the
- * nearest canonical names (spaced lowercase, closest first) when
- * the written name is a near miss. `loc` is the item() (or give())
- * call site when the builder captured one.
+ * `hard` issues are near misses of a canonical material name
+ * (`suggestions` carries the nearest ones, spaced lowercase,
+ * closest first) and fail the build. The rest are warnings: a
+ * name the list does not know at all may be a Skript alias or a
+ * newer-version block, and `amount` marks a known name written
+ * with a leading amount ("3 stone"), which Skript resolves but
+ * the engine does not. `loc` is the item() (or give()) call site
+ * when the builder captured one.
  */
 export interface ItemNameIssue {
   name: string;
   suggestions: string[];
+  hard: boolean;
+  amount?: true;
   loc?: SourceLoc;
 }
 
@@ -26,6 +29,9 @@ export interface ItemNameIssue {
 const CANONICAL_NAMES: readonly string[] = MATERIAL_NAMES.map((name) =>
   name.toLowerCase().replace(/_/g, " "),
 );
+/** A leading amount in a written name ("3 stone"). */
+const LEADING_AMOUNT = /^\s*\d+\s+/;
+
 const CANONICAL_NAME_SET: ReadonlySet<string> = new Set(CANONICAL_NAMES);
 
 /**
@@ -39,6 +45,7 @@ const CANONICAL_NAME_SET: ReadonlySet<string> = new Set(CANONICAL_NAMES);
  * a leading amount dropped, a `minecraft:` namespace dropped,
  * underscores treated as spaces, case folded, whitespace
  * collapsed) and compared against the canonical spaced names.
+ * A known name with a leading amount is reported as a warning.
  * One issue is reported per distinct normalized name, keeping
  * the first occurrence's written form and location.
  */
@@ -48,12 +55,17 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
 
   for (const entry of found) {
     const lookup = normalizeItemName(entry.name);
-    if (CANONICAL_NAME_SET.has(lookup)) {
+    const amount = LEADING_AMOUNT.test(entry.name);
+    const known = CANONICAL_NAME_SET.has(lookup);
+    if (known && !amount) {
       continue;
     }
+    const suggestions = known ? [] : suggestMaterialNames(lookup);
     issues.push({
       name: entry.name,
-      suggestions: suggestMaterialNames(lookup),
+      suggestions,
+      hard: suggestions.length > 0,
+      ...(known ? { amount: true as const } : {}),
       ...(entry.loc !== undefined ? { loc: entry.loc } : {}),
     });
   }
@@ -71,7 +83,10 @@ export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): st
     issue.loc !== undefined ? `${issue.loc.file}:${issue.loc.line}:${issue.loc.column}` : relSource;
   if (issue.suggestions.length > 0) {
     const suggestions = issue.suggestions.map((suggestion) => `"${suggestion}"`).join(", ");
-    return `${where}: warning: unknown item/block name "${issue.name}" — did you mean ${suggestions}? (a warning only: Skript may resolve aliases, but the engine resolves canonical material names only)`;
+    return `${where}: unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;
+  }
+  if (issue.amount) {
+    return `${where}: warning: item name "${issue.name}" carries a leading amount, which Skript resolves but the engine does not — use withAmount() instead`;
   }
   return `${where}: warning: unknown item/block name "${issue.name}" (not a known material name; it may be a Skript alias or a newer-version name — Skript may resolve it, the engine resolves canonical material names only)`;
 }
@@ -110,7 +125,7 @@ function collectItemNames(root: unknown): CollectedItemName[] {
           ? record.itemName
           : undefined;
     if (written !== undefined) {
-      const key = normalizeItemName(written);
+      const key = `${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
         const loc = asSourceLoc(record.loc);
@@ -145,15 +160,12 @@ function asSourceLoc(value: unknown): SourceLoc | undefined {
  * ("3 stone") dropped, a `minecraft:` namespace dropped,
  * underscores as spaces, case folded, whitespace collapsed.
  * Applied identically to written names and (via CANONICAL_NAMES)
- * to the canonical list, so those spellings compare equal here
- * instead of warning. One divergence remains by design: the
- * amount form is a Skript-side spelling (a stack of 3 there),
- * which the engine cannot resolve — it draws the engine's
- * once-per-name warning at runtime instead of a build warning.
+ * to the canonical list, so those spellings compare equal. The
+ * amount form is still reported as a warning (see `amount`).
  */
 function normalizeItemName(name: string): string {
   let normalized = name.trim().toLowerCase();
-  normalized = normalized.replace(/^\d+\s+/, "");
+  normalized = normalized.replace(LEADING_AMOUNT, "");
   if (normalized.startsWith("minecraft:")) {
     normalized = normalized.slice("minecraft:".length);
   }

@@ -26,9 +26,8 @@ describe("findItemNameIssues", () => {
     expect(findItemNameIssues(root)).toEqual([]);
   });
 
-  it("accepts amounts and minecraft namespaces without warning", () => {
+  it("accepts minecraft namespaces without warning", () => {
     const root = {
-      amount: { kind: "item", name: "3 stone" },
       namespaced: { kind: "item", name: "minecraft:stone_bricks" },
       namespacedSpaced: { kind: "item", name: "Minecraft:Stone Bricks" },
     };
@@ -36,13 +35,26 @@ describe("findItemNameIssues", () => {
     expect(findItemNameIssues(root)).toEqual([]);
   });
 
-  it("reports a near miss with a suggestion (warning-class issue)", () => {
+  it("warns, without failing the build, about a leading amount", () => {
+    const issues = findItemNameIssues({ kind: "item", name: "3 stone" });
+
+    expect(issues).toEqual([{ name: "3 stone", suggestions: [], hard: false, amount: true }]);
+    expect(formatItemNameIssue("a.ts", issues[0]!)).toContain("withAmount()");
+    const both = [
+      { kind: "item", name: "stone" },
+      { kind: "item", name: "3 stone" },
+    ];
+    expect(findItemNameIssues(both)).toHaveLength(1);
+  });
+
+  it("reports a near miss as a hard issue with a suggestion", () => {
     const issues = findItemNameIssues({
       structures: [{ kind: "item", name: "stnoe" }],
     });
 
     expect(issues).toHaveLength(1);
     expect(issues[0]?.name).toBe("stnoe");
+    expect(issues[0]?.hard).toBe(true);
     expect(issues[0]?.suggestions[0]).toBe("stone");
   });
 
@@ -58,7 +70,7 @@ describe("findItemNameIssues", () => {
   it("reports a wholly unknown name with no suggestion", () => {
     const issues = findItemNameIssues({ kind: "item", name: "healing potion" });
 
-    expect(issues).toEqual([{ name: "healing potion", suggestions: [] }]);
+    expect(issues).toEqual([{ name: "healing potion", suggestions: [], hard: false }]);
   });
 
   it("keeps the call-site location of the first occurrence", () => {
@@ -141,15 +153,16 @@ describe("ItemName list drift", () => {
 });
 
 describe("formatItemNameIssue", () => {
-  it("renders a warning with the call-site position and suggestion", () => {
+  it("renders an error with the call-site position and suggestion", () => {
     const message = formatItemNameIssue("scripts/main.ts", {
       name: "dimond sword",
       suggestions: ["diamond sword"],
+      hard: true,
       loc: { file: "scripts/main.ts", line: 12, column: 9 },
     });
 
     expect(message).toContain("scripts/main.ts:12:9");
-    expect(message).toContain("warning");
+    expect(message).not.toContain("warning");
     expect(message).toContain("dimond sword");
     expect(message).toContain("diamond sword");
   });
@@ -158,6 +171,7 @@ describe("formatItemNameIssue", () => {
     const message = formatItemNameIssue("scripts/main.ts", {
       name: "healing potion",
       suggestions: [],
+      hard: false,
     });
 
     expect(message).toContain("scripts/main.ts");
@@ -191,11 +205,11 @@ describe("item() names (completion type + runtime)", () => {
 function itemNameTypeChecks(dynamic: string): void {
   const stone: ItemName = "stone";
   const bricks: ItemName = "stone bricks";
-  void stone;
-  void bricks;
+  stone;
+  bricks;
   // @ts-expect-error a misspelling is not a known ItemName
   const typo: ItemName = "stnoe";
-  void typo;
+  typo;
 
   item("stone bricks");
   item("stnoe");
@@ -203,4 +217,4 @@ function itemNameTypeChecks(dynamic: string): void {
   give(player(), "diamond sword", 1);
   give(player(), dynamic, 1);
 }
-void itemNameTypeChecks;
+itemNameTypeChecks;

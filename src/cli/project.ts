@@ -189,17 +189,19 @@ export async function buildProject(opts: {
   }
 
   // Feedback A7: validate literal item type names against the
-  // canonical material names while the scripts are in hand. An
-  // unknown name is a WARNING only, never a build failure — it
-  // may be a slotted Skript alias (e.g. a potion name) or a
-  // newer-version block, which Skript can resolve even though
-  // the engine (material names only) cannot. The warning points
-  // at the item() call site when one was captured.
+  // canonical material names while the scripts are in hand. A
+  // near miss is a build error (it would fail at server load, or
+  // silently do nothing in the engine); anything else is only a
+  // warning — it may be a slotted Skript alias (e.g. a potion
+  // name) or a newer-version block. Both point at the item()
+  // call site when one was captured.
   const warnings: string[] = [];
   for (const entry of loaded) {
     if (entry.prog === null) continue;
     for (const issue of findItemNameIssues(entry.prog)) {
-      warnings.push(formatItemNameIssue(entry.relSource, relativizeIssueLoc(issue, rootDir)));
+      const message = formatItemNameIssue(entry.relSource, relativizeIssueLoc(issue, rootDir));
+      if (issue.hard) throw new Error(message);
+      warnings.push(message);
     }
   }
 
