@@ -107,8 +107,10 @@ async function main(): Promise<void> {
     writeFileSync(join(stateDir, "server.pid"), `${serverPid}\n`, "utf8");
   }
 
+  let booted = false;
   void server.waitForLine(/Done \([0-9.]+s\)!/, 240_000).then(
     () => {
+      booted = true;
       writeFileSync(
         join(stateDir, "ready"),
         JSON.stringify({ bootMs: Date.now() - startedAt, serverPid }) + "\n",
@@ -170,9 +172,14 @@ async function main(): Promise<void> {
 
   const timer = setInterval(() => {
     if (shuttingDown) return;
-    // Unexpected server exit: record it and leave; the CLI's stop path
-    // verifies that no process survives before removing the state.
-    if (!server.running) {
+    // Unexpected server exit after boot: record it and leave; the
+    // CLI's stop path verifies that no process survives before
+    // removing the state. Before boot completes, a dead server is
+    // left to the waitForLine rejection above, which reports the
+    // failure (with the server's last output) and exits — racing it
+    // here could exit between the process's exit and close events,
+    // before that reason is printed.
+    if (booted && !server.running) {
       shuttingDown = true;
       clearInterval(timer);
       writeStopped({ unexpected: true, reason: "server exited" });
