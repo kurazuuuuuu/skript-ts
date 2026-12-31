@@ -82,7 +82,8 @@ a real server is not done.
 Pushing a branch then runs these gates and the AI review here, on
 the commit merged into `main`, and records the pass on GitHub; CI
 and the AI review accept that record and do not run again. Only the
-repository owner's records count. Notes for agents:
+repository owner's records count. The tests of `tools/ai-review` run
+on GitHub in any case. Notes for agents:
 
 - `verify` runs only the suites the change can affect, chosen by
   `.github/scripts/verify-plan.ts`, which logs why. The hook runs up
@@ -92,7 +93,10 @@ repository owner's records count. Notes for agents:
   `.github/scripts/verify-affected.ts`; a unit test says so.
 - Write the pull request body to a file first and push with
   `PR_BODY_FILE=<file> git push`; without a body the AI review is
-  left to GitHub. Later pushes read the open pull request.
+  left to GitHub. Later pushes read the open pull request. For a new
+  one, give its title as `PR_TITLE` unless it is the subject of the
+  last commit: GitHub judges again when the title or the body differs
+  from what was judged here, or when there was a Major or Minor.
 - `git push --no-verify` skips the hook, for work in progress. CI
   then runs everything as usual. Never set the `local/*` statuses by
   hand.

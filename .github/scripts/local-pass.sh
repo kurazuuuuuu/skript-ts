@@ -1,7 +1,7 @@
 #!/bin/bash
 # Did the gates already pass for this commit on the owner's machine?
 #
-#   local-pass.sh gate|verify|ai-review SHA
+#   local-pass.sh gate|verify SHA
 #
 # Prints true when the newest commit status local/<name> is a success
 # set by the repository owner (.githooks/gate.sh), else false. Setting

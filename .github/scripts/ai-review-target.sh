@@ -64,18 +64,12 @@ elif [ "$CI_CONCLUSION" != success ]; then
     exit 0
 fi
 
-# Judged without a Crit on the owner's machine (.githooks/gate.sh):
-# relay that, except where a person has to look or asked for a hold.
-if [ "$EVENT" != workflow_dispatch ] &&
-    [ "$(bash .github/scripts/local-pass.sh ai-review "$sha")" = true ]; then
-    held="$(gh api "repos/$REPO/pulls/$pr" --jq 'any(.labels[]; .name == "no-auto-merge")')"
-    if [ "$held" = false ] &&
-        gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[] | .filename, .previous_filename // empty' |
-        node .github/scripts/needs-human.ts; then
-        status success "オーナーの手元の判定で Crit なし"
-        echo "#$pr: judged locally"
-        exit 0
-    fi
+# Judged on the owner's machine (.githooks/gate.sh), with nothing to post
+# and for this very title and body: relay that. Anything else, an error
+# included, is judged here.
+if [ "$EVENT" != workflow_dispatch ] && node .github/scripts/local-review.ts relay "$pr" "$sha"; then
+    status success "オーナーの手元の判定で Crit・Major・Minor なし"
+    exit 0
 fi
 
 status pending "AI レビューの開始待ち"

@@ -143,8 +143,20 @@ the same gates and the AI review run on this machine before a branch
 is pushed (`.githooks/gate.sh`), and the pass is recorded as the
 commit statuses `local/gate` (the checks of `ci.yml`), `local/verify`
 and `local/ai-review`. Each workflow accepts its own when the
-repository owner set it, and then runs nothing. When more than ten
-suites are planned, the hook leaves the server verification to CI and
+repository owner set it, and does not run the same again. Two things
+still run on GitHub:
+
+- The jobs of the AI review harness, because the tests of its sandbox
+  need Linux. The hook runs the others only as an early warning.
+- The AI review, unless nothing is lost without it. The hook sets
+  `local/ai-review` only when it found no Crit, Major or Minor, and
+  notes a hash of the title and body it judged. GitHub judges again
+  when either has changed since, when the change has to wait for a
+  human, when `ai-review` already failed on that commit, or when the
+  pull request has a label of an earlier review
+  (`.github/scripts/local-review-rules.ts`).
+
+When more than ten suites are planned, the hook leaves the server verification to CI and
 sets no `local/verify`, because GitHub closes a connection that waits
 too long for the push. `git push --no-verify` skips the hook and leaves the work to
 GitHub, as do pull requests from Dependabot and forks.
@@ -157,19 +169,19 @@ a pull request with `main` and picks the suites for each mode, for CI
 and the hook alike, and logs the reason for each. The rules are in
 `verify-affected.ts` next to it:
 
-| Change                                                                      | Runs                                                                                                                      |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| library, samples                                                            | both sides are built; a changed `X.sk` runs the suites of sample `X` in Skript mode, a changed `X.ir.json` in engine mode |
-| the example resource pack                                                   | the suites that look into it                                                                                              |
-| `examples/behavior/X.behavior.ts`                                           | suite `X`, both modes                                                                                                     |
-| `Engine.java`, only inside `case "<kind>"` blocks of `switch (kind(...))`   | engine mode: the suites of the samples whose IR contains such a node                                                      |
-| an engine class that serves one feature (`Timers`, `Urls`, `Paint`, ...)    | engine mode: the suites of the samples that use the feature                                                               |
-| anything else in the engine (comments aside)                                | engine mode: every suite                                                                                                  |
-| the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript` | both modes: five quick suites that each depend on something the CLI sets up                                               |
-| the bot library `src/behavior.ts`                                           | both modes: a set of suites that together call everything in it that any suite uses                                       |
-| mineflayer and its dependencies, the Paper and Skript builds                | everything                                                                                                                |
-| documents, unit tests, other workflows, development tools                   | nothing                                                                                                                   |
-| an unknown path, or a comparison that fails                                 | everything                                                                                                                |
+| Change                                                                      | Runs                                                                                                                                        |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| library, samples                                                            | both sides are built; a changed `X.sk` runs the suites of sample `X` in Skript mode, a changed `X.ir.json` in engine mode                   |
+| the example resource pack                                                   | the suites that look into it                                                                                                                |
+| `examples/behavior/X.behavior.ts`                                           | suite `X`, both modes                                                                                                                       |
+| `Engine.java`, only inside `case "<kind>"` blocks of `switch (kind(...))`   | engine mode: the suites of the samples whose IR contains such a node                                                                        |
+| an engine class that serves one feature (`Timers`, `Urls`, `Paint`, ...)    | engine mode: the suites of the samples that use the feature                                                                                 |
+| anything else in the engine (comments aside)                                | engine mode: every suite                                                                                                                    |
+| the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript` | both modes: five quick suites that each depend on something the CLI sets up; for the CLI the output is compared as well, as for the library |
+| the bot library `src/behavior.ts`                                           | both modes: a set of suites that together call everything in it that any suite uses                                                         |
+| mineflayer and its dependencies, the Paper and Skript builds                | everything                                                                                                                                  |
+| documents, unit tests, other workflows, development tools                   | nothing                                                                                                                                     |
+| an unknown path, or a comparison that fails                                 | everything                                                                                                                                  |
 
 A sample without a suite only has its loading checked. Samples share
 one server, so a change to one can in principle disturb the suite of

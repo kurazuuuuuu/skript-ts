@@ -6,7 +6,8 @@
 #   local/verify     the suites verify.yml plans for it, only when they
 #                    are few: git holds the connection to GitHub open
 #                    during the hook, and GitHub closes an idle one
-#   local/ai-review  tools/ai-review found no Crit
+#   local/ai-review  tools/ai-review found nothing to post (Crit, Major,
+#                    Minor) for the title and body named by a hash
 #
 # The workflows accept a status its owner set (local-pass.sh) instead of
 # running the same thing again. Without one they run as usual.
@@ -15,9 +16,11 @@
 #
 # Like CI, this tests the commit merged into origin/main, in a checkout
 # of its own, so uncommitted changes neither count nor get in the way.
-# The AI review reads the pull request body: --body-file, $PR_BODY_FILE,
-# or the open pull request of the branch. Without a body it is left to
-# GitHub. A commit whose results are recorded is not tested again.
+# The AI review reads the title and body of the pull request: $PR_TITLE,
+# and --body-file or $PR_BODY_FILE, else those of the open pull request of
+# the branch. Without a body it is left to GitHub, which also judges again
+# when title or body turn out different (local-review.ts). A commit whose
+# results are recorded is not tested again.
 #
 # Exit code: 0 passed (or nothing to do), 1 failed.
 set -euo pipefail
@@ -155,6 +158,8 @@ finish() {
     return $failed
 }
 
+# An early warning only: CI repeats it, because the tests of the sandbox
+# need Linux.
 run_harness() {
     pnpm --dir tools/ai-review typecheck
     pnpm --dir tools/ai-review test
@@ -210,7 +215,6 @@ if ! passed gate; then
     if planned ai_review; then
         pnpm --dir tools/ai-review install --frozen-lockfile >>"$logs/install.log" 2>&1
         start harness run_harness
-        done_list+=", harness"
     fi
     if planned engine; then
         start engine-jar run_engine_jar
@@ -248,20 +252,29 @@ fi
 
 if ! passed ai-review; then
     body="$(mktemp)"
-    if [ -n "$body_file" ]; then
-        cp "$body_file" "$body"
-    elif [ -n "$branch" ]; then
-        gh pr view "$branch" --repo "$repo" --json body --jq .body >"$body" 2>/dev/null || : >"$body"
+    pull="{}"
+    if [ -n "$branch" ]; then
+        pull="$(gh pr view "$branch" --repo "$repo" --json state,title,body \
+            --jq 'if .state == "OPEN" then . else {} end' 2>/dev/null || echo '{}')"
     fi
-    if [ -s "$body" ]; then
+    title="${PR_TITLE:-$(jq -r '.title // ""' <<<"$pull")}"
+    title="${title:-$(git log -1 --format=%s "$sha")}"
+    if [ -n "$body_file" ]; then cp "$body_file" "$body"; else jq -r '.body // ""' <<<"$pull" >"$body"; fi
+    if grep -q "[^[:space:]]" "$body"; then
         log "ai-review ..."
         pnpm --dir tools/ai-review install --frozen-lockfile >>"$logs/install.log" 2>&1
         code=0
         node tools/ai-review/src/cli.ts local --base "$base" --body-file "$body" \
-            --title "$(git log -1 --format=%s "$sha")" >"$logs/ai-review.log" 2>&1 || code=$?
-        cat "$logs/ai-review.log" >&2
+            --title "$title" >"$logs/ai-review.log" 2>"$logs/ai-review.err" || code=$?
+        cat "$logs/ai-review.err" "$logs/ai-review.log" >&2
         case "$code" in
-            0) echo "no Crit" >"$cache/passed/$sha.ai-review" ;;
+            0)
+                if verdict="$(node .github/scripts/local-review.ts record "$logs/ai-review.log" "$title" "$body")"; then
+                    echo "$verdict" >"$cache/passed/$sha.ai-review"
+                else
+                    log "ai-review: no Crit, but findings; left to GitHub, which posts them"
+                fi
+                ;;
             1) log "ai-review: Crit found" && exit 1 ;;
             *) log "ai-review could not judge; left to GitHub" ;;
         esac
