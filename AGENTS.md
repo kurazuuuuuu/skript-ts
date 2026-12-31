@@ -86,8 +86,9 @@ repository owner's records count. Notes for agents:
 
 - `verify` runs only the suites the change can affect, chosen by
   `.github/scripts/verify-plan.ts`, which logs why. That is often
-  none and about a minute for one, but a push that needs all of them
-  takes over ten minutes. Run it in the background.
+  none, and well under a minute for one, but a push that needs all of
+  them in both modes takes over twenty minutes. Run it in the
+  background.
 - A new sample or suite whose names do not match needs an entry in
   `.github/scripts/verify-affected.ts`; a unit test says so.
 - Write the pull request body to a file first and push with

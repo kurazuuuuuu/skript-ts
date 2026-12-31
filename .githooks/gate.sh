@@ -69,7 +69,9 @@ tree_of() {
     for child in $(pgrep -P "$1" || true); do tree_of "$child"; done
     echo "$1"
 }
-# Leave no server behind, and keep the lock until the ports are free.
+# Leave no server behind: Paper hangs when it is told to stop while it
+# starts, so what is still there after a while is killed. Only then
+# release the lock, so that the next run finds the ports and worlds free.
 cleanup() {
     local job pid running
     running="$(for job in $(jobs -p); do tree_of "$job"; done)"
@@ -203,15 +205,17 @@ if ! passed gate; then
         # Some suites look at the pack in build/, whatever --out says.
         node bin/skript-ts.mjs build >"$logs/build.log" 2>&1 || { cat "$logs/build.log" >&2 && exit 1; }
     fi
+    # One after the other: two servers at once take too much memory.
     if $skript_planned; then
         start verify-skript run_verify skript 28571 "$skript"
+        finish || exit 1
         done_list+=", verify [${skript:-load}]"
     fi
     if $engine_planned; then
         start verify-engine run_verify engine 28572 "$engine"
+        finish || exit 1
         done_list+=", verify --engine [${engine:-load}]"
     fi
-    finish || exit 1
     echo "$done_list" >"$cache/passed/$sha.gate"
 fi
 
