@@ -31,6 +31,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && git rev-parse -q --verify 'HEA
             .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml) ;;
             .github/workflows/audit.yml | .github/workflows/release.yml) ;;
             .github/workflows/ai-review*.yml | .github/scripts/ai-review-*.sh) ;;
+            .github/scripts/needs-human.ts | .githooks/*) ;;
             engine/*) engine=true ;;
             src/* | tests/* | examples/* | bin/*) test=true ;;
             fontchar-registry.json | resourcepack-registry.json) test=true ;;

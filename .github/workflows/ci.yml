@@ -9,6 +9,10 @@ name: CI
 # affect. `CI Gate` is the one check branch protection should require:
 # it always reports, and counts a skipped job as passed.
 #
+# A commit that passed the same gates on the owner's machine before the
+# push (.githooks/gate.sh) carries the commit status local/gate, and
+# nothing runs again here.
+#
 # Supply chain: every action is pinned to a full commit SHA (the
 # version comment is informational; Dependabot keeps both current).
 # Dependency auditing lives in audit.yml: it is a time-varying
@@ -35,7 +39,11 @@ jobs:
     name: Plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: read
     outputs:
+      local: ${{ steps.local.outputs.pass }}
       test: ${{ steps.plan.outputs.test }}
       engine: ${{ steps.plan.outputs.engine }}
       ai_review: ${{ steps.plan.outputs.ai_review }}
@@ -46,13 +54,25 @@ jobs:
           # The merge commit and its parents, for the diff in ci-plan.sh.
           fetch-depth: 2
 
+      # Already tested on the owner's machine (.githooks/gate.sh)?
+      - id: local
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "pass=$(bash .github/scripts/local-pass.sh gate "$SHA")" | tee -a "$GITHUB_OUTPUT"
+
       - id: plan
+        if: steps.local.outputs.pass != 'true'
         run: bash .github/scripts/ci-plan.sh
 
   # Not planned: `vp check` also formats Markdown and YAML, so even a
-  # docs-only change can fail it. Without `needs` it starts at once.
+  # docs-only change can fail it.
   check:
     name: Check
+    needs: plan
+    if: needs.plan.outputs.local != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -178,7 +198,8 @@ jobs:
         run: pnpm --dir tools/ai-review test
 
   # The required check. Keep the name: branch protection refers to it.
-  # Plan and Check must succeed; the planned jobs may also be skipped.
+  # Plan and Check must succeed; the planned jobs may also be skipped,
+  # and Check too when the commit passed on the owner's machine.
   ci-gate:
     name: CI Gate
     if: always()
@@ -191,6 +212,8 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'all(to_entries[];
+          jq -r '"passed locally: \(.plan.outputs.local // "no")"' <<<"$NEEDS"
+          jq -e '(.plan.outputs.local == "true") as $local | all(to_entries[];
             .value.result == "success" or
-            (.value.result == "skipped" and (.key | IN("plan", "check") | not)))' <<<"$NEEDS"
+            (.value.result == "skipped" and
+              (.key == "plan" or (.key == "check" and ($local | not)) | not)))' <<<"$NEEDS"

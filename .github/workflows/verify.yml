@@ -7,7 +7,8 @@ name: Verify
 #
 # A mode takes about ten minutes, so Plan runs only those whose inputs
 # the pull request changes (see verify-plan.sh), and merging does not
-# run them again. The daily run catches what two pull requests that
+# run them again. Neither does a commit that already passed on the
+# owner's machine (.githooks/gate.sh). The daily run catches what two pull requests that
 # passed on their own break together.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
@@ -37,8 +38,9 @@ jobs:
       contents: read
       # The daily run looks up the last one that passed.
       actions: read
+      statuses: read
     outputs:
-      modes: ${{ steps.plan.outputs.modes }}
+      modes: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.plan.outputs.modes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,20 +48,35 @@ jobs:
           # The merge commit and its parents, for verify-plan.sh.
           fetch-depth: 2
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Already tested on the owner's machine (.githooks/gate.sh)?
+      - id: local
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "pass=$(bash .github/scripts/local-pass.sh gate "$SHA")" | tee -a "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.local.outputs.pass != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - if: steps.local.outputs.pass != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
 
       - name: Install dependencies
+        if: steps.local.outputs.pass != 'true'
         run: pnpm install --frozen-lockfile
 
       - id: plan
+        if: steps.local.outputs.pass != 'true'
         run: bash .github/scripts/verify-plan.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Only the daily run needs it; on a pull request the script
+          # builds the pull request's code.
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
 
   verify:
     name: Verify ${{ matrix.mode }}
@@ -124,26 +141,10 @@ jobs:
         timeout-minutes: 25
         run: |
           mkdir -p verify-results
+          set -a
+          . .github/scripts/verify-engine.env
+          set +a
           bin/skript-ts.mjs verify --engine --json >verify-results/engine.json
-        env:
-          # Dummy values: they point the engine at the stubs that the
-          # cloudflare, cfjournal and packdist suites start on loopback.
-          # Without them those suites pass without running.
-          SKRIPTTS_CF_API_BASE_URL: http://127.0.0.1:8794/client/v4
-          SKRIPTTS_CF_TOKEN: test-token
-          SKRIPTTS_CF_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_D1_DATABASE_ID: test-db
-          SKRIPTTS_CF_BADAUTH_TOKEN: wrong-token
-          SKRIPTTS_CF_BADAUTH_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_BADAUTH_D1_DATABASE_ID: test-db
-          SKRIPTTS_CF_PACKS_R2_ENDPOINT: http://127.0.0.1:8795
-          SKRIPTTS_CF_PACKS_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_PACKS_R2_ACCESS_KEY_ID: test-key
-          SKRIPTTS_CF_PACKS_R2_SECRET_ACCESS_KEY: test-secret
-          SKRIPTTS_CF_JOURNAL_R2_ENDPOINT: http://127.0.0.1:8797
-          SKRIPTTS_CF_JOURNAL_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_JOURNAL_R2_ACCESS_KEY_ID: test-key
-          SKRIPTTS_CF_JOURNAL_R2_SECRET_ACCESS_KEY: test-secret
 
       # The JSON goes to files, so show the outcome in the log as well.
       # A failed suite or stage also becomes an error annotation, so

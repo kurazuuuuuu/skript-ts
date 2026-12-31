@@ -19,6 +19,8 @@ node tools/ai-review/src/cli.ts local --body-file <PR 本文のファイル>
 
 `origin/main` との merge-base から HEAD までのコミット済みの変更を判定する。終了コードは 0 = Crit なし、1 = Crit あり、2 = 判定に失敗。`claude` の認証 (`CLAUDE_CODE_OAUTH_TOKEN` かログイン済みの設定) が要る。
 
+pre-push フック (`.githooks/gate.sh`) も push の前にこれを回す。Crit が無ければコミットステータス `local/ai-review` を付け、CI はそれを `ai-review` の success に写して判定を省く。`human-review-paths.yml` に当たる PR と `no-auto-merge` の付いた PR は省かず、CI で判定する。手元の判定の指摘はフックの出力に出るだけで、PR のコメントや `ai-review:followup` の Issue にはならない。
+
 ## PR の本文
 
 判定は会話を読めない。本文に次の 3 節を書く。欠けていると判定のコメントで指摘される。

@@ -129,13 +129,21 @@ it boots a real Paper server and runs `verify` (Skript mode) and
 modes it can affect (`.github/scripts/verify-plan.sh`): engine changes
 run engine mode, harness, behavior suite and dependency changes run
 both, and a change to the library or the samples runs the modes whose
-emitted files (`.sk` or `.ir.json`) it changes. Merging does not run
+emitted files (`.sk` or `.ir.json`) it changes, or both when any
+other output (such as a resource pack) changes. Merging does not run
 them again; a daily run covers `main` when it has moved, and the
 workflow can be started by hand. The `Verify (Skript + engine)` job
 always reports the combined result. The Cloudflare suites run against their local stubs there, so no
 credentials are needed. When a run fails, the server logs and the
 `--json` results are attached to it as a
 `verify-logs-<mode>` artifact.
+With the pre-push hook on (`git config core.hooksPath .githooks`),
+the same gates and the AI review run on this machine before a branch
+is pushed (`.githooks/gate.sh`), and the pass is recorded as the
+commit statuses `local/gate` and `local/ai-review`. The workflows
+accept those when the repository owner set them, and then run
+nothing. `git push --no-verify` skips the hook and leaves the work to
+GitHub, as do pull requests from Dependabot and forks.
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which
 re-runs the fast gates and the dependency audit, builds
 `skript-ts.jar`, and publishes a GitHub Release (as a prerelease)

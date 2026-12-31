@@ -75,8 +75,8 @@ case "${GITHUB_EVENT_NAME:-}" in
                 src/* | examples/*) compare=true ;;
                 fontchar-registry.json | resourcepack-registry.json) compare=true ;;
                 tsconfig.build.json | vite.config.ts) ;;
-                .github/workflows/verify.yml | .github/scripts/verify-*.sh) both ;;
-                .github/*) ;;
+                .github/workflows/verify.yml | .github/scripts/verify-*) both ;;
+                .github/* | .githooks/*) ;;
                 */*) both ;;
                 *.md) ;;
                 *) both ;;

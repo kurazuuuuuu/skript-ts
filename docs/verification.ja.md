@@ -128,12 +128,20 @@ tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照
 変更が影響するモードだけを実行します（`.github/scripts/verify-plan.sh`）。
 エンジンの変更ならエンジンモード、ハーネス・振る舞いスイート・依存関係の
 変更なら両方、ライブラリやサンプルの変更なら、生成物（`.sk` か
-`.ir.json`）が変わるモードです。マージ後に実行し直すことはなく、`main` が
+`.ir.json`）が変わるモードです（リソースパックなど、ほかの生成物が
+変われば両方）。マージ後に実行し直すことはなく、`main` が
 動いた日だけ1日1回実行します。手動でも起動できます。全体の結果は
 `Verify (Skript + engine)` ジョブが必ず報告します。
 Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
 要りません。失敗した実行には、サーバーログと `--json` の結果が
 `verify-logs-<モード>` という artifact として付きます。
+pre-push フックを有効にすると（`git config core.hooksPath .githooks`）、
+ブランチを push する前に同じゲートと AI レビューを手元で実行し
+（`.githooks/gate.sh`）、合格をコミットステータス `local/gate` と
+`local/ai-review` に記録します。リポジトリのオーナーが付けた記録が
+あれば、ワークフローは何も実行せずに合格とします。
+`git push --no-verify` ならフックを飛ばして GitHub に任せます。
+Dependabot と fork の PR も、これまでどおり GitHub で実行します。
 `v*` タグを push すると `.github/workflows/release.yml` が走り、
 fast gates と依存関係監査を再実行して `skript-ts.jar` をビルドし、
 jar と CLI 一式の zip と SHA-256 チェックサムファイルを添付した

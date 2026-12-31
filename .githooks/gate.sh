@@ -1,0 +1,235 @@
+#!/bin/bash
+# Run on this machine what CI and the AI review would run for a pull
+# request, and record each pass as a commit status on GitHub:
+#
+#   local/gate       the jobs ci.yml and verify.yml plan for the change
+#   local/ai-review  tools/ai-review found no Crit
+#
+# The workflows accept a status its owner set (local-pass.sh) instead of
+# running the same thing again. Without one they run as usual.
+#
+#   .githooks/gate.sh [SHA] [--remote NAME] [--branch NAME] [--body-file FILE]
+#
+# Like CI, this tests the commit merged into origin/main, in a checkout
+# of its own, so uncommitted changes neither count nor get in the way.
+# The AI review reads the pull request body: --body-file, $PR_BODY_FILE,
+# or the open pull request of the branch. Without a body it is left to
+# GitHub. A commit whose results are recorded is not tested again.
+#
+# Exit code: 0 passed (or nothing to do), 1 failed.
+set -euo pipefail
+
+# git sets these for hooks; they would redirect the commands below.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+
+sha=HEAD
+remote=origin
+branch=""
+body_file="${PR_BODY_FILE:-}"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --remote) remote="$2" && shift 2 ;;
+        --branch) branch="$2" && shift 2 ;;
+        --body-file) body_file="$2" && shift 2 ;;
+        *) sha="$1" && shift ;;
+    esac
+done
+sha="$(git rev-parse --verify "$sha^{commit}")"
+branch="${branch:-$(git branch --show-current)}"
+if [ -n "$body_file" ]; then body_file="$(cd "$(dirname "$body_file")" && pwd)/$(basename "$body_file")"; fi
+
+log() { echo "gate: $*" >&2; }
+started=$SECONDS
+repo="$(gh repo view "$(git remote get-url "$remote" 2>/dev/null || echo "$remote")" --json nameWithOwner --jq .nameWithOwner)"
+cache="${SKRIPT_TS_GATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/skript-ts-gate}"
+tree="$cache/tree"
+logs="$cache/logs"
+mkdir -p "$cache/passed" "$logs"
+
+passed() { [ -f "$cache/passed/$sha.$1" ]; }
+if passed gate && passed ai-review; then
+    log "$sha already passed"
+    exit 0
+fi
+
+# One run at a time: they share the checkout, the servers and the ports.
+until mkdir "$cache/lock" 2>/dev/null; do
+    holder="$(cat "$cache/lock/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+        rm -rf "$cache/lock"
+        continue
+    fi
+    log "waiting for another run (pid ${holder:-?})"
+    sleep 10
+done
+echo $$ >"$cache/lock/pid"
+# Stop a process and everything it started (the CLI, its servers).
+kill_tree() {
+    local child
+    for child in $(pgrep -P "$1" || true); do kill_tree "$child"; done
+    kill "$1" 2>/dev/null || true
+}
+cleanup() {
+    local job
+    for job in $(jobs -p); do kill_tree "$job"; done
+    rm -rf "$cache/lock"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# --- the merge commit GitHub would test ---------------------------------
+git fetch -q "$remote" main
+base="$(git rev-parse FETCH_HEAD)"
+if git merge-base --is-ancestor "$sha" "$base"; then
+    log "nothing to test: already in main"
+    exit 0
+fi
+if [ "$(git -C "$tree" rev-parse --git-common-dir 2>/dev/null || true)" != "$(cd "$(git rev-parse --git-common-dir)" && pwd)" ]; then
+    rm -rf "$tree"
+    git worktree prune
+    git worktree add -q --detach "$tree" "$base"
+fi
+git -C "$tree" merge --abort 2>/dev/null || true
+git -C "$tree" checkout -q --force --detach "$base"
+git -C "$tree" clean -fdq
+if ! git -C "$tree" -c core.hooksPath=/dev/null merge -q --no-ff -m "gate: $sha" "$sha" >&2; then
+    log "conflicts with main; merge main first"
+    exit 1
+fi
+cd "$tree"
+
+# --- plan, with the scripts CI uses ------------------------------------
+plan="$(mktemp)"
+GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash .github/scripts/ci-plan.sh >"$logs/plan.log"
+pnpm install --frozen-lockfile >"$logs/install.log" 2>&1 || { cat "$logs/install.log" >&2 && exit 1; }
+GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash .github/scripts/verify-plan.sh >>"$logs/plan.log" 2>&1
+planned() { grep -q "^$1=true$" "$plan"; }
+mode() { grep -q "^modes=.*\"$1\"" "$plan"; }
+
+names=()
+pids=()
+# Run a command in the background with its output in a log. Never call
+# this as part of `if`, `&&` or `||`: that would turn off `set -e` in it.
+start() {
+    local name="$1"
+    shift
+    log "$name ..."
+    ("$@") >"$logs/$name.log" 2>&1 &
+    names+=("$name")
+    pids+=($!)
+}
+# Wait for everything started; show the log of what failed.
+finish() {
+    local i failed=0
+    for i in "${!pids[@]}"; do
+        if wait "${pids[$i]}"; then
+            log "${names[$i]}: passed"
+        else
+            failed=1
+            tail -n 60 "$logs/${names[$i]}.log" >&2
+            log "${names[$i]}: FAILED (log: $logs/${names[$i]}.log)"
+        fi
+    done
+    names=()
+    pids=()
+    return $failed
+}
+
+run_harness() {
+    pnpm --dir tools/ai-review typecheck
+    pnpm --dir tools/ai-review test
+}
+run_engine_jar() {
+    sh engine/fetch-libs.sh
+    sh engine/build.sh
+    sh engine/test.sh
+}
+# Each mode has a server directory and a port of its own.
+run_verify() {
+    local name="$1" port="$2" args=()
+    SANDBOX_DIR="$cache/server-$name" SANDBOX_PORT="$port" bash .github/scripts/verify-sandbox.sh
+    if [ "$name" = engine ]; then
+        args=(--engine)
+        set -a
+        # shellcheck source=/dev/null
+        . .github/scripts/verify-engine.env
+        set +a
+    fi
+    node bin/skript-ts.mjs verify ${args[@]+"${args[@]}"} --java "$SKRIPT_TS_JDK/bin/java" \
+        --server-dir "$cache/server-$name" --out "$cache/out-$name"
+}
+
+if ! passed gate; then
+    done_list="check"
+    start check pnpm check
+    if planned test; then
+        start test pnpm test
+        done_list+=", test"
+    fi
+    if planned ai_review; then
+        pnpm --dir tools/ai-review install --frozen-lockfile >>"$logs/install.log" 2>&1
+        start harness run_harness
+        done_list+=", harness"
+    fi
+    if planned engine || mode engine || mode skript; then
+        if [ -z "${SKRIPT_TS_JDK:-}" ] && [ -x /usr/libexec/java_home ]; then
+            SKRIPT_TS_JDK="$(/usr/libexec/java_home -v 21)"
+        fi
+        export SKRIPT_TS_JDK="${SKRIPT_TS_JDK:-${JAVA_HOME:-}}"
+        [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
+    fi
+    if planned engine || mode engine; then
+        start engine-jar run_engine_jar
+        done_list+=", engine"
+    fi
+    finish || exit 1
+
+    # Only now, because engine mode needs the jar.
+    if mode skript; then
+        start verify-skript run_verify skript 28571
+        done_list+=", verify"
+    fi
+    if mode engine; then
+        start verify-engine run_verify engine 28572
+        done_list+=", verify --engine"
+    fi
+    finish || exit 1
+    echo "$done_list" >"$cache/passed/$sha.gate"
+fi
+
+if ! passed ai-review; then
+    body="$(mktemp)"
+    if [ -n "$body_file" ]; then
+        cp "$body_file" "$body"
+    elif [ -n "$branch" ]; then
+        gh pr view "$branch" --repo "$repo" --json body --jq .body >"$body" 2>/dev/null || : >"$body"
+    fi
+    if [ -s "$body" ]; then
+        log "ai-review ..."
+        pnpm --dir tools/ai-review install --frozen-lockfile >>"$logs/install.log" 2>&1
+        code=0
+        node tools/ai-review/src/cli.ts local --base "$base" --body-file "$body" \
+            --title "$(git log -1 --format=%s "$sha")" >"$logs/ai-review.log" 2>&1 || code=$?
+        cat "$logs/ai-review.log" >&2
+        case "$code" in
+            0) echo "no Crit" >"$cache/passed/$sha.ai-review" ;;
+            1) log "ai-review: Crit found" && exit 1 ;;
+            *) log "ai-review could not judge; left to GitHub" ;;
+        esac
+    else
+        log "no pull request body yet; ai-review is left to GitHub (give one with --body-file)"
+    fi
+fi
+
+# --- record ------------------------------------------------------------
+# The statuses have to be there before the push starts the workflows, so
+# the commit goes up first under a ref no workflow listens to.
+git push -q --no-verify "$remote" "$sha:refs/gates/$sha"
+for name in gate ai-review; do
+    passed "$name" || continue
+    gh api --silent "repos/$repo/statuses/$sha" -f "context=local/$name" -f state=success \
+        -f "description=$(head -c 130 "$cache/passed/$sha.$name")"
+    log "recorded local/$name"
+done
+git push -q --no-verify "$remote" ":refs/gates/$sha"
+log "done in $((SECONDS - started))s"

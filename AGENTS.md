@@ -74,11 +74,28 @@ Load checks only prove a script parses; behavior tests are what
 catch semantic bugs. A change that is green on 1–3 but untested on
 a real server is not done.
 
+### The pre-push hook
+
+`git config core.hooksPath .githooks` turns it on (once per clone).
+Pushing a branch then runs these gates and the AI review here, on
+the commit merged into `main`, and records the pass on GitHub; CI
+and the AI review accept that record and do not run again. Only the
+repository owner's records count. Notes for agents:
+
+- A push can take over ten minutes when `verify` is needed (only the
+  modes the change affects run). Run it in the background.
+- Write the pull request body to a file first and push with
+  `PR_BODY_FILE=<file> git push`; without a body the AI review is
+  left to GitHub. Later pushes read the open pull request.
+- `git push --no-verify` skips the hook, for work in progress. CI
+  then runs everything as usual. Never set the `local/*` statuses by
+  hand.
+
 ### Pull requests and AI review
 
-Pull requests auto-merge once CI and the AI review
-(`tools/ai-review`) pass; only changes to CI, the review harness,
-`AGENTS.md` and `CLAUDE.md` wait for a human. The review cannot read
+Pull requests auto-merge once the gates and the AI review
+(`tools/ai-review`) pass; only changes to CI, the hook, the review
+harness, `AGENTS.md` and `CLAUDE.md` wait for a human. The review cannot read
 your conversation, so the PR body must have `## 概要`,
 `## 合意したこと` (quote the owner or link the thread for each item)
 and `## 確認したこと` (commands you ran and their results, including
