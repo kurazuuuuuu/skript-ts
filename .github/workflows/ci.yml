@@ -11,7 +11,7 @@ name: CI
 #
 # A commit that passed the same gates on the owner's machine before the
 # push (.githooks/gate.sh) carries the commit status local/gate, and
-# nothing runs again here.
+# only the AI review harness runs here: its sandbox needs Linux.
 #
 # Supply chain: every action is pinned to a full commit SHA (the
 # version comment is informational; Dependabot keeps both current).
@@ -64,7 +64,6 @@ jobs:
         run: echo "pass=$(bash .github/scripts/local-pass.sh gate "$SHA")" | tee -a "$GITHUB_OUTPUT"
 
       - id: plan
-        if: steps.local.outputs.pass != 'true'
         run: bash .github/scripts/ci-plan.sh
 
   # Not planned: `vp check` also formats Markdown and YAML, so even a
@@ -99,7 +98,7 @@ jobs:
   test:
     name: Unit tests
     needs: plan
-    if: needs.plan.outputs.test == 'true'
+    if: needs.plan.outputs.local != 'true' && needs.plan.outputs.test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -124,7 +123,7 @@ jobs:
   engine:
     name: Engine jar
     needs: plan
-    if: needs.plan.outputs.engine == 'true'
+    if: needs.plan.outputs.local != 'true' && needs.plan.outputs.engine == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -165,7 +164,8 @@ jobs:
           path: engine/build/skript-ts.jar
           if-no-files-found: error
 
-  # A separate package with its own lockfile.
+  # A separate package with its own lockfile. A local pass does not
+  # count: the tests of the sandbox run only here.
   ai-review:
     name: AI review harness
     needs: plan
