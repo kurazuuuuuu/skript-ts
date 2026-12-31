@@ -16,6 +16,8 @@
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
   投射物の命中、スニーク、精錬、移動、エリアなどは
   [英語版](reference/events.md)だけにあります
+- [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
+  クリック、手の指定
 - [コマンド](reference/commands.ja.md) — 引数、権限、クールダウン
 - [スクリプトの読み込み順](reference/load-order.md)（英語）
 - [エフェクト（文）](reference/effects.ja.md) — 基本の文、コンソール

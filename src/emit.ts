@@ -5,7 +5,13 @@ import type { LineMapping } from "./source-map.js";
 
 import * as features from "./features/emitters.js";
 
-export { condKinds, engineOnlyEvents, engineOnlyKinds, leafCondKinds } from "./emit-core.js";
+export {
+  condKinds,
+  ENGINE_ONLY_FILTER_SLOTS,
+  engineOnlyEvents,
+  engineOnlyKinds,
+  leafCondKinds,
+} from "./emit-core.js";
 
 installEmitters(Object.values(features));
 
@@ -26,7 +32,7 @@ interface Missing {
 }
 // Type-checks only while nothing is missing.
 const complete: [Missing[keyof Missing]] extends [never] ? true : Missing = true;
-void complete;
+complete;
 
 /** Result of emitting a script together with its line mappings. */
 export interface EmitResult {

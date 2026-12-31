@@ -295,7 +295,12 @@ export interface EventFilter {
   onTypes?: readonly string[];
   onEntityTypes?: readonly string[];
   withTypes?: readonly string[];
+  /** Right clicks: which hand's events run the handler. Engine-only: Skript's click header has no slot for it. */
+  hand?: ClickHand;
 }
+
+/** The `hand` option of onRightClick(). */
+export type ClickHand = "main" | "off" | "any";
 
 /**
  * A handler priority (event cancellation / priority work,

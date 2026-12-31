@@ -1,14 +1,24 @@
 package net.krz.skriptts;
 
+import org.bukkit.Bukkit;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import static net.krz.skriptts.Items.*;
 
@@ -21,6 +31,7 @@ final class BlockEventsFeature extends Feature implements Listener {
     @Override
     void register(Kinds on) {
         on.expression("clickedEntity", (expr, ctx) -> ctx.clickedEntity);
+        on.expression("clickedHand", (expr, ctx) -> ctx.click == null ? null : ctx.click.hand());
     }
 
     // ------------------------------------------------------------------
@@ -57,9 +68,6 @@ final class BlockEventsFeature extends Feature implements Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        // The event fires once per hand; only the main hand counts,
-        // or every click would run its handlers twice.
-        if (event.getHand() != EquipmentSlot.HAND) return;
         String kind = switch (event.getAction()) {
             case LEFT_CLICK_BLOCK, LEFT_CLICK_AIR -> "leftClick";
             case RIGHT_CLICK_BLOCK, RIGHT_CLICK_AIR -> "rightClick";
@@ -69,24 +77,72 @@ final class BlockEventsFeature extends Feature implements Listener {
         Engine.Ctx ctx = baseCtx(event.getPlayer());
         ctx.eventBlock = event.getClickedBlock();
         ctx.eventItem = normalizeItem(event.getItem());
-        ctx.cancellable = event;
-        engine.fireEvent(kind, ctx, false);
+        fireClick(kind, ctx, event, event.getHand());
     }
 
     @EventHandler
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         // Right-clicking an entity has no clicked block; the
-        // target travels as the clicked-entity value instead. The
-        // event fires once per hand like the block interact
-        // event, and only the main hand counts. (The "at entity"
-        // variant for armor stands is a subclass and lands here
-        // too.)
-        if (event.getHand() != EquipmentSlot.HAND) return;
+        // target travels as the clicked-entity value instead.
+        fireClick("rightClick", entityClick(event), event, event.getHand());
+    }
+
+    /**
+     * An armor stand is clicked through an event of its own, which comes
+     * once per hand and never counts as a repeat (probed against the real
+     * Skript 2.17.1). For every other entity the event above follows this
+     * one, and this one runs nothing.
+     */
+    @EventHandler
+    public void onInteractArmorStand(PlayerInteractAtEntityEvent event) {
+        if (!(event.getRightClicked() instanceof ArmorStand)) return;
+        Engine.Ctx ctx = entityClick(event);
+        ctx.cancellable = event;
+        ctx.click = new Click(event.getHand(), true, true);
+        engine.fireEvent("rightClick", ctx, false);
+    }
+
+    private static Engine.Ctx entityClick(PlayerInteractEntityEvent event) {
         Player player = event.getPlayer();
         Engine.Ctx ctx = baseCtx(player);
-        ctx.eventItem = normalizeItem(player.getInventory().getItemInMainHand());
+        ctx.eventItem = normalizeItem(player.getInventory().getItem(event.getHand()));
         ctx.clickedEntity = event.getRightClicked();
+        return ctx;
+    }
+
+    /** The first event of a player's click, and the hands that clicked in its tick so far. */
+    private record ClickStart(int tick, Cancellable event, Set<EquipmentSlot> hands) {
+    }
+
+    private final Map<UUID, ClickStart> clicks = new HashMap<>();
+
+    /**
+     * One click of a player arrives as up to four events of one tick: the
+     * block, then the item, for each hand. As in the real Skript 2.17.1
+     * (probed), the first runs the handlers, and the others only follow
+     * its fate, so that cancelling it stops both hands. An event that is
+     * cancelled before it gets here counts for nothing.
+     */
+    private void fireClick(String kind, Engine.Ctx ctx, Cancellable event, EquipmentSlot hand) {
+        if (Engine.isCancelled(event)) return;
+        UUID player = ctx.player.getUniqueId();
+        int tick = Bukkit.getCurrentTick();
+        ClickStart start = clicks.get(player);
+        boolean first = start == null || start.tick() != tick;
+        if (first) {
+            start = new ClickStart(tick, event, EnumSet.noneOf(EquipmentSlot.class));
+            clicks.put(player, start);
+        } else if (Engine.isCancelled(start.event())) {
+            event.setCancelled(true);
+            return;
+        }
+        ctx.click = new Click(hand, first, start.hands().add(hand));
         ctx.cancellable = event;
-        engine.fireEvent("rightClick", ctx, false);
+        engine.fireEvent(kind, ctx, false);
+    }
+
+    @Override
+    void playerQuits(Player player) {
+        clicks.remove(player.getUniqueId());
     }
 }

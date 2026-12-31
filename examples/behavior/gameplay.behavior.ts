@@ -1,4 +1,4 @@
-import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
+import { defineBehavior, type BehaviorBot, type ClickTarget } from "../../src/behavior.js";
 
 // gameplay.ts (phase 14): gameplay events — block break / place,
 // right / left click, damage — exercised with real bot actions:
@@ -223,6 +223,47 @@ export default defineBehavior(async (t) => {
     await waitNew(bot, m, "place blocked for GameBot", 8000);
     await t.sleep(300);
     expectBlock(bot, cx + 2, cy, cz, null);
+
+    // One click, one message: the server reports a click once for
+    // each hand, and Skript runs the handlers for the first event of
+    // a player's tick only, whichever hand it is about (probed).
+    const hold = async (main: string, off: string): Promise<void> => {
+      await t.console(`item replace entity GameBot weapon.mainhand with ${main}`);
+      await t.console(`item replace entity GameBot weapon.offhand with ${off}`);
+    };
+    const clicked = async (
+      target: ClickTarget,
+      hands: readonly ("main" | "off")[],
+      expected: string,
+    ): Promise<void> => {
+      const mark = bot.messages.length;
+      await bot.rightClick(target, hands);
+      await waitNew(bot, mark, `GameBot right clicked ${expected}`, 8000);
+      await t.sleep(300);
+      const clicks = bot.messages.slice(mark).filter((msg) => msg.includes(" right clicked "));
+      if (clicks.length !== 1) throw new Error(`expected one click, got: ${clicks.join(" | ")}`);
+    };
+    const log = { x: cx, y: cy, z: cz + 2 };
+    await t.console(`setblock ${log.x} ${log.y} ${log.z} oak_log`);
+    await t.console(`summon armor_stand ${cx - 1.5} ${cy} ${cz + 1.5} {NoGravity:1b}`);
+    await t.console(`summon pig ${cx + 0.5} ${cy} ${cz - 1.5} {NoAI:1b}`);
+    await hold("stick", "compass");
+    await t.sleep(500);
+    await clicked(log, ["main", "off"], "oak log with stick");
+    await clicked(log, ["off"], "oak log with compass");
+    await clicked({ entity: "pig" }, ["main", "off"], "<none> with stick");
+    await clicked({ entity: "pig" }, ["off"], "<none> with compass");
+    await clicked({ entity: "armor_stand" }, ["off"], "<none> with compass");
+    // The server marks a click into the air as cancelled from the
+    // start; the handlers run all the same.
+    await clicked("air", ["main", "off"], "<none> with stick");
+    await clicked("air", ["off"], "<none> with compass");
+    m = bot.messages.length;
+    bot.swingArm();
+    await waitNew(bot, m, "GameBot left clicked <none> with stick", 8000);
+    await t.console("kill @e[type=minecraft:pig,distance=..8,x=200,y=-60,z=200]");
+    await t.console("kill @e[type=minecraft:armor_stand,distance=..8,x=200,y=-60,z=200]");
+    await t.console(`setblock ${log.x} ${log.y} ${log.z} air`);
 
     // Cancelled break: a dirt block is protected, so digging it
     // runs to completion server-side but the block stays.

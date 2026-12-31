@@ -255,6 +255,9 @@ an attacker filter stays silent for fall damage, a block
 filter for an air click. The engine evaluates the same rule
 over its Bukkit values when an event fires.
 
+How often a click runs its handlers, clicks into the air and the engine's
+`hand` option have [a page of their own](clicks.md).
+
 **Clicked entity.** `clickedEntity()` is the entity a right
 click interacted with (`clicked entity` in Skript), with no
 value for block or air clicks. Right-clicking an entity has

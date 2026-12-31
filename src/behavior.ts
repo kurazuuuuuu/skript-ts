@@ -49,6 +49,15 @@ export interface BehaviorBot {
   placeOnTopOf(x: number, y: number, z: number): Promise<void>;
   /** Right-click the block at the coordinates with the held item (or empty hand). */
   activateBlockAt(x: number, y: number, z: number): Promise<void>;
+  /**
+   * Right-click with these hands, all in one server tick, as a
+   * client does whose main hand has nothing to do there. The target
+   * is a block, the nearest entity with a Minecraft name, or the air
+   * (straight up). A hand that clicks the air has to hold an item.
+   */
+  rightClick(target: ClickTarget, hands: readonly ("main" | "off")[]): Promise<void>;
+  /** Swing the main hand without aiming at anything (a left click into the air). */
+  swingArm(): void;
   /** Attack the named player once. */
   attackPlayer(username: string): Promise<void>;
   /** Current health (20 is full). */
@@ -180,6 +189,9 @@ export interface BehaviorBot {
    */
   answerResourcePack(statuses: readonly string[]): void;
 }
+
+/** What BehaviorBot.rightClick() aims at. */
+export type ClickTarget = { x: number; y: number; z: number } | { entity: string } | "air";
 
 /** A resource-pack offer the server sent a bot (RP-3): the download URL and the hash the server declared, when it sent one. */
 export interface ResourcePackOffer {
@@ -730,6 +742,54 @@ class MineflayerBehaviorBot implements BehaviorBot {
       throw new Error(`no block at ${x}, ${y}, ${z} to activate`);
     }
     await this.bot.activateBlock(block);
+  }
+
+  async rightClick(target: ClickTarget, hands: readonly ("main" | "off")[]): Promise<void> {
+    const { _client: client, _nextSequence: nextSequence } = this.bot as unknown as {
+      _client: {
+        write(name: string, data: unknown): void;
+        socket: { cork(): void; uncork(): void };
+      };
+      _nextSequence(): number;
+    };
+    const entity =
+      typeof target === "object" && "entity" in target
+        ? this.bot.nearestEntity((e) => e.name === target.entity)
+        : null;
+    if (typeof target === "object" && "entity" in target && entity === null) {
+      throw new Error(`no visible "${target.entity}" entity to click`);
+    }
+    // In one segment, so that the server reads them in one tick.
+    client.socket.cork();
+    for (const name of hands) {
+      const hand = name === "main" ? 0 : 1;
+      if (target === "air") {
+        client.write("use_item", { hand, sequence: nextSequence(), rotation: { x: 0, y: -90 } });
+      } else if (entity !== null) {
+        // First where it was hit, then that it was; a client stops
+        // after the first for an armor stand.
+        const click = { target: entity.id, hand, sneaking: false };
+        client.write("use_entity", { ...click, mouse: 2, x: 0, y: 1, z: 0 });
+        if (entity.name !== "armor_stand") client.write("use_entity", { ...click, mouse: 0 });
+      } else {
+        client.write("block_place", {
+          location: target,
+          direction: 1,
+          hand,
+          cursorX: 0.5,
+          cursorY: 1,
+          cursorZ: 0.5,
+          insideBlock: false,
+          worldBorderHit: false,
+          sequence: nextSequence(),
+        });
+      }
+    }
+    client.socket.uncork();
+  }
+
+  swingArm(): void {
+    this.bot.swingArm("right");
   }
 
   async attackPlayer(username: string): Promise<void> {

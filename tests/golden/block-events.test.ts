@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   broadcast,
+  cancelEvent,
   clickedEntity,
+  clickedHand,
   emit,
+  emitIr,
   fmt,
+  isEngineOnlyScript,
   onBlockBreak,
   onBlockPlace,
   onDamage,
@@ -16,6 +20,9 @@ import {
   typeOf,
   variable,
 } from "../../src/index.js";
+import { clickHandsScript } from "../../examples/clickhands.js";
+import { clicksScript } from "../../examples/clicks.js";
+import { fixture } from "./fixture.js";
 
 describe("gameplay events (phase 14)", () => {
   const body = [broadcast(str("x"))];
@@ -81,5 +88,34 @@ describe("event filters and more events (phase 16)", () => {
     );
     // An empty options object is the unfiltered event.
     expect(emit(script(onBlockBreak(body, {})))).toBe('on block break:\n    broadcast "x"\n');
+  });
+});
+
+describe("the hand of a click", () => {
+  const body = [broadcast(str("x"))];
+  it("emits the samples", () => {
+    expect(isEngineOnlyScript(clicksScript)).toBe(false);
+    expect(emit(clicksScript)).toBe(fixture("clicks.sk"));
+    expect(isEngineOnlyScript(clickHandsScript)).toBe(true);
+    expect(JSON.parse(emitIr(clickHandsScript))).toEqual(JSON.parse(fixture("clickhands.ir.json")));
+  });
+  it("has no Skript form for the hand", () => {
+    const off = script(onRightClick([cancelEvent()], { hand: "off" }));
+    expect(isEngineOnlyScript(off)).toBe(true);
+    expect(() => emit(off)).toThrow(/the "hand" option of 'rightClick' is engine-only/);
+    expect(isEngineOnlyScript(script(onRightClick((ctx) => [broadcast(ctx.clickedHand())])))).toBe(
+      true,
+    );
+    expect(() => emit(script(onRightClick([broadcast(clickedHand())])))).toThrow(/engine-only/);
+  });
+  it("leaves handlers without a hand as they were", () => {
+    expect(onRightClick(body, {})).not.toHaveProperty("filter");
+    expect(emit(script(onRightClick(body, { item: "stick", priority: "low" })))).toBe(
+      'on right click with stick with priority low:\n    broadcast "x"\n',
+    );
+  });
+  it("takes a hand on right clicks only", () => {
+    expect(() => onRightClick(body, { hand: "left" as "main" })).toThrow(/unknown hand "left"/);
+    expect(() => onLeftClick(body, { hand: "main" } as object)).toThrow(/no "hand" filter slot/);
   });
 });
