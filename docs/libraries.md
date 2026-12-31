@@ -52,9 +52,13 @@ below uses `randomInteger(...)`).
 Each recipe below is a complete script file. Recipes that read data assume
 this layout: the script in `src/`, its data files in `data/` next to
 `src/` (read with `new URL("../data/...", import.meta.url)`, so the paths
-work wherever you run the build from). All seven recipes were built with
-the CLI and run once on a sandbox server (engine mode, plus Skript mode
-for the ones marked both) while this page was written.
+work wherever you run the build from). The first seven recipes were built
+with the CLI and run once on a sandbox server (engine mode, plus Skript
+mode for the ones marked both) while this page was written. Recipe 8 was
+added with the particle-curve API: its statements (one `spawnParticle`
+per sampled point) were built and checked in Node against the real
+`three` curve classes, and the same statement forms run in the
+particles sample's sandbox verification.
 
 ### 1. Quest and drop tables — `zod` + `yaml`
 
