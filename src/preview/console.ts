@@ -69,7 +69,7 @@ export function issuedCommand(command: string): string {
   const inner = /\srun\s+(.*)$/s.exec(command)?.[1];
   return (name === "execute" || name === "return") && inner !== undefined
     ? issuedCommand(inner)
-    : name;
+    : command;
 }
 
 /** Does Minecraft itself define this command? The others belong to scripts and plugins. */
@@ -77,9 +77,18 @@ export function isVanilla(name: string): boolean {
   return name === "" || IRRELEVANT.has(name) || BUILDING.has(name);
 }
 
-/** May the command of this name move a player or entity? */
-export function mayMove(name: string): boolean {
-  return MOVING.has(name);
+/**
+ * May this command, or one that starts like this, move a player or
+ * entity? `data` moves an entity whose `Pos` it writes; reading, and
+ * writing to a storage or block, moves nothing.
+ */
+export function mayMove(command: string): boolean {
+  const issued = issuedCommand(command);
+  if (issued !== command && /\sstore\s+\S+\s+entity\s/.test(command)) return true;
+  const name = commandName(issued);
+  if (name !== "data") return MOVING.has(name);
+  const [, verb, target] = issued.trim().split(/\s+/);
+  return verb !== "get" && target !== "storage" && target !== "block";
 }
 
 /** Does the command of this name change nothing a preview could show? */
