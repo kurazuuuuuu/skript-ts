@@ -427,7 +427,7 @@ with gold blocks (`blockLine` paints).
 pnpm add svg-path-properties gl-matrix
 ```
 
-Runtime: **engine only** (`spawnParticle` and `paint` are engine
+Runtime: **engine only** (`spawnParticles` and `paint` are engine
 builtins).
 
 ```ts
@@ -445,7 +445,7 @@ import {
   script,
   send,
   set,
-  spawnParticle,
+  spawnParticles,
   uniformFill,
 } from "skript-ts";
 import type { Script, Stmt } from "skript-ts";
@@ -463,19 +463,27 @@ mat4.rotateX(rot, rot, Math.PI / 6);
 mat4.rotateY(rot, rot, Math.PI / 4);
 
 const origin = localVar("o");
-const particleStmts: Stmt[] = [set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0))];
 
+// Sample the tilted star into offsets, then emit all of them in
+// one spawnParticles statement (the engine evaluates the centre
+// once and makes one spawn call per point).
+const starPoints: [number, number, number][] = [];
 const samples = 30;
 for (let i = 0; i < samples; i++) {
   const pt = props.getPointAtLength((totalLen * i) / samples);
   const v = vec3.fromValues(pt.x, -pt.y, 0);
   vec3.transformMat4(v, v, rot);
-  const rx = Math.round(v[0] * 100) / 100;
-  const ry = Math.round(v[1] * 100) / 100;
-  const rz = Math.round(v[2] * 100) / 100;
-  particleStmts.push(spawnParticle("END_ROD", offsetLocation(origin, rx, ry, rz), 1));
+  starPoints.push([
+    Math.round(v[0] * 100) / 100,
+    Math.round(v[1] * 100) / 100,
+    Math.round(v[2] * 100) / 100,
+  ]);
 }
-particleStmts.push(send(player(), "3D SVG star spawned!"));
+const particleStmts: Stmt[] = [
+  set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0)),
+  spawnParticles("END_ROD", origin, starPoints),
+  send(player(), "3D SVG star spawned!"),
+];
 
 // Compact block-outline version: 10 vertices -> 10 blockLine paint calls
 const vertices = Array.from({ length: 10 }, (_, i) => {
@@ -502,9 +510,11 @@ export const particlesSvgScript: Script = script(
 
 Limits:
 
-- Particles are one statement per sampled point (30 here). Keep the
-  sample count modest; the block frame exists precisely because a line
-  is one `paint` per edge instead.
+- All 30 sampled points ride in one `spawnParticles` statement, so the
+  file stays small however many points you sample; the cost moves to
+  run time (one spawn call per point in one tick — the builder warns
+  past 1000 particles in a tick). The block frame exists precisely
+  because a line is one `paint` per edge instead.
 - The particle star is tilted with `gl-matrix` at build time; the frame
   is the flat outline, scaled by 2. Both are static — nothing is animated
   at run time.
