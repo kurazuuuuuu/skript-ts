@@ -80,5 +80,5 @@ export type LabelName = (typeof LABELS)[keyof typeof LABELS];
 export const COMMENT_MARKER = "<!-- ai-review -->";
 export const BRANCH_PREFIX = "ai-review/pr-";
 export const STATUS_CONTEXT = "ai-review";
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
+export const DEFAULT_MODEL = "claude-sonnet-5-6";
 export const MAX_JUDGE_CALLS = 8;
