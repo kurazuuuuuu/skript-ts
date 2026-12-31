@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added: `skript-ts preview`
+
+`skript-ts preview <script.ts|dir>` draws the blocks a script places as a PNG, and with `--html` as an interactive page, without starting a server. See [docs/preview.md](docs/preview.md).
+
 ### Changed: TypeScript 7
 
 skript-ts now bundles TypeScript 7.0.2 (previously 5.9.3). The CLI checks your project with its bundled copy and your own `tsconfig.json`, so a project that passed before can now fail its typecheck.

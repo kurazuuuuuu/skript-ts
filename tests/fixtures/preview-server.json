@@ -1,0 +1,286 @@
+{
+  "andesite": {
+    "count": 47,
+    "sha256": "584249d120917e23e1580248c1742318b8de154f815ddcedc3e762ec1c6a5636"
+  },
+  "barrier": {
+    "count": 3,
+    "sha256": "0c03fbfd9c311edd290b25b5f0044ed0ef6518d931025ed5a28e8b0f7c798e1f"
+  },
+  "beacon": {
+    "count": 3,
+    "sha256": "b1857fecd96d68c691ee1c7c995a68079b9a30f76669a69d2cb21eaacb95274c"
+  },
+  "birch_fence": {
+    "count": 3,
+    "sha256": "f1ceb3eff03b9adfc6fe571b6ec60e03c6fbcd70dd60054b8fd57fc0eefeff57"
+  },
+  "blue_concrete": {
+    "count": 218,
+    "sha256": "56181592bc8289a1d06e18871d1d9b1e1b8b5526dec72599c0a400b67b71eeb9"
+  },
+  "bookshelf": {
+    "count": 3,
+    "sha256": "fa37cd16847cdfd4abecaf01d688f1f80f13822bea2a404eaf23c8d207e09cc1"
+  },
+  "bricks": {
+    "count": 280,
+    "sha256": "c5430eddea43f398b4ce0b866cf624a8be11e85155085a9dee8af2f679ae6a5d"
+  },
+  "carved_pumpkin": {
+    "count": 3,
+    "sha256": "cbe101ef8f9f9846e7d45a39c3837577e0e12c73cc79e0c081f8601c5b2540ae"
+  },
+  "chest": {
+    "count": 3,
+    "sha256": "9eaf6d929ccdb42a94add74c55b43404b7eed63c5361bda73af5d67aabc33805"
+  },
+  "coal_block": {
+    "count": 1,
+    "sha256": "5ca5a668e1c30d9334d9f91e995b6e4cfb492416dbc1fd9012e1fa13d73c8a4a"
+  },
+  "coarse_dirt": {
+    "count": 879,
+    "sha256": "0c5069d59d6b042d7dcc481cccf31ba30d272fe718e631b5b79de1570d197b3e"
+  },
+  "cobblestone": {
+    "count": 488,
+    "sha256": "622c8307edc60b956472d18f1b1bfd3966ae7facfc506cf64b358f3c2a151b13"
+  },
+  "cobblestone_wall": {
+    "count": 273,
+    "sha256": "ecd54469264e55cc27888f30648c26ab7bc9da4ce97a73c21eac68e9dea1039c"
+  },
+  "composter": {
+    "count": 3,
+    "sha256": "1470be5b8bb629501088d4ded55d123a4228bd4bc484ed707b57ad98afd4e344"
+  },
+  "copper_bars": {
+    "count": 3,
+    "sha256": "781ff5cf1571767cb94ecacb3f5ff295e1dba0b064421140f87f977db1838148"
+  },
+  "copper_grate": {
+    "count": 3,
+    "sha256": "951e039002ecc5340598fedcc0bf9a4f21c6c6a4f8154cf7c69bab061be2370e"
+  },
+  "crafter": {
+    "count": 3,
+    "sha256": "5954e2224bab216bf382aa10f210af9d7ef5e4a206e3ef6fb9678f6589fb0c5d"
+  },
+  "diamond_block": {
+    "count": 1,
+    "sha256": "48762a2a7b62a8658b882b9a7904504c0f950311bdc73c74044c02e2dd5dc0b1"
+  },
+  "dirt": {
+    "count": 1810,
+    "sha256": "a05405355f60b08cdcc953759fc2cfe43337cc4656c378658203f624d18446e6"
+  },
+  "dirt_path": {
+    "count": 3,
+    "sha256": "a483ff57d68b3e399edfc6bd255637865bb49e983d80a4a75fae8d0aae433baf"
+  },
+  "emerald_block": {
+    "count": 6,
+    "sha256": "5fa7d10f2c6a32ac5e6b45763ac552d5abb5b467c2a8bb310fb51fb7bceed709"
+  },
+  "enchanting_table": {
+    "count": 3,
+    "sha256": "3408cacb1d4f3cbd44dc384d476b55ea2926b7ef4bacc873d761df5ef8555484"
+  },
+  "end_portal_frame": {
+    "count": 3,
+    "sha256": "a38a3e88e225402bb98c99dc88f02235119844988306b2900b171142ae1a5ab5"
+  },
+  "end_rod": {
+    "count": 2,
+    "sha256": "4bb43ae9e151e8986312fe53ed9cf0b5f852d4759f1382013a2f96d5e386f08e"
+  },
+  "farmland": {
+    "count": 3,
+    "sha256": "9c33abfa17aff1d3a02f376e9f862f246ef428bbccde2c037b6eff9e6501f56e"
+  },
+  "glass": {
+    "count": 128,
+    "sha256": "b0a06aaa59eae7b26d68c64633fdbc16aa175eebb3f97221445abf77284f5313"
+  },
+  "glass_pane": {
+    "count": 46,
+    "sha256": "e7013b55acba899338418d38eac226b7d76117f91170fc3bb7560836173bb9d4"
+  },
+  "glowstone": {
+    "count": 3,
+    "sha256": "08b16b5d24975e74ec4ddd3a2e2af50f3ae9d8a30a199fa8b245411bdb4d4c48"
+  },
+  "gold_block": {
+    "count": 14,
+    "sha256": "aad6ad63698577e785e3b55e549402fe795010c3b0967d3ddabe7295a92007ad"
+  },
+  "gravel": {
+    "count": 262,
+    "sha256": "d9966a2044b38e0bfd14598402d1ecb46ef096ae1c335a7ac0447f97012df81b"
+  },
+  "hay_block": {
+    "count": 3,
+    "sha256": "606e5114a107884987da6ed0fbebd46863c1b69015819e3640de0ace45ab9506"
+  },
+  "honey_block": {
+    "count": 3,
+    "sha256": "b5e4d4f9d3f843866bd7c27e3e947e552f9ea0fd3acf9a26fc143b7ea12ccadd"
+  },
+  "hopper": {
+    "count": 2,
+    "sha256": "01f861cd3866f81bd47a01ee6945e024bcc3abd06a7d2727585f17cee8ce2a59"
+  },
+  "ice": {
+    "count": 3,
+    "sha256": "eb01747b7b53528bc85caa63fc8054177afc3534c33ea9314295f6289e63c698"
+  },
+  "iron_bars": {
+    "count": 3,
+    "sha256": "13d7a12986fdf24f133ffa0f87ee58dc19cca676017f078f73a21367a55ca098"
+  },
+  "iron_block": {
+    "count": 12,
+    "sha256": "ce775dc29aa5777d0c37830d65fff627951d77469fbc27be5c3ddeb41d46d738"
+  },
+  "jukebox": {
+    "count": 3,
+    "sha256": "5d63c5c4d3bda0a4821dc338306a903241c3fef5f77d5eb6efdf81622b478f48"
+  },
+  "lantern": {
+    "count": 2,
+    "sha256": "aa5b91f32ce47c3e01884f6db708c41dceb61b94679c45f10030a4bf13d17722"
+  },
+  "lapis_block": {
+    "count": 35,
+    "sha256": "e7bbae397cd1d4816318728eb61de57ed2203122cc5b8c53aaa8e6c7c3f0745a"
+  },
+  "lectern": {
+    "count": 3,
+    "sha256": "6187acafe03219855a0ac7742566b09471d1cc7ba84c3dd9a93344c886931857"
+  },
+  "melon": {
+    "count": 3,
+    "sha256": "ce86485ae96ae3c600f2608c564e85b2c67d204cd24acaa39acbfdc3213ccb62"
+  },
+  "mossy_cobblestone": {
+    "count": 91,
+    "sha256": "6d1a4a164bb031424ef839f7ac94a8a3558290ac1514a9252e174b6e66578cd8"
+  },
+  "mud": {
+    "count": 3,
+    "sha256": "6f670a7ef578437bf09a5373efb40b1fb8b368bf09f0c2e60144a85728738e5e"
+  },
+  "nether_brick_fence": {
+    "count": 3,
+    "sha256": "e466020fe311e7b36223ae1e576c1480f9e5099ed61dee509cfe765e2247f61f"
+  },
+  "oak_fence": {
+    "count": 67,
+    "sha256": "c94e2b3adabbde16be0c45c193e41b5a169a690377655a9c46512dad7ab6a1fd"
+  },
+  "oak_fence_gate": {
+    "count": 6,
+    "sha256": "017158fa2576556ff9a6a17f33dd1f1bc8dc6c32c8d0e13e4aea04718523f245"
+  },
+  "oak_leaves": {
+    "count": 3,
+    "sha256": "9c26593ba1c71e1ece37a144017e8fd476a68c51615c0b9f7341be2f39d0f03f"
+  },
+  "oak_log": {
+    "count": 1,
+    "sha256": "847032446172fd2b70e758ffc0663edcb3558e9f3c0a28cb3a1402e2c473f438"
+  },
+  "oak_planks": {
+    "count": 84,
+    "sha256": "f3fb1f9cc47e4fe62137ac645ee34d5dce7f92a5128595f9ce974031e2c36a50"
+  },
+  "oak_sign": {
+    "count": 2,
+    "sha256": "6ecfbc5dc7d25212dd1491af209b1f43a06687aca0156ae4bb2220f2b05eb73a"
+  },
+  "oak_slab": {
+    "count": 11,
+    "sha256": "245e1ccbe94ff43f3d9eedaa132e2003ec4b1543f31d6ea356b95b2e920f4089"
+  },
+  "oak_stairs": {
+    "count": 15,
+    "sha256": "b02e3149fd319e5102a5a8c689509627790ddf7177012db1e214c4b21c4bc395"
+  },
+  "piston": {
+    "count": 3,
+    "sha256": "b91ad5d3fdaefd2b39126ffa3d775c8a7e1db76adc85d6f1616ce312522756bf"
+  },
+  "pumpkin": {
+    "count": 3,
+    "sha256": "72d20102edb921a96e9451b0b8e7ee9c281767dded69bc262dd427efd547d140"
+  },
+  "quartz_block": {
+    "count": 4,
+    "sha256": "e09ee4b6b0138742182b76aee2d483d9593b688c0f44692b7706afa0926b6158"
+  },
+  "red_concrete": {
+    "count": 218,
+    "sha256": "7663ea598e88298ef7d3c9769a3782e48cd212c6825cae495fa3460c329ccf71"
+  },
+  "red_wool": {
+    "count": 196,
+    "sha256": "d8ec7494220b6bcdadf9d9ba13d7bf9c51890ac547969c5b18115486160db2ea"
+  },
+  "sea_lantern": {
+    "count": 3,
+    "sha256": "a2a1db7247761d8cf4e5fe6a44e82aa1b81fc0b8f2663c5aad3a20b1d096e540"
+  },
+  "slime_block": {
+    "count": 3,
+    "sha256": "e894afa20ae21c4b831dfa8d1192b730390b95518921673e7154111c6905aa42"
+  },
+  "snow_block": {
+    "count": 3,
+    "sha256": "661dd21cb8d4dacc67049519096ef55010141f098529cb1e7517874034562eb8"
+  },
+  "soul_sand": {
+    "count": 3,
+    "sha256": "60c38e5ca6cef0fcc7af994a6e1cf67e8786b32eae7b52e69f4a6c9a32e1e381"
+  },
+  "spawner": {
+    "count": 3,
+    "sha256": "79913b1961d42aede55ad4de0b5a71d8dc199d571ec7e3b5703d2ced6dc9b3e9"
+  },
+  "stone": {
+    "count": 146,
+    "sha256": "13051f4d3f825e87513bf31140a94c1ca0cb632258a791d141650a9cbd868bb9"
+  },
+  "stone_bricks": {
+    "count": 287,
+    "sha256": "75006ac69f23ec41ccfbadec48c9325ceb2f9bfc4b85fb6e61261aa3b92a2c3c"
+  },
+  "stone_pressure_plate": {
+    "count": 2,
+    "sha256": "973417bf6376732365f784d167a409d9a6ac01590c862bb32eedc46240a014b9"
+  },
+  "tnt": {
+    "count": 3,
+    "sha256": "4bffd3a45c9babe2e699dfe309f9f33d2b208c9bb2591f927eb46b0b319bd97f"
+  },
+  "torch": {
+    "count": 2,
+    "sha256": "3a0a25b1c3952f8f5b0aa65ed345fe806d980ef550a05add3f340e0fadb94589"
+  },
+  "white_banner": {
+    "count": 2,
+    "sha256": "22257d09468d411aa6fc6fbad9cf17ab66258056d496a60100cf6ba5095d7605"
+  },
+  "white_carpet": {
+    "count": 2,
+    "sha256": "1222d676c7f3622fafff3a8e77d895a60f7d7bbf09a1993a37a520d612bbe0e3"
+  },
+  "white_shulker_box": {
+    "count": 3,
+    "sha256": "2e7977205752852283be8af0b988ad712cbb4b341e06c3efab77dfd3862f2e2a"
+  },
+  "white_wool": {
+    "count": 716,
+    "sha256": "49ccd064555831b56a479f37fcf27f67bf82db6859452e11fce6c6c771542bd1"
+  }
+}

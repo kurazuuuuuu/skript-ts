@@ -33,6 +33,28 @@ excuses a failing earlier one.
 stdout (progress moves to stderr); exit code 0 means every
 stage passed.
 
+## Looking at a build without a server
+
+For scripts that place blocks (`paint`, `setBlockAt`, console
+`setblock` / `fill`), look at the result before booting anything:
+
+```sh
+bin/skript-ts.mjs preview examples/paint.ts --at 0,64,0 --view iso,south
+```
+
+It writes PNGs to `build/preview/` in about a second. Open them
+and check proportions, gaps and orientation, then fix the script
+and repeat. Useful options: `--run "/command args"` to preview one
+command (by default all entries run, so a clearing command wipes
+what a building one placed), `--slice y=70` to look inside,
+`--eye` / `--target` for a walk-up view, `--json` for block counts
+and bounds.
+
+Read the `NOT SHOWN` list every time: it names each statement the
+picture leaves out, with its source line. A preview is not a
+verification — it does not replace the gates above. The options and
+limits are in the repository's `docs/preview.md`.
+
 ## Reading the results
 
 - **Stage lines**: one line per stage; finished stages keep a

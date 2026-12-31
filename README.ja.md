@@ -128,6 +128,9 @@ on join:
 - [検証とビルド／検証 CLI](docs/verification.ja.md) — 2段階の
   検証、`build`／`verify`／`probe`／`watch` コマンド、
   振る舞いテストについて。
+- [プレビュー](docs/preview.ja.md) — `skript-ts preview` で、
+  スクリプトが置くブロックをサーバーなしで画像や対話ページに
+  描きます。
 - [エージェント用セットアップガイド](docs/agent-setup.ja.md) —
   AI コーディングエージェント向けの手順書。セットアップ一式を
   エージェントへ任せるコピペ用プロンプトテンプレート付き。

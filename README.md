@@ -134,6 +134,8 @@ server in both modes.
 - [Verification and the build / verify CLI](docs/verification.md) —
   the two verification stages, the `build` / `verify` / `probe` /
   `watch` commands, and the behavior tests.
+- [Preview](docs/preview.md) — `skript-ts preview` draws the blocks a
+  script places as an image or an interactive page, without a server.
 - [Agent setup guide](docs/agent-setup.md) — step-by-step setup
   for AI coding agents, including a copy-paste prompt template
   that hands the whole setup to an agent. Agents should also
