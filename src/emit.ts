@@ -5,7 +5,13 @@ import type { LineMapping } from "./source-map.js";
 
 import * as features from "./features/emitters.js";
 
-export { condKinds, engineOnlyEvents, engineOnlyKinds, leafCondKinds } from "./emit-core.js";
+export {
+  condKinds,
+  ENGINE_ONLY_FILTER_SLOTS,
+  engineOnlyEvents,
+  engineOnlyKinds,
+  leafCondKinds,
+} from "./emit-core.js";
 
 installEmitters(Object.values(features));
 

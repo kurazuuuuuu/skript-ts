@@ -1,5 +1,5 @@
 import type { Script } from "./ast.js";
-import { engineOnlyEvents, engineOnlyKinds } from "./emit.js";
+import { ENGINE_ONLY_FILTER_SLOTS, engineOnlyEvents, engineOnlyKinds } from "./emit.js";
 import { extensionVersions, isEngineOnlyExtension } from "./extension.js";
 
 /**
@@ -89,6 +89,10 @@ function containsEngineOnly(value: unknown): boolean {
       ENGINE_ONLY_EVENTS.has(rec["event"])
     ) {
       return true;
+    }
+    const filter = rec["kind"] === "event" ? rec["filter"] : undefined;
+    if (typeof filter === "object" && filter !== null) {
+      if (ENGINE_ONLY_FILTER_SLOTS.some((slot) => slot in filter)) return true;
     }
     return Object.values(rec).some(containsEngineOnly);
   }

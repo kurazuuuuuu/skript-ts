@@ -1,5 +1,6 @@
 import type {
   BlockExpr,
+  ClickHand,
   EntityExpr,
   EventFilter,
   EventPriority,
@@ -10,6 +11,7 @@ import type {
   MaybeItemExpr,
   PlayerExpr,
   Stmt,
+  TextExpr,
   TopLevel,
 } from "../../ast.js";
 import type { EventBody, TypeNameFilter } from "../../builder.js";
@@ -44,6 +46,7 @@ export interface RightClickCtx {
   eventBlock(): MaybeBlockExpr;
   eventItem(): MaybeItemExpr;
   clickedEntity(): MaybeEntityExpr;
+  clickedHand(): TextExpr;
 }
 
 /** The context of an onLeftClick handler: like the right click, but with no clicked entity (clicking an entity is the damage event). */
@@ -70,6 +73,7 @@ const rightClickCtx: RightClickCtx = {
   eventBlock: () => eventBlock() as Expr as MaybeBlockExpr,
   eventItem: () => eventItem() as Expr as MaybeItemExpr,
   clickedEntity: () => clickedEntity() as Expr as MaybeEntityExpr,
+  clickedHand: () => clickedHand(),
 };
 
 const leftClickCtx: LeftClickCtx = {
@@ -169,20 +173,30 @@ export function onBlockPlace(body: EventBody<BlockPlaceCtx>, filter?: BlockEvent
   );
 }
 
-/** Construct an on-right-click event: a player right-clicks a block, an entity, or air. The optional filter restricts it by clicked block, clicked entity and/or held item ("on right click on a villager with a stick"). */
-export function onRightClick(body: readonly Stmt[], filter?: ClickEventFilter): TopLevel;
+/** Construct an on-right-click event: a player right-clicks a block, an entity, or air. The optional filter restricts it by clicked block, clicked entity and/or held item ("on right click on a villager with a stick"). A click runs its handlers once, with the hand that comes first, and cancelling it stops both hands; see {@link RightClickEventFilter} to pick the hand. */
+export function onRightClick(body: readonly Stmt[], filter?: RightClickEventFilter): TopLevel;
 
 export function onRightClick(
   body: (ctx: RightClickCtx) => readonly Stmt[],
-  filter?: ClickEventFilter,
+  filter?: RightClickEventFilter,
 ): TopLevel;
 
-export function onRightClick(body: EventBody<RightClickCtx>, filter?: ClickEventFilter): TopLevel {
+export function onRightClick(
+  body: EventBody<RightClickCtx>,
+  filter?: RightClickEventFilter,
+): TopLevel {
+  const { hand, ...rest } = filter ?? {};
+  if (hand !== undefined && !CLICK_HANDS.includes(hand)) {
+    throw new RangeError(
+      `onRightClick: unknown hand "${String(hand)}" (expected one of ${CLICK_HANDS.join(", ")})`,
+    );
+  }
+  const slots = clickFilter(rest, "onRightClick");
   return withLoc(
     eventWithFilter(
       "rightClick",
       bodyOf(body, rightClickCtx),
-      clickFilter(filter, "onRightClick"),
+      hand === undefined ? slots : { ...slots, hand },
       requirePriority(filter?.priority, "onRightClick"),
     ),
   );
@@ -221,6 +235,14 @@ export interface ClickEventFilter {
   priority?: EventPriority;
 }
 
+/** Filter options for onRightClick: those of a click, and the hand. */
+export interface RightClickEventFilter extends ClickEventFilter {
+  /** Run for the main hand, for the off hand, or once for each hand that clicks. ENGINE-ONLY: scripts using it deploy IR-only. Without it a click runs the handler once, with whichever hand comes first. */
+  hand?: ClickHand;
+}
+
+const CLICK_HANDS: readonly ClickHand[] = ["main", "off", "any"];
+
 function blockFilter(filter: BlockEventFilter | undefined, what: string): EventFilter {
   requireFilterKeys(filter, ["block", "priority"], what);
   const f: EventFilter = {};
@@ -243,4 +265,9 @@ function clickFilter(filter: ClickEventFilter | undefined, what: string): EventF
 /** Construct a clicked-entity expression: the entity a right click interacted with (no value for block or air clicks). */
 export function clickedEntity(): EntityExpr {
   return { kind: "clickedEntity" } as EntityExpr;
+}
+
+/** Construct a clicked-hand expression: the hand a click event is about, as the text "main" or "off". Left clicks are always "main"; no value outside click events. ENGINE-ONLY. */
+export function clickedHand(): TextExpr {
+  return { kind: "clickedHand" } as TextExpr;
 }

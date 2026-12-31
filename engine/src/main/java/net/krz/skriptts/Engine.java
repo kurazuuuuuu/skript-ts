@@ -13,9 +13,11 @@ import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -217,6 +219,7 @@ final class Engine extends Evaluator {
         Block eventBlock;   // "event-block" in block break/place/click events; null for air clicks
         ItemStack eventItem; // "event-item" in block break/place/click events
         Entity clickedEntity; // "clicked entity" in right clicks on an entity; null otherwise
+        Click click; // the hand of a click event, and which handlers it is for; null elsewhere
         Entity attacker;    // "attacker" in damage events caused by an entity; null otherwise
         // Generalized event values (phase 22): the entity an
         // entity pickup / drop is about; in fishing events the
@@ -260,6 +263,7 @@ final class Engine extends Evaluator {
             c.eventBlock = eventBlock;
             c.eventItem = eventItem;
             c.clickedEntity = clickedEntity;
+            c.click = click;
             c.attacker = attacker;
             c.eventEntity = eventEntity;
             c.droppedItem = droppedItem;
@@ -612,7 +616,8 @@ final class Engine extends Evaluator {
      * cancelling lowest handler): a handler only ever starts
      * while the event is un-cancelled, which is also why the
      * eventCancelled condition can only read true after the
-     * running handler's own cancel.
+     * running handler's own cancel (a click into the air is the
+     * exception, see isCancelled).
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
         List<Map<String, Object>> handlers = new ArrayList<>();
@@ -624,9 +629,23 @@ final class Engine extends Evaluator {
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         for (Map<String, Object> top : handlers) {
-            if (ctx.cancellable != null && ctx.cancellable.isCancelled()) break;
+            if (isCancelled(ctx.cancellable)) break;
             execBlock(list(top.get("body")), ctx);
         }
+    }
+
+    /**
+     * Whether an event is cancelled for the handlers that have not run
+     * yet. A click into the air reports itself cancelled from the start,
+     * as it has no block to use, and its handlers still run: a click
+     * counts as cancelled when neither the block nor the item in hand is
+     * used (both probed against the real Skript 2.17.1).
+     */
+    static boolean isCancelled(Cancellable event) {
+        if (event instanceof PlayerInteractEvent click) {
+            return click.useItemInHand() == Event.Result.DENY && click.useInteractedBlock() == Event.Result.DENY;
+        }
+        return event != null && event.isCancelled();
     }
 
     /**
@@ -736,7 +755,9 @@ final class Engine extends Evaluator {
      * the item for pickup/drop, mirroring the headers.
      */
     private boolean filterMatches(Map<String, Object> top, Ctx ctx) {
-        if (!(top.get("filter") instanceof Map<?, ?> filter)) return true;
+        Map<?, ?> filter = top.get("filter") instanceof Map<?, ?> given ? given : null;
+        if (ctx.click != null && !ctx.click.isFor(filter == null ? null : filter.get("hand"))) return false;
+        if (filter == null) return true;
         String ev = str(top.get("event"));
         if (filter.get("ofTypes") instanceof List<?> names) {
             // The smelt "of" slot matches the SOURCE item (probed

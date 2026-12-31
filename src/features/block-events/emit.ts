@@ -5,6 +5,7 @@ import type { Nodes } from "./ast.js";
 export const emitters: Emitters<Nodes> = {
   expr: {
     clickedEntity: () => "clicked entity",
+    clickedHand: "engine-only",
   },
   event: {
     blockBreak: (f) => `on block break${f?.ofTypes ? ` of ${typeList(f.ofTypes)}` : ""}`,
