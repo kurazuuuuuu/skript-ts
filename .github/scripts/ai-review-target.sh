@@ -64,5 +64,13 @@ elif [ "$CI_CONCLUSION" != success ]; then
     exit 0
 fi
 
+# Judged on the owner's machine (.githooks/gate.sh), with nothing to post
+# and for this very title and body: relay that. Anything else, an error
+# included, is judged here.
+if [ "$EVENT" != workflow_dispatch ] && node .github/scripts/local-review.ts relay "$pr" "$sha"; then
+    status success "オーナーの手元の判定で Crit・Major・Minor なし"
+    exit 0
+fi
+
 status pending "AI レビューの開始待ち"
 printf 'pr=%s\nsha=%s\n' "$pr" "$sha" | tee -a "$GITHUB_OUTPUT"

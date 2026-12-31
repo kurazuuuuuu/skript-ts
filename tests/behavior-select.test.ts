@@ -3,6 +3,7 @@ import {
   FAST_SAMPLE_MODULUS,
   fnv1a32,
   inFastSample,
+  namedBehaviorSuites,
   selectBehaviorSuites,
 } from "../src/cli/behavior-select.js";
 
@@ -80,5 +81,26 @@ describe("selectBehaviorSuites", () => {
     for (const name of SUITES) {
       expect(selectBehaviorSuites([name], true)).toEqual(inFastSample(name) ? [name] : []);
     }
+  });
+});
+
+describe("namedBehaviorSuites", () => {
+  it("runs everything for `all`", () => {
+    expect(namedBehaviorSuites(SUITES, "all")).toEqual(SUITES);
+  });
+
+  it("keeps the order of the files", () => {
+    expect(namedBehaviorSuites(SUITES, "welcome, kit,kit")).toEqual([
+      "kit.behavior.ts",
+      "welcome.behavior.ts",
+    ]);
+  });
+
+  it("names none when empty", () => {
+    expect(namedBehaviorSuites(SUITES, "")).toEqual([]);
+  });
+
+  it("rejects unknown names", () => {
+    expect(() => namedBehaviorSuites(SUITES, "kit,kti")).toThrow("unknown behavior suite: kti");
   });
 });

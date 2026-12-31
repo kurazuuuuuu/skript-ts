@@ -31,7 +31,7 @@ README から移設しました。
 bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--engine-jar <path>] [--server-dir server] [--json]
 
 # server/ の使い捨てサンドボックスに対する全検証
-bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--json]
 ```
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
@@ -109,7 +109,12 @@ Skript の `variables.csv`、`ops.json`）を消去し、振る舞いテスト�
 サンプルに入る方式で、スイートの増減に対して所属が安定します。JSON
 結果にはどちらのモードでもスイートごとの `durationMs` が記録され、
 ステージの注記には最長のスイートが表示されます。`--fast` は開発ループの
-信号専用で、ゲートは従来どおり `--fast` なしの全量実行です。
+信号専用で、マージしてよいかの判断には使いません。
+
+`verify --suites kit,gui` は、名前を挙げたスイート（`.behavior.ts` を
+除いたファイル名）だけを実行します。知らない名前はエラーになり、
+空（`--suites ""`）なら読み込み確認までで終わります。指定しなければ
+全スイートを実行します。
 
 ### 振る舞いテスト
 
@@ -135,11 +140,79 @@ push のたびに、`pnpm check`、`pnpm test`、エンジン jar のビルド�
 Vite+ のツールチェーン検査で、Oxfmt のフォーマットチェック、Oxlint、
 tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照）。上記のサーバーを
 使う `verify` は別のワークフロー `.github/workflows/verify.yml` です。
-pull request と `main` への push のたびに実 Paper サーバーを起動し、
-`verify`（Skript モード）、`verify --engine` の順に実行します。
+実 Paper サーバーを起動し、`verify`（Skript モード）と
+`verify --engine` を並列のジョブで実行します。pull request では、
+変更が影響するスイートだけを実行します（下記）。マージ後に
+実行し直すことはなく、`main` が動いた日だけ1日1回、全スイートを
+実行します。手動でも起動できます。全体の結果は
+`Verify (Skript + engine)` ジョブが必ず報告します。
 Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
 要りません。失敗した実行には、サーバーログと `--json` の結果が
-`verify-logs` という artifact として付きます。
+`verify-logs-<モード>` という artifact として付きます。
+日次実行が失敗すると Issue を立て、開いたままの Issue があればそこに
+コメントします。次に合格した実行が Issue を閉じます。
+
+同じことを push の前に手元で済ませる pre-push フックもあります。
+クローンごとに1回、次のコマンドで入れます。
+
+```sh
+git fetch origin main && git show origin/main:.githooks/install.sh | bash
+```
+
+共有の `.git/hooks` に入るので、リンクされた worktree でも働きます。
+何をチェックアウトしていても、`origin/main` のスクリプトを実行します。
+代わりに `core.hooksPath` を `.githooks` にしてはいけません。設定済みなら
+外してください（`git config --unset core.hooksPath`）。他人のブランチを
+チェックアウトしただけで、そのブランチのフックが自分の権限で動いて
+しまいます。
+
+フックを入れると、
+ブランチを push する前に同じゲートと AI レビューを手元で実行し
+（`.githooks/gate.sh`）、合格をコミットステータス `local/gate`
+（`ci.yml` のチェック）、`local/verify`、`local/ai-review` に、どの `main` で試したかと一緒に記録します。
+リポジトリのオーナーが付けた記録があり、`main` がそのときのままなら、対応するワークフローは
+同じものを実行し直しません。ただし、次の2つは GitHub でも実行します。
+
+- AI レビューのハーネスのジョブ。隔離のテストが Linux でしか動かない
+  ためです。フックが実行する残りのテストは、早めに気づくためのものです。
+- 手元の結果で代えると失われるものがあるときの AI レビュー。フックは
+  Crit・Major・Minor が1つも無いときだけ `local/ai-review` を付け、
+  判定した題名と本文のハッシュを添えます。その後に題名か本文が
+  変わったとき、人の確認を待つ変更のとき、そのコミットで `ai-review` が
+  すでに失敗しているとき、前のレビューのラベルが PR に付いているときは、
+  GitHub で判定します（`.github/scripts/local-review-rules.ts`）。
+
+実行するスイートが10個を超えるときは、
+push を待つ接続を GitHub が切ってしまうので、フックはサーバー検証を
+CI に任せ、`local/verify` を付けません。
+`git push --no-verify` ならフックを飛ばして GitHub に任せます。
+Dependabot と fork の PR も、これまでどおり GitHub で実行します。
+
+### 変更ごとに実行するスイート
+
+`main` は正常なので、入力が何も変わっていないスイートを実行しても、
+分かっている結果を繰り返すだけです。`.github/scripts/verify-plan.ts` が
+PR を `main` と比べて、モードごとに実行するスイートを選び、それぞれの
+理由をログに出します。CI でもフックでも同じものを使います。規則は隣の
+`verify-affected.ts` にあります。
+
+| 変更                                                                      | 実行するもの                                                                                                               |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| ライブラリ、サンプル                                                      | 両方の版をビルドし、`X.sk` が変わればサンプル `X` のスイートを Skript モードで、`X.ir.json` が変わればエンジンモードで実行 |
+| サンプルのリソースパック                                                  | パックの中身を見るスイート                                                                                                 |
+| `examples/behavior/X.behavior.ts`                                         | スイート `X`（両モード）                                                                                                   |
+| `Engine.java` のうち、`switch (kind(...))` の `case "<kind>"` の中だけ    | エンジンモード: その種類のノードが IR にあるサンプルのスイート                                                             |
+| 1つの機能だけを受け持つエンジンのクラス（`Timers`、`Urls`、`Paint` など） | エンジンモード: その機能を使うサンプルのスイート                                                                           |
+| それ以外のエンジンの変更（コメントを除く）                                | エンジンモード: 全スイート                                                                                                 |
+| CLI のうち `verify` を動かす部分、`verify.yml`、`tsx` と `typescript`     | 両モード: CLI が用意するものにそれぞれ依存する、短いスイート5つ。CLI の変更では、ライブラリと同じく出力も比べる            |
+| ボットのライブラリ `src/behavior.ts`                                      | 両モード: スイートが使う機能をすべて呼ぶ組み合わせ                                                                         |
+| mineflayer とその依存関係、Paper と Skript の版                           | 全スイート                                                                                                                 |
+| 文書、単体テスト、ほかのワークフロー、開発ツール                          | なし                                                                                                                       |
+| 知らないパス、比較に失敗したとき                                          | 全スイート                                                                                                                 |
+
+スイートの無いサンプルは、読み込めることだけを確かめます。サンプルは
+同じサーバーに同居するので、あるサンプルの変更が別のサンプルのスイートに
+影響することもありえます。それは1日1回の実行で見つけます。
 `v*` タグを push すると `.github/workflows/release.yml` が走り、
 fast gates と依存関係監査を再実行して `skript-ts.jar` をビルドし、
 jar と CLI 一式の zip と SHA-256 チェックサムファイルを添付した

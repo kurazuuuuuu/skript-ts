@@ -310,6 +310,9 @@ export const structureDeepslateScript: Script = script(command("watchtower", nul
   ハーフブロックの上下といった状態は失われ、素材だけが残ります。
 - エンティティ、チェストの中身、看板の文字は読みません。レシピが
   歩くのは `structure.getBlocks()` だけです。
+- 空気の位置はペイントされません。ストラクチャーの空気のある場所に
+  既にあるブロックはそのまま残ります。正確なコピーが欲しい場合は
+  先にエリアを空にしてください。
 - `deepslate` が読むのはバニラのストラクチャー `.nbt` です。
   `.schem` / `.litematic` には先に変換が必要です（「その他の候補」
   を参照）。
@@ -644,53 +647,94 @@ export const pixelArtScript: Script = script(command("heartart", null, stmts));
 - 同じブロックの横方向の連続は 1 つの直方体ペイントに結合されます。
   プレビュー PNG は毎ビルド上書きされます。
 
-### 6. コード進行 — `tonal`
+### 6. コード進行とスケールを曲として — `tonal`
 
-Minecraft で得られるもの：`/chords` は C メジャーの進行
-（`Cmaj7`、`Am7`、`Dm7`、`G7`）の各コードを実行プレイヤーに
-音名と MIDI 番号つきで送り、音の間に `wait` を入れながら
-ノートブロックのハープ音を鳴らします。
+Minecraft で得られるもの：`/chordsong` はあなた本人だけに曲を
+演奏します。C メジャーの進行（Cmaj7、Am7、Dm7、G7）をハープの
+コードとベースのルート音で1小節ずつ鳴らし、続いて C メジャー
+スケールをハープで演奏します。`/chordstop` で自分の再生を
+止めます。
 
 ```sh
 pnpm add tonal
 ```
 
-実行系：**Skript + エンジン**（`playSound` と `wait` は両方にあります）。
+実行系：**Skript + エンジン**（曲はコア機能で、`defineSong` は
+音量とピッチつきの `playSound` 文を組み立てます）。
 
 ```ts
-import { Chord, Note, Progression } from "tonal";
-import { command, player, playSound, script, send, wait } from "skript-ts";
-import type { Script, Stmt } from "skript-ts";
+import { Chord as TonalChord, Note, Progression, Scale } from "tonal";
+import { chord, command, defineSong, noteBlock, player, script, sequence } from "skript-ts";
+import type { NoteName, Script } from "skript-ts";
 
-const chordSymbols = Progression.fromRomanNumerals("C", ["Imaj7", "vi7", "ii7", "V7"]);
+const progression = Progression.fromRomanNumerals("C", ["Imaj7", "vi7", "ii7", "V7"]);
+const chordNotes: NoteName[][] = progression.map((sym) =>
+  TonalChord.get(sym).notes.map((n) => `${n}4` as NoteName),
+);
+// Bass roots: each tonic moved into the bass range (F#1-F#3).
+const roots = progression.map((sym) => {
+  let midi = Note.midi(`${TonalChord.get(sym).tonic ?? "C"}3`) ?? 48;
+  while (midi > 53) midi -= 12;
+  while (midi < 42) midi += 12;
+  return midi;
+});
+const scale: NoteName[] = Scale.get("C major").notes.map((n) => `${n}4` as NoteName);
 
-const stmts: Stmt[] = [send(player(), `Playing progression: ${chordSymbols.join(" - ")}`)];
-for (const sym of chordSymbols) {
-  const notes = Chord.get(sym).notes.map((n) => `${n}4`);
-  const midis = notes.map((n) => Note.midi(n)).filter((m): m is number => m !== null);
-  stmts.push(send(player(), `&e${sym}&r (${notes.join(", ")} | MIDI ${midis.join(",")})`));
-  for (const _midi of midis) {
-    stmts.push(playSound("block.note_block.harp", player()), wait(4, "ticks"));
-  }
-}
+const song = defineSong("chords", {
+  bpm: 120,
+  tracks: [
+    {
+      instrument: noteBlock("harp"),
+      part: [
+        sequence(
+          chordNotes.map((notes) => chord(...notes)),
+          "1m",
+        ),
+        sequence(scale, "4n", { start: "4m" }),
+      ],
+    },
+    {
+      instrument: noteBlock("bass"),
+      volume: 0.8,
+      part: sequence(roots, "1m"),
+    },
+  ],
+});
 
-export const musicTonalScript: Script = script(command("chords", null, stmts));
+export const musicTonalScript: Script = script(
+  ...song.defs,
+  command("chordsong", null, [song.play({ to: player() })]),
+  command("chordstop", null, [song.stop({ to: player() })]),
+);
 ```
 
 制約：
 
-- 現在 `playSound(name, player)` にはピッチ（や音量）の指定がない
-  ため、計算された MIDI 番号はチャットにしか出ません。全ての音は
-  同じハープ音で鳴ります。MIDI 番号は各コード音のピッチクラスに
-  オクターブ 4 を付けたもので、根音位置の積み方にはなっていません。
+- コードとスケールの音はオクターブ 4 で取ります（各ピッチクラスに
+  `4` を付けます）。そのためコード音は根音位置の積み方にはなって
+  いません。ベースのルート音は代わりにベース楽器の音域へ移して
+  います。
+- ノートブロック楽器はそれぞれ2オクターブだけをカバーし、その
+  範囲も楽器ごとに違います（ハープは F#3-F#5、ベースは F#1-F#3。
+  [音と音楽](reference.ja.md#音と音楽) を参照）。楽器の範囲外の音は
+  ビルド時エラーになり、別オクターブへ移されることはありません。
+- tonal の音名は通常の文字列なので、型が必要な場所では
+  `NoteName` へキャストしています。
 
 ### 7. Note Block Studio の楽曲 — `@nbsjs/core`
 
-Minecraft で得られるもの：`/fanfare` は `data/fanfare.nbs` を実行
-プレイヤーに演奏します。ノートをティックごとにまとめ、各 `wait` は
-曲のテンポから換算し、楽器はノートブロックの音に写像されます。
-自分の曲は、Note Block Studio（OpenNBS）で `.nbs` として
-エクスポートし、`data/` に置いてください。
+Minecraft で得られるもの：`/fanfare` は `data/fanfare.nbs` を
+あなた本人だけに演奏します。楽曲の楽器ごとに1トラック作ります。
+`/fanfarestop` で自分の再生を止めます。自分の曲は、Note Block
+Studio（OpenNBS）で `.nbs` としてエクスポートし、`data/` に
+置いてください。
+変換：ノートの時刻は `tick / getTempo()` 秒です。NBS の鍵盤番号は
+0-87 で、0 が A0 です。したがって鍵盤 45 が中心（F#4。MIDI 番号は
+鍵盤 + 21、ピッチは1）になります。各ノートは、その楽器自身の
+基準音から (鍵盤 - 45) 半音ずらされます。これは実物のノート
+ブロックがそのクリックで与えるピッチ係数（`2^((鍵盤 - 45) / 12)`）
+と同じものです。ノートの強さ（音量）は、そのノート自身の velocity に
+レイヤーの音量を掛けたものになります。
 
 ```sh
 pnpm add @nbsjs/core
@@ -701,61 +745,108 @@ pnpm add @nbsjs/core
 ```ts
 import { readFileSync } from "node:fs";
 import { fromArrayBuffer } from "@nbsjs/core";
-import { command, player, playSound, script, send, wait } from "skript-ts";
-import type { Script, Stmt } from "skript-ts";
+import { command, defineSong, noteBlock, part, player, script } from "skript-ts";
+import type { NoteBlockName, PartEvent, Script, Track } from "skript-ts";
 
-const INSTRUMENTS: Record<number, string> = {
-  0: "block.note_block.harp",
-  1: "block.note_block.bass",
-  2: "block.note_block.basedrum",
-  3: "block.note_block.snare",
-  4: "block.note_block.hat",
-  5: "block.note_block.guitar",
-  6: "block.note_block.flute",
-  7: "block.note_block.bell",
-  8: "block.note_block.chime",
-};
+// NBS instrument index -> noteBlock() name, in index order (0-15).
+const INSTRUMENTS: readonly NoteBlockName[] = [
+  "harp",
+  "bass",
+  "basedrum",
+  "snare",
+  "hat",
+  "guitar",
+  "flute",
+  "bell",
+  "chime",
+  "xylophone",
+  "iron_xylophone",
+  "cow_bell",
+  "didgeridoo",
+  "bit",
+  "banjo",
+  "pling",
+];
+// Each instrument's base note (pitch 1) as a MIDI number:
+// harp F#4 = 66, bass F#2 = 42, guitar F#3 = 54, flute F#5 = 78, bell F#6 = 90, ...
+const BASE_MIDI: readonly number[] = [
+  66, 42, 66, 66, 66, 54, 78, 90, 90, 90, 66, 78, 42, 66, 66, 66,
+];
 
 const buf = readFileSync(new URL("../data/fanfare.nbs", import.meta.url));
 const song = fromArrayBuffer(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+const tempo = song.getTempo();
+if (!(tempo > 0)) {
+  throw new RangeError(`fanfare.nbs: tempo must be more than 0, got ${String(tempo)}`);
+}
 
-const byTick = new Map<number, { instrument: number; key: number }[]>();
+const eventsByInstrument = new Map<number, PartEvent[]>();
+let skipped = 0;
 for (const layer of song.layers.all) {
-  for (const [tickStr, note] of Object.entries(layer.notes.all)) {
-    const tick = Number(tickStr);
-    const list = byTick.get(tick) ?? [];
-    list.push({ instrument: note.instrument, key: note.key });
-    byTick.set(tick, list);
+  const layerVolume = (layer.volume ?? 100) / 100;
+  for (const [tickText, note] of Object.entries(layer.notes.all)) {
+    const base = BASE_MIDI[note.instrument];
+    const key = note.key;
+    if (base === undefined || key === undefined || key < 33 || key > 57) {
+      skipped++;
+      continue;
+    }
+    const velocity = Math.min(1, Math.max(0, ((note.velocity ?? 100) / 100) * layerVolume));
+    // NBS key 45 is the centre (F#4, pitch 1); shift from the
+    // instrument's own base note by (key - 45) semitones.
+    const event: PartEvent = {
+      time: Number(tickText) / tempo,
+      note: base + key - 45,
+      velocity,
+    };
+    const list = eventsByInstrument.get(note.instrument) ?? [];
+    list.push(event);
+    eventsByInstrument.set(note.instrument, list);
   }
 }
-
-const ticks = [...byTick.keys()].sort((a, b) => a - b);
-const mcTicksPerNbsTick = Math.max(1, Math.round(20 / song.getTempo()));
-const stmts: Stmt[] = [send(player(), `Now playing: ${song.name} (${ticks.length} beats)`)];
-let prevTick = 0;
-
-for (const tick of ticks) {
-  const delta = (tick - prevTick) * mcTicksPerNbsTick;
-  if (delta > 0) stmts.push(wait(delta, "ticks"));
-  for (const n of byTick.get(tick)!) {
-    stmts.push(playSound(INSTRUMENTS[n.instrument] ?? "block.note_block.harp", player()));
-  }
-  prevTick = tick;
+if (skipped > 0) {
+  console.warn(
+    `fanfare.nbs: skipped ${String(skipped)} note(s) (instrument 16 or above, or key outside 33-57)`,
+  );
 }
 
-export const musicNbsScript: Script = script(command("fanfare", null, stmts));
+const tracks: Track[] = [];
+INSTRUMENTS.forEach((name, index) => {
+  const events = eventsByInstrument.get(index);
+  if (events !== undefined && events.length > 0) {
+    tracks.push({ instrument: noteBlock(name), part: part(events) });
+  }
+});
+
+const fanfare = defineSong("fanfare", { tracks });
+export const musicNbsScript: Script = script(
+  ...fanfare.defs,
+  command("fanfare", null, [fanfare.play({ to: player() })]),
+  command("fanfarestop", null, [fanfare.stop({ to: player() })]),
+);
 ```
 
 制約：
 
-- `tonal` と同じく、ピッチは鳴りません。`playSound` にピッチが
-  ないため、ノートのキーは無視され、楽器とティックだけが残ります。
-- テンポは Minecraft のティック単位（`20 / tempo`、四捨五入、最低
-  1）に換算されるので、再生タイミングは近似です。
-- ノートごとに 1 文（と `wait`）になるため、数千ノートの曲では
-  数千文になります。先にトリミングするか分割してください。
-- `song.getTempo()` はメソッドでありプロパティではありません。
-  レシピの表にない楽器インデックスはハープ音にフォールバックします。
+- 鍵盤 33-57（ノートブロックの2オクターブ範囲）の外にある音は、
+  ビルド時警告で数を数えながらスキップされます。クランプされたり
+  別オクターブへ移されたりはしません。
+- 楽器 16 以上も同じくスキップされます。これらはカスタム楽器で、
+  `noteBlock()` に対応する名前がない新しい銅のトランペットも
+  含まれます。
+- ビルトイン楽器数が16未満の時代に保存されたファイル（古い形式
+  バージョン）では、カスタム楽器がより小さい番号から始まりますが、
+  `@nbsjs/core` では区別できません。その場合はカスタム楽器の
+  ノートが同じ番号のバニラ楽器として鳴ります。現行の Note Block
+  Studio で保存し直してください。
+- 微調整ピッチ（セント単位のデチューン）とパンは無視されます。
+- 各ノートはゲームのティック（50 ms）に丸められるので、最大 25 ms
+  ずれます。ずれの大きさはビルド時に `fanfare.timing` でわかります。
+- 曲は 1 ノートにつき 1 文以上になります。数千ノートの曲は大きな
+  スクリプトになるので、短くするか分けてください。
+- 再生可能なノートが1つもない曲はビルドに失敗します
+  （`defineSong` にはノートが少なくとも1つ必要です）。テンポが
+  0 の場合も失敗します。
 
 ## その他の候補
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added: world migrations (engine-only)
+
+Describe a world in TypeScript with `defineWorld`, and let `skript-ts world make` / `up` / `status` apply only what changed since the last Ver. See [the reference](docs/reference.md#world-migrations-a-world-as-code-engine-only).
+
 ### Added: sound options, instruments and songs
 
 `playSound` takes a volume, a pitch, a category and the players who hear it; `stopSound` and `stopAllSounds` are new. `noteBlock` and `sampler` play notes by name, and `defineSong` plays whole songs written in Tone.js-style notation. See "Sound and music" in [docs/reference.md](docs/reference.md#sound-and-music). `playSound(name, at)` emits the same `.sk` and IR as before.

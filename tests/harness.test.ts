@@ -237,9 +237,21 @@ describe("serverJvmArgs", () => {
   it("extra args come from the option, or the env var split on whitespace", () => {
     withEnv({ SKRIPT_TS_SERVER_JVM_ARGS: "-XX:MaxMetaspaceSize=256m  -Xss2m" }, () => {
       expect(serverJvmArgs().slice(-2)).toEqual(["-XX:MaxMetaspaceSize=256m", "-Xss2m"]);
-      expect(serverJvmArgs({ jvmArgs: ["-XX:+UseG1GC"] }).slice(-1)).toEqual(["-XX:+UseG1GC"]);
+      expect(serverJvmArgs({ jvmArgs: ["-XX:MaxMetaspaceSize=256m"] }).slice(-1)).toEqual([
+        "-XX:MaxMetaspaceSize=256m",
+      ]);
       expect(serverJvmArgs({ jvmArgs: [] })).not.toContain("-Xss2m");
     });
+  });
+});
+
+describe("SandboxServer (java cannot be started)", () => {
+  it("fails the wait and has nothing to stop", async () => {
+    const server = new SandboxServer({ serverDir: tmpdir(), javaPath: "/nonexistent/java" });
+    server.start();
+    await expect(server.waitForLine(/Done/, 10_000)).rejects.toThrow("ENOENT");
+    await server.stop();
+    expect(server.running).toBe(false);
   });
 });
 

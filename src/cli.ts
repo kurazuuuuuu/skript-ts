@@ -5,7 +5,8 @@
  *   skript-ts build  [--src <dir>] [--out <dir>] [--deploy] [--engine] [--engine-jar <path>]
  *                    [--server-dir <dir>] [--json]
  *   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
- *                    [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+ *                    [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
+ *                    [--fast] [--json]
  *   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
  *   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>]
  *                    [--pace-ms <n>] [--settle-ms <n>] [--server-dir <dir>] [--json]
@@ -15,6 +16,7 @@
  *                    [--engine-jar <path>] [--no-engine-jar] [--json]
  *   skript-ts skills install [--dir <dir>] [--json]
  *   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
+ *   skript-ts world make|up|status|baseline ...  (see cli/world.ts)
  *
  * build:  typecheck -> transpile -> deploy (with --deploy)
  * verify: typecheck -> transpile -> deploy -> server start -> script load
@@ -26,6 +28,8 @@
  *         programs run with no Skript plugin present. The load check is
  *         `skript reload all` in Skript mode and `skript-ts reload`
  *         (engine summary line) in engine mode.
+ *         --suites runs only the named behavior suites ("" runs none:
+ *         a load check); the default is all of them.
  * probe:  boots the sandbox once and keeps it running (a detached host
  *         process owns it, state in <server-dir>/.probe). Each
  *         `probe run` swaps the .sk files in the Skript scripts folder
@@ -56,11 +60,12 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BehaviorTest } from "./behavior.js";
-import { selectBehaviorSuites } from "./cli/behavior-select.js";
+import { namedBehaviorSuites, selectBehaviorSuites } from "./cli/behavior-select.js";
 import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { installSkillPack } from "./cli/skills.js";
 import { runWatch } from "./cli/watch.js";
+import { WORLD_USAGE, runWorldCommand } from "./cli/world.js";
 import { createProgress, type ProgressReporter, type StageHandle } from "./cli/progress.js";
 import {
   buildProject,
@@ -91,6 +96,8 @@ interface CliOptions {
   behavior: boolean;
   fresh: boolean;
   fast: boolean;
+  /** Behavior suites to run (--suites): "all", or names separated by commas. */
+  suites: string;
   // watch only
   yes: boolean;
   debounceMs: number;
@@ -143,7 +150,8 @@ const USAGE = `usage:
   skript-ts build  [--src <dir>] [--out <dir>] [--deploy] [--engine] [--engine-jar <path>]
                    [--server-dir <dir>] [--json]
   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
-                   [--engine] [--engine-jar <path>] [--no-behavior] [--no-fresh] [--fast] [--json]
+                   [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
+                   [--fast] [--json]
   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>] [--pace-ms <n>] [--settle-ms <n>]
                    [--server-dir <dir>] [--json]
@@ -152,7 +160,8 @@ const USAGE = `usage:
   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
                    [--engine-jar <path>] [--no-engine-jar] [--json]
   skript-ts skills install [--dir <dir>] [--json]
-  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]`;
+  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
+${WORLD_USAGE}`;
 
 function parseNonNegativeNumber(flag: string, raw: string): number {
   const n = Number(raw);
@@ -372,6 +381,7 @@ function parseArgs(argv: string[]): CliOptions {
     behavior: true,
     fresh: true,
     fast: false,
+    suites: "all",
     yes: false,
     debounceMs: 400,
     noEngineJar: false,
@@ -445,6 +455,9 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case "--fast":
         opts.fast = true;
+        break;
+      case "--suites":
+        opts.suites = value();
         break;
       case "--help":
       case "-h":
@@ -801,6 +814,7 @@ async function runSkillsCommand(
 
 async function main(): Promise<number> {
   const startedAt = Date.now();
+  if (process.argv[2] === "world") return runWorldCommand(process.argv.slice(3), process.cwd());
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const srcDir = resolve(rootDir, opts.srcDir);
@@ -840,6 +854,15 @@ async function main(): Promise<number> {
       noEngineJar: opts.noEngineJar,
     });
   }
+
+  const behaviorDir = join(srcDir, "behavior");
+  const behaviorFiles = existsSync(behaviorDir)
+    ? readdirSync(behaviorDir)
+        .filter((f) => f.endsWith(".behavior.ts"))
+        .sort()
+    : [];
+  // Before anything starts, so that a misspelled name fails at once.
+  const namedSuites = namedBehaviorSuites(behaviorFiles, opts.suites);
 
   // Under --json, stdout must carry exactly one JSON document.
   // Libraries that log through console.log would land in front of
@@ -1069,16 +1092,12 @@ async function main(): Promise<number> {
     // 6. Behavior tests
     if (!opts.behavior) {
       skipStage("Behavior tests", "--no-behavior");
+    } else if (opts.suites !== "all" && namedSuites.length === 0) {
+      skipStage("Behavior tests", "--suites names none");
     } else {
       await runStage("Behavior tests", async (h) => {
         if (build === null) throw new Error("build result missing");
-        const behaviorDir = join(srcDir, "behavior");
-        const files = existsSync(behaviorDir)
-          ? readdirSync(behaviorDir)
-              .filter((f) => f.endsWith(".behavior.ts"))
-              .sort()
-          : [];
-        if (files.length === 0) return { note: "no tests (treated as skipped)" };
+        if (behaviorFiles.length === 0) return { note: "no tests (treated as skipped)" };
         // Loaded only here: behavior.js pulls in mineflayer (lazily,
         // at connect), and no other command should pay for it
         // (feedback A2).
@@ -1089,11 +1108,13 @@ async function main(): Promise<number> {
           version: readMcVersion(serverDir),
           console: (cmd) => server.sendCommand(cmd),
           mode: opts.engine ? "engine" : "skript",
+          serverDir,
+          javaPath: resolveJava(opts),
         });
         // --fast runs a deterministic subsample (see behavior-select.ts);
         // the full set remains the gate. Per-suite durations are recorded
         // either way so slow suites are visible in the JSON result.
-        const selected = selectBehaviorSuites(files, opts.fast);
+        const selected = selectBehaviorSuites(namedSuites, opts.fast);
         let failures = 0;
         for (const [index, file] of selected.entries()) {
           const name = basename(file, ".behavior.ts");
@@ -1152,11 +1173,12 @@ async function main(): Promise<number> {
             : "";
         if (opts.fast) {
           return {
-            note: `${selected.length}/${files.length} passed (--fast deterministic subsample${slowestNote})`,
+            note: `${selected.length}/${behaviorFiles.length} passed (--fast deterministic subsample${slowestNote})`,
           };
         }
+        const total = opts.suites === "all" ? "" : ` of ${behaviorFiles.length}`;
         return {
-          note: `${selected.length} test${selected.length === 1 ? "" : "s"} passed${slowestNote}`,
+          note: `${selected.length}${total} test${selected.length === 1 && total === "" ? "" : "s"} passed${slowestNote}`,
         };
       });
     }
@@ -1222,9 +1244,16 @@ async function main(): Promise<number> {
   return ok ? 0 : 1;
 }
 
+// Holds unless a result says otherwise: running out of work without
+// one must not look like a pass.
+process.exitCode = 1;
 main().then(
   (code) => {
     process.exitCode = code;
+    // The connections of the behavior tests' bots keep the process alive
+    // for another 30 seconds after they are closed. Leave once the
+    // result is written out.
+    if (process.argv[2] === "verify") process.stdout.write("", () => process.exit());
   },
   (err) => {
     console.error(err instanceof Error ? err.message : String(err));

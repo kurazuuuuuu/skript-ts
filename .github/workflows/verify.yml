@@ -2,33 +2,95 @@ name: Verify
 
 # Server-backed behavior verification: `bin/skript-ts.mjs verify` boots
 # a real Paper server and drives mineflayer bots against it, once with
-# the Skript plugin and once with the engine jar instead. The two runs
-# share server/ and the second one switches its plugin set, so they are
-# steps of one job, in this order.
+# the Skript plugin and once with the engine jar instead, as two jobs
+# side by side.
+#
+# All suites of a mode take about ten minutes, so Plan picks those the
+# pull request can affect (see verify-plan.ts), and merging does not run
+# them again. Neither does a commit that already passed on the owner's
+# machine (.githooks/gate.sh) run here. The daily run covers every
+# suite: it catches what two pull requests break together, and what
+# Plan misjudged. When it fails, an issue says so.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 # A new push to a pull request stops that pull request's older run.
-# Runs on main each get a group of their own, so none is cancelled.
+# Other runs each get a group of their own, so none is cancelled.
 concurrency:
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify (Skript + engine)
+  plan:
+    name: Plan verification
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The daily run looks up the last one that passed.
+      actions: read
+      statuses: read
+    outputs:
+      # [{"mode": "skript"|"engine", "suites": "all"|"a,b"|""}, ...]
+      plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its parents, for verify-plan.ts.
+          fetch-depth: 2
+
+      # Already tested on the owner's machine (.githooks/gate.sh)?
+      - id: local
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "pass=$(bash .github/scripts/local-pass.sh verify "$SHA")" | tee -a "$GITHUB_OUTPUT"
+
+      - if: steps.local.outputs.pass != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - if: steps.local.outputs.pass != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.local.outputs.pass != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - id: plan
+        if: steps.local.outputs.pass != 'true'
+        run: node .github/scripts/verify-plan.ts
+        env:
+          # Only the daily run needs it; on a pull request the script
+          # builds the pull request's code.
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+
+  verify:
+    name: Verify ${{ matrix.mode }}
+    needs: plan
+    if: needs.plan.outputs.plan != '[]'
+    strategy:
+      # One run reports both modes.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,50 +115,42 @@ jobs:
         run: bash .github/scripts/verify-sandbox.sh
 
       # fetch-libs.sh verifies restored jars against the same pins.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: matrix.mode == 'engine'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: engine/libs/*.jar
           key: engine-libs-${{ hashFiles('engine/libs/*.sha512') }}
 
       - name: Fetch engine libraries (SHA-512 verified)
+        if: matrix.mode == 'engine'
         run: sh engine/fetch-libs.sh
 
       - name: Build skript-ts.jar
+        if: matrix.mode == 'engine'
         run: sh engine/build.sh
         env:
           SKRIPT_TS_JDK: ${{ env.JAVA_HOME }}
 
       - name: Verify (Skript mode)
-        id: skript
+        if: matrix.mode == 'skript'
         timeout-minutes: 25
+        env:
+          SUITES: ${{ matrix.suites }}
         run: |
           mkdir -p verify-results
-          bin/skript-ts.mjs verify --json >verify-results/skript.json
+          bin/skript-ts.mjs verify --suites "$SUITES" --json >verify-results/skript.json
 
-      # Also runs when Skript mode failed, so one run reports both.
       - name: Verify (engine mode)
-        if: ${{ !cancelled() && steps.skript.outcome != 'skipped' }}
+        if: matrix.mode == 'engine'
         timeout-minutes: 25
-        run: bin/skript-ts.mjs verify --engine --json >verify-results/engine.json
         env:
-          # Dummy values: they point the engine at the stubs that the
-          # cloudflare, cfjournal and packdist suites start on loopback.
-          # Without them those suites pass without running.
-          SKRIPTTS_CF_API_BASE_URL: http://127.0.0.1:8794/client/v4
-          SKRIPTTS_CF_TOKEN: test-token
-          SKRIPTTS_CF_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_D1_DATABASE_ID: test-db
-          SKRIPTTS_CF_BADAUTH_TOKEN: wrong-token
-          SKRIPTTS_CF_BADAUTH_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_BADAUTH_D1_DATABASE_ID: test-db
-          SKRIPTTS_CF_PACKS_R2_ENDPOINT: http://127.0.0.1:8795
-          SKRIPTTS_CF_PACKS_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_PACKS_R2_ACCESS_KEY_ID: test-key
-          SKRIPTTS_CF_PACKS_R2_SECRET_ACCESS_KEY: test-secret
-          SKRIPTTS_CF_JOURNAL_R2_ENDPOINT: http://127.0.0.1:8797
-          SKRIPTTS_CF_JOURNAL_ACCOUNT_ID: test-account
-          SKRIPTTS_CF_JOURNAL_R2_ACCESS_KEY_ID: test-key
-          SKRIPTTS_CF_JOURNAL_R2_SECRET_ACCESS_KEY: test-secret
+          SUITES: ${{ matrix.suites }}
+        run: |
+          mkdir -p verify-results
+          set -a
+          . .github/scripts/verify-engine.env
+          set +a
+          bin/skript-ts.mjs verify --engine --suites "$SUITES" --json >verify-results/engine.json
 
       # The JSON goes to files, so show the outcome in the log as well.
       # A failed suite or stage also becomes an error annotation, so
@@ -104,48 +158,95 @@ jobs:
       # file that is missing or not valid JSON is reported as such
       # and printed raw, never skipped silently.
       - name: Results
-        if: ${{ !cancelled() && steps.skript.outcome != 'skipped' }}
+        if: ${{ !cancelled() && hashFiles('verify-results/*.json') != '' }}
+        env:
+          mode: ${{ matrix.mode }}
         run: |
-          for mode in skript engine; do
-            file="verify-results/$mode.json"
-            echo "== $mode"
-            if [ ! -s "$file" ]; then
-              echo "::error title=verify $mode::$file is missing or empty"
-              continue
+          file="verify-results/$mode.json"
+          echo "== $mode"
+          if [ ! -s "$file" ]; then
+            echo "::error title=verify $mode::$file is missing or empty"
+            exit 0
+          fi
+          if ! jq -e . "$file" >/dev/null 2>&1; then
+            # Show what got in front of the JSON, then try the
+            # document from its first top-level "{" line on.
+            echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
+            sed -n '/^{$/q;p' "$file"
+            sed -n '/^{$/,$p' "$file" >"$file.recovered"
+            if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
+              echo "-- no JSON document could be recovered; raw content:"
+              cat "$file"
+              exit 0
             fi
-            if ! jq -e . "$file" >/dev/null 2>&1; then
-              # Show what got in front of the JSON, then try the
-              # document from its first top-level "{" line on.
-              echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
-              sed -n '/^{$/q;p' "$file"
-              sed -n '/^{$/,$p' "$file" >"$file.recovered"
-              if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
-                echo "-- no JSON document could be recovered; raw content:"
-                cat "$file"
-                continue
-              fi
-              file="$file.recovered"
-            fi
-            jq -r '
-              "ok=\(.ok) total=\(.durationMs / 1000 | floor)s",
-              (.stages[] | "\(.status) \(.name) \(.durationMs / 1000 | floor)s \(.note // "")\(.errors // [] | map("\n" + .) | add // "")"),
-              (.skriptErrors[] | tojson),
-              (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
-            ' "$file"
-            jq -r --arg mode "$mode" '
-              def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
-              (.stages[] | select(.status == "failed")
-                | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
-              (.behavior[] | select(.status == "failed")
-                | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
-            ' "$file"
-          done
+            file="$file.recovered"
+          fi
+          jq -r '
+            "ok=\(.ok) total=\(.durationMs / 1000 | floor)s",
+            (.stages[] | "\(.status) \(.name) \(.durationMs / 1000 | floor)s \(.note // "")\(.errors // [] | map("\n" + .) | add // "")"),
+            (.skriptErrors[] | tojson),
+            (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
+          ' "$file"
+          jq -r --arg mode "$mode" '
+            def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+            (.stages[] | select(.status == "failed")
+              | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
+            (.behavior[] | select(.status == "failed")
+              | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
+          ' "$file"
 
       - name: Upload server logs and results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-logs
+          name: verify-logs-${{ matrix.mode }}
           path: |
             server/logs/
             verify-results/
+
+  # The required check. Keep the name: branch protection refers to it.
+  # A mode Plan left out counts as passed.
+  gate:
+    name: Verify (Skript + engine)
+    if: always()
+    needs: [plan, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify job results
+        env:
+          PLAN: ${{ needs.plan.result }}
+          PLANNED: ${{ needs.plan.outputs.plan }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          echo "plan: $PLAN $PLANNED, verify: $VERIFY"
+          [ "$PLAN" = success ]
+          [ "$VERIFY" = success ] || { [ "$PLANNED" = '[]' ] && [ "$VERIFY" = skipped ]; }
+
+  # Nobody waits for the daily run, so an issue tells how it went. The
+  # only job that may write, and it runs nothing but this script.
+  report:
+    name: Report the daily run
+    if: always() && github.event_name == 'schedule'
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      # The results attached to this run.
+      actions: read
+    steps:
+      # A scheduled run is always on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: bash .github/scripts/verify-report.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.gate.result }}

@@ -275,6 +275,10 @@ export interface BehaviorContext {
    * this and only exercise the feature under the engine.
    */
   readonly mode: "skript" | "engine";
+  /** The sandbox server's directory, for tests that talk to the engine through files. */
+  readonly serverDir: string;
+  /** The Java executable the sandbox runs on. */
+  readonly javaPath: string;
   /** Connect a bot with the given offline-mode username and wait until it has spawned. */
   connect(username: string): Promise<BehaviorBot>;
   /** Run a command on the server console (e.g. `op SomeBot`). Resolves after a short settle delay. */
@@ -1267,11 +1271,15 @@ export interface BehaviorContextOptions {
   console: (command: string) => void;
   /** Runtime mode of the sandbox under test. Defaults to "skript". */
   mode?: "skript" | "engine";
+  serverDir: string;
+  javaPath: string;
 }
 
 export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorContext {
   return {
     mode: opts.mode ?? "skript",
+    serverDir: opts.serverDir,
+    javaPath: opts.javaPath,
     async connect(username: string): Promise<BehaviorBot> {
       // mineflayer is imported lazily, at first connect: this module
       // is loaded by the CLI for every command, and an eager import

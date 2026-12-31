@@ -2,6 +2,7 @@
 # CI と判定の仕組み、判定の基準になる文書だけを置く。
 human_review:
   - ".github/**"
+  - ".githooks/**"
   - "tools/ai-review/**"
   - "AGENTS.md"
   - "CLAUDE.md"
