@@ -67,6 +67,12 @@ export default defineBehavior(async (t) => {
     if (bot.blockNameAt(661, -60, 642) !== "oak_log") {
       throw new Error("the off hand's axe stripped the log although its event was cancelled");
     }
+    // Nor does a repeat get through, after a click on something else.
+    await bot.rightClick([block, { ...block, x: 661 }, { ...block, x: 661 }], ["off"]);
+    await t.sleep(500);
+    if (bot.blockNameAt(661, -60, 642) !== "oak_log") {
+      throw new Error("a repeated click stripped the log although the first was cancelled");
+    }
 
     // The item in the hand shares the fate of the hand's click, also when
     // something else came first in the tick.

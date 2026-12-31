@@ -15,10 +15,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import static net.krz.skriptts.Items.*;
@@ -112,11 +110,10 @@ final class BlockEventsFeature extends Feature implements Listener {
     }
 
     /**
-     * The first event of a player's click, what was clicked with which hand
-     * in its tick so far, and the latest event of each kind and hand.
+     * The first event of a player's click, and the latest event of its tick
+     * so far for each hand, and for each hand and thing it clicked.
      */
-    private record ClickStart(
-            int tick, Cancellable event, Set<List<Object>> seen, Map<List<Object>, Cancellable> latest) {
+    private record ClickStart(int tick, Cancellable event, Map<List<Object>, Cancellable> latest) {
     }
 
     private final Map<UUID, ClickStart> clicks = new HashMap<>();
@@ -135,7 +132,7 @@ final class BlockEventsFeature extends Feature implements Listener {
         ClickStart start = clicks.get(player);
         boolean first = start == null || start.tick() != tick;
         if (first) {
-            start = new ClickStart(tick, event, new HashSet<>(), new HashMap<>());
+            start = new ClickStart(tick, event, new HashMap<>());
             clicks.put(player, start);
         } else if (Engine.isCancelled(start.event())) {
             event.setCancelled(true);
@@ -143,16 +140,20 @@ final class BlockEventsFeature extends Feature implements Listener {
         }
         // A handler with a `hand` misses nothing that was clicked: the tick
         // may hold a left and a right click, or clicks on several blocks.
-        // Only what a hand does after its click on something, the use of
-        // its item in the air, belongs to that click and shares its fate.
+        // Only a repeat, and what a hand does after its click on something
+        // (it uses its item in the air), belong to the click before them
+        // and share its fate.
         List<Object> withHand = List.of(kind, hand);
         Object target = ctx.eventBlock != null ? ctx.eventBlock : ctx.clickedEntity;
-        Cancellable before = start.latest().put(withHand, event);
-        if (target == null && before != null && Engine.isCancelled(before)) {
+        List<Object> clicked = target == null ? withHand : List.of(kind, hand, target);
+        Cancellable before = start.latest().get(clicked);
+        start.latest().put(withHand, event);
+        start.latest().put(clicked, event);
+        if (before != null && Engine.isCancelled(before)) {
             event.setCancelled(true);
             return;
         }
-        boolean firstOfHand = target == null ? before == null : start.seen().add(List.of(kind, hand, target));
+        boolean firstOfHand = before == null;
         ctx.click = new Click(hand, first, firstOfHand);
         ctx.cancellable = event;
         engine.fireEvent(kind, ctx, false);
