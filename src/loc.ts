@@ -9,12 +9,15 @@ const LIB_FILE = /(?:^|[/\\])(?:api|audio-api|loc|extension)\.(?:ts|js)$/;
  * too, so they are told apart by their place: as a path, and as the
  * path of a file:// URL (the same except on Windows).
  */
-const LIB_BUILDERS: readonly string[] = ["./features/", "./builder.ts", "./builder.js"].flatMap(
-  (name) => {
-    const url = new URL(name, import.meta.url);
-    return [fileURLToPath(url), decodeURIComponent(url.pathname)];
-  },
-);
+const LIB_BUILDERS: readonly string[] = [
+  "./features/",
+  "./quest/",
+  "./builder.ts",
+  "./builder.js",
+].flatMap((name) => {
+  const url = new URL(name, import.meta.url);
+  return [fileURLToPath(url), decodeURIComponent(url.pathname)];
+});
 
 /**
  * Captures the user source location that called a builder function.

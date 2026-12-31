@@ -1,0 +1,106 @@
+function quest_smith_trial_goal(p: player) :: text:
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is "slay":
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+    if {quest_smith_trial::%uuid of {_p}%} is "hunt":
+        return "ゾンビを倒す (%({questcount_smith_trial::%uuid of {_p}%} + 0)%/3)"
+    if {quest_smith_trial::%uuid of {_p}%} is "report":
+        return "鍛冶屋に報告する"
+
+function quest_smith_trial_start(p: player):
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is not set:
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+        set {questcount_smith_trial::%uuid of {_p}%} to 0
+        quest_smith_trial_entered({_p}, quest_smith_trial_goal({_p}))
+
+function quest_smith_trial_advance(p: player, from: text):
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is "slay":
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+    if {_from} is "hunt":
+        if {quest_smith_trial::%uuid of {_p}%} is "hunt":
+            set {quest_smith_trial::%uuid of {_p}%} to "report"
+            set {questcount_smith_trial::%uuid of {_p}%} to 0
+            quest_smith_trial_entered({_p}, quest_smith_trial_goal({_p}))
+    if {_from} is "report":
+        if {quest_smith_trial::%uuid of {_p}%} is "report":
+            quest_smith_trial_finish({_p})
+
+function quest_smith_trial_finish(p: player):
+    set {_quest_fits} to true
+    set {_quest_item1} to 3 of diamond
+    if {_p} can't hold {_quest_item1}:
+        set {_quest_fits} to false
+    set {_quest_item2} to 5 of gold ingot
+    if {_p} can't hold {_quest_item2}:
+        set {_quest_fits} to false
+    if {_quest_fits} is true:
+        set {quest_smith_trial::%uuid of {_p}%} to "done"
+        delete {questcount_smith_trial::%uuid of {_p}%}
+        if {_p} can hold {_quest_item1}:
+            give {_quest_item1} to {_p}
+        else:
+            drop {_quest_item1} at location of {_p}
+        if {_p} can hold {_quest_item2}:
+            give {_quest_item2} to {_p}
+        else:
+            drop {_quest_item2} at location of {_p}
+        send "&a試練を終えた!" to {_p}
+    else:
+        send "&c持ち物に空きが無い" to {_p}
+
+function quest_smith_trial_reset(p: player):
+    if {_p} is not set:
+        stop
+    delete {quest_smith_trial::%uuid of {_p}%}
+    delete {questcount_smith_trial::%uuid of {_p}%}
+
+function quest_smith_trial_progress(p: player, stage: text, by: number):
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is "slay":
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+    if {_stage} is "hunt":
+        if {quest_smith_trial::%uuid of {_p}%} is "hunt":
+            set {questcount_smith_trial::%uuid of {_p}%} to min(({questcount_smith_trial::%uuid of {_p}%} + {_by}), 3)
+            if {questcount_smith_trial::%uuid of {_p}%} is 3:
+                set {quest_smith_trial::%uuid of {_p}%} to "report"
+                set {questcount_smith_trial::%uuid of {_p}%} to 0
+                quest_smith_trial_entered({_p}, quest_smith_trial_goal({_p}))
+
+function quest_smith_trial_stage(p: player) :: text:
+    if {_p} is not set:
+        stop
+    if {quest_smith_trial::%uuid of {_p}%} is "slay":
+        set {quest_smith_trial::%uuid of {_p}%} to "hunt"
+    return {quest_smith_trial::%uuid of {_p}%}
+
+function quest_smith_trial_entered(p: player, goal: text):
+    send "&6次の目標: &f%{_goal}%" to {_p}
+
+on death of zombie:
+    quest_smith_trial_progress(attacker, "hunt", 1)
+
+command /quest [<text>]:
+    trigger:
+        if arg-1 is "accept":
+            quest_smith_trial_start(player)
+        if arg-1 is "report":
+            quest_smith_trial_advance(player, "report")
+        if arg-1 is "reset":
+            quest_smith_trial_reset(player)
+        if arg-1 is "old":
+            set {quest_smith_trial::%uuid of player%} to "slay"
+            set {questcount_smith_trial::%uuid of player%} to 2
+        if arg-1 is "status":
+            if {quest_smith_trial::%uuid of player%} is not set:
+                send "試練: まだ受けていない" to player
+            if quest_smith_trial_stage(player) is "hunt":
+                send "試練: 狩りの途中" to player
+            if quest_smith_trial_stage(player) is "done":
+                send "試練: 終えた" to player
+            send "試練の目標: %quest_smith_trial_goal(player)%" to player

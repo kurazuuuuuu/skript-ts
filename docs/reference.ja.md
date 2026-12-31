@@ -38,6 +38,7 @@
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
+- [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
   演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)
