@@ -1,0 +1,50 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d7d921b37add9f96ef0eb302205caa3f2c24afef7e71d0a2c2bbef8e27ad5e79",
+  "summary": "数値スロットを `NumArg` に広げる `src/api.ts`・`src/ast.ts`・`src/extension.ts` の変更を、テスト・文書・example と合わせて確認した。プレーン数値は `toNumExpr` / `num()` で `num()` と同じ `{ kind: \"number\" }` ノードになるので、エミッタ・IR・エンジンに渡る形は変わらず、`.sk` が壊れる点や両ランタイムが食い違う点は見つからなかった。`sphere` などの旧 `Expr` スロットは型が厳しくなるが、本文の概要に理由が書かれており、Grep で見た examples の呼び出しは `num()` の値を渡している。既存の golden の書き換えやテストを緩める変更は差分に無く、Crit・Major・Minor はない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "lastChars と charAt の同一性テストが無い",
+      "detail": "`tests/plainnumbers.test.ts` の「items, slots and text positions」は `substring` と `firstChars` を比べているが、同じく `NumArg` 化した `lastChars` と `charAt` は比べていない。現在の実装はどちらも `toNumExpr` を通しており正しい。",
+      "failureScenario": "今後 `lastChars` か `charAt` の正規化が外れても、このテストでは検出できず、プレーン数値がそのまま AST に入る。",
+      "file": "tests/plainnumbers.test.ts"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 190456,
+    "outputTokens": 4513,
+    "durationMs": 32844
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs",
+          "skills",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 593,
+        "files": [
+          "tests/plainnumbers.test.ts",
+          "src/api.ts",
+          "src/ast.ts",
+          "src/extension.ts",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "skills/skript-ts/writing-guide.md",
+          "examples/fnhandles.ts"
+        ]
+      }
+    ]
+  }
+}
