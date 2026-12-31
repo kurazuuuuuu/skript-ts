@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-### Added: `skript-ts preview`
+### Added: sound options, instruments and songs
 
-`skript-ts preview <script.ts|dir>` draws the blocks a script places as a PNG, and with `--html` as an interactive page, without starting a server. See [docs/preview.md](docs/preview.md).
+`playSound` takes a volume, a pitch, a category and the players who hear it; `stopSound` and `stopAllSounds` are new. `noteBlock` and `sampler` play notes by name, and `defineSong` plays whole songs written in Tone.js-style notation. See "Sound and music" in [docs/reference.md](docs/reference.md#sound-and-music). `playSound(name, at)` emits the same `.sk` and IR as before.
+
+The engine jar changed to match what Skript does with `playSound(name, at)`: a sound at an entity or player now follows it instead of staying where it started, and a name outside the sound registry is sent to the client (for resource packs) instead of being dropped.
 
 ### Changed: TypeScript 7
 
@@ -29,3 +31,7 @@ All options below go under `compilerOptions`.
 
 - If you import from the project root (for example, `import { x } from "lib/x"`), add `"paths": { "*": ["./*"] }`.
 - If you already use `paths`, rewrite each target relative to `tsconfig.json`, starting with `./`. With `"baseUrl": "."`, `"@/*": ["lib/*"]` becomes `"@/*": ["./lib/*"]`.
+
+### Added: `skript-ts preview`
+
+`skript-ts preview <script.ts|dir>` draws the blocks a script places as a PNG, and with `--html` as an interactive page, without starting a server. See [docs/preview.md](docs/preview.md).

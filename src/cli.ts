@@ -13,9 +13,9 @@
  *   skript-ts probe status [--server-dir <dir>] [--json]
  *   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
  *                    [--engine-jar <path>] [--no-engine-jar] [--json]
+ *   skript-ts preview <script.ts|dir> [--at x,y,z] [--view <name>] [--html <file>] ...
  *   skript-ts skills install [--dir <dir>] [--json]
  *   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
- *   skript-ts preview <script.ts|dir> [--at x,y,z] [--view <name>] [--html <file>] ...
  *
  * build:  typecheck -> transpile -> deploy (with --deploy)
  * verify: typecheck -> transpile -> deploy -> server start -> script load
@@ -154,9 +154,9 @@ const USAGE = `usage:
   skript-ts probe status [--server-dir <dir>] [--json]
   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
                    [--engine-jar <path>] [--no-engine-jar] [--json]
+  skript-ts preview <script.ts|dir> [options]   (preview --help lists them)
   skript-ts skills install [--dir <dir>] [--json]
-  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
-  skript-ts preview <script.ts|dir> [options]   (preview --help lists them)`;
+  skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]`;
 
 function parseNonNegativeNumber(flag: string, raw: string): number {
   const n = Number(raw);
@@ -804,11 +804,11 @@ async function runSkillsCommand(
 }
 
 async function main(): Promise<number> {
-  const startedAt = Date.now();
   if (process.argv[2] === "preview") {
     const { runPreviewCommand } = await import("./preview/cli.js");
     return runPreviewCommand(process.argv.slice(3));
   }
+  const startedAt = Date.now();
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const srcDir = resolve(rootDir, opts.srcDir);
