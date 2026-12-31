@@ -2076,9 +2076,9 @@ damaged, missing or foreign file stops `up` before a block
 changes. To redo the newest Ver. before it was applied
 anywhere, delete its file and `make` again.
 
-If the server stops halfway, the Ver. has not advanced;
-run `world up` again to finish, or `world up <old Ver.>`
-to undo. Nothing is said in chat.
+If the server stops halfway, the recorded Ver. has not
+changed; run the same command again to finish, or name the
+Ver. you came from to undo. Nothing is said in chat.
 
 `examples/worldmap.ts` is the sample definition.
 `examples/behavior/worldmap.behavior.ts` and

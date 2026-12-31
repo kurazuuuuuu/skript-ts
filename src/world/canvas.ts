@@ -118,7 +118,7 @@ export class WorldCanvas {
    * Draw a shape with a fill: the same shape and fill builders as the
    * paint() statement (`cuboid`, `sphere`, `cylinder`, `blockLine`;
    * `uniformFill`, `mixFill`, `noiseFill`), with fixed positions and
-   * numbers. A block text alone is a uniform fill. With `replace`,
+   * numbers. A block alone is a uniform fill. With `replace`,
    * only cells holding that block are drawn: a bare name matches any
    * state, and an undrawn cell counts as its base block.
    */
@@ -308,7 +308,8 @@ export class WorldCanvas {
 
   private uniformId(fill: Expr | BlockSpec): number | null {
     if (typeof fill === "string") return this.idOf(fill);
-    return fill.kind === "uniformFill" ? this.idOf(blockText(fill.item)) : null;
+    if (fill.kind === "uniformFill") return this.idOf(blockText(fill.item));
+    return fill.kind === "item" ? this.idOf(fill.name) : null;
   }
 
   private picker(fill: Expr): Picker {
@@ -344,10 +345,9 @@ export class WorldCanvas {
 
   private matcher(spec: BlockSpec): (id: number) => boolean {
     const wanted = normalizeBlock(spec);
-    if (wanted.includes("[")) {
-      const id = this.idOf(wanted);
-      return (other) => other === id;
-    }
+    // In the palette, so that `world make` checks this name as well.
+    const exact = this.idOf(wanted);
+    if (wanted.includes("[")) return (id) => id === exact;
     const known: boolean[] = [];
     return (id) => (known[id] ??= typeName(this.names[id] as string) === wanted);
   }

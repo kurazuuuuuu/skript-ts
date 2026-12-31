@@ -201,6 +201,13 @@ describe("migrations", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("checks the block names in replace", async () => {
+    const run = make((c) =>
+      c.paint(cuboid(location(0, 0, 0), location(1, 0, 0)), item("glass"), { replace: "ston" }),
+    );
+    await expect(run).rejects.toThrow(/ston.*stone/);
+  });
+
   it("checks the block names of a computed base", async () => {
     const run = make(
       (c) => c.set(0, 0, 0, item("stone")),
