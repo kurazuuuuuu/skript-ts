@@ -75,6 +75,15 @@ export default defineBehavior(async (t) => {
       await click(ann);
       while (said(ann, from).length === 0) await t.sleep(25);
       ann.pressChatButton(old);
+      await t.sleep(100); // clicks of one tick count as one
+      await click(ann);
+    });
+
+    // Whoever walked away has to come back and ask again.
+    await expect("a choice from too far", ann, HELLO("NpcAnn"), async () => {
+      await t.console("tp NpcAnn -300.5 -60 280.5");
+      ann.pressChatButton(choice(ann, "[Yes, please]"));
+      await t.console("tp NpcAnn -300.5 -60 297.5 0 0");
       await click(ann);
     });
 

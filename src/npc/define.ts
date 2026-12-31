@@ -4,10 +4,11 @@ import { actor, defineActor, isActor, type ActorOptions } from "../features/acto
 import { clickedEntity, onRightClick } from "../features/block-events/api.js";
 import { cancelEvent } from "../features/event-values/api.js";
 import { choiceKey, onChoice, sendChoices } from "../features/choices/api.js";
-import { and, not } from "../features/conditions/api.js";
+import { and, lessOrEqual, not } from "../features/conditions/api.js";
 import { ifElse, stopIf, wait, when } from "../features/control/api.js";
 import { setCustomName, setCustomNameVisible } from "../features/entities/api.js";
 import { uuidOf } from "../features/items/api.js";
+import { distanceBetween } from "../features/mob-control/api.js";
 import { send } from "../features/messages/api.js";
 import { fmt, player, str } from "../features/values/api.js";
 import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
@@ -52,8 +53,14 @@ export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
   ) => readonly (readonly [condition: CondLike, node: Key<NoInfer<D>>] | Key<NoInfer<D>>)[];
   /** Everything the NPC can say, by node. */
   dialog: D & { [K in keyof D]: NpcNode<Key<NoInfer<D>>> };
+  /** What a line looks like in the chat (default: `name: line`). */
+  format?: (line: TextExprInput) => TextExprInput;
   /** The time between two lines (default 1.5). */
   secondsPerLine?: number;
+  /** How long the choices can be clicked (default 60). */
+  secondsToChoose?: number;
+  /** How near the player has to be when they click a choice, in blocks (default 8); `Infinity` for any distance. */
+  range?: number;
 }
 
 /** An NPC: the definitions to put in one script, and its entity for any script. */
@@ -110,10 +117,21 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
   options: NpcOptions<D>,
 ): Npc {
   if (!NAME.test(id)) throw new RangeError(`invalid npc id "${id}"`);
-  const { at, world, skin, name, onSpawn, secondsPerLine = 1.5 } = options;
+  const {
+    at,
+    world,
+    skin,
+    name,
+    onSpawn,
+    secondsPerLine = 1.5,
+    secondsToChoose,
+    range = 8,
+  } = options;
+  const { format = (line) => fmt(`${name}&r: `, line) } = options;
   if (!(secondsPerLine >= 0 && secondsPerLine < Infinity)) {
     throw new RangeError(`npc "${id}": secondsPerLine must be 0 or more, not ${secondsPerLine}`);
   }
+  if (!(range > 0)) throw new RangeError(`npc "${id}": range must be greater than 0, not ${range}`);
   const dialog: Readonly<Record<string, NpcNode>> = options.dialog;
   const starts = options
     .open(player())
@@ -159,7 +177,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
   const say = (node: string, { say: lines, choices }: NpcNode): Stmt[] => [
     ...lines.flatMap((line, i) => [
       ...(i === 0 || secondsPerLine === 0 ? [] : [wait(secondsPerLine, "seconds"), stopIfOver]),
-      send(player(), fmt(`${name}&r: `, line)),
+      send(player(), format(typeof line === "string" ? str(line) : line)),
     ]),
     ...(choices === undefined
       ? []
@@ -168,6 +186,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
             player(),
             own,
             Object.fromEntries(Object.entries(choices).map(([key, { label }]) => [key, label])),
+            secondsToChoose === undefined ? {} : { seconds: secondsToChoose },
           ),
           set(offered, `${id}/${node}`),
         ]),
@@ -183,6 +202,12 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     if (condition === null) return [chosen];
     return [ifElse(condition, [chosen], otherwise.length > 0 ? otherwise : undefined)];
   }, []);
+
+  /** Without a value, as in another world or without a body, no comparison holds. */
+  const stopIfFar =
+    range === Infinity
+      ? []
+      : [stopIf(not(lessOrEqual(distanceBetween(player(), actor(own)), range)))];
 
   const was = localVar("npc_was");
   const answers = Object.entries(dialog).flatMap(([node, { choices }]) =>
@@ -217,7 +242,8 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
       { entity: "mannequin" },
     ),
   ];
-  if (answers.length > 0) definitions.push(onChoice(own, [set(was, offered), ...answers, ...goOn]));
+  if (answers.length > 0)
+    definitions.push(onChoice(own, [...stopIfFar, set(was, offered), ...answers, ...goOn]));
 
   return { id, definitions, entity: () => actor(own) };
 }

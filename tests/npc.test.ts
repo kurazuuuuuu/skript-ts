@@ -4,6 +4,7 @@ import {
   defineNpc,
   emitIr,
   equals,
+  fmt,
   isEngineOnlyScript,
   player,
   script,
@@ -54,6 +55,26 @@ describe("defineNpc", () => {
     expect(waits(["a"])).toBe(0);
     expect(waits(["a", "b", "c"])).toBe(2);
     expect(waits(["a", "b", "c"], 0)).toBe(0);
+  });
+
+  it("lets the script decide what a line looks like, how long and from how far", () => {
+    const hello = { say: ["Hi"], choices: { yes: { label: "[Yes]", to: null } } };
+    const ir = (options: Parameters<typeof loose>[2]): string =>
+      emitIr(script(...loose({ hello }, ["hello"], options).definitions));
+    const plain = ir({});
+    expect(plain).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 60/);
+    expect(plain).toContain('"kind": "distanceBetween"');
+    const own = ir({
+      format: (line) => fmt("<Smith> ", line),
+      secondsToChoose: 20,
+      range: Infinity,
+    });
+    expect(own).toContain('"<Smith> "');
+    expect(own).not.toContain('"&6Smith&r: "');
+    expect(own).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 20/);
+    expect(own).not.toContain('"kind": "distanceBetween"');
+    for (const range of [0, -1, Number.NaN]) expect(() => ir({ range })).toThrow("range");
+    expect(() => ir({ secondsToChoose: 0 })).toThrow(RangeError);
   });
 
   it("takes an answer only from the node that offered it", () => {
