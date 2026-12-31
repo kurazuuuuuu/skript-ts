@@ -8,6 +8,7 @@ import {
   defineSong,
   emit,
   isEngineOnlyScript,
+  listVar,
   localVar,
   locationOf,
   noteBlock,
@@ -180,7 +181,7 @@ function perform(song: Song, passes = 1): [number, string, number][] {
         heard.push([tick, s["name"], s["pitch"] === undefined ? 1 : value(s["pitch"])]);
       } else if (s["kind"] === "if") {
         const cond = s["cond"] as Node;
-        if (cond["kind"] === "isSet") run(s["then"]);
+        if (cond["kind"] === "equals") run(s["then"]);
         else if (cond["kind"] === "greaterThan" && value(cond["left"]) > value(cond["right"])) {
           run(s["then"]);
         }
@@ -305,6 +306,9 @@ describe("songs", () => {
     );
     expect(() => ode.play({ to: player(), loop: 0 })).toThrow(/loop/);
     expect(() => ode.stop({ id: "a::b" })).toThrow(/playback id/);
+    expect(() => ode.play({ to: listVar("band") })).toThrow(/one player/);
+    expect(() => ode.stop({ to: listVar("band") })).toThrow(/one player/);
+    expect(() => noteBlock("harp").triggerAttack("C4", { to: listVar("band") })).toThrow(/'at'/);
     // @ts-expect-error a place needs a name, or it could not be stopped
     ode.play({ at: locationOf(player()), id: undefined });
     // @ts-expect-error a private playback is named by its player

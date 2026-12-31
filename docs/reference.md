@@ -2236,7 +2236,8 @@ not cut the sound.
 **Playing.** `play({ to: player })` is private and follows the player
 (`at` fixes a place instead). `play({ at: place, id: "stage" })` is for
 everybody around a place; the `id` names the playback. `loop` is a
-count or `true`. The trigger that calls `play` goes on at once.
+count or `true`. `to` is one player (loop over several); without a
+value nothing plays. The trigger that calls `play` goes on at once.
 `stop({ to })` or `stop({ id })` ends that playback, and `stopAll()`
 every playback of the song; notes already sounding ring out.
 
@@ -2249,7 +2250,8 @@ every playback of the song; notes already sounding ring out.
 
 **Timing.** A tick is 50 ms, so a note can sound up to 25 ms from its
 written time. The time of each note is rounded, not the gap between
-notes, so the error never adds up. If the song is not a whole number of
+notes, so the error never adds up. (Only a note right before the end can be
+further off: it must not pass the start of the next loop.) If the song is not a whole number of
 ticks long, the start of each pass is rounded in the same way: passes
 differ by one tick, and a loop stays in time however long it runs.
 `song.timing` has the numbers at build time: `seconds`, `ticks`,

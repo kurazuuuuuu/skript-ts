@@ -31,6 +31,7 @@ import {
   deleteVar,
   equals,
   floor,
+  fmt,
   greaterThan,
   ifElse,
   isSet,
@@ -300,6 +301,9 @@ function makeInstrument(
   };
   const one = (note: NoteInput, options: TriggerOptions): Stmt => {
     const { sound, pitch } = resolve(note);
+    if (options.at === undefined && options.to !== undefined && isList(options.to)) {
+      throw new RangeError(`${name}: a list of players in 'to' needs a place in 'at'`);
+    }
     const at = options.at ?? options.to;
     if (at === undefined) throw new Error(`${name}: triggerAttack needs 'to' or 'at'`);
     const chosen = options.category ?? category;
@@ -320,6 +324,9 @@ function makeInstrument(
   }
   return { name, resolve, triggerAttack };
 }
+
+/** True for a whole-list variable, which the types let through where one value belongs. */
+const isList = (e: Expr): boolean => e.kind === "variableList" || e.kind === "localVariableList";
 
 const DRUMS: ReadonlySet<string> = new Set(["basedrum", "snare", "hat"]);
 
@@ -822,6 +829,7 @@ export function defineSong(name: string, options: SongOptions): Song {
   const left = localVar("left");
   const at = localVar("at");
   const to = localVar("to");
+  const isPrivate = equals(localVar("kind"), str("to"));
   const stopIfReplaced = (): Stmt => stopIf(not(equals(token, me)));
 
   const passBody: Stmt[] = [];
@@ -838,7 +846,7 @@ export function defineSong(name: string, options: SongOptions): Song {
           ...(listener !== undefined ? { to: listener as PlayerExprInput } : {}),
         }),
       );
-    passBody.push(ifElse(isSet(to), play(to), play()));
+    passBody.push(ifElse(isPrivate, play(to), play()));
   }
   // Wait out the pass. When the length is not a whole number of
   // ticks, pass n starts at round(n * length), so some passes get one
@@ -866,6 +874,8 @@ export function defineSong(name: string, options: SongOptions): Song {
     ],
     null,
     [
+      // Nobody to play to: silence, not a public performance.
+      when(isPrivate, stopIf(not(isSet(to)))),
       add(variable(SERIAL_VARIABLE), num(1)),
       set(me, variable(SERIAL_VARIABLE)),
       set(token, me),
@@ -876,6 +886,11 @@ export function defineSong(name: string, options: SongOptions): Song {
   );
 
   const keyOf = (target: SongTarget): [Expr, Expr] => {
+    if (target.to !== undefined && isList(target.to)) {
+      throw new RangeError(
+        `song "${name}": 'to' takes one player; for several, call play or stop once for each (loopPlayers, loopList)`,
+      );
+    }
     if (target.to !== undefined) return [str("to"), uuidOf(target.to)];
     const id = target.id;
     if (typeof id !== "string") return [str("at"), id];
@@ -902,7 +917,7 @@ export function defineSong(name: string, options: SongOptions): Song {
         base,
         kind,
         // The key as text: a function parameter does not convert.
-        { kind: "format", parts: [key] },
+        fmt(key),
         num(loop === true ? -1 : loop),
         place,
         // A variable that is never set: nobody in particular.

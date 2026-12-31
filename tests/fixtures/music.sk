@@ -1,10 +1,13 @@
 function skts_song_ode(kind: text, key: text, left: number, at: object, to: player):
+    if {_kind} is "to":
+        if {_to} is not set:
+            stop
     add 1 to {skts_song_serial}
     set {_me} to {skts_song_serial}
     set {skts_song_ode::%{_kind}%::%{_key}%} to {_me}
     set {_pass} to 0
     while {_left} is not 0:
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.bass" in record category with volume 0.8 with pitch 0.707107 at {_at} to {_to}
         else:
@@ -13,14 +16,14 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at} to {_to}
         else:
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at}
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.943874 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -29,7 +32,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 1.059463 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -38,7 +41,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 1.059463 at {_at} to {_to}
             play sound "block.note_block.bass" in record category with volume 0.8 with pitch 1.059463 at {_at} to {_to}
         else:
@@ -47,14 +50,14 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.943874 at {_at} to {_to}
         else:
             play sound "block.note_block.harp" in record category with pitch 0.943874 at {_at}
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -63,7 +66,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.793701 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -72,7 +75,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.707107 at {_at} to {_to}
             play sound "block.note_block.bass" in record category with volume 0.8 with pitch 0.707107 at {_at} to {_to}
         else:
@@ -81,14 +84,14 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.707107 at {_at} to {_to}
         else:
             play sound "block.note_block.harp" in record category with pitch 0.707107 at {_at}
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.793701 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -97,7 +100,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -106,7 +109,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.bass" in record category with volume 0.8 with pitch 0.529732 at {_at} to {_to}
             play sound "block.note_block.bass" in record category with volume 0.8 with pitch 1.059463 at {_at} to {_to}
@@ -117,14 +120,14 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 12 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with volume 0.8 with pitch 0.793701 at {_at} to {_to}
         else:
             play sound "block.note_block.harp" in record category with volume 0.8 with pitch 0.793701 at {_at}
         wait 4 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.harp" in record category with pitch 0.793701 at {_at} to {_to}
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
@@ -133,7 +136,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
         wait 8 ticks
         if {skts_song_ode::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at} to {_to}
         else:
             play sound "block.note_block.hat" in record category with volume 0.4 at {_at}
@@ -148,19 +151,22 @@ on quit:
     delete {skts_song_ode::%"to"%::%uuid of player%}
 
 function skts_song_waltz(kind: text, key: text, left: number, at: object, to: player):
+    if {_kind} is "to":
+        if {_to} is not set:
+            stop
     add 1 to {skts_song_serial}
     set {_me} to {skts_song_serial}
     set {skts_song_waltz::%{_kind}%::%{_key}%} to {_me}
     set {_pass} to 0
     while {_left} is not 0:
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.guitar" in record category with pitch 0.707107 at {_at} to {_to}
         else:
             play sound "block.note_block.guitar" in record category with pitch 0.707107 at {_at}
         wait 9 ticks
         if {skts_song_waltz::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.pling" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.pling" in record category with pitch 1.059463 at {_at} to {_to}
         else:
@@ -169,7 +175,7 @@ function skts_song_waltz(kind: text, key: text, left: number, at: object, to: pl
         wait 8 ticks
         if {skts_song_waltz::%{_kind}%::%{_key}%} is not {_me}:
             stop
-        if {_to} is set:
+        if {_kind} is "to":
             play sound "block.note_block.pling" in record category with pitch 0.890899 at {_at} to {_to}
             play sound "block.note_block.pling" in record category with pitch 1.059463 at {_at} to {_to}
         else:
@@ -210,6 +216,7 @@ command /nobody:
         play sound "block.note_block.bell" at player to {music_unset}
         play sound "block.note_block.bell" at {music_unset}
         play sound "block.note_block.bit" with volume {music_unset} with pitch {music_unset} at player
+        skts_song_waltz("to", "%uuid of {music_unset}%", 1, location of player, {music_unset})
 
 command /meow:
     trigger:

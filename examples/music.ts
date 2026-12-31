@@ -53,17 +53,6 @@ const hush = command("hush", null, [
   stopAllSounds(player()),
 ]);
 
-// /nobody: without a listener or a place nothing plays; without a
-// volume or pitch both are 1. (The variables here are never set.)
-const nobody = command("nobody", null, [
-  playSound("block.note_block.bell", player(), { to: variable("music_unset") }),
-  playSound("block.note_block.bell", variable("music_unset")),
-  playSound("block.note_block.bit", player(), {
-    volume: variable("music_unset"),
-    pitch: variable("music_unset"),
-  }),
-]);
-
 // /meow: any sound is an instrument once its base note is given.
 const cat = sampler("entity.cat.ambient", "A4");
 const harp = noteBlock("harp");
@@ -126,6 +115,19 @@ export const waltz = defineSong("waltz", {
     },
   ],
 });
+
+// /nobody: without a listener or a place nothing plays; without a
+// volume or pitch both are 1. (The variables here are never set.)
+const nobody = command("nobody", null, [
+  playSound("block.note_block.bell", player(), { to: variable("music_unset") }),
+  playSound("block.note_block.bell", variable("music_unset")),
+  playSound("block.note_block.bit", player(), {
+    volume: variable("music_unset"),
+    pitch: variable("music_unset"),
+  }),
+  // Private to nobody: silence, not a public performance.
+  waltz.play({ to: variable("music_unset"), at: locationOf(player()) }),
+]);
 
 export const musicScript: Script = script(
   ...ode.defs,
