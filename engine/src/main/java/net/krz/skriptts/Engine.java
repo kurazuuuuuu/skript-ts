@@ -797,10 +797,9 @@ final class Engine extends Evaluator {
         String actual = typeNameOf(value);
         if (actual == null) return false;
         for (Object name : names) {
-            if (name instanceof String s
-                    && s.trim().toLowerCase(Locale.ROOT).replace('_', ' ').equals(actual)) {
-                return true;
-            }
+            if (!(name instanceof String s)) continue;
+            String written = s.trim().replace('_', ' ');
+            if (written.equalsIgnoreCase(actual) || isEntityNamed(value, written)) return true;
         }
         return false;
     }
