@@ -1,0 +1,40 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "aa84211f8f4ca2644e501528ffdfccdbb12796bea1d3c28dce203d1699650c86",
+  "summary": "コンテナ検証のログ置き場所の変更、後始末で例外を投げないこと、古いログ削除の対象の限定、`--json` の失敗結果、中断時の `docker rm` の報告を、差分と周辺のコード・文書・テストで確かめました。Crit の 6 つに当たるもの、および起票すべき問題は見つかりませんでした。`.sk` の出力とエンジンは変わらず、golden や既存の期待値も緩められていません。`tests/container.test.ts` で stdout が空であるという期待を失敗 JSON の確認に置き換えたのは、本文に書かれた `--json` の挙動変更に対応しています。`docs/verification.md` と `docs/verification.ja.md` は実装に合わせて更新されています。テストと実コンテナでの確認はこの判定では実行しておらず、本文の記載と CI に依ります。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 270612,
+    "outputTokens": 4621,
+    "durationMs": 33630
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 518,
+        "files": [
+          "tests/container-run.test.ts",
+          "tests/container.test.ts",
+          "src/cli.ts",
+          "src/cli/container-entry.ts",
+          "src/cli/container.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          ".gitignore"
+        ]
+      }
+    ]
+  }
+}
