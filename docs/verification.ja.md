@@ -139,9 +139,12 @@ Cloudflare 系のスイートはローカルのスタブを相手に動くので
 `verify-logs-<モード>` という artifact として付きます。
 pre-push フックを有効にすると（`git config core.hooksPath .githooks`）、
 ブランチを push する前に同じゲートと AI レビューを手元で実行し
-（`.githooks/gate.sh`）、合格をコミットステータス `local/gate` と
-`local/ai-review` に記録します。リポジトリのオーナーが付けた記録が
-あれば、ワークフローは何も実行せずに合格とします。
+（`.githooks/gate.sh`）、合格をコミットステータス `local/gate`
+（`ci.yml` のチェック）、`local/verify`、`local/ai-review` に記録します。
+リポジトリのオーナーが付けた記録があれば、対応するワークフローは
+何も実行せずに合格とします。実行するスイートが10個を超えるときは、
+push を待つ接続を GitHub が切ってしまうので、フックはサーバー検証を
+CI に任せ、`local/verify` を付けません。
 `git push --no-verify` ならフックを飛ばして GitHub に任せます。
 Dependabot と fork の PR も、これまでどおり GitHub で実行します。
 

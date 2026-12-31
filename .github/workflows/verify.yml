@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
-        run: echo "pass=$(bash .github/scripts/local-pass.sh gate "$SHA")" | tee -a "$GITHUB_OUTPUT"
+        run: echo "pass=$(bash .github/scripts/local-pass.sh verify "$SHA")" | tee -a "$GITHUB_OUTPUT"
 
       - if: steps.local.outputs.pass != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

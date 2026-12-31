@@ -2,7 +2,10 @@
 # Run on this machine what CI and the AI review would run for a pull
 # request, and record each pass as a commit status on GitHub:
 #
-#   local/gate       the jobs ci.yml and verify.yml plan for the change
+#   local/gate       the jobs ci.yml plans for the change
+#   local/verify     the suites verify.yml plans for it, only when they
+#                    are few: git holds the connection to GitHub open
+#                    during the hook, and GitHub closes an idle one
 #   local/ai-review  tools/ai-review found no Crit
 #
 # The workflows accept a status its owner set (local-pass.sh) instead of
@@ -47,7 +50,7 @@ logs="$cache/logs"
 mkdir -p "$cache/passed" "$logs"
 
 passed() { [ -f "$cache/passed/$sha.$1" ]; }
-if passed gate && passed ai-review; then
+if passed gate && passed verify && passed ai-review; then
     log "$sha already passed"
     exit 0
 fi
@@ -176,6 +179,27 @@ run_verify() {
         --server-dir "$cache/server-$name" --out "$cache/out-$name"
 }
 
+skript="$(suites skript)" && skript_planned=true || skript_planned=false
+engine="$(suites engine)" && engine_planned=true || engine_planned=false
+# Leave more than ten suites, or a plan for all of them, to CI.
+verify_here=true
+if [ "$skript" = all ] || [ "$engine" = all ] ||
+    [ "$(echo "$skript,$engine" | tr ',' '\n' | grep -c .)" -gt 10 ]; then
+    verify_here=false
+fi
+if passed verify || ! $verify_here; then
+    skript_planned=false
+    engine_planned=false
+fi
+
+if planned engine || $engine_planned || $skript_planned; then
+    if [ -z "${SKRIPT_TS_JDK:-}" ] && [ -x /usr/libexec/java_home ]; then
+        SKRIPT_TS_JDK="$(/usr/libexec/java_home -v 21)"
+    fi
+    export SKRIPT_TS_JDK="${SKRIPT_TS_JDK:-${JAVA_HOME:-}}"
+    [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
+fi
+
 if ! passed gate; then
     done_list="check"
     start check pnpm check
@@ -188,38 +212,38 @@ if ! passed gate; then
         start harness run_harness
         done_list+=", harness"
     fi
-    skript="$(suites skript)" && skript_planned=true || skript_planned=false
-    engine="$(suites engine)" && engine_planned=true || engine_planned=false
-    if planned engine || $engine_planned || $skript_planned; then
-        if [ -z "${SKRIPT_TS_JDK:-}" ] && [ -x /usr/libexec/java_home ]; then
-            SKRIPT_TS_JDK="$(/usr/libexec/java_home -v 21)"
-        fi
-        export SKRIPT_TS_JDK="${SKRIPT_TS_JDK:-${JAVA_HOME:-}}"
-        [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
-    fi
-    if planned engine || $engine_planned; then
+    if planned engine; then
         start engine-jar run_engine_jar
         done_list+=", engine"
     fi
     finish || exit 1
+    echo "$done_list" >"$cache/passed/$sha.gate"
+fi
 
-    # Only now, because engine mode needs the jar.
+if ! $verify_here; then
+    log "server verification is left to CI: too many suites for a push. To run it here:"
+    log "  bin/skript-ts.mjs verify, and with --engine (docs/verification.md)"
+elif ! passed verify; then
+    # Some suites look at the pack in build/, whatever --out says.
     if $engine_planned || $skript_planned; then
-        # Some suites look at the pack in build/, whatever --out says.
         node bin/skript-ts.mjs build >"$logs/build.log" 2>&1 || { cat "$logs/build.log" >&2 && exit 1; }
     fi
     # One after the other: two servers at once take too much memory.
+    done_list=""
     if $skript_planned; then
         start verify-skript run_verify skript 28571 "$skript"
         finish || exit 1
-        done_list+=", verify [${skript:-load}]"
+        done_list+="skript [${skript:-load}] "
     fi
     if $engine_planned; then
+        # Always, because the jar of another commit may still be there.
+        start engine-jar run_engine_jar
+        finish || exit 1
         start verify-engine run_verify engine 28572 "$engine"
         finish || exit 1
-        done_list+=", verify --engine [${engine:-load}]"
+        done_list+="engine [${engine:-load}]"
     fi
-    echo "$done_list" >"$cache/passed/$sha.gate"
+    echo "${done_list:-no suite affected}" >"$cache/passed/$sha.verify"
 fi
 
 if ! passed ai-review; then
@@ -250,7 +274,7 @@ fi
 # The statuses have to be there before the push starts the workflows, so
 # the commit goes up first under a ref no workflow listens to.
 git push -q --no-verify "$remote" "$sha:refs/gates/$sha"
-for name in gate ai-review; do
+for name in gate verify ai-review; do
     passed "$name" || continue
     gh api --silent "repos/$repo/statuses/$sha" -f "context=local/$name" -f state=success \
         -f "description=$(head -c 130 "$cache/passed/$sha.$name")"

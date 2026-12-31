@@ -141,9 +141,12 @@ local stubs there, so no credentials are needed. When a run fails, the server lo
 With the pre-push hook on (`git config core.hooksPath .githooks`),
 the same gates and the AI review run on this machine before a branch
 is pushed (`.githooks/gate.sh`), and the pass is recorded as the
-commit statuses `local/gate` and `local/ai-review`. The workflows
-accept those when the repository owner set them, and then run
-nothing. `git push --no-verify` skips the hook and leaves the work to
+commit statuses `local/gate` (the checks of `ci.yml`), `local/verify`
+and `local/ai-review`. Each workflow accepts its own when the
+repository owner set it, and then runs nothing. When more than ten
+suites are planned, the hook leaves the server verification to CI and
+sets no `local/verify`, because GitHub closes a connection that waits
+too long for the push. `git push --no-verify` skips the hook and leaves the work to
 GitHub, as do pull requests from Dependabot and forks.
 
 ### Which suites a change runs

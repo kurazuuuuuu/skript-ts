@@ -85,10 +85,9 @@ and the AI review accept that record and do not run again. Only the
 repository owner's records count. Notes for agents:
 
 - `verify` runs only the suites the change can affect, chosen by
-  `.github/scripts/verify-plan.ts`, which logs why. That is often
-  none, and well under a minute for one, but a push that needs all of
-  them in both modes takes over twenty minutes. Run it in the
-  background.
+  `.github/scripts/verify-plan.ts`, which logs why. The hook runs up
+  to ten of them itself; a longer plan it leaves to CI, and says so.
+  Run the push in the background.
 - A new sample or suite whose names do not match needs an entry in
   `.github/scripts/verify-affected.ts`; a unit test says so.
 - Write the pull request body to a file first and push with
