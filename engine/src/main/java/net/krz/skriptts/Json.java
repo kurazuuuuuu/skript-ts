@@ -31,11 +31,23 @@ public final class Json {
 
     public static String write(Object value) {
         StringBuilder sb = new StringBuilder();
-        writeValue(sb, value);
+        writeValue(sb, value, false);
         return sb.toString();
     }
 
-    private static void writeValue(StringBuilder sb, Object value) {
+    /**
+     * Like {@link #write}, but an infinity is written as a number
+     * too large for a double (1e999), which {@link #parse} reads as
+     * that infinity: whatever parse returns can be written back.
+     * NaN has no such form and is still refused.
+     */
+    static String writeWithInfinities(Object value) {
+        StringBuilder sb = new StringBuilder();
+        writeValue(sb, value, true);
+        return sb.toString();
+    }
+
+    private static void writeValue(StringBuilder sb, Object value, boolean infinities) {
         if (value == null) {
             sb.append("null");
         } else if (value instanceof Boolean) {
@@ -43,7 +55,12 @@ public final class Json {
         } else if (value instanceof String) {
             appendString(sb, (String) value);
         } else if (value instanceof Number) {
-            appendNumber(sb, (Number) value);
+            double d = ((Number) value).doubleValue();
+            if (infinities && Double.isInfinite(d)) {
+                sb.append(d > 0 ? "1e999" : "-1e999");
+            } else {
+                appendNumber(sb, (Number) value);
+            }
         } else if (value instanceof Map) {
             Map<?, ?> map = (Map<?, ?>) value;
             sb.append('{');
@@ -59,7 +76,7 @@ public final class Json {
                 first = false;
                 appendString(sb, (String) key);
                 sb.append(':');
-                writeValue(sb, entry.getValue());
+                writeValue(sb, entry.getValue(), infinities);
             }
             sb.append('}');
         } else if (value instanceof List) {
@@ -71,7 +88,7 @@ public final class Json {
                     sb.append(',');
                 }
                 first = false;
-                writeValue(sb, item);
+                writeValue(sb, item, infinities);
             }
             sb.append(']');
         } else {
@@ -107,7 +124,8 @@ public final class Json {
                 case '\f' -> sb.append("\\f");
                 case '\r' -> sb.append("\\r");
                 default -> {
-                    if (cp < 0x20) {
+                    if (cp < 0x20 || (cp >= 0xD800 && cp <= 0xDFFF)) {
+                        // Half of a surrogate pair cannot be encoded as UTF-8.
                         sb.append(String.format(Locale.ROOT, "\\u%04x", cp));
                     } else if (cp > 0xFFFF) {
                         sb.appendCodePoint(cp);
@@ -420,16 +438,13 @@ public final class Json {
                                     && pos + 6 <= text.length()
                                     && text.charAt(pos) == '\\'
                                     && text.charAt(pos + 1) == 'u') {
-                                pos += 2; // consume the escape introducer
-                                if (pos + 4 > text.length()) {
-                                    fail(pos, "Invalid unicode escape");
-                                }
-                                int low = readHex4(pos);
-                                pos += 4;
+                                int low = readHex4(pos + 2);
                                 if (Character.isLowSurrogate((char) low)) {
                                     sb.appendCodePoint(Character.toCodePoint((char) cp, (char) low));
+                                    pos += 6;
                                 } else {
-                                    fail(pos - 4, "Invalid surrogate pair");
+                                    // Half a pair on its own; the next escape stands for itself.
+                                    sb.append((char) cp);
                                 }
                             } else {
                                 sb.append((char) cp);
