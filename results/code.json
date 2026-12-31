@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "55283e025ff0a157b5b0aeb6b34217ff96e4b804552e6ed40e0fc95d6fa60585",
+  "summary": "`surfaceY` と `biomeOf` の builder・AST・エミッタ・エンジン実装と、golden・動作テスト・文書を確認しました。Crit・Major・Minor に当たる問題は見つかりませんでした。IR の2つのノードはどちらもエンジンに登録されています。値が無い場合・ワールドの省略・読み込まれていないチャンクの扱いは、`.sk` の出力とエンジンで対応しています。`tests/verify-affected.test.ts` の期待値の変更は、座標の式を使う見本が増えたためと本文に理由があり、関所を緩めるものではありません。実サーバーでの一致 (ブロック全種・全バイオーム・データパックのバイオーム) は PR の本文の報告によるもので、この判定では再実行していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 98542,
+    "outputTokens": 4898,
+    "durationMs": 34975
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "engine",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 542,
+        "files": [
+          "examples/behavior/terrain.behavior.ts",
+          "examples/terrain.ts",
+          "docs/changelog/terrain.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/terrain.ja.md",
+          "docs/reference/terrain.md",
+          "tests/fixtures/terrain.sk",
+          "tests/golden/terrain.test.ts",
+          "tests/verify-affected.test.ts",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/TerrainFeature.java",
+          "src/api.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "src/features/terrain/api.ts",
+          "src/features/terrain/ast.ts",
+          "src/features/terrain/emit.ts",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
