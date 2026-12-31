@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildProject } from "../src/cli/project.js";
-import { makeWorldVersion, planSteps } from "../src/cli/world.js";
+import { makeWorldVersion, planSteps, statusLines } from "../src/cli/world.js";
 import {
   location,
   blockLine,
@@ -94,6 +94,13 @@ describe("WorldCanvas", () => {
     canvas.paint(row, "gold block", { replace: "oak stairs" });
     canvas.paint(row, "glass", { replace: item("air") });
     expect([0, 1, 2].map((x) => canvas.get(x, 0, 0))).toEqual(["gold_block", "stone", "glass"]);
+
+    // With states: only cells drawn with exactly the same ones.
+    canvas.set(0, 0, 0, "oak_stairs[facing=north]");
+    canvas.set(1, 0, 0, "oak_stairs[facing=north,half=top]");
+    canvas.paint(row, "stone", { replace: "oak_stairs[facing=north]" });
+    expect(canvas.get(0, 0, 0)).toBe("stone");
+    expect(canvas.get(1, 0, 0)).toBe("oak_stairs[facing=north,half=top]");
   });
 
   it("spells a block one way, and keeps leaves from decaying", () => {
@@ -267,6 +274,19 @@ describe("migrations", () => {
     expect(plan(state(2, 2), 2)).toBe("up2");
     expect(() => plan(state(0), 4)).toThrow(/no Ver\.4/);
     expect(() => planSteps({ version: 2, hash: "ff" }, history, 3)).toThrow(/world.s Ver\.2/);
+
+    const status = (from: Parameters<typeof planSteps>[0]) =>
+      statusLines("world", from, history).join("\n");
+    expect(status(state(2))).toMatch(/→ Ver\.2/);
+    expect(status(state(2))).not.toContain("Warning");
+    for (const foreign of [
+      { version: 2, hash: "ff" },
+      { version: 9, hash: "ff" },
+      { ...state(1), pending: { version: 2, hash: "ff" } },
+    ]) {
+      expect(status(foreign)).toMatch(/Warning: the file of the world's Ver\.[29]/);
+    }
+    expect(status({ version: 2, hash: "ff" })).not.toContain("→");
   });
 
   it("works from the command line, and shows in the capability manifest", async () => {

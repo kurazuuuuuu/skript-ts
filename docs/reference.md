@@ -2046,7 +2046,9 @@ skript-ts world status --server-dir ./server
   Block entity data (`{...}`) is not supported.
 - **Positions** are fixed numbers in `location(x, y, z)`,
   without a world. `replace` with a bare name matches any
-  state, and an undrawn cell counts as its base block.
+  state, as in `paint()`; with states written out, it
+  matches only cells drawn with exactly the same states.
+  An undrawn cell counts as its base block.
 - **Drawn and undrawn cells.** Only drawn cells are ever
   written; drawn `air` clears a cell. A cell that stops
   being drawn, or that a step back to an older Ver.
@@ -2065,7 +2067,7 @@ skript-ts world status --server-dir ./server
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `world make <name>`     | needs no server; makes nothing when nothing changed                                                               |
 | `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25) |
-| `world status`          | without `--server-dir`, lists the files only                                                                      |
+| `world status`          | without `--server-dir`, lists the files only; warns when the world's Ver. is not from these files                 |
 | `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it; refused once a Ver. is recorded    |
 
 All take `--file` (default `world.ts`), `--dir` (default:
@@ -2076,9 +2078,11 @@ damaged, missing or foreign file stops `up` before a block
 changes. To redo the newest Ver. before it was applied
 anywhere, delete its file and `make` again.
 
-If the server stops halfway, the recorded Ver. has not
-changed; run the same command again to finish, or name the
-Ver. you came from to undo. Nothing is said in chat.
+`up` over several Vers. applies and records them one at a
+time. If the server stops halfway, only the Ver. it was
+working on stays unrecorded; the ones before it are done.
+Run the same command again to finish, or name the Ver. you
+came from to undo. Nothing is said in chat.
 
 `examples/worldmap.ts` is the sample definition.
 `examples/behavior/worldmap.behavior.ts` and

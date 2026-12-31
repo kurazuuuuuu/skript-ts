@@ -120,7 +120,8 @@ export class WorldCanvas {
    * `uniformFill`, `mixFill`, `noiseFill`), with fixed positions and
    * numbers. A block alone is a uniform fill. With `replace`,
    * only cells holding that block are drawn: a bare name matches any
-   * state, and an undrawn cell counts as its base block.
+   * state (paint() compares nothing else), a name with states only the
+   * same states as drawn, and an undrawn cell counts as its base block.
    */
   paint(shape: Expr, fill: Expr | BlockSpec, options: { replace?: Expr | BlockSpec } = {}): void {
     const uniform = this.uniformId(fill);

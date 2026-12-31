@@ -83,6 +83,7 @@ record WorldPatch(int version, String parent, String hash, long changed, List<St
             int x = in.signed();
             int z = in.signed();
             int sections = in.varint();
+            if (sections < 0) throw new IllegalArgumentException("malformed section count");
             chunks.add(new ChunkPart(x, z, in.offset, sections));
             for (int s = 0; s < sections; s++) {
                 int y = in.signed();

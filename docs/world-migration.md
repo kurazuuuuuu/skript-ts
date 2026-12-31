@@ -47,7 +47,9 @@ two CLIs cannot mix up answers:
 - `<id>.status.json` — replaced atomically by the engine. `state` is
   `checking`, `applying`, `saving`, `done` or `failed`. It carries `done` /
   `total` cells, `written` (cells that really differed), and on failure
-  `code` and `error`.
+  `code` and `error`. The `done` answer to every action also has `world`,
+  the Ver. record described below (`version`, `hash`, and `pending` when a
+  migration is unfinished); for `status` that is the whole answer.
 
 The engine empties the folder when it starts: a request never outlives
 the server it was meant for, and a waiting CLI sees its status file go.
@@ -74,5 +76,7 @@ The applied Ver. is in the world's own folder, in
 4. Write the new `version` and drop `pending`.
 
 Writing a cell twice does no harm, so whatever step the server died in,
-running the same migration again completes it. While `pending` is set,
-the engine accepts only that migration, in either direction.
+running the same migration again completes it. The same goes for a migration that
+failed on an unexpected error (`code` is `internal`): the engine drops it,
+leaves the record alone, and takes the next request. While `pending` is
+set, the engine accepts only that migration, in either direction.

@@ -192,6 +192,42 @@ export interface WorldStep {
   direction: "up" | "down";
 }
 
+/** The Ver. in the world's record whose file is not the one here, or null when all is well. */
+function foreignVersion(state: WorldState, history: readonly MigrationFile[]): number | null {
+  const recorded = [state, ...(state.pending ? [state.pending] : [])];
+  const foreign = recorded.find((r) => r.version !== 0 && history[r.version - 1]?.hash !== r.hash);
+  return foreign?.version ?? null;
+}
+
+const foreignMessage = (version: number): string =>
+  `the file of the world's Ver.${version} is missing here or differs from the one that was applied; restore that file`;
+
+/** What `world status` prints; `state` is null when no server was asked. */
+export function statusLines(
+  world: string,
+  state: WorldState | null,
+  history: readonly MigrationFile[],
+): string[] {
+  const foreign = state === null ? null : foreignVersion(state, history);
+  const lines = history.map(({ version, name, changed, hash }) => {
+    const here = state?.version === version && state.hash === hash;
+    return `${here ? "→" : " "} Ver.${version}  ${name}  ${count(changed)} blocks`;
+  });
+  if (lines.length === 0) lines.push("No Vers. yet");
+  if (state === null) return lines;
+  lines.push(
+    `World "${world}": ${state.version === 0 ? "nothing applied" : `Ver.${state.version}`}`,
+  );
+  if (foreign !== null) {
+    lines.push(`Warning: ${foreignMessage(foreign)}`);
+  } else if (state.pending) {
+    lines.push(
+      `Ver.${state.pending.version} is unfinished; unless it is being applied right now, run up again to finish it`,
+    );
+  }
+  return lines;
+}
+
 /** The migrations that take a world from its state to `target`, in order. */
 export function planSteps(
   state: WorldState,
@@ -201,13 +237,8 @@ export function planSteps(
   if (target < 0 || target > history.length) {
     throw new Error(`there is no Ver.${target} (the newest is Ver.${history.length})`);
   }
-  for (const { version, hash } of [state, ...(state.pending ? [state.pending] : [])]) {
-    if (version !== 0 && history[version - 1]?.hash !== hash) {
-      throw new Error(
-        `the file of the world's Ver.${version} is missing here or differs from the one that was applied; restore that file`,
-      );
-    }
-  }
+  const foreign = foreignVersion(state, history);
+  if (foreign !== null) throw new Error(foreignMessage(foreign));
   // An unfinished migration comes first, in whichever direction is wanted:
   // seen from "finished", going down undoes it; from "not started", up redoes it.
   let current = state.version;
@@ -420,22 +451,8 @@ export async function runWorldCommand(argv: readonly string[], rootDir: string):
         changed,
         file: basename(path),
       }));
-      const lines = versions.map(
-        ({ version, name, changed }) =>
-          `${state?.version === version ? "→" : " "} Ver.${version}  ${name}  ${count(changed)} blocks`,
-      );
-      if (lines.length === 0) lines.push("No Vers. yet");
-      if (state !== null) {
-        lines.push(
-          `World "${world}": ${state.version === 0 ? "nothing applied" : `Ver.${state.version}`}`,
-        );
-        if (state.pending) {
-          lines.push(
-            `Ver.${state.pending.version} is unfinished; unless it is being applied right now, run up again to finish it`,
-          );
-        }
-      }
-      finish({ world, state, versions }, lines);
+      const foreign = state === null ? null : foreignVersion(state, history);
+      finish({ world, state, foreign, versions }, statusLines(world, state, history));
       return 0;
     }
 

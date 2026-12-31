@@ -13,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.logging.Level;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
@@ -106,7 +107,7 @@ final class WorldMigrations {
             }
         } catch (Refused e) {
             writeFailure(id, null, e.code, e.getMessage());
-        } catch (Exception e) {
+        } catch (Throwable e) {
             writeFailure(id, null, "request", "cannot handle the request: " + e);
         }
     }
@@ -185,6 +186,10 @@ final class WorldMigrations {
     // Applying one migration
     // ------------------------------------------------------------------
 
+    private interface Step {
+        void run() throws Exception;
+    }
+
     private final class Job {
         private final String id;
         private final World world;
@@ -232,6 +237,25 @@ final class WorldMigrations {
         }
 
         void start() {
+            guarded(this::decode);
+        }
+
+        /**
+         * Runs one step of the job. Whatever escapes it, errors
+         * included, ends the job: one left behind would answer "busy"
+         * to every later request. The record of the world's Ver. stays
+         * as it is, so the same migration can run again.
+         */
+        private void guarded(Step step) {
+            try {
+                step.run();
+            } catch (Throwable e) {
+                plugin.getLogger().log(Level.WARNING, "world migration failed", e);
+                fail("internal", "unexpected error: " + e);
+            }
+        }
+
+        private void decode() {
             report("checking");
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 WorldPatch decoded = null;
@@ -242,6 +266,8 @@ final class WorldMigrations {
                     Files.delete(file);
                 } catch (IOException e) {
                     problem = e.getMessage() == null ? e.toString() : e.getMessage();
+                } catch (Throwable e) {
+                    problem = "cannot read the migration file: " + e;
                 }
                 WorldPatch result = decoded;
                 String message = problem;
@@ -249,7 +275,7 @@ final class WorldMigrations {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (ended) return;
                     if (result == null) fail("file", message);
-                    else begin(result);
+                    else guarded(() -> begin(result));
                 });
             });
         }
@@ -298,31 +324,26 @@ final class WorldMigrations {
             }
             plugin.getLogger().info("world migration: Ver." + patch.version() + (up ? " up" : " down")
                     + " on " + world.getName() + ", " + patch.changed() + " block(s)");
-            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+            task = Bukkit.getScheduler().runTaskTimer(plugin, () -> guarded(this::tick), 1L, 1L);
         }
 
-        private void tick() {
-            try {
-                long deadline = System.nanoTime() + budgetNanos;
-                requestChunks();
-                if (ended) return;
-                while (!ready.isEmpty() && System.nanoTime() < deadline) {
-                    Loaded loaded = ready.peek();
-                    if (loaded.sections > 0) {
-                        writeSection(loaded);
-                        loaded.sections--;
-                    }
-                    if (loaded.sections == 0) {
-                        ready.poll();
-                        release(loaded.chunk);
-                    }
+        private void tick() throws IOException {
+            long deadline = System.nanoTime() + budgetNanos;
+            requestChunks();
+            if (ended) return;
+            while (!ready.isEmpty() && System.nanoTime() < deadline) {
+                Loaded loaded = ready.peek();
+                if (loaded.sections > 0) {
+                    writeSection(loaded);
+                    loaded.sections--;
                 }
-                if (held == 0 && nextChunk == patch.chunks().size()) finish();
-                else if (++ticks % STATUS_INTERVAL_TICKS == 0) report("applying");
-            } catch (Exception e) {
-                plugin.getLogger().log(java.util.logging.Level.WARNING, "world migration failed", e);
-                fail("apply", "error while applying: " + e);
+                if (loaded.sections == 0) {
+                    ready.poll();
+                    release(loaded.chunk);
+                }
             }
+            if (held == 0 && nextChunk == patch.chunks().size()) finish();
+            else if (++ticks % STATUS_INTERVAL_TICKS == 0) report("applying");
         }
 
         private void requestChunks() {
@@ -330,7 +351,7 @@ final class WorldMigrations {
                 WorldPatch.ChunkPart part = patch.chunks().get(nextChunk++);
                 held++;
                 // Completes on the main thread, at once when the chunk is loaded.
-                world.getChunkAtAsync(part.x(), part.z(), true).whenComplete((chunk, error) -> {
+                world.getChunkAtAsync(part.x(), part.z(), true).whenComplete((chunk, error) -> guarded(() -> {
                     if (ended) return;
                     if (chunk == null) {
                         fail("chunk", "cannot load chunk (" + part.x() + ", " + part.z() + "): " + error);
@@ -338,7 +359,7 @@ final class WorldMigrations {
                     }
                     world.addPluginChunkTicket(part.x(), part.z(), plugin);
                     ready.add(new Loaded(chunk, new WorldPatch.Reader(patch.cells(), part.offset()), part.sections()));
-                });
+                }));
             }
         }
 
@@ -380,15 +401,18 @@ final class WorldMigrations {
         }
 
         void fail(String code, String message) {
-            end();
-            writeFailure(id, patch == null ? null : progress(), code, message);
+            try {
+                end();
+            } finally {
+                writeFailure(id, patch == null ? null : progress(), code, message);
+            }
         }
 
         private void end() {
             ended = true;
+            job = null;
             if (task != null) task.cancel();
             world.removePluginChunkTickets(plugin);
-            job = null;
         }
 
         private Map<String, Object> progress() {

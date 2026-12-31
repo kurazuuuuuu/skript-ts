@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { defineBehavior } from "../../src/behavior.js";
 import {
   WorldRequestError,
@@ -157,6 +159,34 @@ export default defineBehavior(async (t) => {
     await refused("block", apply(bad.path, "up"));
     rmSync(bad.path);
     await matches(second, "after refusals");
+
+    // -- Unexpected errors end the migration too: the next request is
+    // not "busy", and the Ver. record stays as it was. --
+    const packed = (header: string, cells: readonly number[]): string => {
+      const text = Buffer.from(header);
+      const length = Buffer.alloc(4);
+      length.writeUInt32BE(text.length);
+      const body = gzipSync(Buffer.concat([length, text, Buffer.from(cells)]));
+      const sum = createHash("sha256").update(body).digest();
+      writeFileSync(damaged, Buffer.concat([Buffer.from("STSWLD1\n"), sum, body]));
+      return damaged;
+    };
+    const kept = readFileSync(record, "utf8");
+    // A StackOverflowError while decoding, off the main thread.
+    await refused("file", apply(packed("[".repeat(1_000_000), []), "up"));
+    // A section count of -1 would never count down to 0.
+    const { version, parent } = two;
+    const header = JSON.stringify({ version, parent, changed: 0, palette: [], pairs: [] });
+    await refused("file", apply(packed(header, [1, 0, 0, 255, 255, 255, 255, 15]), "down"));
+    must(readFileSync(record, "utf8") === kept, "a failure must not touch the Ver. record");
+    // A NullPointerException in the checks, on the main thread.
+    writeFileSync(record, '{"version":2}');
+    await refused("internal", apply(two.path, "down"));
+    must(readFileSync(record, "utf8") === '{"version":2}', "the record must stay as it was");
+    writeFileSync(record, kept);
+    await up(history, 1);
+    await up(history, 2);
+    await matches(second, "after unexpected errors");
 
     // -- One at a time. A large, slow migration, and a second request. --
     const large = defineWorld({
