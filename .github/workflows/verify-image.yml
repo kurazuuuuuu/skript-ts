@@ -3,7 +3,8 @@ name: Verify image
 # Publishes the image `verify --container` runs in
 # (docker/verify/Dockerfile) to GHCR, so that machines pull it instead
 # of building it. Its tag is a hash of its inputs, computed by the same
-# code the CLI uses; a tag that is already there is never replaced.
+# code the CLI uses; a tag that is already there is not built again.
+# Should looking it up fail, the same inputs are published once more.
 #
 # Only commits on main get here, never pull requests: this is the one
 # workflow that may write packages. The image must stay free of secrets
