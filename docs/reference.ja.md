@@ -42,9 +42,11 @@
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
+- [ワールド操作と周期イベント](reference/world.ja.md)
 - [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに
   裏で読み込む(エンジン専用)
-- [ワールド操作と周期イベント](reference/world.ja.md)
+- [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
+  ブロックを変える(エンジン専用)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く

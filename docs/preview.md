@@ -69,12 +69,13 @@ entry ends with nothing. Use `--run /build`.
 - `paint` with every shape and fill, including `replace`. Mix and noise
   fills give the blocks the engine places: they depend only on seed and
   position.
-- `setBlockAt`, and `executeConsoleCommand` with `setblock` or `fill` in
+- `setBlockAt`, `fillBlocks`, and `executeConsoleCommand` with `setblock` or `fill` in
   any mode, with block states. In a command body these commands run after
   the rest of the body, as on a server (see
   [Console command execution](reference/effects.md)).
 - Fences, panes, bars and walls join their neighbours after `setBlockAt`,
-  `setblock` and `fill`, and stay lone posts after `paint` and `strict`.
+  `fillBlocks`, `setblock` and `fill`, and stay lone posts after `paint`,
+  `physics: false` and `strict`.
 - Variables, lists, arithmetic, text, `if`, all loops, functions, and the
   scripts' own commands issued with `executeConsoleCommand`.
 

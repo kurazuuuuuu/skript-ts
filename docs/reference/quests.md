@@ -122,9 +122,12 @@ survives reloading the scripts and restarting the server.
 A server that is killed is different (probed on Skript 2.17.1 and
 Paper 1.21.11). `/reload confirm` and a normal stop lose nothing.
 
-- The engine saves a change within a tick. A player who was just
-  rewarded is still finished after the server is killed, but the server
-  itself had not saved their inventory yet, so the items are gone.
+- The engine starts to save a change within a tick, and a server with
+  very many variables needs a moment more to write them (see
+  [Engine](../engine.md)). Once the change is written, killing the
+  server right after the reward leaves the quest finished, but the
+  server itself had not saved the inventory yet, so the items are
+  gone.
 - Skript writes its variables when the server stops. A single change
   was still not on disk after ten minutes, and killing the server put
   the quest back to where it was at the last start. If the server had

@@ -17,6 +17,7 @@ export { emitters as enchantments } from "./enchantments/emit.js";
 export { emitters as entities } from "./entities/emit.js";
 export { emitters as eventValues } from "./event-values/emit.js";
 export { emitters as extensions } from "./extensions/emit.js";
+export { emitters as fillBlocks } from "./fill-blocks/emit.js";
 export { emitters as fishing } from "./fishing/emit.js";
 export { emitters as functions } from "./functions/emit.js";
 export { emitters as interactions } from "./interactions/emit.js";

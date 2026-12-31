@@ -18,11 +18,18 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
   registers the script commands on the server command map, listens
   for the subset's events, and interprets effects, expressions, and
   conditions on the server. Variables persist to
-  `plugins/skript-ts/variables.json`. Changes are written once per
-  server tick (all changes made during a tick share one write) and
-  on shutdown, so a hard crash can lose at most the last tick's
-  changes. A save writes `variables.json.tmp` and puts it in place of
-  the file, so a server killed meanwhile keeps the previous version.
+  `plugins/skript-ts/variables.json`. Changes are written in the
+  background, one write at a time: all changes made during a tick
+  share one write, those made during a write share the next one, and
+  a normal shutdown waits until everything is written. A hard crash
+  can lose the changes made since the last complete write began,
+  usually those of the last tick. The more variables there are, the
+  longer a write takes: with 50,000 variables, one of them changing
+  every tick, the file was usually a tick behind (at most 3 ticks,
+  132 ms, in 300 samples). A save that fails is logged, and the next
+  one tries again. A save writes `variables.json.tmp` and puts it in
+  place of the file, so a server killed meanwhile keeps the previous
+  version.
   (A file that cannot be replaced, such as one mounted into a
   container, is written directly; if that is cut short, the next
   start restores the variables from `variables.json.tmp`.)
