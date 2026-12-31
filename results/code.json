@@ -1,0 +1,41 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e90dc822d65de53d0b84efb729ee042fd38d82744414bb0e9c049cfe2e1c425d",
+  "summary": "`docs/libraries.md` と `docs/libraries.ja.md` の音楽レシピ2つを、`src/audio-api.ts` と `docs/reference.md` の「Sound and music」に照らして確認した。API の使い方、楽器ごとの基準音と音域、NBS 鍵盤からの音高変換、リンク先の見出し、英日の内容の対応に食い違いは見つからず、Crit はない。指摘は、NBS のテンポ変更を扱わないことが制約に書かれていない点の1件だけ。`tonal` と `@nbsjs/core` はこのチェックアウトに見当たらず、ライブラリ側の戻り値は実物で確かめていない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "NBS のテンポ変更が無視されることが制約に無い",
+      "detail": "`@nbsjs/core` レシピは全ノートの時刻を、曲全体で1つの `song.getTempo()` を使い `tick / tempo` で求める。Note Block Studio には曲の途中でテンポを変える Tempo Changer（カスタム楽器扱い）があるが、レシピはそれをカスタム楽器としてスキップするだけで、時刻には反映しない。Limits には微調整ピッチとパンを無視することは書かれているが、テンポ変更については書かれていない（`docs/libraries.ja.md` も同じ）。",
+      "failureScenario": "途中でテンポを変えた曲を `data/fanfare.nbs` に置くと、変更点より後も最初のテンポで演奏される。警告は「楽器 16 以上か範囲外の鍵盤」をスキップしたと出るだけで、速度が違う原因が分からない。",
+      "file": "docs/libraries.md",
+      "line": 829
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 133480,
+    "outputTokens": 3756,
+    "durationMs": 26454
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 465,
+        "files": [
+          "docs/libraries.ja.md",
+          "docs/libraries.md"
+        ]
+      }
+    ]
+  }
+}
