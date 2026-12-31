@@ -836,6 +836,9 @@ async function runInitCommand(
       console.log(
         "  Note: `pnpm run watch` needs an already-running server in ./server with the engine jar deployed (see docs/verification.md in the skript-ts checkout); `build` needs no server.",
       );
+      console.log(
+        "  Note: behavior tests (`skript-ts verify`) additionally need mineflayer (optional, not installed by default): pnpm add -D mineflayer",
+      );
     }
     return 0;
   } catch (err) {

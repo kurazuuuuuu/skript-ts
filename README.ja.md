@@ -115,6 +115,8 @@ pnpm run build                          # build/hello.sk を出力します
 clone して一度ビルドしてください — `init` の出力にも案内します）。
 `watch` スクリプトは `./server` で起動中のサーバー（エンジン jar 配置済み）へ
 デプロイします。まずそのサーバーを用意してください。`build` はサーバー不要です。
+振る舞いテスト（`verify`）には任意の peer 依存である mineflayer が別途必要です
+（`pnpm add -D mineflayer`）。本番用のインストールでは省略されます。
 
 サンプルプログラムは [`examples/`](examples/) に28本あります。
 参加ウェルカム、キット／スポーン／カスタムコマンド、チャット
