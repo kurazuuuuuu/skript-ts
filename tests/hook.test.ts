@@ -94,28 +94,36 @@ describe("install.sh", () => {
   // git itself would end without a message.
   it("says so when the connection closes while the hook runs", () => {
     install();
-    script(join(clone, ".githooks/gate.sh"), "sleep 2");
+    // The checks: with $CUT, they last until the connection is gone.
+    script(
+      join(clone, ".githooks/gate.sh"),
+      `[ -z "$CUT" ] || { touch "$CUT.now"; until [ -e "$CUT.done" ]; do sleep 0.1; done; sleep 0.5; }`,
+    );
     copyFileSync(join(root, ".githooks/pre-push"), join(clone, ".githooks/pre-push"));
     commit(clone, "hook");
     git(clone, "push", "-q", "--no-verify", "origin", "main");
-    // In place of ssh: the server's side, which ends after $LIFE seconds if set.
+    // In place of ssh: the server's side.
     const serve = `bash -c "\${@: -1}"`;
-    script(join(temp, "ssh"), `[ -n "$LIFE" ] || exec ${serve}\n${serve} & sleep "$LIFE"; kill $!`);
-    const over = (life: string, branch: string) =>
+    script(
+      join(temp, "ssh"),
+      `[ -n "$CUT" ] || exec ${serve}\n${serve} &
+       until [ -e "$CUT.now" ]; do sleep 0.1; done; kill $!; touch "$CUT.done"`,
+    );
+    const over = (branch: string, cutAt = "") =>
       spawnSync(
         "git",
         ["push", `ssh://host.invalid${temp}/origin.git`, `HEAD:refs/heads/${branch}`],
         {
           cwd: clone,
-          env: { ...env, GIT_SSH: join(temp, "ssh"), GIT_SSH_VARIANT: "simple", LIFE: life },
+          env: { ...env, GIT_SSH: join(temp, "ssh"), GIT_SSH_VARIANT: "simple", CUT: cutAt },
           encoding: "utf8",
         },
       );
-    const cut = over("1", "cut");
+    const cut = over("cut", join(temp, "cut"));
     expect(cut.stderr).toContain("Push again");
     expect(cut.status).not.toBe(0);
     expect(git(clone, "ls-remote", "origin", "cut")).toBe("");
-    const whole = over("", "whole");
+    const whole = over("whole");
     expect(whole.stderr).not.toContain("Push again");
     expect(whole.status).toBe(0);
     expect(git(clone, "ls-remote", "origin", "whole")).not.toBe("");
