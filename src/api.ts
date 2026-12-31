@@ -65,6 +65,7 @@ import type {
   FireworkType,
 } from "./ast.js";
 import { captureLoc } from "./loc.js";
+import type { ItemName } from "./item-names.js";
 import { defineBuiltins } from "./extension.js";
 import type { FontCharDef, ItemDef } from "./resourcepack.js";
 
@@ -174,9 +175,24 @@ function toExpr(v: Value): Expr {
   return v;
 }
 
-/** Construct an item expression. */
-export function item(name: string): ItemExpr {
-  return { kind: "item", name } as ItemExpr;
+/**
+ * Construct an item expression.
+ *
+ * `name` accepts any string: known names (the spaced lowercase
+ * canonical forms, see ItemName) are offered as editor
+ * completions, but aliases, namespaced ids and future-version
+ * names stay legal through the plain-string arm. A name nothing
+ * recognizes does not fail the build — the CLI warns with the
+ * call-site location and a did-you-mean suggestion, because
+ * Skript may still resolve it — and in the engine a name that
+ * resolves to no material is a warned no-op in paint fills,
+ * the paint replace option and setBlockAt.
+ */
+export function item(name: ItemName | (string & {})): ItemExpr {
+  const expr = { kind: "item", name } as ItemExpr;
+  const loc: SourceLoc | undefined = captureLoc();
+  if (loc !== undefined) (expr as { loc?: SourceLoc }).loc = loc;
+  return expr;
 }
 
 /** Construct a location-of expression. */
@@ -598,8 +614,12 @@ export function executeConsoleCommand(command: Value): Stmt {
   return withLoc({ kind: "executeConsoleCommand", command: toExpr(command) });
 }
 
-/** Construct a give statement. */
-export function give(target: PlayerExprInput, itemName: string, amount: number): Stmt {
+/** Construct a give statement. `itemName` takes the same completions (and plain-string escape) as item(). */
+export function give(
+  target: PlayerExprInput,
+  itemName: ItemName | (string & {}),
+  amount: number,
+): Stmt {
   return withLoc({ kind: "give", target, itemName, amount });
 }
 

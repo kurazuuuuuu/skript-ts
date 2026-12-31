@@ -1366,18 +1366,36 @@ engine jar. Every semantic below was probed against the
 real Skript 2.17.1 (console probes plus a mineflayer bot
 clicking through a live GUI; see the development log):
 
-- **Type-name validation (feedback A7)**: the CLI checks
-  every `item("...")` string literal at build time against
-  the canonical Bukkit material names (the list in
-  `src/cli/material-names.ts`, generated from the Paper
-  API jar). A near miss (edit distance at most 2 after
-  normalization) fails the build with did-you-mean
-  suggestions — it would otherwise only fail when the
-  server loads the script. A name the material list does
-  not know at all is a printed warning, never an error:
-  it may be a slotted Skript alias (e.g. a potion name),
-  which Skript resolves but the engine (material names
-  only) does not.
+- **Type-name validation (feedback A7)**: `item(name)`
+  takes `ItemName | (string & {})` — the canonical spaced
+  lowercase names (the `ItemName` type in
+  `src/item-names.ts`, generated from the Paper API
+  material list) are offered as editor completions, but
+  any string stays legal. At build/verify time the CLI
+  checks every `item("...")` (and `give(...)`) literal
+  against the canonical Bukkit material names (the list
+  in `src/cli/material-names.ts`, generated from the
+  Paper API jar). Normalization folds case, underscores
+  vs spaces, surrounding whitespace, a leading amount
+  (`3 stone`) and a `minecraft:` namespace, so those
+  spellings never warn at build time. (The amount form is a
+  Skript-side spelling — a stack of 3 there — which the
+  engine cannot resolve; in engine-only fills it draws the
+  once-per-name engine warning below instead.) An unknown name is a **warning
+  only** (the build still exits 0 and the warnings ride
+  along in the `--json` result): it prints the TypeScript
+  call-site location recorded by `item()` and, for a near
+  miss (edit distance at most 2 after normalization), a
+  did-you-mean suggestion (`"stnoe"` → `"stone"`). It is
+  a warning rather than an error because Skript resolves
+  aliases this list does not know, and newer Minecraft
+  versions add blocks: a name Skript would resolve can
+  still be a silent no-op under the engine, which knows
+  material names only. The engine therefore also logs
+  **one warning per distinct name** when a name in a
+  paint fill, the paint `replace` option, or
+  `setBlockAt` resolves to no material — the operation
+  itself stays the documented no-op.
 
 - **Item construction** composes suffixes over any
   item-valued expression: `withName(item, nameText)`,
@@ -1911,7 +1929,10 @@ position of the shape; `paint(shape, fill,
 holding the replace item's material — and a replace
 item that resolves to no material makes the whole
 statement a no-op rather than degrading into an
-unrestricted paint. Blocks already holding the
+unrestricted paint. An item name in a fill or in
+`replace` that resolves to no material logs one engine
+warning per distinct name (never per block) and otherwise
+changes nothing. Blocks already holding the
 picked material are left untouched, and writes
 apply **no physics updates** (placed gravel does
 not fall, water does not flow from the write).

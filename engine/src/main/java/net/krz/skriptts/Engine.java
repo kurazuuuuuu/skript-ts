@@ -332,6 +332,8 @@ final class Engine {
 
     private final Variables variables;
     private final Logger logger;
+    /** Once-per-name warnings for item names resolving to no material (paint fills, replace, setBlock). */
+    private final MaterialWarnings materialWarnings;
     private List<Map<String, Object>> topLevels = List.of();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     private Map<String, List<Map<String, Object>>> functions = Map.of();
@@ -404,6 +406,7 @@ final class Engine {
     Engine(Variables variables, Logger logger) {
         this.variables = variables;
         this.logger = logger;
+        this.materialWarnings = new MaterialWarnings(logger);
     }
 
     /** Select the variable key form for player indices (called by the plugin on enable). */
@@ -5902,10 +5905,21 @@ final class Engine {
         return value instanceof Number n ? (long) n.doubleValue() : 0;
     }
 
-    /** The material an item-ish value names, for setBlock: a stack's type, a type name, or a block's type. */
-    private static Material materialOf(Object value) {
+    /**
+     * The material an item-ish value names, for setBlock and the
+     * paint fills: a stack's type, a type name, or a block's type.
+     * A type name resolving to no material logs one warning per
+     * distinct name (see {@link MaterialWarnings}) and still
+     * yields null, so the operation stays the documented no-op.
+     * Non-text values (a missing value above all) never warn.
+     */
+    Material materialOf(Object value) {
         if (value instanceof ItemStack stack) return stack.getType();
-        if (value instanceof String name) return resolveMaterial(name);
+        if (value instanceof String name) {
+            Material material = resolveMaterial(name);
+            if (material == null) materialWarnings.warnOnce(name);
+            return material;
+        }
         if (value instanceof Block block) return block.getType();
         return null;
     }

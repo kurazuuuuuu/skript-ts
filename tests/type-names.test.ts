@@ -1,5 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findItemNameIssues, formatItemNameIssue } from "../src/cli/type-names.js";
+import { MATERIAL_NAMES } from "../src/cli/material-names.js";
+import { give, giveItem, item, onJoin, player, script, emitIr } from "../src/index.js";
+import type { ItemName } from "../src/index.js";
 
 describe("findItemNameIssues", () => {
   it("accepts known material names in several spellings", () => {
@@ -13,26 +19,57 @@ describe("findItemNameIssues", () => {
         },
         { kind: "item", name: "diamond_sword" },
         { kind: "item", name: "  stone  " },
+        { kind: "item", name: "stone   bricks" },
       ],
     };
 
     expect(findItemNameIssues(root)).toEqual([]);
   });
 
-  it("reports a near miss as a hard issue with a suggestion", () => {
+  it("accepts amounts and minecraft namespaces without warning", () => {
+    const root = {
+      amount: { kind: "item", name: "3 stone" },
+      namespaced: { kind: "item", name: "minecraft:stone_bricks" },
+      namespacedSpaced: { kind: "item", name: "Minecraft:Stone Bricks" },
+    };
+
+    expect(findItemNameIssues(root)).toEqual([]);
+  });
+
+  it("reports a near miss with a suggestion (warning-class issue)", () => {
+    const issues = findItemNameIssues({
+      structures: [{ kind: "item", name: "stnoe" }],
+    });
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.name).toBe("stnoe");
+    expect(issues[0]?.suggestions[0]).toBe("stone");
+  });
+
+  it("suggests canonical names for a spaced near miss", () => {
     const issues = findItemNameIssues({
       structures: [{ kind: "item", name: "dimond sword" }],
     });
 
     expect(issues).toHaveLength(1);
-    expect(issues[0]?.hard).toBe(true);
-    expect(issues[0]?.suggestions[0]).toBe("DIAMOND_SWORD");
+    expect(issues[0]?.suggestions[0]).toBe("diamond sword");
   });
 
-  it("reports an unknown non-material-looking name as a soft issue", () => {
+  it("reports a wholly unknown name with no suggestion", () => {
     const issues = findItemNameIssues({ kind: "item", name: "healing potion" });
 
-    expect(issues).toEqual([{ name: "healing potion", suggestions: [], hard: false }]);
+    expect(issues).toEqual([{ name: "healing potion", suggestions: [] }]);
+  });
+
+  it("keeps the call-site location of the first occurrence", () => {
+    const loc = { file: "scripts/main.ts", line: 7, column: 3 };
+    const issues = findItemNameIssues({
+      first: { kind: "item", name: "stnoe", loc },
+      second: { kind: "item", name: "STNOE", loc: { file: "scripts/main.ts", line: 9, column: 1 } },
+    });
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.loc).toEqual(loc);
   });
 
   it("dedupes repeated literal names", () => {
@@ -44,6 +81,18 @@ describe("findItemNameIssues", () => {
     expect(issues).toHaveLength(1);
   });
 
+  it("also checks give() item names", () => {
+    const issues = findItemNameIssues({
+      kind: "give",
+      itemName: "dimond sword",
+      loc: { file: "scripts/main.ts", line: 4, column: 5 },
+    });
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.suggestions[0]).toBe("diamond sword");
+    expect(findItemNameIssues({ kind: "give", itemName: "wooden sword" })).toEqual([]);
+  });
+
   it("ignores non-string item names and unrelated kinds", () => {
     const issues = findItemNameIssues({
       itemWithBadName: { kind: "item", name: 42 },
@@ -53,18 +102,105 @@ describe("findItemNameIssues", () => {
 
     expect(issues).toEqual([]);
   });
+
+  it("produces no issues for the item names used across examples/", () => {
+    const examplesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "examples");
+    const names = new Set<string>();
+    for (const entry of readdirSync(examplesDir)) {
+      if (!entry.endsWith(".ts")) continue;
+      const text = readFileSync(join(examplesDir, entry), "utf8");
+      for (const match of text.matchAll(/\bitem\(\s*"([^"]+)"\s*\)/g)) {
+        names.add(match[1] as string);
+      }
+      for (const line of text.split("\n")) {
+        const m = /\bgive\(.*?"([^"]+)"/.exec(line);
+        if (m !== null) names.add(m[1] as string);
+      }
+    }
+
+    expect(names.size).toBeGreaterThan(0);
+    for (const name of names) {
+      expect(findItemNameIssues({ kind: "item", name }), name).toEqual([]);
+      expect(findItemNameIssues({ kind: "give", itemName: name }), name).toEqual([]);
+    }
+  });
+});
+
+describe("ItemName list drift", () => {
+  it("stays in sync with the canonical material names it derives from", () => {
+    const srcDir = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
+    const text = readFileSync(join(srcDir, "item-names.ts"), "utf8");
+    const listed = new Set<string>();
+    for (const match of text.matchAll(/^\s*\|?\s*"([^"]+)";?\s*$/gm)) {
+      listed.add(match[1] as string);
+    }
+    const canonical = new Set(MATERIAL_NAMES.map((n) => n.toLowerCase().replace(/_/g, " ")));
+
+    expect(listed).toEqual(canonical);
+  });
 });
 
 describe("formatItemNameIssue", () => {
-  it("renders hard issues with display-form suggestions", () => {
+  it("renders a warning with the call-site position and suggestion", () => {
     const message = formatItemNameIssue("scripts/main.ts", {
       name: "dimond sword",
-      suggestions: ["DIAMOND_SWORD"],
-      hard: true,
+      suggestions: ["diamond sword"],
+      loc: { file: "scripts/main.ts", line: 12, column: 9 },
     });
 
-    expect(message).toContain("scripts/main.ts");
+    expect(message).toContain("scripts/main.ts:12:9");
+    expect(message).toContain("warning");
     expect(message).toContain("dimond sword");
     expect(message).toContain("diamond sword");
   });
+
+  it("falls back to the source file when no location was captured", () => {
+    const message = formatItemNameIssue("scripts/main.ts", {
+      name: "healing potion",
+      suggestions: [],
+    });
+
+    expect(message).toContain("scripts/main.ts");
+    expect(message).toContain("healing potion");
+    expect(message).not.toContain("did you mean");
+  });
 });
+
+describe("item() names (completion type + runtime)", () => {
+  it("keeps accepting any string at runtime, unchanged", () => {
+    const nameOf = (e: unknown): string => (e as { name: string }).name;
+    expect(nameOf(item("stnoe"))).toBe("stnoe");
+    expect(nameOf(item("stone bricks"))).toBe("stone bricks");
+  });
+
+  it("captures the call site on the node (IR still strips it)", () => {
+    const expr = item("stnoe") as unknown as { loc?: { file: string; line: number } };
+    expect(expr.loc?.file).toContain("type-names.test");
+    expect(typeof expr.loc?.line).toBe("number");
+
+    const prog = script(onJoin([giveItem(player(), item("stone"))]));
+    const ir = emitIr(prog);
+    expect(ir).not.toContain('"loc"');
+    expect(ir).toContain("stone");
+  });
+});
+
+// Compile-time checks for the ItemName completion type. This
+// function is never called; `pnpm typecheck` verifies it (the
+// branding.test.ts convention).
+function itemNameTypeChecks(dynamic: string): void {
+  const stone: ItemName = "stone";
+  const bricks: ItemName = "stone bricks";
+  void stone;
+  void bricks;
+  // @ts-expect-error a misspelling is not a known ItemName
+  const typo: ItemName = "stnoe";
+  void typo;
+
+  item("stone bricks");
+  item("stnoe");
+  item(dynamic);
+  give(player(), "diamond sword", 1);
+  give(player(), dynamic, 1);
+}
+void itemNameTypeChecks;
