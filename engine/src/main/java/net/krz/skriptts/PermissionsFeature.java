@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 import static net.krz.skriptts.Values.*;
@@ -18,7 +19,7 @@ final class PermissionsFeature extends Feature {
         });
         on.condition("isOp", (cond, ctx) -> {
             Object target = evalExpr(node(cond.get("target")), ctx);
-            return target instanceof Player p && p.isOp();
+            return target instanceof OfflinePlayer p && p.isOp();
         });
     }
 }

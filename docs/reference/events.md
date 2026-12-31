@@ -144,7 +144,8 @@ scripts and the behavior test):
   value at all: the tool expressions follow Skript's
   player-tool expression, whose empty hand is air (probed on
   the real Skript: an empty hand has a value of type `air`).
-  Only a non-player target has no value. The string form is
+  Every living entity has hands; any other target has no value.
+  The string form is
   the plain `air`: the raw runtimes report the empty hand as
   an amount-0 stack (`0 airs`), and feedback G3 (2026-11-14,
   third batch) had that unified — the engine normalizes the

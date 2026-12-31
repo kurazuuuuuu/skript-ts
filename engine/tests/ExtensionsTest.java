@@ -4,8 +4,11 @@ import io.papermc.paper.plugin.configuration.PluginMeta;
 import io.papermc.paper.plugin.lifecycle.event.LifecycleEventManager;
 import java.io.File;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
@@ -124,6 +127,24 @@ public final class ExtensionsTest {
             threw = true;
         }
         check(threw, "declaring a construct twice throws");
+
+        List<String> logged = new ArrayList<>();
+        Logger logger = Logger.getLogger("ExtensionsTest.listeners");
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { logged.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        });
+        Extensions listening = new Extensions(logger);
+        boolean[] heard = {false};
+        listening.register(owner, "coins", "1.0.0")
+                .onScriptsLoaded(() -> { throw new NoClassDefFoundError("x"); })
+                .onScriptsLoaded(() -> heard[0] = true);
+        logged.clear();
+        listening.scriptsLoaded();
+        check(heard[0], "a listener runs after one that failed");
+        check(logged.equals(List.of("skript-ts: coins.onScriptsLoaded failed")), "a failed listener is logged: " + logged);
 
         Plugin engine = new NamedPlugin("skript-ts");
         ext.registerBuiltins(engine, "builtin").statement("timerCreate", call -> { });

@@ -218,11 +218,25 @@ describe("engineFailures", () => {
       "[04:14:20 WARN]: [skript-ts] skript-ts: reload request handling failed: x",
       "[04:14:21 WARN]: [skript-ts] skript-ts: http request failed",
       "[04:14:22 INFO]: <Bot> AudioFeature.programEnds failed",
+      "[04:14:23 ERROR]: [skript-ts] skript-ts: my-coins.onScriptsLoaded failed",
+      "[04:14:24 WARN]: [skript-ts] skript-ts: could not save variables to /x/variables.json: No space left on device",
+      "[04:14:25 ERROR]: [skript-ts] skript-ts: could not load variables from x: bad. It was kept as y",
     ];
+    // The words of the engine itself.
+    const source = (name: string): string =>
+      readFileSync(join(packageRootDir(), `engine/src/main/java/net/krz/skriptts/${name}`), "utf8");
+    expect(source("SkriptTsPlugin.java")).toContain('severe("Failed to load "');
+    expect(source("Engine.java")).toContain('"skript-ts: " + name + " failed"');
+    for (const text of ["save variables to ", "load variables from "]) {
+      expect(source("Variables.java")).toContain(`"skript-ts: could not ${text}"`);
+    }
     expect(engineFailures(lines)).toEqual([
       "Failed to load a.ir.json: root node is not a script",
       "AudioFeature.programEnds failed",
       "cancelPeriodicals failed",
+      "my-coins.onScriptsLoaded failed",
+      "could not save variables to /x/variables.json: No space left on device",
+      "could not load variables from x: bad. It was kept as y",
     ]);
   });
 });

@@ -30,7 +30,7 @@ engine/build.sh        # -> engine/build/skript-ts.jar
 bin/skript-ts.mjs verify --engine [--json]
 ```
 
-ステージ構成は通常の verify と同じですが、Deploy では IR を `plugins/skript-ts/scripts/` に置き、`skript-ts.jar` を導入して `Skript.jar` を退避します。つまりサンドボックスは**エンジンだけ**で起動します。Load check は `skript-ts reload` を実行し、エンジンの要約行が配置したスクリプト数と一致し、読み込み失敗がないことを要求します。エンジンが処理の一部に失敗して続行したとき（ログの `<名前> failed`）も、そのステージかスイート（遅れて出たときは次のもの）が失敗になります。スイートが自分で起動するサーバーのログは見ません。通常の `verify` を後から実行すると `Skript.jar` が復帰しエンジン jar が除去されるため、2つのモードが混ざることはありません。
+ステージ構成は通常の verify と同じですが、Deploy では IR を `plugins/skript-ts/scripts/` に置き、`skript-ts.jar` を導入して `Skript.jar` を退避します。つまりサンドボックスは**エンジンだけ**で起動します。Load check は `skript-ts reload` を実行し、エンジンの要約行が配置したスクリプト数と一致し、読み込み失敗がないことを要求します。エンジンが処理の一部に失敗して続行したとき（ログの `<名前> failed`）や、変数の保存か読み込みができなかったときも、そのステージかスイート（遅れて出たときは次のもの）が失敗になります。スイートが自分で起動するサーバーのログは見ません。通常の `verify` を後から実行すると `Skript.jar` が復帰しエンジン jar が除去されるため、2つのモードが混ざることはありません。
 
 ## エンジン内蔵機能（アドオンをエンジンへ内蔵）
 

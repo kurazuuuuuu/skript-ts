@@ -63,7 +63,8 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   方向プローブで訂正されました。）
 - **メタの読み取り**: `nameOf(item)` はカスタム名で、
   名前が無いアイテムでは値なしです（インベントリでは
-  タイトル、プレイヤーでは名前）。`loreOf(item)` は lore の
+  タイトル、プレイヤーでは名前。ほかは
+  [別の種類の値として使う](value-conversions.ja.md)を参照）。`loreOf(item)` は lore の
   行をリストで返し、lore が無ければ値なしです。
   `amountOf(item)` はスタックの個数です（リスト値では
   リストのサイズ。本家の汎用 amount 式と同じ）。
@@ -81,7 +82,8 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   実測。`examples/giveoverflow.ts` と
   `examples/behavior/giveoverflow.behavior.ts` が両方を
   固定しています）。
-- **手持ちアイテム**: `toolOf(player)` はプレイヤーの
+- **手持ちアイテム**: `toolOf(player)` はプレイヤーや
+  ほかの生きているエンティティの
   メインハンドのアイテム（`tool of %player%`、本家の
   player-tool 式）、`offHandToolOf(player)` はオフハンドの
   アイテムです（`offhand tool of %player%`）。空手では
@@ -128,7 +130,9 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   方向性ルールです。素のパターンは名前付きスタックにも一致し、
   名前付きパターンは自分のスタックにだけ一致します。対象が
   プレイヤーの場合はインベントリ全体（メインストレージ・
-  防具・オフハンドすべて）が数に入ります。
+  防具・オフハンドすべて）が数に入ります。インベントリを持つ
+  エンティティやブロックにも使えます
+  （[詳細](value-conversions.ja.md)）。
   `removeItem(target, item)` はパターンの個数までをスロット
   順に取り除き、`removeAllItems(target, item)` は一致する
   ものを全て取り除きます（`remove <item> from <target>` /

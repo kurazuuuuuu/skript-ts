@@ -97,6 +97,81 @@ describe("verify failure output (non-JSON)", () => {
   );
 });
 
+// Each stage reads what the engine logged meanwhile (engineFailures).
+describe("verify --engine (the engine logs a failure)", () => {
+  /** Run verify against a server that logs `text` when it reads `command`. */
+  const verify = (command: string, text: string) => {
+    temp = mkdtempSync(join(tmpdir(), "skript-ts-cli-test-"));
+    const put = (file: string, content: string): void => {
+      mkdirSync(join(temp, file, ".."), { recursive: true });
+      writeFileSync(join(temp, file), content);
+    };
+    put("tsconfig.json", '{ "compilerOptions": { "types": [] }, "files": ["ok.ts"] }');
+    put("ok.ts", "export {};");
+    const api = JSON.stringify(join(root, "src/index.ts"));
+    put("examples/hello.ts", `import { script } from ${api};\nexport const hello = script();`);
+    const suite = (line: string): string =>
+      `export default async (t) => { await t.console("${line}"); await t.sleep(500); };`;
+    put("examples/behavior/one.behavior.ts", suite("say one"));
+    put("examples/behavior/two.behavior.ts", suite("say two"));
+    put("server/plugins/none", "");
+    put("engine.jar", "");
+    put(
+      "java",
+      `#!/bin/bash
+say() { echo "[12:00:00 INFO]: [skript-ts] $1"; }
+echo "[12:00:00 INFO]: Done (1.000s)!"
+while read -r line; do
+  if [ "$line" = "$FAIL_AT" ]; then say "$FAIL_WITH"; fi
+  case "$line" in
+    *reload) say "Loaded 1 script(s), 0 top-level structure(s)" ;;
+    stop) exit 0 ;;
+  esac
+done
+`,
+    );
+    chmodSync(join(temp, "java"), 0o755);
+    const args = ["--engine", "--engine-jar", "engine.jar", "--server-dir", "server"];
+    const res = spawnSync(
+      process.execPath,
+      ["--import", tsxLoader, cliPath, "verify", "--no-container", "--json", ...args],
+      {
+        cwd: temp,
+        encoding: "utf8",
+        timeout: 120_000,
+        env: {
+          ...process.env,
+          SKRIPT_TS_JAVA: join(temp, "java"),
+          FAIL_AT: command,
+          FAIL_WITH: text,
+        },
+      },
+    );
+    const result = JSON.parse(res.stdout) as {
+      stages: { name: string; status: string; errors?: string[] }[];
+      behavior: { name: string; status: string; error?: string }[];
+    };
+    const failed = [...result.stages, ...result.behavior].filter((x) => x.status === "failed");
+    return { status: res.status, failed: failed.map((x) => x.name), output: res.stdout };
+  };
+
+  it.each([
+    ["nothing", "", []],
+    ["skript-ts reload", "skript-ts: AudioFeature.programEnds failed", ["Load check"]],
+    ["say one", "skript-ts: AudioFeature.playerQuits failed", ["Behavior tests", "one"]],
+    ["stop", "skript-ts: could not save variables to x: full", ["Stop"]],
+  ])(
+    "at %s",
+    (command, text, stages) => {
+      const { status, failed, output } = verify(command, text);
+      expect(failed, output).toEqual(stages);
+      expect(status).toBe(stages.length > 0 ? 1 : 0);
+      if (text !== "") expect(output).toContain(text.replace("skript-ts: ", ""));
+    },
+    120_000,
+  );
+});
+
 describe("probe host (server dies after boot)", () => {
   it("records the unexpected exit in stopped.json and exits nonzero", () => {
     temp = mkdtempSync(join(tmpdir(), "skript-ts-probe-host-"));

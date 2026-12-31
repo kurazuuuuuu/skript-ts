@@ -35,7 +35,7 @@ final class InventoriesFeature extends Feature implements Listener {
             // directional meta match. removeItem takes up to
             // the pattern's amount (partial on a shortfall,
             // as probed); removeAllItems takes everything.
-            Inventory inv = inventoryOf(evalExpr(node(stmt.get("target")), ctx));
+            Inventory inv = changeableInventory(evalExpr(node(stmt.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(stmt.get("item")), ctx));
             if (inv != null && pattern != null) {
                 int amount =
@@ -132,7 +132,7 @@ final class InventoriesFeature extends Feature implements Listener {
             // merge similar partial stacks in slot order,
             // then fill empty slots at the material max; the
             // remainder is silently dropped.
-            Inventory inv = asInventory(evalExpr(node(stmt.get("inventory")), ctx));
+            Inventory inv = changeableInventory(evalExpr(node(stmt.get("inventory")), ctx));
             ItemStack incoming = toItemStack(evalExpr(node(stmt.get("item")), ctx));
             if (inv != null && incoming != null && !incoming.getType().isAir()) {
                 int remaining = incoming.getAmount();
@@ -164,7 +164,7 @@ final class InventoriesFeature extends Feature implements Listener {
         on.statement("removeFromInventory", (stmt, ctx, cont) -> {
             // Subtract an item from a whole inventory
             // (phase 28), by material only, in slot order.
-            Inventory inv = asInventory(evalExpr(node(stmt.get("inventory")), ctx));
+            Inventory inv = changeableInventory(evalExpr(node(stmt.get("inventory")), ctx));
             ItemStack operand = toItemStack(evalExpr(node(stmt.get("item")), ctx));
             if (inv != null && operand != null && !operand.getType().isAir()) {
                 int remaining = operand.getAmount();
@@ -226,7 +226,12 @@ final class InventoriesFeature extends Feature implements Listener {
         on.statement("openInventory", (stmt, ctx, cont) -> {
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
                 Inventory inv = asInventory(evalExpr(node(stmt.get("inventory")), ctx));
-                if (inv != null) target.openInventory(inv);
+                try {
+                    if (inv != null) target.openInventory(inv);
+                } catch (IllegalArgumentException e) {
+                    // Some inventories, a villager's own for one, have no screen.
+                    logger.warning("skript-ts: openInventory: " + e.getMessage());
+                }
             }
             cont.run();
         });
@@ -272,14 +277,14 @@ final class InventoriesFeature extends Feature implements Listener {
         // storage capacity with the pattern's amount. Both
         // mirror the probed Skript 2.17.1 semantics.
         on.condition("hasItem", (cond, ctx) -> {
-            Inventory inv = inventoryOf(evalExpr(node(cond.get("target")), ctx));
+            Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
             return inv != null
                     && pattern != null
                     && countMatching(inv, pattern) >= Math.max(0, pattern.getAmount());
         });
         on.condition("canHoldItem", (cond, ctx) -> {
-            Inventory inv = inventoryOf(evalExpr(node(cond.get("target")), ctx));
+            Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
             return inv != null
                     && pattern != null
@@ -308,15 +313,15 @@ final class InventoriesFeature extends Feature implements Listener {
         // Inventory operations (feedback lane D): the count
         // of matching items in a target inventory, and the
         // engine-only free-space count (the original has no
-        // expression for it). A target or pattern with no
-        // value reads as no value, like amountOf above.
+        // expression for it). The count is 0 when the target
+        // has no inventory or either has no value (probed).
         on.expression("itemCountIn", (expr, ctx) -> {
-            Inventory inv = inventoryOf(evalExpr(node(expr.get("target")), ctx));
+            Inventory inv = asInventory(evalExpr(node(expr.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(expr.get("item")), ctx));
-            return inv == null || pattern == null ? null : (double) countMatching(inv, pattern);
+            return inv == null || pattern == null ? 0.0 : (double) countMatching(inv, pattern);
         });
         on.expression("freeSpaceFor", (expr, ctx) -> {
-            Inventory inv = inventoryOf(evalExpr(node(expr.get("target")), ctx));
+            Inventory inv = asInventory(evalExpr(node(expr.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(expr.get("item")), ctx));
             return inv == null || pattern == null ? null : (double) storageCapacity(inv, pattern);
         });
@@ -346,18 +351,6 @@ final class InventoriesFeature extends Feature implements Listener {
             // corrected to match the original.
             return stack == null ? new ItemStack(Material.AIR, 0) : stack.clone();
         });
-    }
-
-    /**
-     * The inventory a value refers to for the inventory
-     * operations (feedback lane D): a player means their own
-     * inventory, an inventory value stands for itself, anything
-     * else has none.
-     */
-    private static Inventory inventoryOf(Object value) {
-        if (value instanceof Player p) return p.getInventory();
-        if (value instanceof Inventory inv) return inv;
-        return null;
     }
 
     /**

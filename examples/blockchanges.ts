@@ -14,7 +14,6 @@ import {
   hangingRemover,
   isSet,
   lessThan,
-  locationOf,
   loopList,
   loopValue,
   movedBlocks,
@@ -49,10 +48,10 @@ import {
 type Place = BlockExprInput | ReturnType<typeof hangingEntity> | ReturnType<typeof loopValue>;
 const within = (place: Place, from: number, to: number): Cond =>
   and(
-    greaterOrEqual(xOf(locationOf(place as BlockExprInput)), from),
-    lessThan(xOf(locationOf(place as BlockExprInput)), to),
-    greaterOrEqual(zOf(locationOf(place as BlockExprInput)), 780),
-    lessThan(zOf(locationOf(place as BlockExprInput)), 790),
+    greaterOrEqual(xOf(place as BlockExprInput), from),
+    lessThan(xOf(place as BlockExprInput), to),
+    greaterOrEqual(zOf(place as BlockExprInput), 780),
+    lessThan(zOf(place as BlockExprInput), 790),
   );
 const inPlot = (place: Place): Cond => within(place, 780, 790);
 /** The plot and the ground beside it, to leave the rest of the world alone. */
