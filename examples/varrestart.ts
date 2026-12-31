@@ -1,12 +1,16 @@
 import {
+  argument,
   blockAt,
   bool,
   broadcast,
+  cmdArg,
   command,
+  equals,
   fmt,
   ifElse,
   isSet,
   lastSpawnedEntity,
+  listAdd,
   listVar,
   location,
   localVar,
@@ -37,6 +41,8 @@ import type { Script } from "../src/index.js";
 //
 //   /varfill   (player) store one value of each kind
 //   /varread   (console) show what is there
+//   /varsame <player>   (console) is that the stored player? The same
+//              person counts, connected or not.
 export const varrestartScript: Script = script(
   command("varfill", null, [
     // The value that cannot be saved comes first, in and outside the list.
@@ -54,9 +60,21 @@ export const varrestartScript: Script = script(
     set(variable("varrestart", str("text")), str("kept")),
     set(variable("varrestart", str("number")), num(1.5)),
     set(variable("varrestart", str("boolean")), bool(true)),
+    listAdd(listVar("varrestartadded"), str("added")),
     set(variable("varrestartlast"), str("kept too")),
     send(player(), str("varfill: done")),
   ]),
+  command(
+    "varsame",
+    [cmdArg("offlinePlayer")],
+    [
+      ifElse(
+        equals(variable("varrestartplayer"), argument(1)),
+        [broadcast(str("varsame: yes"))],
+        [broadcast(str("varsame: no"))],
+      ),
+    ],
+  ),
   command("varread", null, [
     loopList(listVar("varrestart"), [broadcast(fmt("varread: ", loopIndex(), " = ", loopValue()))]),
     ifElse(

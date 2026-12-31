@@ -12,8 +12,16 @@ command /varfill:
         set {varrestart::%"text"%} to "kept"
         set {varrestart::%"number"%} to 1.5
         set {varrestart::%"boolean"%} to true
+        add "added" to {varrestartadded::*}
         set {varrestartlast} to "kept too"
         send "varfill: done" to player
+
+command /varsame <offline player>:
+    trigger:
+        if {varrestartplayer} is arg-1:
+            broadcast "varsame: yes"
+        else:
+            broadcast "varsame: no"
 
 command /varread:
     trigger:

@@ -14,6 +14,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,14 @@ public final class VariablesValuesTest {
             Object answer = answers.get(name);
             return answer instanceof Answer a ? a.to(args) : answer;
         }));
+    }
+
+    private static boolean knowsWorld(Location location) {
+        try {
+            return location.getWorld() != null;
+        } catch (IllegalArgumentException unloaded) {
+            return false;
+        }
     }
 
     private interface Answer {
@@ -134,6 +143,129 @@ public final class VariablesValuesTest {
         check(Double.valueOf(2).equals(loaded.get("b")), "an unreadable entry does not hide the next one");
         check(warnings.size() == 1 && warnings.get(0).contains("{a}"), "and is reported (got " + warnings + ")");
         check(loaded.keysWithPrefix("list::").isEmpty(), "a world that is gone leaves no empty entry");
+
+        // ... and stay in the file until a script says otherwise.
+        String gone = "{\"__world\":true,\"name\":\"gone\"}";
+        String goneLocation = "{\"__location\":true,\"world\":\"gone\",\"x\":1.5,\"y\":2,\"z\":3,\"yaw\":0,\"pitch\":0}";
+        String broken = "{\"__player\":true,\"uuid\":\"broken\"}";
+        Files.writeString(file, "{\"broken\":" + broken + ",\"home\":" + goneLocation + ",\"set\":" + gone
+                + ",\"deleted\":" + gone + ",\"added\":" + gone + ",\"list::1\":" + gone + ",\"all::1\":" + gone
+                + ",\"at::steve\":" + gone + "}");
+        loaded.load();
+        check(loaded.isUnread("list::1") && !loaded.isUnread("list::2"), "an unread entry is known as such");
+        loaded.set("other", 1.0);
+        for (String entry : List.of("\"broken\":" + broken, "\"home\":" + goneLocation, "\"list::1\":" + gone)) {
+            check(Files.readString(file).contains(entry), "a save writes back unchanged: " + entry);
+        }
+        loaded.set("set", "new");
+        loaded.set("deleted", null);
+        loaded.add("added", 2);
+        loaded.removePrefix("all::");
+        loaded.migratePlayerNameKeys(Map.of("steve", id.toString()));
+        String text = Files.readString(file);
+        check(text.contains("\"set\":\"new\"") && text.indexOf("\"set\"") == text.lastIndexOf("\"set\""),
+                "setting a variable replaces its unread entry");
+        check(text.contains("\"added\":2") && text.indexOf("\"added\"") == text.lastIndexOf("\"added\""),
+                "so does adding to it");
+        check(!text.contains("\"deleted\"") && !text.contains("\"all::1\""), "deleting removes it");
+        check(text.contains("\"at::" + id + "\":" + gone) && !text.contains("at::steve"),
+                "an unread entry moves to the player's UUID key like the others");
+
+        // A location whose world was unloaded and is forgotten.
+        boolean[] unloaded = {false};
+        Location base = new Location(world, 7, 8, 9) {
+            @Override public World getWorld() {
+                if (unloaded[0]) throw new IllegalArgumentException("World unloaded");
+                return super.getWorld();
+            }
+        };
+        loaded.set("base", base);
+        unloaded[0] = true;
+        loaded.set("other", 2.0);
+        loaded.set("other", 3.0);
+        check(Files.readString(file).contains("\"base\":{\"__location\":true,\"world\":\"world\",\"x\":7"),
+                "a location is kept after its world was unloaded");
+
+        // The same right after a start, and for a copy in another variable.
+        Files.writeString(file, "{\"start\":" + goneLocation.replace("gone", "brief") + "}");
+        World[] brief = {fake(World.class, Map.of("getName", "brief"))};
+        server.set(null, fake(Server.class, Map.of("getWorld", (Answer) a -> brief[0])));
+        loaded.load();
+        brief[0] = null;
+        for (int i = 0; i < 50 && knowsWorld((Location) loaded.get("start")); i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        check(!knowsWorld((Location) loaded.get("start")), "(the location has lost its world)");
+        loaded.set("copy", loaded.get("start"));
+        String kept = goneLocation.replace("gone", "brief");
+        check(Files.readString(file).contains("\"start\":" + kept) && Files.readString(file).contains("\"copy\":" + kept),
+                "also before the first save, and copied afterwards");
+
+        // Saving replaces the file; the old one stays whole until then.
+        Path link = file.resolveSibling("hard-link.json");
+        Files.createLink(link, file);
+        String old = Files.readString(file);
+        loaded.set("other", 4.0);
+        check(Files.readString(link).equals(old) && !Files.readString(file).equals(old),
+                "a save does not write into the existing file");
+        Path tmp = file.resolveSibling("variables.json.tmp");
+        check(Files.notExists(tmp), "and leaves no temporary file");
+        if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+            loaded.set("other", 5.0);
+            check(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-------"),
+                    "the file keeps its permissions");
+        }
+
+        Files.writeString(tmp, "{\"other\":0}");
+        loaded.load();
+        check(Files.notExists(tmp), "a copy next to a readable file is dropped");
+
+        // Killed while writing a file that cannot be replaced: the copy is complete.
+        Files.writeString(file, "{\"other\":6,\"cu");
+        Files.writeString(tmp, "{\"other\":6,\"cut\":7}");
+        loaded.load();
+        check(Double.valueOf(7).equals(loaded.get("cut")), "a half-written file is restored from the complete copy");
+        check(Files.readString(file).equals("{\"other\":6,\"cut\":7}") && Files.exists(tmp),
+                "at once, before any variable changes, and the copy stays until the next save");
+        check(Files.readString(file.resolveSibling("variables.json.unreadable")).equals("{\"other\":6,\"cu"),
+                "and the half-written file is kept as well");
+
+        // A file that cannot be read at all is kept under another name.
+        for (String content : List.of("{\"a\":1,\"b", "", "[1]")) {
+            Path dir = Files.createTempDirectory("skript-ts-unreadable-test");
+            Path bad = dir.resolve("variables.json");
+            Files.writeString(dir.resolve("variables.json.unreadable"), "earlier");
+            Files.writeString(bad, content);
+            warnings.clear();
+            Variables fresh = new Variables(bad, logger);
+            fresh.load();
+            fresh.set("n", 1.0);
+            check(Files.readString(dir.resolve("variables.json.unreadable-2")).equals(content)
+                    && Files.readString(dir.resolve("variables.json.unreadable")).equals("earlier")
+                    && Files.readString(bad).equals("{\"n\":1}\n"),
+                    "an unreadable file is kept under a new name: '" + content + "'");
+            check(warnings.size() == 1 && warnings.get(0).contains("variables.json.unreadable-2"),
+                    "and the log says where (got " + warnings + ")");
+        }
+
+        // If even that fails, it is not overwritten.
+        Path locked = Files.createTempDirectory("skript-ts-locked-test");
+        Path bad = locked.resolve("variables.json");
+        Files.writeString(bad, "{broken");
+        locked.toFile().setWritable(false);
+        if (!Files.isWritable(locked)) {
+            Variables stuck = new Variables(bad, logger);
+            stuck.load();
+            stuck.set("n", 1.0);
+            check(Files.readString(bad).equals("{broken"), "a file that cannot be kept elsewhere is left alone");
+            Files.writeString(bad, "{}");
+            stuck.load();
+            stuck.set("n", 1.0);
+            check(Files.readString(bad).equals("{\"n\":1}\n"), "a file in a read-only folder is still saved");
+        }
+        locked.toFile().setWritable(true);
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

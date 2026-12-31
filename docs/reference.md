@@ -582,7 +582,8 @@ stopped and booted again; the engine does the same):
   value. For a player the server has never seen, text gives the UUID
   and `nameOf` has no value. Without a restart, a player who quits
   stays in the variable as the player object that left (its type is
-  still `player`) until they reconnect.
+  still `player`) until they reconnect. `equals` compares who it is:
+  the same person is equal whether connected or not.
 - **An entity is lost even if it is still in the world** after the
   restart. To find it again, store its location or tag it
   (`addEntityTag`).
@@ -595,6 +596,15 @@ stopped and booted again; the engine does the same):
   shapes and fills, and boss bars without a key. A location with a
   `NaN` or infinite coordinate is not kept either (not measured on
   Skript).
+
+- **A location, world or block whose world is not loaded when the
+  server starts** is not set, also after the world is loaded later
+  (measured: Skript the same). Skript then deletes it for good. The
+  engine keeps it in `variables.json` unchanged, so it is back once
+  the server starts with that world; the log counts such entries.
+  Damaged entries are kept in the same way. Setting or deleting the
+  variable, or deleting its list, replaces the kept entry; `listAdd`
+  leaves its index alone.
 
 `examples/varrestart.ts` stores such values and its behavior suite
 restarts a server in both runtimes.

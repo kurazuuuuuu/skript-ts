@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -21,6 +22,9 @@ import { SandboxServer } from "../../src/cli/server.js";
 //      that can
 //   2. stop, boot again, /varread with nobody online
 //   3. /varread with the stored player online
+//
+// Between the boots, /varsame compares the stored player, who has
+// left by then, with a player looked up by name.
 
 const freePort = (): Promise<number> =>
   new Promise((resolve, reject) => {
@@ -119,7 +123,27 @@ export default defineBehavior(async (t) => {
       bot.disconnect();
     }
     await own.sleep(1000); // the engine saves on the next tick
+    for (const [name, answer] of [
+      ["VarBot", "yes"],
+      ["VarStranger", "no"],
+    ]) {
+      const mark = running.mark();
+      running.sendCommand(`varsame ${name}`);
+      const [, said] = await running.waitForLine(/varsame: (yes|no)/, 15_000, mark);
+      if (said !== answer) throw new Error(`/varsame ${name} must say ${answer}, not ${said}`);
+    }
     await running.stop();
+    // Engine: a value in a world that is not there is not set, but
+    // stays in the file (Skript deletes it).
+    const store = join(dir, "plugins", "skript-ts", "variables.json");
+    const gone = { __world: true, name: "gone" };
+    if (t.mode === "engine") {
+      const saved = JSON.parse(readFileSync(store, "utf8")) as Record<string, unknown>;
+      writeFileSync(
+        store,
+        JSON.stringify({ ...saved, "varrestart::gone": gone, "varrestartadded::1": gone }),
+      );
+    }
 
     running = await boot();
     expectLines("after the restart, with nobody online", await read(running));
@@ -128,8 +152,24 @@ export default defineBehavior(async (t) => {
       const greeted = bot.waitForMessage(/varread: hello/);
       expectLines("with the stored player back online", await read(running));
       await greeted;
+      // Rewrites the store.
+      const filled = bot.waitForMessage(/varfill: done/);
+      bot.chat("/varfill");
+      await filled;
     } finally {
       bot.disconnect();
+    }
+    await running.stop();
+    if (t.mode === "engine") {
+      const saved = JSON.parse(readFileSync(store, "utf8")) as Record<string, unknown>;
+      for (const key of ["varrestart::gone", "varrestartadded::1"]) {
+        if (JSON.stringify(saved[key]) !== JSON.stringify(gone)) {
+          throw new Error(`${key}, whose world is not loaded, must stay in variables.json`);
+        }
+      }
+      if (saved["varrestartadded::2"] !== "added") {
+        throw new Error("listAdd must pass over an index that is kept in the file");
+      }
     }
   } finally {
     const last = server as SandboxServer | null;
