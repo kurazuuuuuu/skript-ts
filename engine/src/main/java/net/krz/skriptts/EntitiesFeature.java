@@ -131,9 +131,11 @@ final class EntitiesFeature extends Feature {
         });
         on.condition("hasEntityTag", (cond, ctx) -> {
             // Scoreboard tags (ext-entity wave): membership
-            // in the entity's Bukkit scoreboard tag set.
-            Object target = evalExpr(node(cond.get("target")), ctx);
-            return target instanceof Entity e && e.getScoreboardTags().contains(str(cond.get("tag")));
+            // in the entity's Bukkit scoreboard tag set, in any
+            // case, while adding and removing are exact (probed).
+            String tag = str(cond.get("tag"));
+            return evalExpr(node(cond.get("target")), ctx) instanceof Entity e
+                    && e.getScoreboardTags().stream().anyMatch(tag::equalsIgnoreCase);
         });
         on.condition("customNameVisible", (cond, ctx) -> {
             Object target = evalExpr(node(cond.get("target")), ctx);

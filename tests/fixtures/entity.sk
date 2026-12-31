@@ -28,6 +28,18 @@ command /entcheck:
         else:
             broadcast "entcheck: vis=off"
 
+command /enttag:
+    trigger:
+        remove "BOSS" from scoreboard tags of last spawned entity
+        if scoreboard tags of last spawned entity contains "BOSS":
+            broadcast "enttag: any case"
+        else:
+            broadcast "enttag: exact case"
+        if scoreboard tags of last spawned entity contains "bos":
+            broadcast "enttag: part"
+        else:
+            broadcast "enttag: whole"
+
 command /entvel:
     trigger:
         set velocity of last spawned entity to vector(0, 0.5, 0)

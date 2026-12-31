@@ -123,6 +123,16 @@ command /dspnan:
         set line width of {_skript-ts displays::*} to {_infinite}
         send "dspnan: done" to player
 
+command /dsptypes:
+    trigger:
+        set {_sign} to (first element of (all displays where [input has the scoreboard tag "dsp-sign"]))
+        send "dsptypes: %type of {_sign}%, %{_sign}%" to player
+        if type of {_sign} is type of last spawned entity:
+            send "dsptypes: same as an item display" to player
+        if "%type of {_sign}%" is "display":
+            send "dsptypes: compared as text" to player
+        send "dsptypes: done" to player
+
 command /dspwear:
     trigger:
         delete displays within (all displays where [input has the scoreboard tag "dsp-name-%uuid of player%"])
