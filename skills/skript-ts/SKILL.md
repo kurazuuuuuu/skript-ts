@@ -36,6 +36,8 @@ clean-room engine jar with no Skript plugin.
 1. Write the program as builders — never hand-write `.sk` text.
 2. `pnpm typecheck` and `pnpm test` (golden tests against
    `tests/fixtures/`).
+   For a script that places blocks, `bin/skript-ts.mjs preview
+   <script>` draws the build in seconds; look at it first.
 3. `bin/skript-ts.mjs verify` boots a real Paper server, loads
    the emitted scripts under Skript, and runs the mineflayer
    behavior suites. Engine-affecting work also needs

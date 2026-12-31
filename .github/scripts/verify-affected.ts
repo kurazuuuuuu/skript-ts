@@ -89,13 +89,21 @@ export const BOT_SUITES: readonly string[] = [
   "fishing",
   "fontui",
   "gameplay",
+  "gui",
   "gui2",
   "move",
   "music",
   "packdist",
   "state",
   "welcome",
+  "worldcrash",
 ];
+
+/**
+ * World migrations. `skript-ts world` reads the drawing and the build
+ * emits nothing for it, so these suites go by path.
+ */
+export const WORLD_SUITES: readonly string[] = ["worldcrash", "worldmap"];
 
 /** The suites that .github/scripts/verify-engine.env switches on. */
 export const CREDENTIAL_SUITES: readonly string[] = ["cfjournal", "cloudflare", "packdist"];
@@ -123,6 +131,10 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^engine\/(tests\/|test\.sh$)/, { kind: "none" }],
   [/^engine\//, { kind: "all", modes: ["engine"] }],
   [/^src\/behavior\.ts$/, { kind: "suites", suites: BOT_SUITES, modes: MODES }],
+  [
+    /^(src\/world\/|src\/cli\/(block-states|world)\.ts$|examples\/worldmap\.ts$)/,
+    { kind: "suites", suites: WORLD_SUITES, modes: ["engine"], emit: true },
+  ],
   // `verify` does not pass through these, but the build may.
   [/^src\/cli\/(material-names|probe|probe-host|skills|type-names|watch)\.ts$/, { kind: "emit" }],
   // The rest of the CLI runs both the build and `verify`. Which suites

@@ -231,6 +231,15 @@ and `examples/behavior/consolecmd.behavior.ts` asserts the
 identical console `say` broadcasts and the continuation
 after the malformed command under both runtimes.
 
+Inside a `command()` body, a dispatched command does not run
+at once: Paper holds it back until the body ends or reaches a
+`wait`. `setBlockAt` after a `setblock` of the same position
+is therefore overwritten by it. In a periodical, in an
+`onJoin` body, and after a `wait`, commands run in place.
+(Probed with the same result under Skript 2.17.1 and the
+engine on Paper 1.21.11, the outer command typed on the
+console and by a player; other events were not probed.)
+
 ## Expressions
 
 Plain JavaScript literals are accepted in value positions
