@@ -25,6 +25,12 @@ on damage with priority low:
         else:
             broadcast "[prio] guard FAILED to cancel for %victim%"
 
+on damage with priority low:
+    if event is cancelled:
+        broadcast "[prio] low-2 saw cancelled for %victim%"
+    else:
+        broadcast "[prio] low-2 ran for %victim%"
+
 on damage with priority normal:
     broadcast "[prio] normal-2 ran for %victim%"
 

@@ -122,12 +122,12 @@ const leftClickCtx: LeftClickCtx = {
 //   NO priority declared dispatches in the HIGH slot, not the
 //   normal one — only an explicit "normal" lands in the normal
 //   slot — and the engine's dispatch mirrors that exactly.
-//   Once the event is cancelled, NO later handler runs at all
-//   (monitor included): a handler only ever starts while the
-//   event is un-cancelled, which is what makes a late-priority
-//   guard pattern work — put the XP/reward handler at a late
-//   priority and a protection handler (or plugin) cancelling
-//   earlier keeps it from ever running. eventCancelled() reads
+//   Once the event is cancelled, NO later slot runs at all
+//   (monitor included), while the handlers of the same slot
+//   still do. That is what makes a late-priority guard pattern
+//   work — put the XP/reward handler at a late priority and a
+//   protection handler (or plugin) cancelling in an earlier
+//   slot keeps it from ever running. eventCancelled() reads
 //   the live state inside a handler (true after its own
 //   cancelEvent(), false again after uncancelEvent()).
 // - typeOf() yields a value's Skript type name; comparing it
