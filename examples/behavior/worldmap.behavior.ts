@@ -96,16 +96,27 @@ export default defineBehavior(async (t) => {
       `expected a refusal "${code}", got ${String(err)}`,
     );
   };
-  /** Every cell of the finished form is on disk, state for state. */
-  const matches = async (definition: typeof first, label: string): Promise<void> => {
+  /**
+   * Every cell of the finished form is on disk, state for state; or, with
+   * `instead`, that block is where something was drawn.
+   */
+  const matches = async (
+    definition: typeof first,
+    label: string,
+    instead?: (y: number) => string,
+  ): Promise<void> => {
     const canvas = new Canvas(definition);
     await definition.draw(canvas);
     const saved = openWorld(worldDir);
     canvas.forEach((x, y, z, block) => {
       const actual = saved(x, y, z);
-      must(sameBlock(actual, block), `${label}: (${x}, ${y}, ${z}) is ${actual}, not ${block}`);
+      const wanted = instead?.(y) ?? block;
+      must(sameBlock(actual, wanted), `${label}: (${x}, ${y}, ${z}) is ${actual}, not ${wanted}`);
     });
   };
+  const cleared = (): string => "air";
+  /** The flat world as it was generated: grass, and nothing on it. */
+  const untouched = (y: number): string => (y < Y ? "grass_block" : "air");
 
   try {
     // The samples talk about every hit a mob lands, on any player. With no
@@ -281,13 +292,14 @@ export default defineBehavior(async (t) => {
 
     // -- The sample definition, and leaving the world as it was found. --
     await up([...history, three], 0);
-    must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
+    for (const drawing of [first, second, large]) await matches(drawing, "Ver.0", cleared);
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
-    // A new world: no record, and none of the drawing in it. A
-    // failed earlier run may have left the drawing standing, so
-    // clear its bounding box first and let the up take the normal
-    // survey path a fresh world takes.
+    // A new world: no record, and the ground as it was generated. An
+    // earlier run may have left the drawing standing, or the hole that
+    // going down leaves (an undrawn cell becomes air), so put the ground
+    // back where the sample draws. The `up` then takes the survey path it
+    // takes in a fresh world.
     rmSync(record);
     const sampleCanvas = new Canvas(example);
     await example.draw(sampleCanvas);
@@ -307,16 +319,35 @@ export default defineBehavior(async (t) => {
       bounds.minZ = Math.min(bounds.minZ, z);
       bounds.maxZ = Math.max(bounds.maxZ, z);
     });
-    // /fill refuses unloaded positions and t.console does not check
-    // the result, so force-load the drawing's chunks first (the
-    // bot is not necessarily near them) and release them after.
-    await t.console(`forceload add ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
-    await t.sleep(500);
-    await t.console(
-      `fill ${bounds.minX} ${bounds.minY} ${bounds.minZ} ${bounds.maxX} ${bounds.maxY} ${bounds.maxZ} air`,
-    );
-    await t.sleep(500);
-    await t.console(`forceload remove ${bounds.minX} ${bounds.minZ} ${bounds.maxX} ${bounds.maxZ}`);
+    // /fill refuses unloaded positions, so force-load the drawing's chunks
+    // first (the bot is not necessarily near them) and release them after.
+    const { minX, maxX, minY, maxY, minZ, maxZ } = bounds;
+    const layer = Y - 1; // the grass; the sample draws nothing below it
+    must(minY === layer, `the sample now starts at y=${minY}: put that ground back as well`);
+    const restore = async (): Promise<void> => {
+      await t.console(`forceload add ${minX} ${minZ} ${maxX} ${maxZ}`);
+      await t.sleep(500);
+      await t.console(`fill ${minX} ${Y} ${minZ} ${maxX} ${maxY} ${maxZ} air`);
+      await t.console(`fill ${minX} ${layer} ${minZ} ${maxX} ${layer} ${maxZ} grass_block`);
+      await t.console(`forceload remove ${minX} ${minZ} ${maxX} ${maxZ}`);
+      await t.console("save-all flush");
+      // t.console does not check the result: look at the disk.
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        const problem = await matches(example, "the ground", untouched).then(
+          () => null,
+          (err: unknown) => err,
+        );
+        if (problem === null) return;
+        if (Date.now() >= deadline) throw problem;
+        await t.sleep(200);
+      }
+    };
+    await restore();
+    await up([sample], 1);
+    await matches(example, "sample on grass");
+    await up([sample], 0);
+    await matches(example, "back from the first Ver.", cleared);
     await up([sample], 1);
     await matches(example, "sample");
 
@@ -369,7 +400,8 @@ export default defineBehavior(async (t) => {
     must(code === 0 && from === 1 && hash === sample.hash, `world baseline: Ver.${from}, ${hash}`);
     await t.console(`forceload remove ${px} ${pz}`);
     await up([sample], 0);
-    must(sameBlock(openWorld(worldDir)(px, py, pz), "air"), "going down from a baseline must work");
+    await matches(example, "down from a baseline", cleared);
+    await restore();
     must(readdirSync(requests).length === 0, "files left");
   } finally {
     bot.disconnect();
