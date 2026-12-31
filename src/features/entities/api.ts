@@ -12,7 +12,7 @@ import type {
   Stmt,
   TextExpr,
 } from "../../ast.js";
-import { toNumExpr, withLoc } from "../../builder.js";
+import { requireEntityType, toNumExpr, withLoc } from "../../builder.js";
 
 /** Construct a last-spawned-entity expression: the entity the most recent spawn created (`last spawned entity`). */
 export function lastSpawnedEntity(): EntityExpr {
@@ -227,17 +227,6 @@ export function setVelocity(target: EntityExprInput, x: NumArg, y: NumArg, z: Nu
     y: toNumExpr(y),
     z: toNumExpr(z),
   });
-}
-
-function requireEntityType(name: string): string {
-  const canonical =
-    typeof name === "string"
-      ? name.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ")
-      : "";
-  if (!/^[a-z][a-z0-9 ]*$/.test(canonical)) {
-    throw new RangeError(`invalid entity type name: ${String(name)}`);
-  }
-  return canonical;
 }
 
 /**

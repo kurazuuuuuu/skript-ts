@@ -201,6 +201,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // The builtin slices that run on the extension mechanism
         // (namespace "skript-ts") register onto this one handle.
         builtins = extensions.registerBuiltins(this, "builtin");
+        engine.registerBuiltins(builtins);
         websockets = new WebSockets(new WebSockets.Events() {
             @Override
             public void onOpen(String id) {

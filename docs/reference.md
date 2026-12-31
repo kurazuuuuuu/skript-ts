@@ -44,6 +44,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Display entities](reference/displays.md) — floating texts, block and
   item models, their animation
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
+- [Actors](reference/actors.md) (engine-only) — entities the engine
+  puts into the world and takes out again, such as shopkeepers
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
 - [World operations and periodical events](reference/world.md)

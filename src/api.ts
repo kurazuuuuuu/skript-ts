@@ -3,6 +3,7 @@
 // same time then meet on a common line only when they are neighbours.
 export type { CondLike, EventBody, EventOptions, TypeNameFilter, Value } from "./builder.js";
 export { equals } from "./builder.js";
+export * from "./features/actors/api.js";
 export * from "./features/areas/api.js";
 export * from "./features/audio/api.js";
 export * from "./features/block-events/api.js";

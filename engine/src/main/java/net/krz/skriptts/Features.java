@@ -8,6 +8,7 @@ final class Features {
 
     static Feature[] all(Engine engine) {
         return new Feature[] {
+            new ActorsFeature(engine),
             new AreasFeature(engine),
             new AudioFeature(engine),
             new BlockEventsFeature(engine),
