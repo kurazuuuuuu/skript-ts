@@ -139,7 +139,7 @@ final class ActorsFeature extends Feature implements Listener {
         actors.clear();
     }
 
-    /** Read the definitions of the new program, and put the actors that have a home there. */
+    /** Read the definitions of the new program. The actors with a home appear on the next tick. */
     private void load() {
         Set<String> ids = new HashSet<>();
         for (Map<String, Object> args : builtins.handlerArgs("defineActor")) {
@@ -157,7 +157,7 @@ final class ActorsFeature extends Feature implements Listener {
             }
         }
         for (World world : Bukkit.getWorlds()) removeStrays(world.getEntities());
-        look();
+        engine.delayHost.runLater(1, this::look); // the commands of the program are not there yet
         if (!looking) {
             looking = true;
             keepLooking();
@@ -258,6 +258,7 @@ final class ActorsFeature extends Feature implements Listener {
             // The other actors, and the looks after them, go on.
             logger.log(Level.SEVERE, "skript-ts: the spawn handler of actor '" + actor.id + "' failed", e);
         } finally {
+            entity.setPersistent(false);
             actor.appearing = false;
         }
     }
