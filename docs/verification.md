@@ -31,7 +31,7 @@ non-TTY output falls back to append-only lines.
 bin/skript-ts.mjs build [--src examples] [--out build] [--deploy] [--engine] [--engine-jar <path>] [--server-dir server] [--json]
 
 # full verification against the throwaway sandbox server in server/
-bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--json]
+bin/skript-ts.mjs verify [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh] [--fast] [--container] [--json]
 ```
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
@@ -118,6 +118,69 @@ signal only and never decides whether a change may be merged.
 without `.behavior.ts`); an unknown name is an error, and an empty
 list (`--suites ""`) stops after the load check. The default is every
 suite.
+
+### In a container
+
+`verify --container` runs the same verification (CLI, Paper, bot and
+stub servers) inside one Docker container. Two runs on one machine
+otherwise get in each other's way: each needs a free Minecraft port and
+a server directory of its own, and the suites' stub servers use fixed
+ports. In a container all of that is private to the run, nothing is
+published to the host, and any number of runs can overlap as far as CPU
+and memory allow. It works with every Docker (Docker Desktop, OrbStack,
+Docker Engine) and needs no provisioned `server/`, and a JDK only to
+build the engine jar:
+
+```sh
+bin/skript-ts.mjs verify --container [--engine] [--fast] [--json]
+export SKRIPT_TS_CONTAINER=1   # make it your default; --no-container overrides it
+```
+
+Exit code and `--json` result are those of a run without a container.
+What differs:
+
+- **Files.** The project is mounted read-only and copied inside, without
+  `node_modules`, `.git`, `server/`, `build/` and `.env` files. The run
+  gets a new server directory and never touches yours, so
+  `--server-dir`, `--java`, `--out` and `--no-fresh` cannot be combined
+  with `--container`; under `SKRIPT_TS_CONTAINER=1` they mean a run
+  without a container. The emitted `build/` is gone with the container;
+  run `skript-ts build` to look at it. For `--engine`, build the jar
+  first as usual. It works in a checkout of this repository only, not in
+  a project that uses skript-ts.
+- **Logs.** The server's logs go to
+  `build/verify-container/<time>-<mode>-<pid>/` while it runs; the ten
+  newest of ended runs are kept.
+- **Environment.** Only variables whose names start with `SKRIPTTS_`
+  are passed on, which are those the engine and the suites read, and
+  the server's memory settings (`SKRIPT_TS_SERVER_*`). A script that
+  reads another one with `env()` does not see it.
+- **Memory.** The container may use 3 GB. When that is not enough, the
+  run says so; `SKRIPT_TS_CONTAINER_MEMORY=4g` allows more. It is this
+  much because the suite `worldcrash` starts a second server.
+- **Interrupting.** Ctrl-C, a killed CLI and a closed terminal all end
+  the container, and with it every process of the run.
+
+The image holds Node, a JDK and the npm packages of `pnpm-lock.yaml`,
+and nothing of the project or of Minecraft
+([docker/verify/Dockerfile](../docker/verify/Dockerfile)). Its tag is a
+hash of those inputs, so every checkout with the same dependencies
+shares one image and editing code never rebuilds it. A missing image is
+pulled from `ghcr.io/kurazuuuuuu/skript-ts-verify` if it is published
+there and built otherwise. `SKRIPT_TS_CONTAINER_IMAGE` names another
+image: without a tag it is looked up and built the same way, with a tag
+it is used as it is. The server jars are downloaded and checked by
+`.github/scripts/verify-sandbox.sh`, once per version, into a volume
+that all runs start from.
+
+Images and volumes of older versions stay until you remove them. Both
+carry the label `dev.skript-ts.verify`; what is still needed comes back
+with the next run:
+
+```sh
+docker image prune --all --filter label=dev.skript-ts.verify
+docker volume prune --all --filter label=dev.skript-ts.verify
+```
 
 ### Behavior tests
 

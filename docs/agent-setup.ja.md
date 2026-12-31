@@ -116,6 +116,11 @@ Paper サーバーを起動します。初回だけ用意してください。
    echo '{ "http": { "allowPrivateAddresses": true } }' > server/plugins/skript-ts/config.json
    ```
 
+Docker があれば、このステップは飛ばせます。`verify --container` は、Java と
+サーバーを備えたコンテナの中で検証します
+（[コンテナでの検証](verification.ja.md#コンテナでの検証)）。同じマシンで
+別の `verify` が動いているかもしれないときは、これを使ってください。
+
 `.github/scripts/verify-sandbox.sh` は CI が使うスクリプトで、ビルドを
 固定した jar の取得を含む上の手順をすべて行います。Cloudflare 系の
 スイートは、`.github/scripts/verify-engine.env` にあるスタブ用の環境変数を

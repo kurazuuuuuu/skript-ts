@@ -6,7 +6,7 @@
  *                    [--server-dir <dir>] [--json]
  *   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
  *                    [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
- *                    [--fast] [--json]
+ *                    [--fast] [--container | --no-container] [--json]
  *   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
  *   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>]
  *                    [--pace-ms <n>] [--settle-ms <n>] [--server-dir <dir>] [--json]
@@ -31,6 +31,8 @@
  *         (engine summary line) in engine mode.
  *         --suites runs only the named behavior suites ("" runs none:
  *         a load check); the default is all of them.
+ *         --container does all of this in a container of its own
+ *         (cli/container.ts), so that runs can overlap.
  * probe:  boots the sandbox once and keeps it running (a detached host
  *         process owns it, state in <server-dir>/.probe). Each
  *         `probe run` swaps the .sk files in the Skript scripts folder
@@ -64,6 +66,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BehaviorTest } from "./behavior.js";
 import { namedBehaviorSuites, selectBehaviorSuites } from "./cli/behavior-select.js";
+import { containerByDefault, verifyInContainer } from "./cli/container.js";
 import { installEngine, uninstallEngine } from "./cli/engine.js";
 import { readProbeState, runProbeRound, startProbeServer, stopProbeServer } from "./cli/probe.js";
 import { installSkillPack } from "./cli/skills.js";
@@ -101,6 +104,8 @@ interface CliOptions {
   fast: boolean;
   /** Behavior suites to run (--suites): "all", or names separated by commas. */
   suites: string;
+  /** Verify in a container; null = not said, SKRIPT_TS_CONTAINER decides. */
+  container: boolean | null;
   // watch only
   yes: boolean;
   debounceMs: number;
@@ -154,7 +159,7 @@ const USAGE = `usage:
                    [--server-dir <dir>] [--json]
   skript-ts verify [--src <dir>] [--out <dir>] [--server-dir <dir>] [--java <path>]
                    [--engine] [--engine-jar <path>] [--suites <a,b,...>] [--no-behavior] [--no-fresh]
-                   [--fast] [--json]
+                   [--fast] [--container | --no-container] [--json]
   skript-ts probe start  [--server-dir <dir>] [--java <path>] [--json]
   skript-ts probe run <probe-dir> [--commands <file>] [--out <file>] [--pace-ms <n>] [--settle-ms <n>]
                    [--server-dir <dir>] [--json]
@@ -386,6 +391,7 @@ function parseArgs(argv: string[]): CliOptions {
     fresh: true,
     fast: false,
     suites: "all",
+    container: null,
     yes: false,
     debounceMs: 400,
     noEngineJar: false,
@@ -462,6 +468,12 @@ function parseArgs(argv: string[]): CliOptions {
         break;
       case "--suites":
         opts.suites = value();
+        break;
+      case "--container":
+        opts.container = true;
+        break;
+      case "--no-container":
+        opts.container = false;
         break;
       case "--help":
       case "-h":
@@ -834,7 +846,9 @@ async function main(): Promise<number> {
   const serverDir = resolve(rootDir, opts.serverDir);
 
   const progressStream = opts.json ? process.stderr : process.stdout;
-  const progress = createProgress({ stream: progressStream, tty: progressStream.isTTY === true });
+  // In a container the output is a pipe to the terminal (cli/container.ts).
+  const tty = progressStream.isTTY === true || process.env["SKRIPT_TS_TTY"] === "1";
+  const progress = createProgress({ stream: progressStream, tty });
 
   if (opts.command === "quantize") {
     return runQuantizeCommand(opts, { rootDir });
@@ -875,6 +889,22 @@ async function main(): Promise<number> {
     : [];
   // Before anything starts, so that a misspelled name fails at once.
   const namedSuites = namedBehaviorSuites(behaviorFiles, opts.suites);
+
+  const verifyArgs = process.argv.slice(3);
+  if (
+    opts.command === "verify" &&
+    (opts.container ?? containerByDefault(process.env, verifyArgs, { rootDir, srcDir }))
+  ) {
+    return verifyInContainer({
+      rootDir,
+      srcDir,
+      args: verifyArgs,
+      engine: opts.engine,
+      engineJar: opts.engineJar,
+      progress,
+      tty,
+    });
+  }
 
   // Under --json, stdout must carry exactly one JSON document.
   // Libraries that log through console.log would land in front of

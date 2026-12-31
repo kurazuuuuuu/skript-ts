@@ -19,10 +19,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
+// Tells the CLI whose child it is, so that it notices when only this
+// process is killed (src/cli/container.ts).
+const env = { ...process.env, SKRIPT_TS_LAUNCHER_PID: String(process.pid) };
 const distCli = join(root, "dist", "cli.js");
 let res;
 if (existsSync(distCli)) {
-  res = spawnSync(process.execPath, [distCli, ...args], { stdio: "inherit" });
+  res = spawnSync(process.execPath, [distCli, ...args], { stdio: "inherit", env });
 } else {
   let tsxLoader;
   try {
@@ -36,6 +39,7 @@ if (existsSync(distCli)) {
   }
   res = spawnSync(process.execPath, ["--import", tsxLoader, join(root, "src", "cli.ts"), ...args], {
     stdio: "inherit",
+    env,
   });
 }
 if (res.error) {

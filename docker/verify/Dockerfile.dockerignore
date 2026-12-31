@@ -1,0 +1,5 @@
+# Only what the Dockerfile copies: no .git, no .env, no sources.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml

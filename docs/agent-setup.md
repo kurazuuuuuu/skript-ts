@@ -117,6 +117,11 @@ directory (gitignored). Provision it once:
    echo '{ "http": { "allowPrivateAddresses": true } }' > server/plugins/skript-ts/config.json
    ```
 
+With Docker you can skip this step: `verify --container` runs in a
+container that brings its own Java and server
+([In a container](verification.md#in-a-container)). Use it whenever
+another `verify` may be running on the same machine.
+
 `.github/scripts/verify-sandbox.sh`, the script CI uses, does all of
 the above, including fetching pinned builds of both jars. The
 Cloudflare suites exercise anything only when the stub environment
