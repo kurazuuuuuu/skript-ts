@@ -25,11 +25,20 @@ afterEach(() => {
 
 describe("containerByDefault", () => {
   it("is off unless SKRIPT_TS_CONTAINER is 1", () => {
-    expect(containerByDefault({})).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" })).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" })).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" })).toBe(true);
-    expect(() => containerByDefault({ SKRIPT_TS_CONTAINER: "yes" })).toThrow(/use 1 or 0/);
+    expect(containerByDefault({}, ["--json"])).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" }, ["--json"])).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" }, ["--json"])).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, ["--json"])).toBe(true);
+    expect(() => containerByDefault({ SKRIPT_TS_CONTAINER: "yes" }, ["--json"])).toThrow(
+      /use 1 or 0/,
+    );
+  });
+
+  // .githooks/gate.sh prepares a server and passes these.
+  it("gives way to options that name things on this machine", () => {
+    for (const option of ["--server-dir", "--java", "--out", "--no-fresh"]) {
+      expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [option, "x"])).toBe(false);
+    }
   });
 });
 

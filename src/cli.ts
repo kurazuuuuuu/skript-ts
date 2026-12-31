@@ -886,11 +886,15 @@ async function main(): Promise<number> {
   // Before anything starts, so that a misspelled name fails at once.
   const namedSuites = namedBehaviorSuites(behaviorFiles, opts.suites);
 
-  if (opts.command === "verify" && (opts.container ?? containerByDefault(process.env))) {
+  const verifyArgs = process.argv.slice(3);
+  if (
+    opts.command === "verify" &&
+    (opts.container ?? containerByDefault(process.env, verifyArgs))
+  ) {
     return verifyInContainer({
       rootDir,
       srcDir,
-      args: process.argv.slice(3),
+      args: verifyArgs,
       engine: opts.engine,
       engineJar: opts.engineJar,
       progress,

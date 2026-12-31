@@ -26,16 +26,20 @@ const LABEL = "dev.skript-ts.verify";
 const REPORTS_DIR = join("build", "verify-container");
 const KEPT_REPORTS = 10;
 
-/** Whether `verify` uses a container when neither flag is given. */
-export function containerByDefault(env: NodeJS.ProcessEnv): boolean {
-  const value = env["SKRIPT_TS_CONTAINER"] ?? "";
-  if (value === "" || value === "0") return false;
-  if (value === "1") return true;
-  throw new Error(`invalid SKRIPT_TS_CONTAINER: ${value} (use 1 or 0)`);
-}
-
 /** Options that name things on this machine, which a container does not use. */
 const HOST_ONLY = ["--server-dir", "--java", "--out", "--no-fresh"];
+
+/**
+ * Whether `verify` uses a container when neither flag is given. A default
+ * must not break callers that prepare a server of their own, like
+ * .githooks/gate.sh, so naming one means a run on this machine.
+ */
+export function containerByDefault(env: NodeJS.ProcessEnv, args: readonly string[]): boolean {
+  const value = env["SKRIPT_TS_CONTAINER"] ?? "";
+  if (value === "" || value === "0") return false;
+  if (value !== "1") throw new Error(`invalid SKRIPT_TS_CONTAINER: ${value} (use 1 or 0)`);
+  return !args.some((arg) => HOST_ONLY.includes(arg));
+}
 
 /** The arguments for `verify` inside the container. */
 export function containerArgs(args: readonly string[], engineJarMount: string): string[] {
@@ -45,7 +49,7 @@ export function containerArgs(args: readonly string[], engineJarMount: string): 
     if (HOST_ONLY.includes(arg)) {
       throw new Error(
         `${arg} has no effect in a container, which has its own server, Java and build output. ` +
-          "Leave it out, or pass --no-container to run on this machine.",
+          "Leave out either that or --container.",
       );
     }
     if (arg === "--container") continue;
@@ -221,13 +225,12 @@ async function provideImage(
   }
 }
 
-/** Create this run's directory for server logs and drop the oldest ones. */
+/** Create this run's directory for server logs and drop the oldest ones of ended runs. */
 function createReportsDir(rootDir: string, mode: string): string {
   const parent = join(rootDir, REPORTS_DIR);
   mkdirSync(parent, { recursive: true });
-  for (const old of readdirSync(parent)
-    .sort()
-    .slice(0, 1 - KEPT_REPORTS)) {
+  const ended = readdirSync(parent).filter((name) => !isAlive(Number(name.split("-").at(-1))));
+  for (const old of ended.sort().slice(0, 1 - KEPT_REPORTS)) {
     rmSync(join(parent, old), { recursive: true, force: true });
   }
   const time = new Date().toISOString().replace(/\..*/, "").replace(/\D/g, "");
