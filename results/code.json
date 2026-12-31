@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "75efb070ecfc2aae3d6825737edc41f0afe1e65751ad8c668e1e3bdad9c9a26f",
+  "summary": "JVM 引数の一元化、サンドボックスのサーバー設定、起動失敗時のログ添付、probe ホストの終了処理、追加テスト、文書を確認し、Crit に当たる問題は見つかりませんでした。`.sk` の出力とエンジンには変更がなく、golden の書き換えやテストの緩和もありません。`verify-sandbox.sh`、agent-setup の手順(英日)、`worldcrash.behavior.ts` の設定内容は互いに揃っており、examples や CLI にネザー・エンドを使うシナリオは見当たりませんでした。ただし PR 本文の設定と計測の記述が、最終的なコードと一部食い違っています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "PR本文の設定値・計測が最終コードと食い違う",
+      "detail": "本文の概要は `-XX:ReservedCodeCacheSize=64m` としていますが、`src/cli/server.ts` の `serverJvmArgs` は `192m` で、`tests/harness.test.ts` も 192m を期待しています。候補比較の表もコードキャッシュ 48m を「差が無い」と比べているため、831 MB / 861 MB のピーク値は 64m の構成で測ったものと読めます。また本文は `config/paper-global.yml` に `auto-config-send-distance: false` を入れたとしていますが、`.github/scripts/verify-sandbox.sh`、`docs/agent-setup.md`・`agent-setup.ja.md`、`examples/behavior/worldcrash.behavior.ts` のどこにもありません。合意の「1GB未満」が、出荷する構成そのものでは確かめられていない可能性があります。",
+      "failureScenario": "本文の記録を根拠に、192m の構成と `auto-config-send-distance: false` が計測済みだと考えた人が、実際には測っていない構成で複数のサンドボックスを並行して動かし、想定と違うメモリ使用量になります。最終構成で全 verify のピークを測り直すか、設定を本文に合わせる必要があります。",
+      "file": "src/cli/server.ts",
+      "line": 62
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 104659,
+    "outputTokens": 3946,
+    "durationMs": 30304
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "src",
+          ".github",
+          "examples",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 469,
+        "files": [
+          "tests/harness.test.ts",
+          "tests/verify-sandbox.test.ts",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "src/cli.ts",
+          "src/cli/probe-host.ts",
+          "src/cli/server.ts",
+          ".github/scripts/verify-sandbox.sh",
+          "examples/behavior/worldcrash.behavior.ts",
+          "CHANGELOG.md"
+        ]
+      }
+    ]
+  }
+}
