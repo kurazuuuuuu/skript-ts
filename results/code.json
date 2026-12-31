@@ -1,0 +1,64 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "58fc50c423342bc0cfad858a32c44dfa7946b4f254ac8c663c7e381f9c02158a",
+  "summary": "init の不足報告、watch の前提の案内 (出力と README 英日)、world の dist モードの再実行、init のテスト追加を確認した。Crit に当たるものは無く、.sk・IR の出力もエンジンも変わっておらず、本文の合意にも反していない。主な懸念は、追加したテストが並列実行中にリポジトリ直下の dist/ を作って消すため、他のテストが不安定になりうる点。ほかに不足判定の誤報告と、world の dist モードを確実に通すテストが無い点を挙げた。テストは実行できないため、本文の確認結果は検証していない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "init テストが共有の dist/ を作って消し、並列テストと競合する",
+      "detail": "追加テストはリポジトリ直下で `pnpm build` を実行し、元々 dist が無ければ終了時に `rmSync(distDir)` する。`vite.config.ts` はファイル並列を止めていないので、その間にほかのテストが走る。`bin/skript-ts.mjs` は `dist/cli.js` の有無でモードを切り替えるため、`tests/world.test.ts` (351 行)、`tests/hook.test.ts` (295 行) などの起動先が実行途中で変わる。`finally` で消しても、同時に走っているテストへの影響は防げない。一時ディレクトリにパッケージを組み立ててビルドするなど、共有の作業ツリーを書き換えない形にする必要がある。",
+      "failureScenario": "CI の `pnpm test` で、world のテストが書き込み途中の dist を読むか、dist/cli.js を見つけた直後に init テストが dist を削除する。すると module not found になり、無関係な PR のテストがときどき失敗する。",
+      "file": "tests/init.test.ts",
+      "line": 144
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "world の dist モード再実行を確実に通すテストが無い",
+      "detail": "`tests/world.test.ts` のコマンドラインのテストは、実行時に dist があるかどうかで通る経路が変わる。CI では事前にビルドした dist を前提にしていないため、`src/cli.ts` の再実行分岐が通るかは、init テストの dist 生成とのタイミング次第になる。",
+      "failureScenario": "後の変更で再実行の分岐が壊れても CI は通り、ビルド済みの配布物を使う利用者の `skript-ts world make` だけが import の失敗で落ちる。",
+      "file": "src/cli.ts",
+      "line": 948
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "別の依存欄にある項目も「不足」と報告する",
+      "detail": "`missingPackageJsonEntries` は `dependencies.skript-ts` と `devDependencies.typescript` の欄だけを見る。`skript-ts` を devDependencies に、`typescript` を dependencies に置いた package.json は、導入できる状態でも不足扱いになる。",
+      "failureScenario": "`pnpm add -D` で skript-ts を入れた利用者が init を再実行すると、`dependencies.skript-ts` が足りないと表示される。指示どおり追記すると、依存が二重になる。",
+      "file": "src/cli/init.ts",
+      "line": 136
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 139706,
+    "outputTokens": 4561,
+    "durationMs": 32370
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 174,
+        "files": [
+          "src/cli.ts",
+          "src/cli/init.ts",
+          "tests/init.test.ts",
+          "README.ja.md",
+          "README.md"
+        ]
+      }
+    ]
+  }
+}
