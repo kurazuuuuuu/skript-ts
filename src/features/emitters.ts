@@ -37,6 +37,7 @@ export { emitters as playerState } from "./player-state/emit.js";
 export { emitters as resourcePacks } from "./resource-packs/emit.js";
 export { emitters as sidebars } from "./sidebars/emit.js";
 export { emitters as smelting } from "./smelting/emit.js";
+export { emitters as terrain } from "./terrain/emit.js";
 export { emitters as text } from "./text/emit.js";
 export { emitters as time } from "./time/emit.js";
 export { emitters as titles } from "./titles/emit.js";

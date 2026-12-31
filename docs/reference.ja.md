@@ -46,6 +46,7 @@
   ボスなど、エンジンが出し入れするエンティティ
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
+- [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
   ブロックを変える(エンジン専用)
