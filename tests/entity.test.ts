@@ -29,7 +29,7 @@ import { entityScript } from "../examples/entity.js";
 // Entity equipment / name / AI / tags / attributes / velocity
 // (ext-entity wave, feedback D): all core language, so the
 // sample is NOT engine-only and the emitter produces its .sk
-// form (pinned as the golden fixture in golden.test.ts).
+// form (pinned as the golden fixture in golden/entities.test.ts).
 describe("entity equipment/name/AI/tags/attributes/velocity (ext-entity)", () => {
   it("the entity example is not engine-only", () => {
     expect(isEngineOnlyScript(entityScript)).toBe(false);

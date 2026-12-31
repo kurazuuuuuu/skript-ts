@@ -9,7 +9,10 @@ README から移設しました。
 
 1. **ゴールデンテスト** — `pnpm typecheck` と `pnpm test`（vitest）。
    全構文要素と全サンプルプログラムを [`tests/fixtures/`](../tests/fixtures/) の
-   期待 `.sk` 出力と照合します。
+   期待 `.sk` 出力と照合します。新しい機能は、`src/features/` と同じ機能名の
+   `tests/golden/<機能>.test.ts` とフィクスチャを足します。
+   `tests/sidebar.test.ts` のように、`tests/` の直下にテストがある
+   既存の機能もあります。
 2. **実サーバー検証** — 出力したサンプル `.sk` を、Skript プラグインを入れた
    実際の Paper サーバーに読み込ませ、コンソールログに Skript のエラーが
    出ないことを合格条件とします。検証環境は `server/`（gitignore 済み）:
