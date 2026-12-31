@@ -43,6 +43,7 @@ import {
 //               its attack damage / armor attributes
 //   /entcheck   read everything back in one line, plus the
 //               hasEntityTag / hasAi branches
+//   /enttag     compare the tag in another case
 //   /entvel     launch the zombie straight up and read its
 //               velocity components back in the same trigger
 //   /entstrip   rename it, drop the tag, read back again
@@ -103,6 +104,21 @@ const entcheck = command("entcheck", null, [
   ),
 ]);
 
+// hasEntityTag ignores case; removeEntityTag does not.
+const enttag = command("enttag", null, [
+  removeEntityTag(lastSpawnedEntity(), "BOSS"),
+  ifElse(
+    hasEntityTag(lastSpawnedEntity(), "BOSS"),
+    [broadcast(str("enttag: any case"))],
+    [broadcast(str("enttag: exact case"))],
+  ),
+  ifElse(
+    hasEntityTag(lastSpawnedEntity(), "bos"),
+    [broadcast(str("enttag: part"))],
+    [broadcast(str("enttag: whole"))],
+  ),
+]);
+
 const entvel = command("entvel", null, [
   setVelocity(lastSpawnedEntity(), num(0), num(0.5), num(0)),
   broadcast(
@@ -135,4 +151,4 @@ const enthand = command("enthand", null, [
   ),
 ]);
 
-export const entityScript: Script = script(entmake, entcheck, entvel, entstrip, enthand);
+export const entityScript: Script = script(entmake, entcheck, enttag, entvel, entstrip, enthand);

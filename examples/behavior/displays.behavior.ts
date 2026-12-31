@@ -74,6 +74,9 @@ export default defineBehavior(async (t) => {
     await t.console("gamemode creative DspBot");
     await t.console("execute in minecraft:overworld run tp DspBot 700.5 -60 700.5 0 0");
     await until("the bot is there", async () => bot.blockNameAt(700, -61, 700) !== null);
+    // The ground may be a pond, where the guest would sink.
+    await t.console("fill 690 -61 690 710 -61 710 stone");
+    await t.console("fill 690 -60 690 710 -56 710 air");
     await t.console("kill @e[type=!player,distance=..60,x=700,y=-60,z=700]");
 
     // -- Every property of a text display. --
@@ -101,6 +104,19 @@ export default defineBehavior(async (t) => {
 
     // -- A group: one statement for all, and each takes what it has. --
     await ask(bot, "/dspmodels", /^dspmodels: done$/);
+    const before = bot.messages.length;
+    await ask(bot, "/dsptypes", /^dsptypes: done$/);
+    const types = bot.messages.slice(before);
+    expect(
+      "names and types",
+      types.filter((m) => m.startsWith("dsptypes: ")),
+      [
+        "dsptypes: display, display",
+        "dsptypes: same as an item display",
+        "dsptypes: compared as text",
+        "dsptypes: done",
+      ],
+    );
     const block = ",type=block_display";
     const itemDisplay = ",type=item_display";
     let stair = await Data.of(bot, "dsp-model", block);

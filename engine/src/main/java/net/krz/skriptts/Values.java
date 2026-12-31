@@ -6,6 +6,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
@@ -82,8 +83,8 @@ final class Values {
         // direct `event-item is dirt` must agree with Skript too.
         String aType = typeNameOf(a);
         String bType = typeNameOf(b);
-        if (aType != null && b instanceof String sb) return aType.equalsIgnoreCase(sb);
-        if (bType != null && a instanceof String sa) return bType.equalsIgnoreCase(sa);
+        if (aType != null && b instanceof String sb) return aType.equalsIgnoreCase(sb) || isDisplayKind(a, sb);
+        if (bType != null && a instanceof String sa) return bType.equalsIgnoreCase(sa) || isDisplayKind(b, sa);
         if (a instanceof Block ba && b instanceof Block bb) {
             return ba.getType() == bb.getType()
                     && ba.getX() == bb.getX() && ba.getY() == bb.getY() && ba.getZ() == bb.getZ()
@@ -133,9 +134,9 @@ final class Values {
         // bobber").
         if (value instanceof Item) return "dropped item";
         if (value instanceof FishHook) return "fish hook";
-        if (value instanceof Entity entity) {
-            return entity.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-        }
+        // The three kinds share one name (probed).
+        if (value instanceof Display) return "display";
+        if (value instanceof Entity entity) return bukkitName(entity);
         if (value instanceof Timespan) return "timespan";
         if (value instanceof SkriptDate) return "date";
         if (value instanceof Number) return "number";
@@ -144,6 +145,18 @@ final class Values {
         if (value instanceof Location) return "location";
         if (value instanceof World) return "world";
         return null;
+    }
+
+    /**
+     * A display is also equal to its own kind, "text display".
+     * Its type, a text here, is only "display" (both probed).
+     */
+    private static boolean isDisplayKind(Object value, String name) {
+        return value instanceof Display display && bukkitName(display).equalsIgnoreCase(name);
+    }
+
+    private static String bukkitName(Entity entity) {
+        return entity.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     /** A Bukkit material in Skript's printed form: GRASS_BLOCK -> "grass block". */

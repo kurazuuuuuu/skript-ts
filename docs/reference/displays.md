@@ -111,6 +111,9 @@ removeDisplay(displaysTagged("shop"));
   computed: `fmt("name-", uuidOf(player()))`.
 - Both lookups see loaded chunks only. `displayTagged` has no value when
   there is none, which `isSet` tests; with several, it is any one of them.
+- `typeOf(display)` is `display` for all three kinds, and so is a display
+  as text. In a function, a display itself also equals its kind,
+  `item("text display")`; elsewhere, tell the kinds apart by tags.
 - To loop: `set(list, displaysTagged("shop"))`, then `loopList`.
 - Prefer a tag to a variable. After its chunk was unloaded and loaded, a
   display is a new object: a variable still holds the old one, and
@@ -158,8 +161,6 @@ so it cannot know whether one is there. This decides which way to use:
 
 ## Differences between the modes
 
-- `typeOf(display)` is `display` in Skript, and `text display`,
-  `block display` or `item display` in the engine.
 - Skript warns when a script stores an entity in a global variable,
   because it cannot save it. The engine does not.
 

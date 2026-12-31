@@ -48,6 +48,12 @@ export default defineBehavior(async (t) => {
     await bot.waitForMessage("entcheck: ai=off");
     await bot.waitForMessage("entcheck: vis=on");
 
+    // -- A tag is found in any case, but only as a whole, and
+    // removing it in another case does nothing. --
+    await chat("/enttag");
+    await bot.waitForMessage("enttag: any case");
+    await bot.waitForMessage("enttag: whole");
+
     // -- Velocity: set straight up, components read back in
     // the same trigger. --
     await chat("/entvel");
