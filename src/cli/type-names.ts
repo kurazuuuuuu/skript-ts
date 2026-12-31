@@ -7,7 +7,11 @@ import { MATERIAL_NAMES } from "./material-names.js";
  *
  * `hard` issues are near misses of a canonical material name
  * (`suggestions` carries the nearest ones, spaced lowercase,
- * closest first) and fail the build. The rest are warnings: a
+ * closest first) in a plain item() name, and fail the build.
+ * The rest are warnings: a near miss in give() or behind a
+ * leading amount (Skript itself takes plurals such as
+ * "3 diamonds" there, so an error could reject a working
+ * script), a
  * name the list does not know at all may be a Skript alias or a
  * newer-version block, and `amount` marks a known name written
  * with a leading amount ("3 stone"), which Skript resolves but
@@ -46,8 +50,9 @@ const CANONICAL_NAME_SET: ReadonlySet<string> = new Set(CANONICAL_NAMES);
  * underscores treated as spaces, case folded, whitespace
  * collapsed) and compared against the canonical spaced names.
  * A known name with a leading amount is reported as a warning.
- * One issue is reported per distinct normalized name, keeping
- * the first occurrence's written form and location.
+ * One issue is reported per distinct normalized name (item()
+ * and give() apart, as their severity differs), keeping the
+ * first occurrence's written form and location.
  */
 export function findItemNameIssues(root: unknown): ItemNameIssue[] {
   const found = collectItemNames(root);
@@ -64,7 +69,7 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
     issues.push({
       name: entry.name,
       suggestions,
-      hard: suggestions.length > 0,
+      hard: suggestions.length > 0 && !entry.give && !amount,
       ...(known ? { amount: true as const } : {}),
       ...(entry.loc !== undefined ? { loc: entry.loc } : {}),
     });
@@ -83,7 +88,7 @@ export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): st
     issue.loc !== undefined ? `${issue.loc.file}:${issue.loc.line}:${issue.loc.column}` : relSource;
   if (issue.suggestions.length > 0) {
     const suggestions = issue.suggestions.map((suggestion) => `"${suggestion}"`).join(", ");
-    return `${where}: unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;
+    return `${where}: ${issue.hard ? "" : "warning: "}unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;
   }
   if (issue.amount) {
     return `${where}: warning: item name "${issue.name}" carries a leading amount, which Skript resolves but the engine does not — use withAmount() instead`;
@@ -93,6 +98,8 @@ export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): st
 
 interface CollectedItemName {
   name: string;
+  /** Written in give() rather than item(). */
+  give: boolean;
   loc?: SourceLoc;
 }
 
@@ -125,11 +132,12 @@ function collectItemNames(root: unknown): CollectedItemName[] {
           ? record.itemName
           : undefined;
     if (written !== undefined) {
-      const key = `${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
+      const give = record.kind === "give";
+      const key = `${give ? "give:" : ""}${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
         const loc = asSourceLoc(record.loc);
-        names.push(loc !== undefined ? { name: written, loc } : { name: written });
+        names.push({ name: written, give, ...(loc !== undefined ? { loc } : {}) });
       }
     }
 

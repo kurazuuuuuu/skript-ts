@@ -105,6 +105,28 @@ describe("findItemNameIssues", () => {
     expect(findItemNameIssues({ kind: "give", itemName: "wooden sword" })).toEqual([]);
   });
 
+  it("never fails the build for a near miss in give() or behind an amount", () => {
+    for (const node of [
+      { kind: "give", itemName: "diamonds" },
+      { kind: "item", name: "3 stones" },
+      { kind: "item", name: "3 diamonds" },
+    ]) {
+      const issues = findItemNameIssues(node);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.hard).toBe(false);
+      expect(issues[0]?.suggestions.length).toBeGreaterThan(0);
+      expect(formatItemNameIssue("a.ts", issues[0]!)).toContain("warning: unknown");
+    }
+  });
+
+  it("keeps an item() typo an error when give() has the same typo first", () => {
+    const issues = findItemNameIssues([
+      { kind: "give", itemName: "stnoe" },
+      { kind: "item", name: "stnoe" },
+    ]);
+    expect(issues.map((issue) => issue.hard)).toEqual([false, true]);
+  });
+
   it("ignores non-string item names and unrelated kinds", () => {
     const issues = findItemNameIssues({
       itemWithBadName: { kind: "item", name: 42 },

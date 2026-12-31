@@ -1378,10 +1378,12 @@ clicking through a live GUI; see the development log):
   Paper API jar). Normalization folds case, underscores
   vs spaces, surrounding whitespace, a leading amount
   (`3 stone`) and a `minecraft:` namespace. A **near miss**
-  (edit distance at most 2 after normalization) is a **build
-  error** that prints the TypeScript call-site location
+  (edit distance at most 2 after normalization) in `item()`
+  is a **build error** that prints the TypeScript call-site location
   recorded by `item()` and a did-you-mean suggestion
-  (`"stnoe"` → `"stone"`). Any other unknown name is a
+  (`"stnoe"` → `"stone"`). In `give()`, or behind a leading
+  amount (`3 stones`), a near miss is only a warning with the
+  same suggestion. Any other unknown name is a
   **warning only** (the build still exits 0 and the warnings
   ride along in the `--json` result), because Skript resolves
   aliases this list does not know and newer Minecraft versions
@@ -1392,7 +1394,8 @@ clicking through a live GUI; see the development log):
   knows material names only. The engine therefore also logs
   **one warning per distinct name** when a name in a
   paint fill, the paint `replace` option, or
-  `setBlockAt` resolves to no material — the operation
+  `setBlockAt` resolves to no material (for the first 256
+  names; later ones stay silent) — the operation
   itself stays the documented no-op.
 
 - **Item construction** composes suffixes over any
