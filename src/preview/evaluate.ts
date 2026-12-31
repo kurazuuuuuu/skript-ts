@@ -643,6 +643,7 @@ class Evaluator {
 
       default: {
         this.runNested(stmt, ctx);
+        if (stmt.kind === "extStmt") this.loseTrack(`the extension "${stmt.id}"`);
         const undrawn = UNDRAWN[stmt.kind];
         return undrawn === undefined ? undefined : this.skip(stmt, undrawn[1]);
       }
@@ -854,6 +855,7 @@ class Evaluator {
         for (const { name } of variableSlots((node as ExtensionNode).args)) {
           this.globals.lose(name.toLowerCase(), reason(name));
         }
+        if (kind === "extStmt") this.loseTrack(by);
         break;
       case "callStmt":
       case "functionCall": {

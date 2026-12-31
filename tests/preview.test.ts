@@ -432,6 +432,8 @@ describe("preview of the logic around blocks", () => {
       t.setVelocity(t.player(), t.num(0), t.num(1), t.num(0)),
       t.callStmt("warp", t.player()),
       t.callStmt("elsewhere"),
+      { kind: "extStmt", id: "kit:launch", args: { who: t.player() } } as Stmt,
+      t.loopTimes(unseen, [{ kind: "extStmt", id: "kit:launch", args: {} }]),
       t.ifElse(t.hasPermission(t.player(), "build"), [teleport]),
       t.loopTimes(unseen, [teleport]),
       con("tp @a 50 70 50"),
