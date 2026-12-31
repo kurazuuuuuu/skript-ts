@@ -354,6 +354,7 @@ describe("engine changes", () => {
       "@EventHandler public void onQuit(PlayerQuitEvent event) { helper(); }",
       "@EventHandler(priority = EventPriority.HIGH) private void onQuit(Event event) { helper(); }",
       "@org.bukkit.event.EventHandler private void onQuit(Event event) { helper(); }",
+      "private @EventHandler void onQuit(Event event) { helper(); }",
       "@Override void programEnds() { helper(); }",
       "void programEnds() { helper(); }",
       '@SuppressWarnings("unused") protected <T> void programEnds() { helper(); }',
@@ -393,6 +394,31 @@ describe("engine changes", () => {
     const used = new Map(demo).set("Engine", "class Engine { DemoFeature demo; }");
     expect(changedKinds("DemoFeature", used, demo)).toBeNull();
     expect(changedKinds("DemoFeature", demo, used)).toBeNull();
+  });
+
+  it("gives up on a feature class that Features.java does more with than list", () => {
+    for (const [from, to] of [
+      ["all() {", "all() { DemoFeature.prepare(engine);"],
+      ["new DemoFeature(engine),", "DemoFeature.create(engine),"],
+      ["new DemoFeature(engine),", "DemoFeature.wrap(new DemoFeature(engine)),"],
+      ["new DemoFeature(engine),", "new DemoFeature(engine), new DemoFeature.Inner(engine),"],
+    ] as const) {
+      expect(FEATURES).toContain(from);
+      const base = new Map(demo).set("Features", FEATURES.replace(from, to));
+      const head = new Map(base).set(
+        "DemoFeature",
+        feature.replace("return 1; }\n", "return 2; }\n"),
+      );
+      expect(changedKinds("DemoFeature", base, head), to).toBeNull();
+      expect(changedKinds("DemoFeature", demo, head), to).toBeNull();
+    }
+    // The same goes for a class that such a feature uses.
+    const helped = new Map(demo)
+      .set("Features", FEATURES.replace("all() {", "all() { DemoFeature.prepare(engine);"))
+      .set("DemoFeature", feature.replace("return 1; }\n", "return Help.one(); }\n"))
+      .set("Help", "final class Help { static int one() { return 1; } }");
+    const changed = new Map(helped).set("Help", "final class Help {}");
+    expect(changedKinds("Help", helped, changed)).toBeNull();
   });
 
   it("sees through comments and layout, not through strings", () => {

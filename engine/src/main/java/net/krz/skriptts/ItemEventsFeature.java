@@ -26,8 +26,8 @@ final class ItemEventsFeature extends Feature implements Listener {
     }
 
     // ------------------------------------------------------------------
-    // More events (phase 16): pickup, drop, respawn, bed enter /
-    // leave — the player forms, matching Skript's bare headers.
+    // Pickup and drop (phase 16): the player forms, matching
+    // Skript's bare headers, and the entity forms (phase 22).
     // ------------------------------------------------------------------
 
     @EventHandler
