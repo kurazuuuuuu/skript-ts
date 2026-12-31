@@ -11,11 +11,13 @@ import type {
   CommandArgSpec,
   Cond,
   Expr,
+  ExtArgs,
   FunctionParam,
   Script,
   SourceLoc,
   Stmt,
   TopLevel,
+  VariableExpr,
 } from "../ast.js";
 import { blockColor } from "./colors.js";
 import { updateConnections } from "./connect.js";
@@ -109,6 +111,36 @@ const BUILDER_NAMES: Readonly<Partial<Record<Stmt["kind"], string>>> = {
 };
 
 type FunctionDecl = Extract<TopLevel, { kind: "function" }>;
+
+type ExtensionNode =
+  | Extract<Stmt, { kind: "extStmt" }>
+  | Extract<Expr, { kind: "extExpr" }>
+  | Extract<Cond, { kind: "extCond" }>;
+type ActingNode =
+  | Extract<Expr, { kind: "functionCall" | "extExpr" }>
+  | Extract<Cond, { kind: "extCond" }>;
+type VariableWrite = Extract<
+  Stmt,
+  {
+    kind:
+      | "setVar"
+      | "addVar"
+      | "removeVar"
+      | "listAdd"
+      | "listRemove"
+      | "deleteVar"
+      | "textReplace"
+      | "createBossBarSection";
+  }
+>;
+
+/** The variables handed to an extension as they are, which is how it can write them. */
+function variableSlots(args: ExtArgs): VariableExpr[] {
+  return Object.values(args).filter(
+    (arg): arg is VariableExpr =>
+      typeof arg === "object" && "kind" in arg && arg.kind === "variable",
+  );
+}
 
 /** Why a statement list ended early: `stop` / `return`. */
 interface Ended {
@@ -207,6 +239,7 @@ class Evaluator {
   private readonly skipped = new Remarks();
   private readonly notes = new Remarks();
   private readonly showing = new WeakMap<object, boolean>();
+  private readonly nested = new WeakMap<object, readonly ActingNode[]>();
   private readonly here: LocationValue | Unknown;
   /**
    * Console commands issued while a command's own body still runs:
@@ -326,6 +359,7 @@ class Evaluator {
     stmt: Extract<Stmt, { kind: "executeConsoleCommand" }>,
   ): void {
     if (this.nesting >= MAX_CALL_DEPTH) {
+      this.forget(entry.body, null, `${entry.label}, which runs itself`);
       return this.skip(stmt, `${entry.label} runs itself more than ${MAX_CALL_DEPTH} levels deep`);
     }
     if (entry.playersOnly === true) {
@@ -411,11 +445,11 @@ class Evaluator {
       case "removeVar": {
         const store = this.storeOf(stmt.variable, ctx);
         const key = this.key(stmt.variable, ctx);
+        const value = this.expr(stmt.value, ctx);
         if (key instanceof Unknown) {
           store.lose(stmt.variable.name.toLowerCase(), key);
           return undefined;
         }
-        const value = this.expr(stmt.value, ctx);
         const current = store.get(key);
         const unknown = firstUnknown(value, current);
         if (unknown !== null) store.set(key, unknown);
@@ -521,6 +555,7 @@ class Evaluator {
         return { value: this.expr(stmt.value, ctx) };
       case "wait":
       case "waitFor":
+        this.runNested(stmt, ctx);
         if (ctx.depth === 0) this.releaseHeld();
         else if (this.placing) {
           this.notes.add(
@@ -538,13 +573,16 @@ class Evaluator {
         return { value: null };
 
       case "createBossBarSection":
+        this.runNested(stmt, ctx);
         this.assign(stmt.target, new Unknown("a boss bar only exists at run time"), ctx);
         return this.execute(stmt.body, { ...ctx, event: null });
       case "textReplace":
+        this.runNested(stmt, ctx);
         this.assign(stmt.target, new Unknown("text replacement is not evaluated"), ctx);
         return undefined;
 
       default: {
+        this.runNested(stmt, ctx);
         const undrawn = UNDRAWN[stmt.kind];
         return undrawn === undefined ? undefined : this.skip(stmt, undrawn[1]);
       }
@@ -608,18 +646,10 @@ class Evaluator {
   ): undefined {
     const text = this.expr(stmt.command, ctx);
     if (text instanceof Unknown) {
-      // The command's name is often literal even when the rest is not.
-      const { command } = stmt;
-      const head = command.kind === "format" ? command.parts[0] : undefined;
-      const literal =
-        typeof head === "string"
-          ? head
-          : typeof head === "object" && head.kind === "string"
-            ? head.value
-            : "";
-      const known = /^\S+\s/.test(literal) ? commandName(literal) : "";
-      const own = this.entries.find((entry) => entry.commands.includes(known));
-      if (known !== "" && (own === undefined ? isIrrelevant(known) : !this.shows(own.body))) {
+      const known = this.issued(stmt);
+      this.dispatch(() => this.forget(stmt, null, "a command only known at run time"));
+      const own = this.entries.find((entry) => known !== null && entry.commands.includes(known));
+      if (known !== null && (own === undefined ? isIrrelevant(known) : !this.shows(own.body))) {
         return undefined;
       }
       return this.skip(stmt, text.reason);
@@ -646,6 +676,14 @@ class Evaluator {
       if (outcome.assumedAir > 0) this.noteAssumedAir(stmt);
     });
     return undefined;
+  }
+
+  /** The name of the command a statement issues: often literal even when the rest is not. */
+  private issued({ command }: Extract<Stmt, { kind: "executeConsoleCommand" }>): string | null {
+    if (command.kind === "string") return commandName(command.value);
+    const head = command.kind === "format" ? command.parts[0] : undefined;
+    const literal = typeof head === "object" && head.kind === "string" ? head.value : head;
+    return typeof literal === "string" && /^\S+\s/.test(literal) ? commandName(literal) : null;
   }
 
   private dispatch(run: () => void): void {
@@ -708,41 +746,99 @@ class Evaluator {
   /** Leave a loop out, forgetting the variables it would have changed. */
   private skipLoop(stmt: Stmt, body: readonly Stmt[], why: Unknown, ctx: Context): undefined {
     if (this.shows(body)) this.skip(stmt, `the loop is left out: ${why.reason}`);
-    this.forget(body, ctx);
+    const by = "a loop only known at run time";
+    this.forget(body, ctx, by);
+    // Its commands may be held back, and so act only after what follows.
+    if (this.held !== null) this.dispatch(() => this.forget(body, null, by));
     return undefined;
   }
 
-  /** `ctx` is null inside a called function: its local variables are its own. */
-  private forget(node: unknown, ctx: Context | null, called = new Set<string>()): void {
-    if (typeof node !== "object" || node === null) return;
-    if (Array.isArray(node)) {
-      for (const child of node) this.forget(child, ctx, called);
-      return;
-    }
-    const stmt = node as Stmt;
-    const target =
-      stmt.kind === "setVar" || stmt.kind === "addVar" || stmt.kind === "removeVar"
-        ? stmt.variable
-        : stmt.kind === "listAdd" || stmt.kind === "listRemove"
-          ? stmt.list
-          : stmt.kind === "deleteVar" ||
-              stmt.kind === "textReplace" ||
-              stmt.kind === "createBossBarSection"
-            ? stmt.target
-            : null;
-    if (target !== null) {
-      const reason = new Unknown(`{${target.name}} is changed by a loop only known at run time`);
-      const store = target.kind.startsWith("local") ? ctx?.locals : this.globals;
-      store?.lose(target.name.toLowerCase(), reason);
-    }
-    const { kind, name } = node as { kind?: string; name?: string };
-    if ((kind === "callStmt" || kind === "functionCall") && name !== undefined) {
-      if (!called.has(name)) {
-        called.add(name);
-        for (const fn of this.functions.get(name) ?? []) this.forget(fn.body, null, called);
+  /**
+   * Give up on every variable some code writes, wherever it writes it:
+   * directly, through an extension, a function or a command. `ctx` is
+   * null for code with local variables of its own.
+   */
+  private forget(node: unknown, ctx: Context | null, by: string, seen = new Set<unknown>()): void {
+    if (typeof node !== "object" || node === null || seen.has(node)) return;
+    seen.add(node);
+    const { kind } = node as { kind?: string };
+    const reason = (name: string): Unknown => new Unknown(`{${name}} is changed by ${by}`);
+    switch (kind) {
+      case "setVar":
+      case "addVar":
+      case "removeVar":
+      case "listAdd":
+      case "listRemove":
+      case "deleteVar":
+      case "textReplace":
+      case "createBossBarSection": {
+        const stmt = node as VariableWrite;
+        const target =
+          "variable" in stmt ? stmt.variable : "list" in stmt ? stmt.list : stmt.target;
+        const store = target.kind.startsWith("local") ? ctx?.locals : this.globals;
+        store?.lose(target.name.toLowerCase(), reason(target.name));
+        break;
+      }
+      case "extStmt":
+      case "extExpr":
+      case "extCond":
+        for (const { name } of variableSlots((node as ExtensionNode).args)) {
+          this.globals.lose(name.toLowerCase(), reason(name));
+        }
+        break;
+      case "callStmt":
+      case "functionCall": {
+        const overloads = this.functions.get((node as { name: string }).name);
+        if (overloads === undefined) this.globals.loseAll();
+        for (const fn of overloads ?? []) this.forget(fn.body, null, by, seen);
+        break;
+      }
+      case "executeConsoleCommand": {
+        const name = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
+        if (name === null) this.globals.loseAll(); // it may be a command of any script
+        else
+          for (const entry of this.entries) {
+            if (entry.commands.includes(name)) this.forget(entry.body, null, by, seen);
+          }
+        break;
       }
     }
-    for (const child of Object.values(node)) this.forget(child, ctx, called);
+    for (const child of Object.values(node)) this.forget(child, ctx, by, seen);
+  }
+
+  /**
+   * The parts of a statement or value that act although the preview
+   * does not need the whole: function calls, and extensions, which may
+   * write the variables they are given.
+   */
+  private runNested(node: Stmt | Expr | Cond, ctx: Context): void {
+    let nested = this.nested.get(node);
+    if (nested === undefined) {
+      const found: ActingNode[] = [];
+      const visit = (value: unknown): void => {
+        if (typeof value !== "object" || value === null) return;
+        const { kind } = value as { kind?: string };
+        if (kind === "functionCall" || kind === "extExpr" || kind === "extCond") {
+          found.push(value as ActingNode);
+        } else Object.values(value).forEach(visit);
+      };
+      for (const [key, value] of Object.entries(node)) if (key !== "body") visit(value);
+      nested = found;
+      this.nested.set(node, nested);
+    }
+    for (const part of nested) {
+      if (part.kind === "extCond") this.cond(part, ctx);
+      else this.expr(part, ctx);
+    }
+    if (node.kind !== "extStmt" && node.kind !== "extExpr" && node.kind !== "extCond") return;
+    // A slot that only reads looks the same here, so this errs on the side of not knowing.
+    for (const variable of variableSlots(node.args)) {
+      const key = this.key(variable, ctx);
+      this.globals.lose(
+        key instanceof Unknown ? variable.name.toLowerCase() : key,
+        new Unknown(`{${variable.name}} was given to the extension "${node.id}", which may set it`),
+      );
+    }
   }
 
   /** Would running these statements change (or fail to change) the picture? */
@@ -877,11 +973,13 @@ class Evaluator {
     const args = argExprs.map((arg) => this.expr(arg, ctx));
     const fn = this.pickFunction(name, args);
     if (fn === null) {
+      this.globals.loseAll(); // another file may define it
       const why = `no function "${name}" in the previewed files takes these arguments`;
       if (stmt !== undefined) this.skip(stmt, why);
       return new Unknown(why);
     }
     if (ctx.depth >= MAX_CALL_DEPTH) {
+      this.globals.loseAll();
       const why = `"${name}" calls itself more than ${MAX_CALL_DEPTH} levels deep`;
       this.skipped.add("function call", why, fn.loc);
       return new Unknown(why);
@@ -1000,6 +1098,7 @@ class Evaluator {
       case "eventCancelled":
         return ctx.event?.cancelled === true;
       default:
+        this.runNested(cond, ctx);
         return new Unknown(`the condition "${cond.kind}" is only known at run time`);
     }
   }
@@ -1266,18 +1365,21 @@ class Evaluator {
       }
 
       default:
+        this.runNested(expr, ctx);
         return new Unknown(`the value of "${expr.kind}" is only known at run time`);
     }
   }
 
   private format(parts: readonly (string | Expr)[], ctx: Context): string | Unknown {
     let out = "";
+    let unknown: Unknown | null = null;
+    // Evaluate every part, also after an unknown one: it may call a function.
     for (const part of parts) {
       const text = typeof part === "string" ? part : stringify(this.expr(part, ctx));
-      if (text instanceof Unknown) return text;
-      out += text;
+      if (text instanceof Unknown) unknown ??= text;
+      else out += text;
     }
-    return out;
+    return unknown ?? out;
   }
 
   private relativeBlock(expr: Extract<Expr, { kind: "relativeBlock" }>, ctx: Context): Value {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as t from "../src/index.js";
-import type { Stmt } from "../src/index.js";
+import type { Cond, Expr, ExtArgs, Stmt } from "../src/index.js";
 import { knownBlockNames } from "../src/preview/colors.js";
 import {
   type EvaluateOptions,
@@ -297,6 +297,57 @@ describe("preview of the logic around blocks", () => {
     const result = preview([raise, go]);
     expect(blocks(result)).toEqual([]);
     expect(result.skipped).toMatchObject([{ what: "setBlockAt" }]);
+  });
+
+  it("does not trust what an extension or an unfollowed call may have changed", () => {
+    const n = t.variable("n");
+    const row = t.loopTimes(n, [place(0, 64, 0)]);
+    const changed = (...change: readonly Stmt[]): Evaluation =>
+      preview([
+        t.defineFunction("bump", [], "number", [t.set(n, t.num(9)), t.returnValue(t.num(1))]),
+        t.command("bump", null, [t.set(n, t.num(9))]),
+        t.command("go", null, [t.set(n, t.num(2)), ...change, t.wait(1, "ticks"), row]),
+      ]);
+    const unseen = t.httpStatus(); // any value only a server has
+    const ext = (args: ExtArgs): Stmt => ({ kind: "extStmt", id: "kit:load", args });
+    const value: Expr = { kind: "extExpr", id: "kit:read", args: { into: n } };
+    const test: Cond = { kind: "extCond", id: "kit:test", args: { into: n } };
+    for (const change of [
+      ext({ into: n }),
+      t.set(t.variable("other"), value),
+      t.ifElse(test, []),
+      t.send(t.player(), t.fmt("got ", value)),
+      t.callStmt("elsewhere"),
+      t.executeConsoleCommand(unseen),
+      t.executeConsoleCommand(t.fmt("bump ", unseen)),
+      t.loopTimes(unseen, [ext({ into: n })]),
+      t.loopTimes(unseen, [con("bump")]),
+    ]) {
+      const result = changed(change);
+      expect(blocks(result), JSON.stringify(change)).toEqual([]);
+      expect(result.skipped, JSON.stringify(change)).toContainEqual(
+        expect.objectContaining({ what: "loopTimes" }),
+      );
+    }
+    // A command held back until the body ends also undoes what the body sets after it.
+    const late = changed(t.loopTimes(unseen, [con("bump")]), t.set(n, t.num(1)));
+    expect(blocks(late)).toEqual([]);
+    // Untouched variables and lists the extension was not given stay known.
+    expect(blocks(changed(ext({ into: t.variable("m"), from: t.str("n") })))).toHaveLength(1);
+    // A function runs also where its result is not drawn.
+    const nine = changed(t.send(t.player(), t.fmt(unseen, t.call("bump"))));
+    expect(blocks(nine)).toHaveLength(1);
+    expect(nine.skipped).toEqual([]);
+  });
+
+  it("does not take entries deep below a list it lost as unset", () => {
+    const grid = (...path: Expr[]) => t.localVar("grid", ...path);
+    const entry = grid(t.num(1), t.num(2));
+    const write = t.set(grid(t.httpStatus(), t.num(2)), t.num(70));
+    const fallback = t.ifElse(t.isSet(entry), [], [place(0, 64, 0)]);
+    expect(run([fallback]).notes).toEqual([]);
+    expect(run([write, fallback]).notes).toMatchObject([{ what: "condition" }]);
+    expect(run([write, t.set(entry, t.num(65)), fallback]).notes).toEqual([]);
   });
 
   it("does not trust a variable that only some branches set", () => {

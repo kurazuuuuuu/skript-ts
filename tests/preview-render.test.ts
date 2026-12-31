@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, inflateRawSync } from "node:zlib";
@@ -14,6 +14,7 @@ import { renderPage } from "../src/preview/html.js";
 import { looksOf } from "../src/preview/looks.js";
 import { decodeTexture } from "../src/preview/png.js";
 import { type Image, type Scene, renderView } from "../src/preview/render.js";
+import { TextureSource } from "../src/preview/textures.js";
 
 /** A scene from setblock / fill commands. */
 function sceneOf(...commands: string[]): { scene: Scene; parts: Scene["bounds"][] } {
@@ -230,6 +231,30 @@ describe("texture images", () => {
     expect(pixels(encodePng(1, 1, Uint8Array.from([1, 2, 3, 4])))).toEqual([1, 2, 3, 4]);
     expect(decodeTexture(png(0, 16, [0, 7, 0, 200]))).toBeNull();
     expect(decodeTexture(Buffer.from("no png"))).toBeNull();
+  });
+});
+
+describe("texture sources", () => {
+  const pack = mkdtempSync(join(tmpdir(), "skript-ts-pack-"));
+  afterAll(() => rmSync(pack, { recursive: true, force: true }));
+
+  it("finds textures by block name in a pack without models", () => {
+    expect(() => new TextureSource(pack)).toThrow("has no assets/minecraft/textures/block folder");
+    const folder = join(pack, "assets", "minecraft", "textures", "block");
+    mkdirSync(folder, { recursive: true });
+    const paint = (name: string, red: number): void =>
+      writeFileSync(join(folder, `${name}.png`), encodePng(1, 1, Uint8Array.of(red, 0, 0, 255)));
+    paint("stone", 1);
+    paint("oak_log", 2);
+    paint("oak_log_top", 3);
+    const source = new TextureSource(pack);
+    const reds = (name: string): (number | undefined)[] | null => {
+      const found = source.block({ name, props: {} });
+      return found && [found.side, found.top, found.bottom].map(({ rgba }) => rgba[0]);
+    };
+    expect(reds("stone")).toEqual([1, 1, 1]);
+    expect(reds("oak_log")).toEqual([2, 3, 3]);
+    expect(reds("stone_stairs")).toBeNull();
   });
 });
 

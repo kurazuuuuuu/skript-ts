@@ -80,12 +80,14 @@ entry ends with nothing. Use `--run /build`.
 
 ## What it approximates or leaves out
 
-Each case that applies is printed, with the source position where there
-is one:
+Each case that applies is reported, with the source position where there
+is one. The terminal shows the first 12 entries of each list and counts
+the rest; `--json` carries all of them.
 
 - **Values only a server has** (online players, permissions, HTTP, the
   world outside the script). A statement that needs one is listed as not
-  shown. An `if` that depends on one shows both branches, and a guard
+  shown. The same holds for a variable after an extension, or code the
+  preview cannot follow, may have changed it. An `if` that depends on one shows both branches, and a guard
   such as `stopIf` is shown as if the script went on.
 - **Random numbers and chances** come from a fixed seed. The picture is
   the same every time, and differs from what a server draws.
@@ -116,7 +118,10 @@ them.
 `--textures` reads the textures from a file you already have, for example
 `~/Library/Application Support/minecraft/versions/1.21.11/1.21.11.jar`
 (macOS) or `%APPDATA%\.minecraft\versions\1.21.11\1.21.11.jar` (Windows).
-They only color your PNG. Do not commit or publish the assets themselves.
+An unpacked resource pack works too. One without block models, which is
+most of them, colors the blocks whose texture carries their own name
+(stone, planks, logs); the others, such as stairs and slabs, keep their
+plain color. The textures only color your PNG. Do not commit or publish the assets themselves.
 
 ## Accuracy
 
@@ -124,8 +129,8 @@ They only color your PNG. Do not commit or publish the assets themselves.
 server. The recorded blocks are in `tests/fixtures/preview-server.json`,
 and a test compares the preview with them: every position and block, how
 fences and walls join, and the direction of stairs, slabs and logs.
-`tests/preview-record.ts` explains how to record them again and lists any
-difference by position.
+`tests/preview-record.ts` explains how to record them again. It counts the
+differences and lists the first 40 by position.
 
 ## Time
 

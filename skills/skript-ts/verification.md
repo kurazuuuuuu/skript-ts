@@ -50,8 +50,9 @@ what a building one placed), `--slice y=70` to look inside,
 `--eye` / `--target` for a walk-up view, `--json` for block counts
 and bounds.
 
-Read the `NOT SHOWN` list every time: it names each statement the
-picture leaves out, with its source line. A preview is not a
+Read the `NOT SHOWN` list every time: it names the statements the
+picture leaves out, with their source lines (the first 12; `--json`
+lists all). A preview is not a
 verification — it does not replace the gates above. The options and
 limits are in the repository's `docs/preview.md`.
 

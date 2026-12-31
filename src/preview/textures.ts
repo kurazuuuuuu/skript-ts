@@ -1,6 +1,6 @@
 /**
  * Optional real textures, read from the user's own Minecraft client
- * jar (or an unpacked resource pack folder). Nothing is copied into
+ * jar or an unpacked resource pack. Nothing is copied into
  * this project or into the interactive HTML; the textures only
  * color the pixels of the user's PNG.
  */
@@ -69,6 +69,9 @@ function openZip(path: string): ReadAsset {
     });
     at += 46 + nameLength + directory.readUInt16LE(at + 30) + directory.readUInt16LE(at + 32);
   }
+  if (![...entries.keys()].some((name) => name.startsWith("assets/minecraft/textures/block/"))) {
+    throw new Error(`textures: ${path} has no assets/minecraft/textures/block folder`);
+  }
   return (asset) => {
     const entry = entries.get(`assets/minecraft/${asset}`);
     if (entry === undefined) return null;
@@ -81,9 +84,11 @@ function openZip(path: string): ReadAsset {
 
 function openFolder(path: string): ReadAsset {
   const root = [join(path, "assets", "minecraft"), join(path, "minecraft"), path].find((dir) =>
-    existsSync(join(dir, "blockstates")),
+    existsSync(join(dir, "textures", "block")),
   );
-  if (root === undefined) throw new Error(`${path} has no assets/minecraft/blockstates folder`);
+  if (root === undefined) {
+    throw new Error(`textures: ${path} has no assets/minecraft/textures/block folder`);
+  }
   return (asset) => {
     const file = join(root, asset);
     return existsSync(file) ? readFileSync(file) : null;
@@ -106,6 +111,22 @@ function tintOf(name: string): BlockTextures["tint"] {
   return null;
 }
 
+/**
+ * Most resource packs replace textures only and leave the models to
+ * the game. Many blocks name their textures after themselves; the
+ * others (stairs, slabs, ...) keep their plain color.
+ */
+function slotsByName(name: string): Map<string, string> {
+  const block = `block/${name}`;
+  return new Map([
+    ["side", `${block}_side`],
+    ["top", `${block}_top`],
+    ["bottom", `${block}_bottom`],
+    ["end", `${block}_top`],
+    ["all", block],
+  ]);
+}
+
 type Json = Record<string, unknown>;
 
 export class TextureSource {
@@ -115,16 +136,12 @@ export class TextureSource {
   constructor(path: string) {
     if (!existsSync(path)) throw new Error(`textures: ${path} does not exist`);
     this.read = statSync(path).isDirectory() ? openFolder(path) : openZip(path);
-    if (this.read("blockstates/stone.json") === null) {
-      throw new Error(`textures: ${path} holds no Minecraft assets (expected a client jar)`);
-    }
   }
 
   /** The textures of a block state, or null when the source lacks them. */
   block(state: BlockState): BlockTextures | null {
     const model = this.modelOf(state);
-    if (model === null) return null;
-    const slots = this.slots(model);
+    const slots = model === null ? slotsByName(state.name) : this.slots(model);
     const pick = (...names: string[]): Texture | null => {
       for (const name of names) {
         const path = slots.get(name);
