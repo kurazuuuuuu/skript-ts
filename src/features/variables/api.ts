@@ -25,6 +25,33 @@ export function variable(name: string, ...indices: Expr[]): VariableExpr {
 }
 
 /**
+ * Construct a memory-only variable expression (feedback #7): the
+ * same node as variable(), under the name "-{name}". A Skript
+ * variable whose name starts with "-" is never written to
+ * variables.csv (probed against the real Skript 2.17.1 with the
+ * default configuration: after a shutdown the file holds the
+ * plain variable but not the "-" one, and after a restart the
+ * "-" value reads as not set while the plain one survives;
+ * `/skript reload` keeps it). The engine mirrors this: keys
+ * starting with "-" are kept in memory only and never reach
+ * variables.json, and changing one does not schedule a save.
+ * So memoryVar() values live for the session — across script
+ * reloads, gone at restart — in both runtimes, with the same
+ * type as variable().
+ */
+export function memoryVar(name: string, ...indices: Expr[]): VariableExpr {
+  if (typeof name !== "string" || name.trim() === "") {
+    throw new RangeError("memory variable name must be a non-empty string");
+  }
+  if (name.startsWith("-")) {
+    throw new RangeError(
+      'memory variable name must not start with "-": memoryVar adds the prefix itself',
+    );
+  }
+  return variable(`-${name}`, ...indices);
+}
+
+/**
  * Construct a local variable expression ({_name}), optionally
  * indexed ({_name::%index%}, multi-level {_name::%a%::%b%}).
  */
