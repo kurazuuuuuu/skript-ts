@@ -1,0 +1,41 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2bcd5f90bb9e8de79866d8c292bc0d3fa300df5a60756ff4d504ebec3c459b35",
+  "summary": "担当範囲の8ファイルを読み、Crit・Major・Minor に当たる問題は見つかりませんでした。gate.sh は、事前ビルドと --out を外した点を verify の既定の出力先 build/ と照らし、掃除後に残すライブラリは fetch-libs.sh のハッシュ照合、サーバー側の残すファイルは verify-sandbox.sh と照らしました。verify-affected.ts の新しい規則とテストの変更は、import 関係と BehaviorBot の型定義を確認した限り関所を緩めておらず、文書と CODE.md の追記も実装 (verify.yml の local/verify による省略) と合っています。テストは実行していません。PR 本文にもあるとおり、実サーバーでの verify を通した gate.sh の新しい手順は手元で確かめられていません (フックのテストは verify をダミーにしています)。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 217198,
+    "outputTokens": 5852,
+    "durationMs": 42656
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "root",
+          ".github",
+          "tools/ai-review"
+        ],
+        "mode": "diff",
+        "lines": 334,
+        "files": [
+          "tests/hook.test.ts",
+          "tests/verify-affected.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          ".githooks/gate.sh",
+          "AGENTS.md",
+          ".github/scripts/verify-affected.ts",
+          "tools/ai-review/CODE.md"
+        ]
+      }
+    ]
+  }
+}
