@@ -23,8 +23,10 @@ command /mcfar:
 
 command /mclook:
     trigger:
-        make {-mobcontrol.guard} look at location(910.5, -50, 900.5)
-        make {-mobcontrol.cow} look at location(910.5, -50, 900.5)
+        if world of {-mobcontrol.guard} is world of location(910.5, -50, 900.5):
+            make {-mobcontrol.guard} look at location(910.5, -50, 900.5)
+        if world of {-mobcontrol.cow} is world of location(910.5, -50, 900.5):
+            make {-mobcontrol.cow} look at location(910.5, -50, 900.5)
         wait 80 ticks
         send "mclook: 80 ticks" to player
         wait 60 ticks
@@ -33,13 +35,15 @@ command /mclook:
 command /mcwatch:
     trigger:
         loop 2 times:
-            make {-mobcontrol.guard} look at {-mobcontrol.cow}
+            if world of {-mobcontrol.guard} is world of {-mobcontrol.cow}:
+                make {-mobcontrol.guard} look at {-mobcontrol.cow}
             wait 80 ticks
         send "mcwatch: done" to player
 
 command /mcturn:
     trigger:
-        make player look at location(910.5, -60, 900.5)
+        if world of player is world of location(910.5, -60, 900.5):
+            make player look at location(910.5, -60, 900.5)
         send "mcturn: done" to player
 
 command /mcgo:
@@ -121,9 +125,11 @@ command /mcnobody:
             set target of player to {_unset}
         if player is not a player:
             clear target of player
-        make {_unset} look at location(900.5, -60, 900.5)
+        if world of {_unset} is world of location(900.5, -60, 900.5):
+            make {_unset} look at location(900.5, -60, 900.5)
         set invulnerability time of {_unset} to 40 ticks
-        make {-mobcontrol.guard} look at {_unset}
+        if world of {-mobcontrol.guard} is world of {_unset}:
+            make {-mobcontrol.guard} look at {_unset}
         make {-mobcontrol.guard} pathfind towards {_unset} at speed 1
         if {-mobcontrol.guard} is not a player:
             set target of {-mobcontrol.guard} to {-mobcontrol.cow}
@@ -133,7 +139,8 @@ command /mcnobody:
 
 command /mcunloaded:
     trigger:
-        make {-mobcontrol.far} look at location(900.5, -60, 900.5)
+        if world of {-mobcontrol.far} is world of location(900.5, -60, 900.5):
+            make {-mobcontrol.far} look at location(900.5, -60, 900.5)
         make {-mobcontrol.far} pathfind towards location(900.5, -60, 900.5) at speed 1
         if {-mobcontrol.far} is not a player:
             set target of {-mobcontrol.far} to {-mobcontrol.cow}
@@ -141,7 +148,8 @@ command /mcunloaded:
         if {-mobcontrol.guard} is not a player:
             set target of {-mobcontrol.guard} to {-mobcontrol.far}
         make {-mobcontrol.guard} pathfind towards {-mobcontrol.far} at speed 1
-        make {-mobcontrol.guard} look at {-mobcontrol.far}
+        if world of {-mobcontrol.guard} is world of {-mobcontrol.far}:
+            make {-mobcontrol.guard} look at {-mobcontrol.far}
         if {-mobcontrol.far} is set:
             if distance between {-mobcontrol.far} and location(900.5, -60, 900.5) is greater than 399:
                 send "mcunloaded: %distance between {-mobcontrol.far} and location(900.5, -60, 900.5)%" to player

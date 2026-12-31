@@ -41,10 +41,12 @@ describe("whole sample programs (golden fixtures)", () => {
 });
 
 describe("steering mobs", () => {
-  it("looks at entities and places", () => {
+  it("looks at entities and places of the same world only", () => {
     expect(lines(lookAt(MOB, player()), lookAt(player(), HERE))).toEqual([
-      "make {_mob} look at player",
-      "make player look at location(0, 64, 0)",
+      "if world of {_mob} is world of player:",
+      "    make {_mob} look at player",
+      "if world of player is world of location(0, 64, 0):",
+      "    make player look at location(0, 64, 0)",
     ]);
   });
 

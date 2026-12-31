@@ -26,8 +26,15 @@ when(lessThan(distanceBetween(guard, player()), 5), send(player(), "Halt!"));
 | `setNoDamageTicks(entity, ticks)`  | `set invulnerability time of ... to (... * 1 ticks)` |
 | `distanceBetween(a, b)`            | `distance between ... and ...`                       |
 
-`setTargetOf` is wrapped in `if ... is not a player:`. To Skript, the target
-of a player is the entity they look at, and clearing it deletes that entity.
+Two of them come with a condition around them in the `.sk` file:
+
+- `lookAt`: `if world of ... is world of ...:`, because a mob that looks into
+  another world is removed ([below](#who-is-gone-and-other-worlds)).
+- `setTargetOf`: `if ... is not a player:`. To Skript, the target of a player
+  is the entity they look at, and clearing it deletes that entity.
+
+Skript therefore works out the entity twice. Put a random pick into a
+variable first.
 
 A target, a destination and both ends of a distance are an entity or a
 location; a victim is an entity.
@@ -93,29 +100,22 @@ location; a victim is an entity.
 | has no value, or is a text | nothing happens    | nothing happens                    | the target is cleared              | no value          |
 | was killed or removed      | looks where it was | walks to where it was              | no attack                          | from where it was |
 | is in an unloaded chunk    | looks where it was | does not move                      | no attack                          | from where it was |
-| is in another world        | **see below**      | walks to the same coordinates here | walks to the same coordinates here | no value          |
+| is in another world        | nothing happens    | walks to the same coordinates here | walks to the same coordinates here | no value          |
 
 When the mob itself is gone, killed or in an unloaded chunk, or is no mob,
 nothing happens and the script goes on.
 
-> **Never let a mob look into another world under Skript.** Paper reports
-> an exception and removes the mob from the world. It happens with a
-> target in another world, and also when the target changes worlds during
-> the five seconds. Compare the worlds first, and prefer a place to a
-> player who may leave:
+> **Under Skript a mob disappears when what it looks at changes worlds
+> within the five seconds.** Paper reports an exception and removes the mob
+> from the world. `lookAt` can check the worlds only when it is called. For a
+> mob that must not get lost, look at the place of a player who may leave:
+> `lookAt(guard, locationOf(player()))`, repeated to follow them.
 >
-> ```ts
-> when(equals(worldOf(guard), worldOf(player())), lookAt(guard, player()));
-> ```
->
-> The engine keeps the mob; it does not look there, or stops looking.
-
-A player who looks at something in another world turns to the same
-coordinates in their own, in both modes.
+> The engine keeps the mob; it stops looking.
 
 ## Differences between the modes
 
-- Looking into another world, as described above.
+- A target that changes worlds while a mob looks at it, as described above.
 - Skript logs an error each time a distance is measured between two worlds;
   the engine does not.
 

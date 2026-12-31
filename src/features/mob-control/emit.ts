@@ -7,9 +7,15 @@ export const emitters: Emitters<Nodes> = {
     distanceBetween: (e) => `distance between ${emitValue(e.left)} and ${emitValue(e.right)}`,
   },
   stmt: {
-    lookAt: (s, prefix, path) => [
-      own(`${prefix}make ${emitValue(s.target)} look at ${emitValue(s.at)}`, path, s.loc),
-    ],
+    // A mob that looks into another world makes Paper throw, and Paper
+    // removes the mob for it.
+    lookAt: (s, prefix, path) => {
+      const [entity, at] = [emitValue(s.target), emitValue(s.at)];
+      return [
+        own(`${prefix}if world of ${entity} is world of ${at}:`, path, s.loc),
+        own(`${prefix}    make ${entity} look at ${at}`, path, s.loc),
+      ];
+    },
     moveTo: (s, prefix, path) => [
       own(
         `${prefix}make ${emitValue(s.target)} pathfind towards ${emitValue(s.to)} at speed ${emitValue(s.speed)}`,

@@ -25,7 +25,8 @@ final class MobControlFeature extends Feature {
             Object at = evalExpr(node(stmt.get("at")), ctx);
             Location place = asLocation(at);
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Entity entity
-                    && place != null) {
+                    && place != null && place.isWorldLoaded()
+                    && entity.getWorld().equals(place.getWorld())) {
                 look(entity, at, place);
             }
             cont.run();
@@ -74,7 +75,7 @@ final class MobControlFeature extends Feature {
 
     /**
      * A mob keeps looking for five seconds. A player turns at once,
-     * measured from the feet, whatever the world.
+     * measured from the feet.
      */
     private static void look(Entity entity, Object at, Location place) {
         if (entity instanceof Mob mob) {

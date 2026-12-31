@@ -12,8 +12,9 @@ import { timespan } from "../time/api.js";
 
 /**
  * Let a mob look at an entity's eyes or a location for five seconds, or
- * turn a player there once (`make ... look at ...`). Under Skript, a mob
- * that is to look into another world is removed: compare the worlds first.
+ * turn a player there once (`make ... look at ...`). Nothing happens when
+ * the two are in different worlds. Under Skript a mob is removed when its
+ * target leaves the world within the five seconds: see the reference.
  */
 export function lookAt(entity: EntityExprInput, target: EntityExprInput | LocationExprInput): Stmt {
   return withLoc({ kind: "lookAt", target: entity, at: target });
