@@ -33,6 +33,10 @@ jobs:
     name: Plan verification
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # The daily run looks up the last one that passed.
+      actions: read
     outputs:
       modes: ${{ steps.plan.outputs.modes }}
     steps:
@@ -54,6 +58,8 @@ jobs:
 
       - id: plan
         run: bash .github/scripts/verify-plan.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   verify:
     name: Verify ${{ matrix.mode }}

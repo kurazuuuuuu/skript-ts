@@ -15,8 +15,8 @@
 #     for both. A change to the library or the samples is judged by
 #     building both sides and comparing.
 # A path no rule below knows runs both modes, and so does a comparison
-# that cannot be made. The daily run is skipped when main has not moved
-# since the last one; a manual run always runs both.
+# that cannot be made. The daily run is skipped when the last daily run
+# that passed was on the same commit; a manual run always runs both.
 set -euo pipefail
 
 skript=false
@@ -87,7 +87,12 @@ case "${GITHUB_EVENT_NAME:-}" in
         fi
         ;;
     schedule)
-        if [ -n "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+        # Compared by commit, not by age: a delayed or dropped daily
+        # run must not let a commit slip through. No answer runs both.
+        verified="$(gh run list --workflow verify.yml --event schedule --status success \
+            --limit 1 --json headSha --jq '.[0].headSha // ""' || true)"
+        echo "last verified: ${verified:-unknown}"
+        if [ "$verified" != "$(git rev-parse HEAD)" ]; then
             both
         fi
         ;;
