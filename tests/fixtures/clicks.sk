@@ -1,0 +1,13 @@
+on right click on dark oak log with priority lowest:
+    send "protected log, item %type of event-item%" to player
+    cancel event
+
+on right click:
+    if scoreboard tags of clicked entity contains "protected":
+        send "protected armor stand" to player
+        cancel event
+
+on right click:
+    if type of event-item is ender pearl:
+        send "no pearls, block %event-block%" to player
+        cancel event

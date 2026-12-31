@@ -17,6 +17,8 @@
   投射物の命中、スニーク、精錬、移動などは
   [英語版](reference/events.md)だけにあります
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
+- [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
+  クリック、手の指定
 - [コマンド](reference/commands.ja.md) — 引数、権限、クールダウン
 - [スクリプトの読み込み順](reference/load-order.md)（英語）
 - [エフェクト（文）](reference/effects.ja.md) — 基本の文、コンソール

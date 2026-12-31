@@ -374,8 +374,17 @@ export function eventHeaderBase(t: EventNode): string {
   return emitter(t.filter, t);
 }
 
+/** The filter slots that no Skript header has: a handler with one exists only in the engine. */
+export const ENGINE_ONLY_FILTER_SLOTS: readonly (keyof EventFilter)[] = ["hand"];
+
 export function emitTop(t: TopLevel, path: string): OwnedLine[] {
   if (t.kind === "event") {
+    const slot = ENGINE_ONLY_FILTER_SLOTS.find((name) => t.filter?.[name] !== undefined);
+    if (slot !== undefined) {
+      throw new Error(
+        `Unhandled Event in emitTop: the "${slot}" option of '${t.event}' is engine-only and has no .sk form`,
+      );
+    }
     if (installed.event.get(t.event) === "engine-only") {
       throw new Error(
         `Unhandled Event in emitTop: '${t.event}' is an engine-only builtin with no .sk form`,

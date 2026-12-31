@@ -13,9 +13,11 @@ import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -190,7 +192,7 @@ final class Engine extends Evaluator {
      * statement chain unwinds without running any continuation.
      */
     static final class Frame {
-        final Map<String, Object> locals = new LinkedHashMap<>();
+        final VariableMap locals = new VariableMap();
         boolean returned;
         Object returnValue;
     }
@@ -217,6 +219,7 @@ final class Engine extends Evaluator {
         Block eventBlock;   // "event-block" in block break/place/click events; null for air clicks
         ItemStack eventItem; // "event-item" in block break/place/click events
         Entity clickedEntity; // "clicked entity" in right clicks on an entity; null otherwise
+        Click click; // the hand of a click event, and which handlers it is for; null elsewhere
         Entity attacker;    // "attacker" in damage events caused by an entity; null otherwise
         // Generalized event values (phase 22): the entity an
         // entity pickup / drop is about; in fishing events the
@@ -247,10 +250,18 @@ final class Engine extends Evaluator {
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
         Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
         EventResults extResults; // answers collected for fireForResults(); null in events fired without results
-        Frame frame = new Frame(); // locals + return state of the running body
+        final Frame frame; // locals + return state of the running body
+
+        Ctx() {
+            this(new Frame());
+        }
+
+        private Ctx(Frame frame) {
+            this.frame = frame;
+        }
 
         Ctx copy() {
-            Ctx c = new Ctx();
+            Ctx c = new Ctx(frame);
             c.player = player;
             c.eventPlayer = eventPlayer;
             c.loopPlayer = loopPlayer;
@@ -260,6 +271,7 @@ final class Engine extends Evaluator {
             c.eventBlock = eventBlock;
             c.eventItem = eventItem;
             c.clickedEntity = clickedEntity;
+            c.click = click;
             c.attacker = attacker;
             c.eventEntity = eventEntity;
             c.droppedItem = droppedItem;
@@ -285,7 +297,6 @@ final class Engine extends Evaluator {
             c.argValues = argValues;
             c.extValues = extValues;
             c.extResults = extResults;
-            c.frame = frame;
             return c;
         }
     }
@@ -466,6 +477,8 @@ final class Engine extends Evaluator {
         void set(String key, Object value);
         List<String> keysWithPrefix(String prefix);
         void removePrefix(String prefix);
+        /** The smallest whole number from the given one that is no index of the list {base::*}, reserved keys aside. */
+        int firstFree(String base, int from);
         /** Whether a key that is not set still has a stored value that must not be overwritten by chance. */
         default boolean isReserved(String key) { return false; }
     }
@@ -477,29 +490,20 @@ final class Engine extends Evaluator {
             @Override public void set(String key, Object value) { variables.set(key, value); }
             @Override public List<String> keysWithPrefix(String prefix) { return variables.keysWithPrefix(prefix); }
             @Override public void removePrefix(String prefix) { variables.removePrefix(prefix); }
+            @Override public int firstFree(String base, int from) { return variables.firstFree(base, from); }
             @Override public boolean isReserved(String key) { return variables.isUnread(key); }
         };
     }
 
     /** The store of one execution frame's local variables. */
     static Store localStore(Ctx ctx) {
-        Map<String, Object> locals = ctx.frame.locals;
+        VariableMap locals = ctx.frame.locals;
         return new Store() {
             @Override public Object get(String key) { return Variables.connected(locals.get(key)); }
-            @Override public void set(String key, Object value) {
-                if (value == null) locals.remove(key);
-                else locals.put(key, value);
-            }
-            @Override public List<String> keysWithPrefix(String prefix) {
-                List<String> out = new ArrayList<>();
-                for (String key : locals.keySet()) {
-                    if (key.startsWith(prefix)) out.add(key);
-                }
-                return out;
-            }
-            @Override public void removePrefix(String prefix) {
-                locals.keySet().removeIf(k -> k.startsWith(prefix));
-            }
+            @Override public void set(String key, Object value) { locals.set(key, value); }
+            @Override public List<String> keysWithPrefix(String prefix) { return locals.keysWithPrefix(prefix); }
+            @Override public void removePrefix(String prefix) { locals.removePrefix(prefix); }
+            @Override public int firstFree(String base, int from) { return locals.firstFree(base, from); }
         };
     }
 
@@ -612,7 +616,8 @@ final class Engine extends Evaluator {
      * cancelling lowest handler): a handler only ever starts
      * while the event is un-cancelled, which is also why the
      * eventCancelled condition can only read true after the
-     * running handler's own cancel.
+     * running handler's own cancel (a click into the air is the
+     * exception, see isCancelled).
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
         List<Map<String, Object>> handlers = new ArrayList<>();
@@ -624,9 +629,23 @@ final class Engine extends Evaluator {
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         for (Map<String, Object> top : handlers) {
-            if (ctx.cancellable != null && ctx.cancellable.isCancelled()) break;
+            if (isCancelled(ctx.cancellable)) break;
             execBlock(list(top.get("body")), ctx);
         }
+    }
+
+    /**
+     * Whether an event is cancelled for the handlers that have not run
+     * yet. A click into the air reports itself cancelled from the start,
+     * as it has no block to use, and its handlers still run: a click
+     * counts as cancelled when neither the block nor the item in hand is
+     * used (both probed against the real Skript 2.17.1).
+     */
+    static boolean isCancelled(Cancellable event) {
+        if (event instanceof PlayerInteractEvent click) {
+            return click.useItemInHand() == Event.Result.DENY && click.useInteractedBlock() == Event.Result.DENY;
+        }
+        return event != null && event.isCancelled();
     }
 
     /**
@@ -736,7 +755,9 @@ final class Engine extends Evaluator {
      * the item for pickup/drop, mirroring the headers.
      */
     private boolean filterMatches(Map<String, Object> top, Ctx ctx) {
-        if (!(top.get("filter") instanceof Map<?, ?> filter)) return true;
+        Map<?, ?> filter = top.get("filter") instanceof Map<?, ?> given ? given : null;
+        if (ctx.click != null && !ctx.click.isFor(filter == null ? null : filter.get("hand"))) return false;
+        if (filter == null) return true;
         String ev = str(top.get("event"));
         if (filter.get("ofTypes") instanceof List<?> names) {
             // The smelt "of" slot matches the SOURCE item (probed

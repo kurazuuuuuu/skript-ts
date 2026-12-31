@@ -1,0 +1,170 @@
+{
+  "kind": "script",
+  "body": [
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "click ",
+              {
+                "kind": "clickedHand"
+              },
+              " ",
+              {
+                "kind": "typeOf",
+                "target": {
+                  "kind": "eventItem"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "filter": {
+        "onTypes": ["purpur block"]
+      }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "main ",
+              {
+                "kind": "typeOf",
+                "target": {
+                  "kind": "eventItem"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "filter": {
+        "onTypes": ["purpur block"],
+        "hand": "main"
+      }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "off ",
+              {
+                "kind": "typeOf",
+                "target": {
+                  "kind": "eventItem"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "filter": {
+        "onTypes": ["purpur block"],
+        "hand": "off"
+      }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "send",
+          "target": {
+            "kind": "player"
+          },
+          "message": {
+            "kind": "format",
+            "parts": [
+              "any ",
+              {
+                "kind": "clickedHand"
+              }
+            ]
+          }
+        }
+      ],
+      "filter": {
+        "onTypes": ["purpur block"],
+        "hand": "any"
+      }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "equals",
+            "left": {
+              "kind": "clickedHand"
+            },
+            "right": {
+              "kind": "string",
+              "value": "off"
+            }
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "onTypes": ["oak log"],
+        "withTypes": ["golden axe"],
+        "hand": "off"
+      }
+    },
+    {
+      "kind": "event",
+      "event": "rightClick",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "hasEntityTag",
+            "target": {
+              "kind": "clickedEntity"
+            },
+            "tag": "untouchable"
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "hand": "any"
+      }
+    }
+  ]
+}

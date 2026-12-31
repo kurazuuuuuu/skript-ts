@@ -16,6 +16,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
 - [Areas](reference/areas.md) — named boxes that players enter and leave
+- [Right and left clicks](reference/clicks.md) — both hands, clicks into
+  the air, the `hand` option
 - [Commands](reference/commands.md) — arguments, permissions, cooldowns
 - [Script load order](reference/load-order.md)
 - [Effects (statements)](reference/effects.md) — the core statements,

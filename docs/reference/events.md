@@ -255,6 +255,9 @@ an attacker filter stays silent for fall damage, a block
 filter for an air click. The engine evaluates the same rule
 over its Bukkit values when an event fires.
 
+How often a click runs its handlers, clicks into the air and the engine's
+`hand` option have [a page of their own](clicks.md).
+
 **Clicked entity.** `clickedEntity()` is the entity a right
 click interacted with (`clicked entity` in Skript), with no
 value for block or air clicks. Right-clicking an entity has
@@ -317,7 +320,8 @@ handler itself calls `cancelEvent()`, false again after
 `uncancelEvent()`**. In an event that cannot be cancelled
 (respawn, bed leave) it always reads false — the condition
 parses there too — and outside an event (a command, a
-function body) the engine reads false.
+function body) the engine reads false. One event starts out
+cancelled: [a click into the air](clicks.md#clicks-into-the-air).
 
 **Priorities.** Every event builder accepts a `priority`:
 the filtered builders carry it in their filter object
@@ -553,7 +557,7 @@ event the original wraps, so it fires exactly when the
 platform produces it — the original has the same platform
 dependency.
 
-## Smelt, move and area events
+## Smelt and move events
 
 | TypeScript API                            | Emitted as                               | Tier |
 | ----------------------------------------- | ---------------------------------------- | ---- |
@@ -563,9 +567,7 @@ dependency.
 | `setSmeltedItem(item)`                    | `set the smelted item to <item>`         | core |
 | `eventLocation()` / `pastEventLocation()` | `event-location` / `past event-location` | core |
 
-Semantics, probed against the real Skript 2.17.1 (the area
-events are engine-only by design, so they have no original
-counterpart to probe):
+Semantics, probed against the real Skript 2.17.1:
 
 - **smelt** — the `item` filter matches the **source** item
   in the furnace's input slot (`on smelt of raw iron` fires
