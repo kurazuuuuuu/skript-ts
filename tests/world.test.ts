@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildProject } from "../src/cli/project.js";
-import { makeWorldVersion, planSteps, statusLines } from "../src/cli/world.js";
+import { makeWorldVersion, planSteps, refusalMessage, statusLines } from "../src/cli/world.js";
 import {
   location,
   blockLine,
@@ -57,6 +57,11 @@ describe("canvas fills pick what the engine's paint() picks", () => {
       9007199254740991, -29999999, 70, 29999999, 0.7751198538549786, 0.43342092884177774,
       0.6930990007544725,
     ],
+    // Outside a long, the engine's cast stops at the ends of the range.
+    [9.2e18, 1, 2, 3, 0.03236289817591298, 0.47291239911198585, 0.5897929933458615],
+    [2 ** 63, 1, 2, 3, 0.6053493580312813, 0.5535300998134769, 0.5297178435954444],
+    [1e20, 1, 2, 3, 0.6053493580312813, 0.5535300998134769, 0.5297178435954444],
+    [-1e20, 1, 2, 3, 0.34764144261430197, 0.5660475644903111, 0.6748882523915809],
   ])("seed %d at (%d, %d, %d)", (seed, x, y, z, unit, noise4, noise25) => {
     expect(unitAt(seedOf(seed), x, y, z)).toBe(unit);
     expect(noiseAt(seedOf(seed), x, y, z, 4)).toBe(noise4);
@@ -113,6 +118,23 @@ describe("WorldCanvas", () => {
     canvas.set(1, 0, 0, "oak_leaves[persistent=false]");
     expect(canvas.get(0, 0, 0)).toBe("oak_leaves[persistent=true]");
     expect(canvas.get(1, 0, 0)).toBe("oak_leaves[persistent=false]");
+  });
+
+  it("refuses a height that no world can have", () => {
+    for (const height of [
+      [319, -64],
+      [0.5, 10],
+      [0, NaN],
+      [-3000, 0],
+      [0, 4000],
+      [0],
+    ] as unknown as [number, number][]) {
+      expect(() => new WorldCanvas({ height })).toThrow(/invalid height/);
+    }
+    const tall = new WorldCanvas({ height: [-2032, 2031] });
+    tall.set(0, -2032, 0, "stone");
+    tall.set(0, 2031, 0, "glass");
+    expect([-2032, 2031].map((y) => tall.get(0, y, 0))).toEqual(["stone", "glass"]);
   });
 
   it("refuses positions that are outside the world or not fixed", () => {
@@ -301,6 +323,19 @@ describe("migrations", () => {
       expect(status(foreign)).toMatch(/Warning: the file of the world's Ver\.[29]/);
     }
     expect(status({ version: 2, hash: "ff" })).not.toContain("→");
+  });
+
+  it("says what a refused Ver. left behind", async () => {
+    const migration = (await make((c) => c.set(0, 0, 0, "stone"))) as MigrationFile;
+    const up = { migration, direction: "up" } as const;
+    expect(refusalMessage(up, false, "no such block")).toMatch(
+      /Ver\.1 cannot be applied, and none of it was: no such block\nIf no server has it yet, delete /,
+    );
+    // Begun by an earlier run: neither "untouched" nor "delete the file".
+    const resumed = refusalMessage(up, true, "no such block");
+    expect(resumed).toContain("may be in the world already");
+    expect(resumed).not.toMatch(/none of it|delete/);
+    expect(refusalMessage({ migration, direction: "down" }, false, "x")).not.toContain("delete");
   });
 
   it("works from the command line, and shows in the capability manifest", async () => {

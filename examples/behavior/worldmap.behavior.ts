@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,6 +17,7 @@ import {
   makeWorldVersion,
   readWorldState,
   requestWorld,
+  runWorldCommand,
   worldUp,
 } from "../../src/cli/world.js";
 import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
@@ -105,11 +114,14 @@ export default defineBehavior(async (t) => {
     must((await makeWorldVersion(second, dir, "同じ")) === null, "no difference, no Ver.");
     const history = [one, two];
 
-    // -- Up from nothing, then on to Ver.2. --
-    await up(history, 1);
+    // -- Up from nothing, then on to Ver.2. A failed run may have left its
+    // blocks in the sandbox world, hence "from scratch". --
+    await worldUp({ serverDir, world: "world", history, target: 1, fromScratch: true });
     await matches(first, "Ver.1");
     // A player's blocks: one far from any drawing, one on a drawn floor.
     // The bot stands there, so the chunks are loaded and in its view.
+    // Creative, as the samples talk about every hit a mob lands.
+    await t.console("gamemode creative WorldMapBot");
     await t.console(`tp WorldMapBot ${X + 15} ${Y} ${Z + 5}`);
     await t.sleep(1500);
     await t.console(`setblock ${X + 30} ${Y} ${Z} gold_block`);
@@ -177,6 +189,16 @@ export default defineBehavior(async (t) => {
       String(advice).includes("Ver.3 cannot be applied") && String(advice).includes(bad.path),
       `the way out must be named: ${String(advice)}`,
     );
+    // The same refusal when an earlier run had begun it: part of it may be in the world.
+    const before = readFileSync(record, "utf8");
+    const pending = { version: 3, hash: bad.hash };
+    writeFileSync(record, JSON.stringify({ version: 2, hash: two.hash, pending }));
+    const resumed = String(await up([...history, bad], 3).catch(String));
+    must(
+      resumed.includes("Ver.3 cannot be finished") && !resumed.includes("none of it"),
+      `a resumed Ver. must not claim to be untouched: ${resumed}`,
+    );
+    writeFileSync(record, before);
     rmSync(bad.path);
     await matches(second, "after refusals");
 
@@ -207,6 +229,26 @@ export default defineBehavior(async (t) => {
     await up(history, 1);
     await up(history, 2);
     await matches(second, "after unexpected errors");
+
+    // -- A request that cannot be read, or not even deleted, is answered once. --
+    const requests = join(serverDir, "plugins", "skript-ts", "world");
+    writeFileSync(join(requests, "broken.request.json"), "{");
+    mkdirSync(join(requests, "folder.request.json", "inner"), { recursive: true });
+    await t.sleep(1500);
+    const answers = ["broken", "folder"].map((id) => join(requests, `${id}.status.json`));
+    const answered = answers.map((path) => readFileSync(path, "utf8"));
+    must(
+      answered.every((text) => (JSON.parse(text) as { code: string }).code === "request"),
+      `unreadable requests must fail: ${answered.join(" | ")}`,
+    );
+    must(!existsSync(join(requests, "broken.request.json")), "a broken request must be removed");
+    await t.sleep(1500);
+    must(
+      answers.every((path, i) => readFileSync(path, "utf8") === answered[i]),
+      "an unreadable request must not be answered again and again",
+    );
+    rmSync(join(requests, "folder.request.json"), { recursive: true });
+    for (const path of answers) rmSync(path);
 
     // -- One at a time. A large, slow migration, and a second request. --
     const large = defineWorld({
@@ -241,10 +283,62 @@ export default defineBehavior(async (t) => {
     must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
     const sampleDir = join(dir, "sample");
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
+    // A new world: no record, and none of the drawing in it.
+    rmSync(record);
     await up([sample], 1);
     await matches(example, "sample");
+
+    // -- Baseline: a world that already looks like Ver.1 but has no record,
+    // with a player's block in the drawing. Nothing is written. --
+    rmSync(record);
+    const drawnSample = new Canvas(example);
+    await example.draw(drawnSample);
+    let spot: readonly [number, number, number] | undefined;
+    drawnSample.forEach((x, y, z) => (spot ??= [x, y, z]));
+    const [px, py, pz] = spot as readonly [number, number, number];
+    await t.console(`forceload add ${px} ${pz}`);
+    await t.sleep(500);
+    await t.console(`setblock ${px} ${py} ${pz} gold_block`);
+    await t.console("save-all flush");
+    await t.sleep(1500);
+    // Going up instead would undo the player's block, so it is refused.
+    const stopped = up([sample], 1);
+    await refused("built", stopped);
+    const wayOut = String(await stopped.catch(String));
+    must(
+      wayOut.includes("world baseline") && wayOut.includes("--from-scratch"),
+      `both ways out must be named: ${wayOut}`,
+    );
+    must(!existsSync(record), "a refused start must leave no record");
+    must(openWorld(worldDir)(px, py, pz) === "gold_block", "a refused start must write nothing");
+    const baseline = { action: "baseline", world: "world", version: 1, hash: sample.hash };
+    const { world: recorded } = await requestWorld(serverDir, baseline);
+    must(
+      recorded?.version === 1 && recorded.hash === sample.hash && recorded.pending === undefined,
+      `baseline must record Ver.1: ${JSON.stringify(recorded)}`,
+    );
+    must((await up([sample], 1)).steps.length === 0, "a baselined Ver. is not applied again");
+    await t.console("save-all flush");
+    await t.sleep(1500);
+    must(openWorld(worldDir)(px, py, pz) === "gold_block", "baseline must not write blocks");
+    rmSync(record);
+    await worldUp({ serverDir, world: "world", history: [sample], fromScratch: true });
+    await matches(example, "from scratch");
+    // Through the command line, and on from there: back to Ver.0 below.
+    rmSync(record);
+    const code = await runWorldCommand(
+      ["baseline", "Ver.1", "--file", "examples/worldmap.ts", "--dir", sampleDir].concat(
+        "--server-dir",
+        serverDir,
+      ),
+      process.cwd(),
+    );
+    const { version: from, hash } = await readWorldState(serverDir, "world");
+    must(code === 0 && from === 1 && hash === sample.hash, `world baseline: Ver.${from}, ${hash}`);
+    await t.console(`forceload remove ${px} ${pz}`);
     await up([sample], 0);
-    must(readdirSync(join(serverDir, "plugins", "skript-ts", "world")).length === 0, "files left");
+    must(sameBlock(openWorld(worldDir)(px, py, pz), "air"), "going down from a baseline must work");
+    must(readdirSync(requests).length === 0, "files left");
   } finally {
     bot.disconnect();
     rmSync(record, { force: true });
