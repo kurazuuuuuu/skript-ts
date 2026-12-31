@@ -1,0 +1,64 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "bc8b0a8a0c3a9694943f58049844f614380d2447ff0011c4ff8ce7fb2354715e",
+  "summary": "エンジンの体力の読み取りを `health()` にまとめる変更と、ローカル変数にもグローバル変数と同じプレイヤーの置き換えを通す変更を確認しました。`.ir.json` の形と `.sk` の出力経路は、この範囲では変わっていません。`verify-affected` の期待値の変更は、新しいサンプルが `setHealth` を使うことで説明できます。golden の追加は本文の目的に沿っていて、テストを緩める変更、クリーンルーム違反、セキュリティの問題は見当たりません。Crit と Major はなく、テストの抜けと確認が取れていない端のケースを Minor で 2 件挙げます。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "offline player 型の値もローカルで本人に置き換わる",
+      "detail": "`Variables.connected` は `instanceof OfflinePlayer` で判定するので、退出前の `Player` だけでなく、コマンドの `offlinePlayer` 引数（`Commands.java` の `Bukkit.getOfflinePlayer`）も対象になります。この値をローカル変数や関数の引数に入れると、接続中なら `Player` として読まれるようになりました。グローバル変数は変更前からこの挙動です。本文と `stale` スイートが測っているのは `player` を入れた場合だけで、offline player 型の値をローカルに入れたときの Skript 2.17.1 の挙動は、この範囲からは確認できません。",
+      "failureScenario": "`offline player` 引数を `{_t}` に入れて `healthOf {_t}` を読むと、相手が接続中の場合、エンジンは体力を返すようになります。Skript がローカル変数の OfflinePlayer を置き換えないなら、`.sk` 側は値なしになり、結果が食い違います。",
+      "file": "engine/src/main/java/net/krz/skriptts/Engine.java",
+      "line": 443
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "heal by が 0 から数える変更を守るテストが無い",
+      "detail": "`PlayerStateFeature.java` の `heal` は起点を `le.getHealth()` から `health(le)` に変え、`docs/reference/player-state` にも「`heal(t, n)` はこの 0 から数える」と書いています。`stale` スイートで `heal ... by 1` を当てるのは、いなくなった牛だけです。この場合は `healthOf` が何を書いても 0 を返すので、起点を元に戻してもテストは通ります。差が観測できるのは、本文にある「死んでリスポーン前のプレイヤー」のような場合で、本文もスイートに入れていないと書いています。",
+      "failureScenario": "後の変更で `heal` の起点が `getHealth()` に戻っても、`stale` スイートを含むどのテストも失敗せず、Skript との食い違いに気づけません。",
+      "file": "examples/behavior/stale.behavior.ts",
+      "line": 69
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 206788,
+    "outputTokens": 5436,
+    "durationMs": 37132
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 383,
+        "files": [
+          "examples/behavior/stale.behavior.ts",
+          "examples/stale.ts",
+          "docs/changelog/stale-entities.md",
+          "docs/reference/lists-and-loops.ja.md",
+          "docs/reference/lists-and-loops.md",
+          "docs/reference/player-state.ja.md",
+          "docs/reference/player-state.md",
+          "tests/fixtures/stale.sk",
+          "tests/golden/variables.test.ts",
+          "tests/verify-affected.test.ts",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerStateFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java"
+        ]
+      }
+    ]
+  }
+}
