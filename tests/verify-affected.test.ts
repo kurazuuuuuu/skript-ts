@@ -195,7 +195,12 @@ describe("effectOfPath", () => {
   });
 
   it("compares the output for every file of the CLI, on top of the suites", () => {
-    const files = readdirSync(join(root, "src/cli")).map((name) => `src/cli/${name}`);
+    // Every suite runs in this one's world, so it runs them all.
+    const world = "src/cli/test-world.ts";
+    expect(effectOfPath(world)).toEqual({ kind: "all", modes: MODES });
+    const files = readdirSync(join(root, "src/cli"))
+      .map((name) => `src/cli/${name}`)
+      .filter((file) => file !== world);
     for (const file of ["src/cli.ts", "bin/skript-ts.mjs", "src/cli/new.ts", ...files]) {
       expect(needsComparison(effectOfPath(file)), file).toBe(true);
     }
@@ -522,12 +527,12 @@ describe("engine changes", () => {
   it("runs the suites of the samples that use a changed handler", () => {
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
-      "consolecmd,consolehold,mobcontrol",
+      "actormobs,consolecmd,consolehold,mobcontrol",
     );
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,terrain,world");
-    // Reached through healthOf as well, which only these five use.
+    // Reached through healthOf as well, which only these four use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "conversions,facing,mobcontrol,stale,state",
+      "conversions,mobcontrol,stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.

@@ -125,6 +125,8 @@ while read -r line; do
   if [ "$line" = "$FAIL_AT" ]; then say "$FAIL_WITH"; fi
   case "$line" in
     *reload) say "Loaded 1 script(s), 0 top-level structure(s)" ;;
+    gamerule*) set -- $line; echo "[12:00:00 INFO]: Gamerule $2 is now set to: $3" ;;
+    "weather clear") echo "[12:00:00 INFO]: Set the weather to clear" ;;
     stop) exit 0 ;;
   esac
 done

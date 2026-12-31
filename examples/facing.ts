@@ -6,7 +6,6 @@ import {
   equals,
   fallDistanceOf,
   fmt,
-  healthOf,
   isSet,
   lastSpawnedEntity,
   localVar,
@@ -52,9 +51,5 @@ export const facingScript: Script = script(
     send(player(), fmt("fall of a stand: ", fallDistanceOf(lastSpawnedEntity()))),
     setFallDistance(player(), 0),
     send(player(), "fallset: done"),
-  ]),
-  command("hearts", null, [
-    send(player(), fmt("hearts: ", healthOf(player()))),
-    send(player(), "hearts: done"),
   ]),
 );

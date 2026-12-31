@@ -88,7 +88,10 @@ export function defineActor(
 ): TopLevel {
   const { at, world, skin, invulnerable = false } = options;
   const type = requireEntityType(options.type ?? "mannequin");
-  if (at !== undefined && !(at.length >= 3 && at.every((n) => Number.isFinite(n)))) {
+  if (
+    at !== undefined &&
+    !(at.length >= 3 && at.length <= 5 && at.every((n) => Number.isFinite(n)))
+  ) {
     throw new RangeError(`actor "${id}": at must be [x, y, z] or [x, y, z, yaw, pitch]`);
   }
   if (world !== undefined && at === undefined) {

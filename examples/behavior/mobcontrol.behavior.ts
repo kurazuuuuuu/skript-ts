@@ -84,7 +84,7 @@ export default defineBehavior(async (t) => {
   try {
     await t.console("op MobBot");
     await t.console("gamemode creative MobBot");
-    // An earlier suite may leave the world on peaceful, where the husk is gone at once.
+    // Every suite starts on peaceful, where the husk is gone at once.
     await t.console("difficulty easy");
     await t.console("execute in minecraft:overworld run tp MobBot 896.5 -60 910.5 0 0");
     await until("the bot is there", async () => bot.blockNameAt(896, -61, 910) !== null);

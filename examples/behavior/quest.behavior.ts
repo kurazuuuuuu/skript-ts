@@ -61,6 +61,17 @@ export default defineBehavior(async (t) => {
     const reporting = [`試練の目標: ${REPORT}`];
     const finished = ["試練: 終えた", "試練の目標: <none>"];
 
+    /** Ask the server until the condition of an `execute` holds; `what` describes it. */
+    const until = async (condition: string, what: string): Promise<void> => {
+      const mark = bot.messages.length;
+      const deadline = Date.now() + 15_000;
+      while (!bot.messages.slice(mark).includes(what)) {
+        if (Date.now() >= deadline) throw new Error(`timed out waiting until ${what}`);
+        await t.console(`execute ${condition} run tellraw QuestBot "${what}"`);
+        await t.sleep(100);
+      }
+    };
+
     /** Kill a zombie next to the bot in one blow, dealt by the given entity. */
     const kill = (by: string) => async (): Promise<void> => {
       await t.console(
@@ -69,33 +80,30 @@ export default defineBehavior(async (t) => {
       await t.console(
         `damage @e[tag=questprey,limit=1] 1000 minecraft:mob_attack${by === "" ? "" : ` by ${by}`}`,
       );
+      // Most of these kills must change nothing, which a blow that missed would not show.
+      await until("unless entity @e[tag=questprey]", "the zombie is dead");
     };
     const byBot = kill("QuestBot");
-    /** Ask the server until the bot holds exactly this many of each. */
+    /** Wait until the bot holds exactly this many of each. */
     const expectItems = async (diamonds: number, gold: number): Promise<void> => {
       const held = (item: string, count: number): string =>
         count === 0
           ? `unless items entity QuestBot container.* minecraft:${item}`
           : `if items entity QuestBot container.* minecraft:${item}[count=${count}]`;
       // With the numbers: a late answer must not pass for that of the next check.
-      const right = `holds ${diamonds} and ${gold}`;
-      const mark = bot.messages.length;
-      const deadline = Date.now() + 10_000;
-      while (!bot.messages.slice(mark).includes(right)) {
-        if (Date.now() >= deadline) {
-          throw new Error(`the bot does not hold ${diamonds} diamonds and ${gold} gold ingots`);
-        }
-        await t.console(
-          `execute ${held("diamond", diamonds)} ${held("gold_ingot", gold)} run tellraw QuestBot "${right}"`,
-        );
-        await t.sleep(100);
-      }
+      await until(
+        `${held("diamond", diamonds)} ${held("gold_ingot", gold)}`,
+        `the bot holds ${diamonds} diamonds and ${gold} gold ingots`,
+      );
     };
 
     await t.console("op QuestBot"); // for the reload; the server also lets operators type faster
-    // An earlier suite may leave the world on peaceful, where a zombie is gone at once.
+    // Every suite starts on peaceful, where a zombie is gone at once.
     await t.console("difficulty easy");
     await t.console("tp QuestBot 900 -60 900");
+    // A zombie summoned before its chunk is loaded is there, but no selector
+    // finds it yet: the blow would hit nothing.
+    await until("at QuestBot if loaded ~2 ~ ~ if loaded ~-2 ~ ~", "the ground is loaded");
 
     // --- not started ---
     const untouched = ["試練: まだ受けていない", "試練の目標: <none>"];
@@ -141,7 +149,13 @@ export default defineBehavior(async (t) => {
 
     // --- a stage saved under its old name ---
     await expect("the old stage name", quest("old"), hunting(2));
-    quest("old")(); // the status above has already written the new name
+    // The status above has already written the new name, so set the old one
+    // again. The kill comes from the console, which does not wait for what
+    // the bot sends: let the bot say when its command has run.
+    const beforeOld = bot.messages.length;
+    quest("old")();
+    bot.chat('/tellraw QuestBot "the old name is set"');
+    await waitNew(beforeOld, "the old name is set");
     await expect("a kill with the old name", byBot, [`${TITLE}${REPORT}`, ...reporting]);
 
     // --- room for one of the two items: the other one is dropped ---

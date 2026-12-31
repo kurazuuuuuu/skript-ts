@@ -31,8 +31,3 @@ command /fallset [<number>]:
         send "fall of a stand: %fall distance of last spawned entity%" to player
         set fall distance of player to 0
         send "fallset: done" to player
-
-command /hearts:
-    trigger:
-        send "hearts: %health of player%" to player
-        send "hearts: done" to player

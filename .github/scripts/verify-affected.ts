@@ -138,6 +138,8 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   ],
   // `verify` does not pass through these, but the build may.
   [/^src\/cli\/(material-names|probe|probe-host|skills|type-names|watch)\.ts$/, { kind: "emit" }],
+  // The world that every suite runs in.
+  [/^src\/cli\/test-world\.ts$/, { kind: "all", modes: MODES }],
   // The rest of the CLI runs both the build and `verify`. Which suites
   // --suites selects is up to the unit tests: no run would show it.
   [

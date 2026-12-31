@@ -14,7 +14,7 @@ export default defineBehavior(async (t) => {
     if (!fresh().includes(done)) throw new Error(`no answer to /${command}`);
     return (
       fresh()
-        .filter((m) => /^(facing|fall|hearts)\b/.test(m) && m !== done)
+        .filter((m) => /^(facing|fall)\b/.test(m) && m !== done)
         // Skript writes the level pitch of a block that faces somewhere as -0.
         .map((m) => m.replace(/ -0$/, " 0"))
         .join(" | ")
@@ -24,14 +24,18 @@ export default defineBehavior(async (t) => {
     const got = await ask(command);
     if (got !== want) throw new Error(`/${command}: expected ${want}, got ${got}`);
   };
-  /** Let the bot fall from high up, bring it to the camp on the way, and return the hearts it has after that. */
-  const heartsAfter = async (rescue: string): Promise<number> => {
+  /** Let the bot fall from high up and bring it to the camp on the way. Has it full health after that? */
+  const unhurtAfter = async (rescue: string): Promise<boolean> => {
     await t.console("effect give FacingBot instant_health 1 5");
     await t.console("execute in overworld run tp FacingBot 400.5 150 400.5");
     await t.sleep(300);
     await ask(rescue);
     await t.sleep(700);
-    return Number((await ask("hearts")).replace("hearts: ", ""));
+    const mark = bot.messages.length;
+    await t.console('execute as FacingBot if entity @s[nbt={Health:20f}] run tellraw @s "unhurt"');
+    await t.console('tellraw FacingBot "asked"');
+    for (let i = 0; i < 50 && !bot.messages.slice(mark).includes("asked"); i++) await t.sleep(100);
+    return bot.messages.slice(mark).includes("unhurt");
   };
   try {
     await t.console("difficulty peaceful");
@@ -62,10 +66,10 @@ export default defineBehavior(async (t) => {
     await expect("fallset 7.3", "fall: as set | fall: 7.3 | fall of a stand: 7.3");
     await expect("fallset -2", "fall: as set | fall: -2 | fall of a stand: -2");
 
-    const hurt = await heartsAfter("camp");
-    if (!(hurt < 10)) throw new Error("a teleport should not end the fall");
-    const safe = await heartsAfter("safecamp");
-    if (safe !== 10) throw new Error(`setFallDistance(0) should save the player, hearts: ${safe}`);
+    if (await unhurtAfter("camp")) throw new Error("a teleport should not end the fall");
+    if (!(await unhurtAfter("safecamp"))) {
+      throw new Error("setFallDistance(0) should save the player");
+    }
   } finally {
     bot.disconnect();
     await t.console("fill 396 100 396 404 101 404 air");

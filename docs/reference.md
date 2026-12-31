@@ -15,8 +15,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
-- [Facing and falling](reference/facing.md) — yaw and pitch, the fall
-  distance
+- [Inside chests and bags](reference/containers.md) — ender chests, the
+  items of an inventory as a list, bundles and shulker boxes
 - [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option
@@ -32,6 +32,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Method chains](reference/method-chains.md)
 - [Custom functions](reference/functions.md)
 - [Text operations](reference/text.md) — and string escaping
+- [Numbers from text](reference/parse-number.md) — what a player typed as a
+  number
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
 - [Entities, blocks and players as other values](reference/value-conversions.md) —
@@ -39,6 +41,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
+- [Facing and falling](reference/facing.md) — yaw and pitch, the fall
+  distance
 - [Entity type names](reference/entity-types.md) — what `typeOf` says for
   each kind, and how to compare it
 - [Display entities](reference/displays.md) — floating texts, block and
@@ -51,6 +55,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
 - [World operations and periodical events](reference/world.md)
+- [Loading chunks](reference/load-chunk.md) — in the background
+  (engine-only)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one
   statement (engine-only)
 - [World paint](reference/paint.md) — shapes and fills
