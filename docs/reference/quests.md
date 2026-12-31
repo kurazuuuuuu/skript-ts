@@ -72,7 +72,8 @@ Everything else can be used in any script.
 - `progress` accepts only stages with a `count`.
 - The new stage is saved before anything else happens. Repeating a
   step, or taking it late, never moves a player back and never pays a
-  reward twice.
+  reward twice. A killed server is the exception: see
+  [What is saved](#what-is-saved).
 - Without a player nothing happens: `asPlayer(attacker())` has no value
   when a zombie was killed by a fall or by a skeleton.
 
@@ -88,8 +89,11 @@ those left over are dropped at the player's feet.
   from a variable that `reward` sets first is an error; build it in
   place instead, as in
   `giveItem(p, withName(item("diamond sword"), str("Oath")))`. A
-  variable set by a function that `reward` calls is not noticed: the
-  item is the one from before the call, or none.
+  variable set by a function that `reward` calls, or by a statement of
+  an extension, is not noticed: the item is the one from before, or
+  none.
+- Room that `reward` itself makes, for example with `removeItem`, does
+  not count, because the check comes first.
 - Items for somebody else, and items inside another statement such as
   `when`, are not checked. What does not fit is destroyed, except by
   `giveItem` under the engine, which drops it.
