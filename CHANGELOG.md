@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added: world migrations (engine-only)
+
+Describe a world in TypeScript with `defineWorld`, and let `skript-ts world make` / `up` / `status` apply only what changed since the last Ver. See [the reference](docs/reference.md#world-migrations-a-world-as-code-engine-only).
+
 ### Changed: TypeScript 7
 
 skript-ts now bundles TypeScript 7.0.2 (previously 5.9.3). The CLI checks your project with its bundled copy and your own `tsconfig.json`, so a project that passed before can now fail its typecheck.

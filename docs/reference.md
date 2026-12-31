@@ -1961,6 +1961,107 @@ and `examples/behavior/paint.behavior.ts` verifies
 the geometry and the seed reproducibility against a
 live server under the engine.
 
+## World migrations: a world as code (engine-only)
+
+Describe the finished world in TypeScript, and apply only
+what changed since the last time, the way SQL migrations
+work. Each difference is a numbered **Ver.** kept as a
+file; the world remembers which Ver. it is at. There is
+no `.sk` form: the world's server must run the engine.
+[world-migration.md](world-migration.md) covers the file
+format and what the engine does.
+
+```ts
+// world.ts
+import { cuboid, defineWorld, item, location, mixFill } from "skript-ts";
+
+export default defineWorld({
+  world: "world",
+  draw(canvas) {
+    canvas.paint(
+      cuboid(location(0, 63, 0), location(31, 63, 31)),
+      mixFill([
+        [item("stone bricks"), 3],
+        [item("andesite"), 1],
+      ]),
+    );
+    canvas.set(4, 64, 4, "oak_stairs[facing=north,half=top]");
+  },
+});
+```
+
+```sh
+skript-ts world make "plaza"                # world.migrations/0001-plaza.stsworld
+skript-ts world up --server-dir ./server    # to the newest Ver.
+# edit world.ts, then
+skript-ts world make "wider plaza"          # Ver.2 holds only the difference
+skript-ts world up --server-dir ./server
+skript-ts world up 1 --server-dir ./server  # back to Ver.1
+skript-ts world status --server-dir ./server
+```
+
+| `defineWorld` option | Meaning                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| `draw(canvas)`       | draws the **whole finished world**, from nothing, every time                                        |
+| `world`              | name of the Minecraft world (default `"world"`)                                                     |
+| `base`               | what an undrawn cell is taken to hold: a block, or `(x, y, z) => block` (default air)               |
+| `height`             | lowest and highest drawable y (default `[-64, 319]`)                                                |
+| `checks`             | functions run on the canvas before `make`; a returned text or a throw stops it, and no Ver. is made |
+
+| Canvas method                      | Meaning                                                        |
+| ---------------------------------- | -------------------------------------------------------------- |
+| `paint(shape, fill, { replace? })` | the shapes and fills of `paint()` above, with the same results |
+| `set(x, y, z, block)`              | one block; `null` makes the cell undrawn again                 |
+| `get(x, y, z)`                     | the block as text, or `null` when undrawn                      |
+| `forEach((x, y, z, block) => ...)` | every drawn cell                                               |
+
+- **Blocks** are names with optional states,
+  `"stone bricks"` or `"oak_stairs[facing=north]"`, as a
+  text or in `item(...)`. States left out take the
+  server's default, except that leaves are
+  `persistent=true` unless stated: other leaves decay.
+  Block entity data (`{...}`) is not supported.
+- **Positions** are fixed numbers in `location(x, y, z)`,
+  without a world. `replace` with a bare name matches any
+  state, and an undrawn cell counts as its base block.
+- **Drawn and undrawn cells.** Only drawn cells are ever
+  written; drawn `air` clears a cell. A cell that stops
+  being drawn, or that a step back to an older Ver.
+  leaves undrawn, becomes its `base` block — what the
+  world held before Ver.1 is not recorded.
+- **What a migration touches.** Only the cells that
+  differ between two Vers. Blocks players placed or broke
+  anywhere else stay as they are; inside the difference
+  the migration wins. A block that already is what it
+  should be is not rewritten, so a chest keeps its items.
+- Writes apply **no physics**, like `paint()`. The game
+  goes on afterwards: grass under a solid block still
+  turns to dirt, for example.
+
+| Command                 | Notes                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `world make <name>`     | needs no server; makes nothing when nothing changed                                                               |
+| `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25) |
+| `world status`          | without `--server-dir`, lists the files only                                                                      |
+| `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it                                     |
+
+All take `--file` (default `world.ts`), `--dir` (default:
+the definition's name with `.migrations`) and `--json`.
+Keep the migration files in version control and never edit
+them: each one names its predecessor by hash, and a
+damaged, missing or foreign file stops `up` before a block
+changes. To redo the newest Ver. before it was applied
+anywhere, delete its file and `make` again.
+
+If the server stops halfway, the Ver. has not advanced;
+run `world up` again to finish, or `world up <old Ver.>`
+to undo. Nothing is said in chat.
+
+`examples/worldmap.ts` is the sample definition.
+`examples/behavior/worldmap.behavior.ts` and
+`worldcrash.behavior.ts` compare the region files on disk
+with the drawing, including after a killed server.
+
 ## Particles and fireworks (engine-only)
 
 Fire-and-forget visual effects, executed natively on

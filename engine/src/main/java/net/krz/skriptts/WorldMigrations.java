@@ -1,0 +1,462 @@
+package net.krz.skriptts;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+
+/**
+ * Applies world migrations for the CLI's {@code skript-ts world}.
+ *
+ * <p>The CLI talks through files, like the reload.request /
+ * reload.status pair: it puts {@code <id>.request.json} (and the
+ * migration as {@code <id>.stsworld}) into {@code plugins/skript-ts/world/},
+ * and reads progress and the outcome from {@code <id>.status.json}.
+ * Nothing is said in chat.
+ *
+ * <p>The applied Ver. lives in the world's own folder
+ * ({@value #STATE_FILE}), so a restored backup brings its Ver. along.
+ * Order is what makes an interruption safe: the state file first says
+ * which migration is under way, then blocks are written, then the world
+ * is flushed to disk, and only then does the Ver. change. Writing a
+ * cell twice is harmless, so after a crash the same migration simply
+ * runs again, in either direction.
+ */
+final class WorldMigrations {
+
+    static final String STATE_FILE = "skript-ts-world.json";
+    private static final Pattern REQUEST = Pattern.compile("([A-Za-z0-9-]{1,64})\\.request\\.json");
+    /** Chunks held loaded at a time, including the ones still loading. */
+    private static final int CHUNK_WINDOW = 48;
+    private static final int DEFAULT_BUDGET_MS = 25;
+    private static final int STATUS_INTERVAL_TICKS = 5;
+
+    private final JavaPlugin plugin;
+    private final Path dir;
+    private final BukkitTask pollTask;
+    /** The one migration under way; null when idle. */
+    private Job job;
+
+    WorldMigrations(JavaPlugin plugin) {
+        this.plugin = plugin;
+        this.dir = plugin.getDataFolder().toPath().resolve("world");
+        // Whatever is here was meant for an earlier run of the server.
+        // Its CLI sees the status file disappear and says so.
+        File[] stale = dir.toFile().listFiles(File::isFile);
+        if (stale != null) for (File f : stale) f.delete();
+        pollTask = Bukkit.getScheduler().runTaskTimer(plugin, this::poll, 10L, 10L);
+    }
+
+    void shutdown() {
+        pollTask.cancel();
+        if (job != null) job.fail("stopped", "the server stopped");
+    }
+
+    /** One look for requests; runs on the main thread. */
+    private void poll() {
+        String[] names = dir.toFile().list();
+        if (names == null) return;
+        for (String name : names) {
+            var m = REQUEST.matcher(name);
+            if (m.matches()) handle(m.group(1));
+        }
+    }
+
+    private void handle(String id) {
+        Path requestPath = dir.resolve(id + ".request.json");
+        try {
+            Map<?, ?> request = (Map<?, ?>) Json.parse(Files.readString(requestPath, StandardCharsets.UTF_8));
+            Files.delete(requestPath);
+            World world = Bukkit.getWorld(String.valueOf(request.get("world")));
+            if (world == null) {
+                throw new Refused("world", "the server has no world \"" + request.get("world") + "\"");
+            }
+            String action = String.valueOf(request.get("action"));
+            if (action.equals("status")) {
+                writeStatus(id, "done", world, Map.of());
+                return;
+            }
+            if (job != null) {
+                throw new Refused("busy", "another migration is under way (" + job.describe() + ")");
+            }
+            switch (action) {
+                case "baseline" -> baseline(id, world, request);
+                case "apply" -> {
+                    job = new Job(id, world, request);
+                    job.start();
+                }
+                default -> throw new Refused("request", "unknown request: " + action);
+            }
+        } catch (Refused e) {
+            writeFailure(id, null, e.code, e.getMessage());
+        } catch (Exception e) {
+            writeFailure(id, null, "request", "cannot handle the request: " + e);
+        }
+    }
+
+    /** Record a Ver. without writing blocks, for a world that already looks like it. */
+    private void baseline(String id, World world, Map<?, ?> request) throws IOException, Refused {
+        State state = State.read(world);
+        if (state.version != 0 || state.pendingVersion != 0) {
+            throw new Refused("version", "the world already has a recorded Ver. (" + state.describe() + ")");
+        }
+        new State(((Number) request.get("version")).intValue(), (String) request.get("hash"), 0, "").write(world);
+        writeStatus(id, "done", world, Map.of());
+    }
+
+    // ------------------------------------------------------------------
+    // The Ver. a world is at
+    // ------------------------------------------------------------------
+
+    /**
+     * @param version the applied Ver., 0 for none
+     * @param hash the hash of that Ver.'s file, "" for none
+     * @param pendingVersion the migration that was started and has not finished, 0 for none
+     */
+    private record State(int version, String hash, int pendingVersion, String pendingHash) {
+
+        static State read(World world) throws IOException, Refused {
+            Path path = path(world);
+            if (!Files.exists(path)) return new State(0, "", 0, "");
+            try {
+                Map<?, ?> map = (Map<?, ?>) Json.parse(Files.readString(path, StandardCharsets.UTF_8));
+                int pendingVersion = 0;
+                String pendingHash = "";
+                if (map.get("pending") instanceof Map<?, ?> pending) {
+                    pendingVersion = ((Number) pending.get("version")).intValue();
+                    pendingHash = (String) pending.get("hash");
+                }
+                return new State(((Number) map.get("version")).intValue(), (String) map.get("hash"),
+                        pendingVersion, pendingHash);
+            } catch (RuntimeException e) {
+                throw new Refused("state", "cannot read the world's Ver. record: " + path + " (" + e.getMessage() + ")");
+            }
+        }
+
+        private static Path path(World world) {
+            return world.getWorldFolder().toPath().resolve(STATE_FILE);
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("version", version);
+            map.put("hash", hash);
+            if (pendingVersion != 0) {
+                map.put("pending", Map.of("version", pendingVersion, "hash", pendingHash));
+            }
+            return map;
+        }
+
+        void write(World world) throws IOException {
+            Path path = path(world);
+            Path tmp = path.resolveSibling(STATE_FILE + ".tmp");
+            try (FileChannel out = FileChannel.open(tmp, StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                ByteBuffer bytes = ByteBuffer.wrap(Json.write(toMap()).getBytes(StandardCharsets.UTF_8));
+                while (bytes.hasRemaining()) out.write(bytes);
+                out.force(true);
+            }
+            replace(tmp, path);
+        }
+
+        String describe() {
+            return "Ver." + version + (pendingVersion == 0 ? "" : ", with Ver." + pendingVersion + " unfinished");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Applying one migration
+    // ------------------------------------------------------------------
+
+    private final class Job {
+        private final String id;
+        private final World world;
+        private final boolean up;
+        private final long budgetNanos;
+        private final long startedAt = System.nanoTime();
+
+        private WorldPatch patch;
+        private State target;
+        /** Block to write per run id; index 0 (leave alone) stays null. */
+        private BlockData[] blocks;
+        private int nextChunk;
+        private int held;
+        private final ArrayDeque<Loaded> ready = new ArrayDeque<>();
+        private long visited;
+        private long written;
+        private int ticks;
+        private BukkitTask task;
+        private boolean ended;
+
+        /** A loaded chunk with the read position of its next section. */
+        private static final class Loaded {
+            final Chunk chunk;
+            final WorldPatch.Reader in;
+            int sections;
+
+            Loaded(Chunk chunk, WorldPatch.Reader in, int sections) {
+                this.chunk = chunk;
+                this.in = in;
+                this.sections = sections;
+            }
+        }
+
+        Job(String id, World world, Map<?, ?> request) {
+            this.id = id;
+            this.world = world;
+            this.up = !"down".equals(request.get("direction"));
+            int budget = request.get("budgetMs") instanceof Number n ? n.intValue() : DEFAULT_BUDGET_MS;
+            this.budgetNanos = Math.max(1, Math.min(1000, budget)) * 1_000_000L;
+        }
+
+        String describe() {
+            return patch == null ? "starting" : "Ver." + patch.version() + ", "
+                    + visited * 100 / Math.max(1, patch.changed()) + "%";
+        }
+
+        void start() {
+            report("checking");
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                WorldPatch decoded = null;
+                String problem = null;
+                Path file = dir.resolve(id + ".stsworld");
+                try {
+                    decoded = WorldPatch.decode(Files.readAllBytes(file));
+                    Files.delete(file);
+                } catch (IOException e) {
+                    problem = e.getMessage() == null ? e.toString() : e.getMessage();
+                }
+                WorldPatch result = decoded;
+                String message = problem;
+                if (!plugin.isEnabled()) return;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (ended) return;
+                    if (result == null) fail("file", message);
+                    else begin(result);
+                });
+            });
+        }
+
+        /** Every check that can refuse the migration; the last step is the first write. */
+        private void begin(WorldPatch decoded) {
+            patch = decoded;
+            try {
+                State state = State.read(world);
+                boolean fits = state.pendingVersion != 0
+                        ? state.pendingVersion == patch.version() && state.pendingHash.equals(patch.hash())
+                        : up
+                                ? state.version == patch.version() - 1 && state.hash.equals(patch.parent())
+                                : state.version == patch.version() && state.hash.equals(patch.hash());
+                if (!fits) {
+                    throw new Refused("version", "the world is at " + state.describe() + "; the migration of Ver."
+                            + patch.version() + " does not connect to it");
+                }
+                if (patch.minSectionY() * 16 < world.getMinHeight()
+                        || patch.maxSectionY() * 16 + 15 >= world.getMaxHeight()) {
+                    throw new Refused("height", "the drawing leaves the world's height (" + world.getMinHeight() + " to "
+                            + (world.getMaxHeight() - 1) + ")");
+                }
+                blocks = new BlockData[patch.pairs().length + 1];
+                BlockData[] palette = new BlockData[patch.palette().size()];
+                for (int i = 0; i < palette.length; i++) {
+                    try {
+                        palette[i] = Bukkit.createBlockData(patch.palette().get(i));
+                    } catch (IllegalArgumentException e) {
+                        throw new Refused("block", "this server has no such block or state: " + patch.palette().get(i));
+                    }
+                }
+                for (int i = 1; i < blocks.length; i++) {
+                    blocks[i] = palette[patch.pairs()[i - 1][up ? 1 : 0]];
+                }
+                target = up
+                        ? new State(patch.version(), patch.hash(), 0, "")
+                        : new State(patch.version() - 1, patch.parent(), 0, "");
+                new State(state.version, state.hash, patch.version(), patch.hash()).write(world);
+            } catch (Refused e) {
+                fail(e.code, e.getMessage());
+                return;
+            } catch (IOException e) {
+                fail("state", "cannot record the world's Ver.: " + e);
+                return;
+            }
+            plugin.getLogger().info("world migration: Ver." + patch.version() + (up ? " up" : " down")
+                    + " on " + world.getName() + ", " + patch.changed() + " block(s)");
+            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        }
+
+        private void tick() {
+            try {
+                long deadline = System.nanoTime() + budgetNanos;
+                requestChunks();
+                if (ended) return;
+                while (!ready.isEmpty() && System.nanoTime() < deadline) {
+                    Loaded loaded = ready.peek();
+                    if (loaded.sections > 0) {
+                        writeSection(loaded);
+                        loaded.sections--;
+                    }
+                    if (loaded.sections == 0) {
+                        ready.poll();
+                        release(loaded.chunk);
+                    }
+                }
+                if (held == 0 && nextChunk == patch.chunks().size()) finish();
+                else if (++ticks % STATUS_INTERVAL_TICKS == 0) report("applying");
+            } catch (Exception e) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "world migration failed", e);
+                fail("apply", "error while applying: " + e);
+            }
+        }
+
+        private void requestChunks() {
+            while (!ended && held < CHUNK_WINDOW && nextChunk < patch.chunks().size()) {
+                WorldPatch.ChunkPart part = patch.chunks().get(nextChunk++);
+                held++;
+                // Completes on the main thread, at once when the chunk is loaded.
+                world.getChunkAtAsync(part.x(), part.z(), true).whenComplete((chunk, error) -> {
+                    if (ended) return;
+                    if (chunk == null) {
+                        fail("chunk", "cannot load chunk (" + part.x() + ", " + part.z() + "): " + error);
+                        return;
+                    }
+                    world.addPluginChunkTicket(part.x(), part.z(), plugin);
+                    ready.add(new Loaded(chunk, new WorldPatch.Reader(patch.cells(), part.offset()), part.sections()));
+                });
+            }
+        }
+
+        private void release(Chunk chunk) {
+            held--;
+            world.removePluginChunkTicket(chunk.getX(), chunk.getZ(), plugin);
+        }
+
+        private void writeSection(Loaded loaded) {
+            int baseY = loaded.in.signed() * 16;
+            for (int cell = 0; cell < WorldPatch.SECTION_CELLS;) {
+                BlockData data = blocks[loaded.in.varint()];
+                int end = cell + loaded.in.varint();
+                if (data == null) {
+                    cell = end;
+                    continue;
+                }
+                visited += end - cell;
+                for (; cell < end; cell++) {
+                    Block block = loaded.chunk.getBlock(cell & 15, baseY + (cell >> 8), (cell >> 4) & 15);
+                    // Equal blocks stay as they are, contents of chests included.
+                    if (block.getBlockData().equals(data)) continue;
+                    // No physics, like paint(): sand stays up, water stays put.
+                    block.setBlockData(data, false);
+                    written++;
+                }
+            }
+        }
+
+        private void finish() throws IOException {
+            report("saving");
+            // The Ver. may only reach the disk after every block has.
+            world.save(true);
+            target.write(world);
+            end();
+            plugin.getLogger().info("world migration: " + world.getName() + " is now Ver." + target.version
+                    + " (" + written + " block(s) written)");
+            writeStatus(id, "done", world, progress());
+        }
+
+        void fail(String code, String message) {
+            end();
+            writeFailure(id, patch == null ? null : progress(), code, message);
+        }
+
+        private void end() {
+            ended = true;
+            if (task != null) task.cancel();
+            world.removePluginChunkTickets(plugin);
+            job = null;
+        }
+
+        private Map<String, Object> progress() {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("done", visited);
+            map.put("total", patch.changed());
+            map.put("written", written);
+            map.put("ticks", ticks);
+            map.put("millis", (System.nanoTime() - startedAt) / 1_000_000L);
+            return map;
+        }
+
+        private void report(String state) {
+            writeStatus(id, state, null, patch == null ? Map.of() : progress());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Status files
+    // ------------------------------------------------------------------
+
+    /** Why a request was turned down; {@code code} is for programs, the message for people. */
+    private static final class Refused extends Exception {
+        final String code;
+
+        Refused(String code, String message) {
+            super(message);
+            this.code = code;
+        }
+    }
+
+    private void writeFailure(String id, Map<String, Object> progress, String code, String message) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        if (progress != null) fields.putAll(progress);
+        fields.put("code", code);
+        fields.put("error", message);
+        writeStatus(id, "failed", null, fields);
+    }
+
+    /** With a world, the status also says which Ver. it is at. */
+    private void writeStatus(String id, String state, World world, Map<String, Object> fields) {
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("id", id);
+        status.put("state", state);
+        status.putAll(fields);
+        try {
+            if (world != null) status.put("world", State.read(world).toMap());
+        } catch (Refused | IOException e) {
+            status.put("state", "failed");
+            status.put("code", "state");
+            status.put("error", e.getMessage());
+        }
+        status.put("updatedAt", System.currentTimeMillis());
+        Path path = dir.resolve(id + ".status.json");
+        Path tmp = dir.resolve(id + ".status.tmp");
+        try {
+            Files.writeString(tmp, Json.write(status), StandardCharsets.UTF_8);
+            replace(tmp, path);
+        } catch (IOException e) {
+            plugin.getLogger().warning("skript-ts: failed to write " + path + ": " + e.getMessage());
+        }
+    }
+
+    private static void replace(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+}

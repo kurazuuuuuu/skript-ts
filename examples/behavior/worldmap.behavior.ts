@@ -1,0 +1,196 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { defineBehavior } from "../../src/behavior.js";
+import {
+  WorldRequestError,
+  makeWorldVersion,
+  readWorldState,
+  requestWorld,
+  worldUp,
+} from "../../src/cli/world.js";
+import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
+import { WorldCanvas as Canvas } from "../../src/world/canvas.js";
+import type { MigrationFile } from "../../src/world/migration.js";
+import example from "../worldmap.js";
+import { openWorld, sameBlock } from "./anvil.js";
+
+// World migrations (engine-only), end to end: make two Vers., go up,
+// up, down and up again, and after each step compare every drawn cell
+// with the region files on disk. Also: blocks outside the difference
+// survive, nothing is said in chat, one migration runs at a time, and
+// damaged or unrelated migrations are refused before a block changes.
+// (An interrupted server is worldcrash.behavior.ts.)
+
+const X = 1200;
+const Z = 1200;
+const Y = -60;
+
+const ground = (canvas: WorldCanvas): void => {
+  canvas.paint(
+    cuboid(location(X - 20, Y - 1, Z - 20), location(X + 20, Y - 1, Z + 20)),
+    "smooth stone",
+  );
+  canvas.set(X, Y, Z, "oak_stairs[facing=east,half=top]");
+  canvas.set(X + 2, Y, Z, "chest[facing=west]");
+  canvas.set(X + 4, Y, Z, "water");
+  canvas.set(X + 6, Y + 5, Z, "gravel");
+};
+const first = defineWorld({ draw: ground });
+const second = defineWorld({
+  draw(canvas) {
+    ground(canvas);
+    canvas.set(X, Y, Z, "oak_stairs[facing=west,half=bottom]");
+    canvas.set(X + 2, Y, Z, null); // no longer drawn: back to the base, air
+    canvas.paint(sphere(location(X - 10, Y + 8, Z - 10), 5), "blue_stained_glass");
+    canvas.set(X - 10, Y, Z, "stone_brick_slab[type=top,waterlogged=true]");
+  },
+});
+
+const must = (ok: boolean, what: string): void => {
+  if (!ok) throw new Error(what);
+};
+
+export default defineBehavior(async (t) => {
+  if (t.mode !== "engine") return; // engine-only features; see header comment
+  const { serverDir } = t;
+  const worldDir = join(serverDir, "world");
+  const record = join(worldDir, "skript-ts-world.json");
+  const dir = mkdtempSync(join(tmpdir(), "skript-ts-world-"));
+  const bot = await t.connect("WorldMapBot");
+  // The sandbox world outlives a run; the Vers. of an earlier one do not matter.
+  rmSync(record, { force: true });
+
+  const up = (history: readonly MigrationFile[], target: number, budgetMs?: number) =>
+    worldUp({
+      serverDir,
+      world: "world",
+      history,
+      target,
+      ...(budgetMs !== undefined ? { budgetMs } : {}),
+    });
+  const refused = async (code: string, run: Promise<unknown>): Promise<void> => {
+    const err = await run.then(
+      () => null,
+      (e: unknown) => e,
+    );
+    must(
+      err instanceof WorldRequestError && err.code === code,
+      `expected a refusal "${code}", got ${String(err)}`,
+    );
+  };
+  /** Every cell of the finished form is on disk, state for state. */
+  const matches = async (definition: typeof first, label: string): Promise<void> => {
+    const canvas = new Canvas(definition);
+    await definition.draw(canvas);
+    const saved = openWorld(worldDir);
+    canvas.forEach((x, y, z, block) => {
+      const actual = saved(x, y, z);
+      must(sameBlock(actual, block), `${label}: (${x}, ${y}, ${z}) is ${actual}, not ${block}`);
+    });
+  };
+
+  try {
+    const one = (await makeWorldVersion(first, dir, "一つ目")) as MigrationFile;
+    const two = (await makeWorldVersion(second, dir, "二つ目")) as MigrationFile;
+    must(one.version === 1 && two.version === 2, "Vers. must count up from 1");
+    must((await makeWorldVersion(second, dir, "同じ")) === null, "no difference, no Ver.");
+    const history = [one, two];
+
+    // -- Up from nothing, then on to Ver.2. --
+    await up(history, 1);
+    await matches(first, "Ver.1");
+    // A player's blocks: one far from any drawing, one on a drawn floor.
+    // The bot stands there, so the chunks are loaded and in its view.
+    await t.console(`tp WorldMapBot ${X + 15} ${Y} ${Z + 5}`);
+    await t.sleep(1500);
+    await t.console(`setblock ${X + 30} ${Y} ${Z} gold_block`);
+    await t.console(`setblock ${X + 10} ${Y} ${Z + 10} diamond_block`);
+    const chatBefore = bot.messages.length;
+    await up(history, 2);
+    await matches(second, "Ver.2");
+    must(sameBlock(openWorld(worldDir)(X + 2, Y, Z), "air"), "an undrawn cell returns to the base");
+
+    // -- Back, and forward again. --
+    await up(history, 1);
+    await matches(first, "back at Ver.1");
+    must((await readWorldState(serverDir, "world")).version === 1, "the world must say Ver.1");
+    await up(history, 2);
+    await matches(second, "Ver.2 again");
+    must((await up(history, 2)).steps.length === 0, "an applied Ver. is not applied twice");
+    const saved = openWorld(worldDir);
+    must(saved(X + 30, Y, Z) === "gold_block", "a block outside the drawing must survive");
+    must(saved(X + 10, Y, Z + 10) === "diamond_block", "a block on the floor must survive");
+    must(saved(X + 5, Y, Z) === "air", "placed water must not flow");
+    must(saved(X + 6, Y + 5, Z) === "gravel", "placed gravel must not fall");
+    must(
+      bot.messages.length === chatBefore,
+      `migrations must stay out of chat: ${bot.messages.slice(chatBefore).join(" | ")}`,
+    );
+
+    // -- Refusals. Each leaves the world at Ver.2. --
+    const damaged = join(dir, "damaged");
+    const apply = (patch: string, direction: "up" | "down") =>
+      requestWorld(serverDir, { action: "apply", world: "world", direction }, { patch });
+    const bytes = readFileSync(two.path);
+    bytes[bytes.length - 20] = (bytes[bytes.length - 20] as number) ^ 1;
+    writeFileSync(damaged, bytes);
+    await refused("file", apply(damaged, "down"));
+    writeFileSync(damaged, readFileSync(two.path).subarray(0, -10));
+    await refused("file", apply(damaged, "down"));
+    await refused("version", apply(two.path, "up"));
+    await refused("version", apply(one.path, "down"));
+    const otherDir = join(dir, "other");
+    const other = (await makeWorldVersion(second, otherDir, "別の歴史")) as MigrationFile;
+    await refused("version", apply(other.path, "down"));
+    await refused("world", requestWorld(serverDir, { action: "status", world: "no_such_world" }));
+    await refused(
+      "version",
+      requestWorld(serverDir, { action: "baseline", world: "world", version: 1, hash: one.hash }),
+    );
+    const badState = defineWorld({
+      draw(canvas) {
+        void second.draw(canvas);
+        canvas.set(X, Y, Z, "oak_stairs[facing=sideways]");
+      },
+    });
+    const bad = (await makeWorldVersion(badState, dir, "ない状態")) as MigrationFile;
+    await refused("block", apply(bad.path, "up"));
+    rmSync(bad.path);
+    await matches(second, "after refusals");
+
+    // -- One at a time. A large, slow migration, and a second request. --
+    const large = defineWorld({
+      draw(canvas) {
+        void second.draw(canvas);
+        canvas.paint(
+          cuboid(location(X - 40, Y + 20, Z - 40), location(X + 39, Y + 59, Z + 39)),
+          "glass",
+        );
+      },
+    });
+    const three = (await makeWorldVersion(large, dir, "大きい")) as MigrationFile;
+    const running = up([...history, three], 3, 2);
+    for (;;) {
+      if ((await readWorldState(serverDir, "world")).pending?.version === 3) break;
+      await t.sleep(50);
+    }
+    await refused("busy", apply(two.path, "down"));
+    await running;
+    await matches(large, "Ver.3");
+
+    // -- The sample definition, and leaving the world as it was found. --
+    await up([...history, three], 0);
+    must(sameBlock(openWorld(worldDir)(X, Y + 20, Z), "air"), "Ver.0 clears what was drawn");
+    const sampleDir = join(dir, "sample");
+    const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
+    await up([sample], 1);
+    await matches(example, "sample");
+    await up([sample], 0);
+    must(readdirSync(join(serverDir, "plugins", "skript-ts", "world")).length === 0, "files left");
+  } finally {
+    bot.disconnect();
+    rmSync(record, { force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

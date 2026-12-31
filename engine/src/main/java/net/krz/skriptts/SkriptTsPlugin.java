@@ -102,6 +102,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     // for a `reload.request` marker file written by the CLI's watch
     // loop after it deploys new IR, and answers with `reload.status`.
     private BukkitTask reloadPollTask;
+    private WorldMigrations worldMigrations;
 
     /**
      * Carry name-keyed variable entries over to UUID keys after
@@ -330,6 +331,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // written only after a deploy completes, so a poll can never
         // observe a half-copied script set.
         reloadPollTask = getServer().getScheduler().runTaskTimer(this, this::pollReloadRequest, 10L, 10L);
+        worldMigrations = new WorldMigrations(this);
         getLogger().info("skript-ts engine enabled");
     }
 
@@ -345,6 +347,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             reloadPollTask.cancel();
             reloadPollTask = null;
         }
+        if (worldMigrations != null) worldMigrations.shutdown();
         cancelPeriodicals();
         Sidebars.clearAll();
         unregisterScriptCommands();
