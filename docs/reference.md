@@ -195,7 +195,26 @@ A leading `/` is accepted (the original's own examples
 write `"/stop"`); the engine strips exactly one leading
 slash before dispatching. A missing or empty command is a
 no-op, and an unknown command does not stop the trigger
-(all probed against the real Skript 2.17.1). The probed
+(all probed against the real Skript 2.17.1). A malformed
+known command does not stop the trigger either (probed
+with `setworldspawn 0 61 133 180`, which Paper rejects as
+incomplete — `Incomplete (expected 2 coordinates)`):
+Skript logs `Failed to execute command: …` at INFO and
+execution continues with the next statement. A plugin
+command whose executor throws (probed with a throwaway
+plugin throwing both a `RuntimeException` and a
+`CommandException`) likewise leaves the following
+statements running, with Paper itself logging the
+exception. The engine mirrors this: it catches
+`Exception` (never `Error`) around the dispatch only —
+never around the following statements — logs one warning
+naming the command and the root cause, and continues. For a
+malformed command that line is all; for any other failure the
+engine logs the exception with its stack trace too, because
+Paper does not always log it: probed on the engine, a
+throwing plugin command run from a periodical left no trace
+of Paper's own, while one run from a command was logged by
+Paper itself (other events were not probed). The probed
 syntax family: `execute console command %text%` (the form
 this builder emits), `make console execute [command]
 %text%` and bare `execute command %text%` all parse and
@@ -206,9 +225,11 @@ console execution only, and the console forms stand alone
 without it. No `as op` suffix parses on any of these
 forms in 2.17.1 (probed on the console and player forms
 alike). `examples/consolecmd.ts`
-exercises the fixed, slashed and argument-built forms, and
-`examples/behavior/consolecmd.behavior.ts` asserts the
-identical console `say` broadcasts under both runtimes.
+exercises the fixed, slashed and argument-built forms,
+plus a malformed command followed by another statement,
+and `examples/behavior/consolecmd.behavior.ts` asserts the
+identical console `say` broadcasts and the continuation
+after the malformed command under both runtimes.
 
 ## Expressions
 
