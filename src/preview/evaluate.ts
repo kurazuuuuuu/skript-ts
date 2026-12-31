@@ -266,7 +266,9 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
       }
     }
   }
-  return entries;
+  // Loading comes before anything else, whatever the order in the file.
+  const isLoad = (entry: Entry): boolean => entry.label === "on load";
+  return [...entries.filter(isLoad), ...entries.filter((entry) => !isLoad(entry))];
 }
 
 class Remarks {

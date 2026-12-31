@@ -15,13 +15,14 @@ onLoad([
   when(not(isSet(running)), set(variable("rounds"), 0)),
   set(running, true),
   setBlockAt(goal, item("gold block")),
-]),
+]);
 ```
 
 - The worlds, the saved variables and the functions of **all** scripts are
   ready, whatever the order of the files.
-- There is no player: `player()` has no value, and nobody is connected at a
+- There is no player: `player()` loads in Skript, but has no value. And nobody is connected at a
   start. At a reload players may be, so use `loopPlayers()`.
+- The bodies of [actors](actors.md) come a tick later.
 - A command of your own scripts cannot be run at once in Skript, only after a
   `wait(1, "ticks")`. The engine has them ready.
 - Skript runs only the handlers of the scripts that are reloaded

@@ -881,7 +881,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         extensions.scriptsLoaded();
         reregisterScriptCommands(tops);
         getLogger().info("Loaded " + scripts + " script(s), " + structures + " top-level structure(s)");
-        engine.runLoadHandlers(); // last: everything a script can use is in place
+        engine.runLoadHandlers(); // last: the functions, variables and commands are in place
         return new LoadResult(scripts, structures, failedFiles, failedHooks);
     }
 
