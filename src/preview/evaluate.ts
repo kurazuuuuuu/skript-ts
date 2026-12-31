@@ -261,7 +261,7 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
           body: top.body,
           commands: [],
           args: [],
-          periodical: top.kind === "periodical",
+          periodical: top.kind === "periodical" || (top.kind === "event" && top.event === "load"),
         });
       }
     }

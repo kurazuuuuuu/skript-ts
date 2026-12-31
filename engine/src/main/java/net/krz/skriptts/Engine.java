@@ -902,6 +902,17 @@ final class Engine extends Evaluator {
     }
 
     /**
+     * Run the scripts' onLoad handlers, in declaration order. Each has
+     * a blank context, and a failure in one does not stop the others.
+     */
+    void runLoadHandlers() {
+        for (Map<String, Object> top : topLevels) {
+            if (!"event".equals(kind(top)) || !"load".equals(top.get("event"))) continue;
+            attempt(logger, "onLoad", () -> execBlock(list(top.get("body")), new Ctx()));
+        }
+    }
+
+    /**
      * Run one periodical firing: the body executes in a blank
      * context — no event values, a fresh frame — like a function
      * body (the original's periodical has no event context).

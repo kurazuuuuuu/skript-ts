@@ -16,6 +16,8 @@
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
   投射物の命中、スニーク、精錬、移動などは
   [英語版](reference/events.md)だけにあります
+- [スクリプトが読み込まれたとき](reference/on-load.ja.md) — 起動時と再読み込みの
+  `onLoad`
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定

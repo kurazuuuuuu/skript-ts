@@ -44,6 +44,7 @@ export * from "./features/player-state/api.js";
 export * from "./features/resource-packs/api.js";
 export * from "./features/script/api.js";
 export * from "./features/sidebars/api.js";
+export * from "./features/loading/api.js";
 export * from "./features/smelting/api.js";
 export * from "./features/terrain/api.js";
 export * from "./features/text/api.js";
