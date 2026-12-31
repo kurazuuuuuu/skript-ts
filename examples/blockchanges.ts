@@ -18,9 +18,11 @@ import {
   loopList,
   loopValue,
   movedBlocks,
+  onBlockBreak,
   onBlockBurn,
   onBlockFlow,
   onBlockIgnite,
+  onBlockPlace,
   onBrew,
   onBucketEmpty,
   onBucketFill,
@@ -64,6 +66,10 @@ const guard = (what: string, block: BlockExprInput = eventBlock()): readonly Stm
 /** The same for fire and liquids, which have no player to name. */
 const quiet = (what: string, block: BlockExprInput): readonly Stmt[] => [
   when(inPlot(block), broadcast(fmt(what, " ", typeOf(eventBlock()))), cancelEvent()),
+];
+const seen = (what: string): readonly Stmt[] => [
+  when(nearby(eventBlock()), broadcast(fmt(what, typeOf(eventBlock())))),
+  when(nearby(hangingEntity()), broadcast(fmt(what, typeOf(hangingEntity())))),
 ];
 const piston = (on: (body: readonly Stmt[]) => TopLevel, what: string): TopLevel =>
   on([
@@ -115,4 +121,8 @@ export const blockChangesScript: Script = script(
       when(inPlot(hangingEntity()), cancelEvent()),
     ),
   ]),
+  // To Skript, buckets and item frames are also broken and placed; what
+  // was stopped above does not get here.
+  onBlockBreak(seen("broken: ")),
+  onBlockPlace(seen("placed: ")),
 );

@@ -28,7 +28,7 @@ export default defineBehavior(async (t) => {
     }
   };
   const NEWS =
-    /^(fill|empty|push|pull|flow|ignite|burn|plate|tripwire|a bottle) | (hits|changes|breaks) /;
+    /^(broken:|placed:|fill|empty|push|pull|flow|ignite|burn|plate|tripwire|a bottle) | (hits|changes|breaks) /;
   const holds = async (condition: string, what: string): Promise<void> => {
     const mark = bot.messages.length;
     await t.console(`execute if ${condition} run tellraw PlotBot "checked"`);
@@ -66,14 +66,15 @@ export default defineBehavior(async (t) => {
     await clean();
 
     // Buckets.
-    for (const [x, left] of [
-      [IN, "water"],
-      [OUT, "air"],
+    // A bucket that is not stopped also breaks or places its liquid.
+    for (const [x, left, also] of [
+      [IN, "water", []],
+      [OUT, "air", ["broken: water"]],
     ] as const) {
       await stand(x);
       await t.console(`setblock ${x} -61 785 water`);
       await hold("bucket");
-      await hear(`a bucket filled at ${x}`, ["fill water by PlotBot"], useOnFloor(x));
+      await hear(`a bucket filled at ${x}`, ["fill water by PlotBot", ...also], useOnFloor(x));
       await holds(`block ${x} -61 785 ${left}`, `the water at ${x} is ${left}`);
       await t.console(`setblock ${x} -61 785 stone`);
     }
@@ -83,7 +84,11 @@ export default defineBehavior(async (t) => {
     await holds("block 784 -60 785 air", "no lava in the plot");
     await stand(OUT);
     await hold("lava_bucket");
-    await hear("a bucket emptied beside it", ["empty lava by PlotBot"], useOnFloor(OUT));
+    await hear(
+      "a bucket emptied beside it",
+      ["empty lava by PlotBot", "placed: lava"],
+      useOnFloor(OUT),
+    );
     await holds("block 794 -60 785 lava", "lava beside the plot");
     await clean();
 
@@ -206,15 +211,18 @@ export default defineBehavior(async (t) => {
     await clean();
 
     // Item frames and paintings.
-    for (const [x, there] of [
-      [IN, "if"],
-      [OUT, "unless"],
+    for (const [x, there, also] of [
+      [IN, "if", []],
+      [OUT, "unless", ["broken: item frame"]],
     ] as const) {
       await stand(x);
       await t.console(`setblock ${x} -59 786 stone`);
-      await t.console(`summon item_frame ${x} -59 785 {Facing:2b}`);
-      await t.sleep(500);
-      await hear(`a frame at ${x}`, ["player breaks item frame"], () =>
+      await hold("item_frame");
+      await hear(`a frame put up at ${x}`, ["placed: item frame"], () =>
+        bot.rightClick({ x, y: -59, z: 786 }, ["main"]),
+      );
+      await hold("air");
+      await hear(`a frame at ${x}`, ["player breaks item frame", ...also], () =>
         bot.attackEntityByName("item_frame"),
       );
       await holds(
