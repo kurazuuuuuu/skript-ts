@@ -24,7 +24,15 @@ import {
   stopSound,
   toIr,
 } from "../src/index.js";
-import type { NoteBlockName, NoteName, NoteTime, Song, SongOptions, Stmt } from "../src/index.js";
+import type {
+  NoteBlockName,
+  NoteName,
+  NoteTime,
+  NumArg,
+  Song,
+  SongOptions,
+  Stmt,
+} from "../src/index.js";
 import { musicScript, ode, waltz } from "../examples/music.js";
 
 const effect = (s: Stmt): string =>
@@ -51,6 +59,22 @@ describe("playSound / stopSound", () => {
     ).toBe(
       'play sound "a.b" in record category with volume 0.5 with pitch {_p} at player to player',
     );
+  });
+  it("takes plain numbers and num() alike", () => {
+    const options = (n: (v: number) => NumArg) => ({ volume: n(0.5), pitch: n(1.5) });
+    expect(
+      toIr(
+        script(
+          command("x", null, [
+            playSound(
+              "a",
+              player(),
+              options((v) => v),
+            ),
+          ]),
+        ),
+      ),
+    ).toEqual(toIr(script(command("x", null, [playSound("a", player(), options(num))]))));
   });
   it("emits the stop forms", () => {
     expect(effect(stopSound("a.b", player()))).toBe('stop sound "a.b" for player');

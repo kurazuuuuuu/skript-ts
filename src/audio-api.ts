@@ -17,7 +17,7 @@ import type {
   EntityExprInput,
   Expr,
   LocationExprInput,
-  NumExprInput,
+  NumArg,
   PlayerExprInput,
   SoundCategoryName,
   Stmt,
@@ -88,9 +88,9 @@ const MAX_PITCH = 2;
 /** The optional settings of playSound. */
 export interface PlaySoundOptions {
   /** Loudness, 1 by default. Above 1 it is not louder but carries further (16 blocks per 1). */
-  volume?: NumExprInput | number;
+  volume?: NumArg;
   /** Playback speed, 1 by default: 2 is an octave up, 0.5 an octave down. A plain number must be within 0.5–2. */
-  pitch?: NumExprInput | number;
+  pitch?: NumArg;
   /** The client volume slider the sound belongs to, "master" by default. */
   category?: SoundCategoryName;
   /** Who hears it: one player, or a list variable of players. Everybody in range by default. */
@@ -121,7 +121,7 @@ function requireCategory(category: SoundCategoryName): SoundCategoryName {
   return category;
 }
 
-function volumeExpr(volume: NumExprInput | number): Expr {
+function volumeExpr(volume: NumArg): Expr {
   if (typeof volume !== "number") return volume;
   if (!Number.isFinite(volume) || volume < 0) {
     throw new RangeError(`sound volume must be 0 or more: ${String(volume)}`);
@@ -129,7 +129,7 @@ function volumeExpr(volume: NumExprInput | number): Expr {
   return num(volume);
 }
 
-function pitchExpr(pitch: NumExprInput | number): Expr {
+function pitchExpr(pitch: NumArg): Expr {
   if (typeof pitch !== "number") return pitch;
   if (!(pitch >= MIN_PITCH && pitch <= MAX_PITCH)) {
     throw new RangeError(
@@ -838,7 +838,7 @@ export function defineSong(name: string, options: SongOptions): Song {
   const passBody: Stmt[] = [];
   let now = 0;
   for (const [tick, notes] of [...steps.entries()].sort(([a], [b]) => a - b)) {
-    if (tick > now) passBody.push(wait(num(tick - now), "ticks"), stopIfReplaced());
+    if (tick > now) passBody.push(wait(tick - now, "ticks"), stopIfReplaced());
     now = tick;
     const play = (listener?: Expr): Stmt[] =>
       notes.map((n) =>
@@ -855,13 +855,13 @@ export function defineSong(name: string, options: SongOptions): Song {
   // ticks, pass n starts at round(n * length), so some passes get one
   // tick more; `wait` takes only a constant, hence the extra wait.
   const whole = Math.floor(timing.ticks);
-  if (whole > now) passBody.push(wait(num(whole - now), "ticks"));
+  if (whole > now) passBody.push(wait(whole - now, "ticks"));
   if (timing.ticks !== whole) {
     const startOf = (n: Expr): Expr => floor(plus(times(n, num(timing.ticks)), num(0.5)));
     const thisPass = minus(startOf(plus(pass, num(1))), startOf(pass));
     passBody.push(
       set(localVar("ticks"), thisPass),
-      when(greaterThan(localVar("ticks"), num(whole)), wait(num(1), "ticks")),
+      when(greaterThan(localVar("ticks"), num(whole)), wait(1, "ticks")),
     );
   }
   passBody.push(stopIfReplaced(), add(pass, num(1)), remove(left, num(1)));

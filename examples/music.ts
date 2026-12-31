@@ -12,7 +12,6 @@ import {
   loopPlayer,
   noteBlock,
   noteLoop,
-  num,
   part,
   player,
   playSound,
@@ -36,8 +35,8 @@ const jingle = command("jingle", null, [
   // Everybody around hears it, on the "Blocks" slider.
   playSound("block.anvil.land", locationOf(player()), { pitch: 0.5, category: "block" }),
   // Volume and pitch may be computed, and the listeners a list.
-  set(variable("jingle_pitch"), num(1)),
-  add(variable("jingle_pitch"), num(0.25)),
+  set(variable("jingle_pitch"), 1),
+  add(variable("jingle_pitch"), 0.25),
   deleteVar(listVar("jingle_players")),
   loopPlayers([listAdd(listVar("jingle_players"), loopPlayer())]),
   playSound("example:pack.chime", locationOf(player()), {
@@ -58,9 +57,9 @@ const cat = sampler("entity.cat.ambient", "A4");
 const harp = noteBlock("harp");
 const meow = command("meow", null, [
   cat.triggerAttack("A4", { to: player() }),
-  wait(num(4), "ticks"),
+  wait(4, "ticks"),
   cat.triggerAttack("E5", { to: player(), volume: 0.5 }),
-  wait(num(4), "ticks"),
+  wait(4, "ticks"),
   ...harp.triggerAttack(["C4", "E4", "G4"], { at: locationOf(player()) }),
 ]);
 
