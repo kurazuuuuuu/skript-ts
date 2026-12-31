@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -51,9 +53,18 @@ import java.util.logging.Logger;
  * Writing the whole store per entry is quadratic: building a
  * 5000-entry list stalled the server thread for over 30 seconds
  * (Verify run 48217847519, the lists suite's /biglist), long enough
- * for connected clients to time out. At most one tick of mutations
- * is lost on a hard crash; a normal shutdown calls save() directly.
+ * for connected clients to time out.
+ *
+ * The server thread only takes a snapshot; the writer (a thread of
+ * the plugin) turns it into text and writes the file. One write
+ * runs at a time, and the changes made meanwhile share the next
+ * one, which starts within a tick of the end of this one. A hard
+ * crash thus loses what has changed since the last complete write
+ * began: a tick or two for a small store, more for one that takes
+ * longer to write. A normal shutdown calls save(), which waits for
+ * the writer and then writes the rest itself.
  * Without a deferrer (unit tests) every mutation saves immediately.
+ *
  * Locations are encoded as tagged objects so they survive restarts.
  * Item stacks (phase 17) are encoded as tagged objects too —
  * material, amount, and the display name / lore in §-coded legacy
@@ -105,10 +116,14 @@ final class Variables {
     private Map<Location, String> savedLocations = new IdentityHashMap<>();
     private final Path file;
     private final Logger logger;
-    /** Runs a task later (the next server tick); null = save synchronously. */
+    /** Runs a task on the server thread, later in this tick or in the next; null = save synchronously. */
     private final Consumer<Runnable> deferrer;
+    /** Runs the writes of deferred saves. */
+    private final Executor writer;
     /** True while a deferred save is pending; guarded by this. */
     private boolean saveScheduled;
+    /** True while the writer has a save that is not finished; guarded by this. */
+    private boolean writing;
     /**
      * The file holds variables that are not in memory, so it must
      * not be overwritten: it is being loaded, that failed part way
@@ -124,9 +139,14 @@ final class Variables {
     }
 
     Variables(Path file, Logger logger, Consumer<Runnable> deferrer) {
+        this(file, logger, deferrer, Runnable::run);
+    }
+
+    Variables(Path file, Logger logger, Consumer<Runnable> deferrer, Executor writer) {
         this.file = file;
         this.logger = logger;
         this.deferrer = deferrer;
+        this.writer = writer;
     }
 
     /** The value of a variable, a stored player as {@link #connected} has them. */
@@ -429,20 +449,74 @@ final class Variables {
         if (saveScheduled) return;
         saveScheduled = true;
         try {
-            deferrer.accept(this::save);
+            deferrer.accept(this::saveInBackground);
         } catch (RuntimeException e) {
             // The scheduler refuses tasks while the plugin is
             // disabling; write now rather than drop the change.
-            saveScheduled = false;
             save();
         }
     }
 
-    synchronized void save() {
+    /** The deferred save: only the snapshot is taken on this thread. */
+    private synchronized void saveInBackground() {
+        // save() was faster, or writeEnded() will ask again. (Asking
+        // here for another look does not work: a task that a Bukkit
+        // task schedules runs within the same tick, over and over.)
+        if (!saveScheduled || writing) return;
         saveScheduled = false;
         if (saveBlocked) return;
+        List<Entry> snapshot = snapshot();
+        writing = true;
+        try {
+            writer.execute(() -> {
+                try {
+                    write(snapshot);
+                } finally {
+                    writeEnded();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            writing = false;
+            write(snapshot);
+        }
+    }
+
+    /** On the writer thread: the changes made during the write are next. */
+    private synchronized void writeEnded() {
+        writing = false;
+        notifyAll();
+        if (!saveScheduled) return;
+        try {
+            deferrer.accept(this::saveInBackground);
+        } catch (RuntimeException e) {
+            // The plugin is disabling, which ends with save(). Not
+            // here: only the server thread may take a snapshot.
+            saveScheduled = false;
+        }
+    }
+
+    /** Write everything before returning, after a write that is still running. */
+    synchronized void save() {
+        boolean interrupted = false;
+        while (writing) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt();
+        saveScheduled = false;
+        if (!saveBlocked) write(snapshot());
+    }
+
+    /** A variable as it is when a save starts: its stored form, or a value that never changes and has yet to be encoded. */
+    private record Entry(String key, String json, Object value) {
+    }
+
+    private List<Entry> snapshot() {
+        List<Entry> out = new ArrayList<>(values.size() + unread.size());
         Map<Location, String> locations = new IdentityHashMap<>();
-        StringBuilder out = new StringBuilder("{");
         for (Map.Entry<String, Object> e : values.entries()) {
             // Memory-only variables (names starting with "-") are
             // never written, mirroring the original (probed on
@@ -450,49 +524,64 @@ final class Variables {
             // mutation paths skip requestSave() for them too, so
             // this also covers a file hand-edited to contain one.
             if (isMemoryKey(e.getKey())) continue;
+            Object value = e.getValue();
+            if (value instanceof Double || value instanceof String || value instanceof Boolean) {
+                out.add(new Entry(e.getKey(), null, value));
+                continue;
+            }
+            // Anything else may change while the writer runs, or
+            // must only be asked on the server thread.
             String json;
             try {
-                Object encoded = encode(e.getValue());
+                Object encoded = encode(value);
                 if (encoded == null) {
-                    warnNotKept(e.getKey(), describe(e.getValue()));
+                    warnNotKept(e.getKey(), describe(value));
                     continue;
                 }
                 json = Json.writeWithInfinities(encoded);
             } catch (RuntimeException | StackOverflowError ex) {
-                json = e.getValue() instanceof Location loc ? savedLocations.get(loc) : null;
+                json = value instanceof Location loc ? savedLocations.get(loc) : null;
                 if (json == null) {
-                    warnNotKept(e.getKey(), describe(e.getValue()) + ": " + ex.getMessage());
+                    warnNotKept(e.getKey(), describe(value) + ": " + ex.getMessage());
                     continue;
                 }
             }
-            if (e.getValue() instanceof Location loc) locations.put(loc, json);
-            appendEntry(out, e.getKey(), json);
+            if (value instanceof Location loc) locations.put(loc, json);
+            out.add(new Entry(e.getKey(), json, null));
         }
         savedLocations = locations;
-        for (Map.Entry<String, Object> e : unread.entrySet()) {
-            if (isMemoryKey(e.getKey())) continue;
-            appendEntry(out, e.getKey(), Json.writeWithInfinities(e.getValue()));
-        }
-        out.append("}\n");
-        try {
-            Files.createDirectories(file.getParent());
-            replaceFile(out);
-        } catch (IOException e) {
-            logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
-        }
+        // Kept as parsed, and never changed.
+        unread.forEach((key, raw) -> {
+            if (!isMemoryKey(key)) out.add(new Entry(key, null, raw));
+        });
+        return out;
     }
 
-    private static void appendEntry(StringBuilder out, String key, String json) {
-        if (out.length() > 1) out.append(',');
-        out.append(Json.write(key)).append(':').append(json);
+    /** Write a snapshot to the file; on the writer thread unless the server stops. */
+    private void write(List<Entry> snapshot) {
+        try {
+            StringBuilder out = new StringBuilder("{");
+            for (Entry entry : snapshot) {
+                if (out.length() > 1) out.append(',');
+                String json = entry.json != null ? entry.json : Json.writeWithInfinities(encode(entry.value));
+                out.append(Json.write(entry.key)).append(':').append(json);
+            }
+            out.append("}\n");
+            Files.createDirectories(file.getParent());
+            replaceFile(out);
+        } catch (IOException | RuntimeException | Error e) {
+            // Whatever it is, the variables are still in memory.
+            logger.warning("skript-ts: could not save variables to " + file + ": " + e
+                    + ". The next save tries again.");
+        }
     }
 
     /**
      * Write next to the file, then put the result in its place. A
      * process killed at any point leaves the old file or the new
-     * one, never a part. It is not forced to the disk: this runs on
-     * the server thread, up to once per tick, and only a crash of
-     * the whole machine could tell the difference.
+     * one, never a part. It is not forced to the disk: that would
+     * make each write longer, and only a crash of the whole machine
+     * could tell the difference.
      */
     private void replaceFile(CharSequence content) throws IOException {
         Path target = target();

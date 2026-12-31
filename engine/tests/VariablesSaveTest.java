@@ -1,9 +1,20 @@
 package net.krz.skriptts;
 
+import org.bukkit.Location;
+import org.bukkit.World;
+
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 /**
@@ -23,6 +34,15 @@ import java.util.logging.Logger;
  *  - a deferrer that refuses the task (the scheduler of a
  *    disabling plugin) falls back to an immediate save;
  *  - without a deferrer every mutation saves immediately.
+ *
+ * With a writer (the plugin passes a thread of its own), further
+ * cases pin:
+ *  - the file gets the values as they were when the save started;
+ *  - changes made during a write wait, and share one more write;
+ *  - save(), which the plugin calls when it stops, waits for the
+ *    write that is running and then writes the rest;
+ *  - a write that fails is logged, and the next one has it all;
+ *  - a writer that refuses the task leaves the write to the caller.
  */
 public final class VariablesSaveTest {
     private static int failures = 0;
@@ -38,6 +58,134 @@ public final class VariablesSaveTest {
 
     private static String read(Path file) throws Exception {
         return Files.exists(file) ? Files.readString(file) : "";
+    }
+
+    /** Runs what is queued now, not what that queues again. */
+    private static void tick(List<Runnable> queued) {
+        List<Runnable> now = new ArrayList<>(queued);
+        queued.clear();
+        now.forEach(Runnable::run);
+    }
+
+    private static void writesInBackground(Path dir) throws Exception {
+        Path file = dir.resolve("background.json");
+        List<Runnable> ticks = new ArrayList<>();
+        List<Runnable> writes = new ArrayList<>();
+        Variables vars = new Variables(file, Logger.getLogger("VariablesSaveTest"), ticks::add, writes::add);
+        World world = (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[] {World.class},
+                (self, method, args) -> method.getName().equals("getName") ? "world" : null);
+        Location place = new Location(world, 1, 2, 3);
+        vars.set("n", 1.0);
+        vars.set("place", place);
+        tick(ticks);
+        check(writes.size() == 1 && !Files.exists(file), "the tick hands the write to the writer");
+
+        vars.set("n", 2.0);
+        place.setX(9);
+        tick(ticks);
+        vars.set("late", "x");
+        tick(ticks);
+        check(writes.size() == 1 && ticks.isEmpty(), "changes during a write queue neither writes nor tasks");
+        writes.remove(0).run();
+        String first = read(file);
+        check(first.contains("\"n\":1") && first.contains("\"x\":1") && !first.contains("late"),
+                "the write has the values of its start: " + first.strip());
+
+        check(ticks.size() == 1, "the end of the write asks for the next one");
+        tick(ticks);
+        check(writes.size() == 1 && ticks.isEmpty(), "which they share");
+        writes.remove(0).run();
+        String second = read(file);
+        check(second.contains("\"n\":2") && second.contains("\"x\":9") && second.contains("\"late\":\"x\""),
+                "which has the latest values");
+        tick(ticks);
+        check(ticks.isEmpty() && writes.isEmpty(), "without changes there is nothing more to do");
+
+        vars.set("n", 3.0);
+        vars.save();
+        tick(ticks);
+        check(read(file).contains("\"n\":3") && writes.isEmpty(), "save() makes the pending save unnecessary");
+
+        boolean[] disabling = {false};
+        Path disabled = dir.resolve("disabled.json");
+        Variables ending = new Variables(disabled, Logger.getLogger("VariablesSaveTest"), task -> {
+            if (disabling[0]) throw new IllegalStateException("plugin disabled");
+            ticks.add(task);
+        }, writes::add);
+        ending.set("k", 1.0);
+        tick(ticks);
+        ending.set("k", 2.0);
+        tick(ticks);
+        disabling[0] = true;
+        writes.remove(0).run();
+        check(read(disabled).contains("\"k\":1"), "while the plugin is disabling, the writer starts no other save");
+        ending.save();
+        check(read(disabled).contains("\"k\":2"), "and leaves it to save()");
+
+        Path refused = dir.resolve("refused-writer.json");
+        Variables caller = new Variables(refused, Logger.getLogger("VariablesSaveTest"), ticks::add, task -> {
+            throw new RejectedExecutionException();
+        });
+        caller.set("k", "v");
+        tick(ticks);
+        check(read(refused).contains("\"k\":\"v\""), "a writer that refuses leaves the write to the caller");
+        caller.set("k", "w");
+        tick(ticks);
+        check(read(refused).contains("\"k\":\"w\""), "every time");
+    }
+
+    private static void waitsForTheWriter(Path dir) throws Exception {
+        Path file = dir.resolve("stop.json");
+        List<Runnable> ticks = new ArrayList<>();
+        ExecutorService thread = Executors.newSingleThreadExecutor();
+        CountDownLatch stopping = new CountDownLatch(1);
+        List<String> order = Collections.synchronizedList(new ArrayList<>());
+        Variables vars = new Variables(file, Logger.getLogger("VariablesSaveTest"), ticks::add, write -> thread.execute(() -> {
+            try {
+                stopping.await();
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                order.add("interrupted");
+            }
+            // Late: save() must be waiting for this by now.
+            order.add("write");
+            write.run();
+        }));
+        vars.set("n", 1.0);
+        tick(ticks);
+        vars.set("n", 2.0);
+        stopping.countDown();
+        vars.save();
+        order.add("saved");
+        check(order.equals(List.of("write", "saved")), "save() waits for the running write " + order);
+        check(read(file).contains("\"n\":2"), "and what it writes stays: " + read(file).strip());
+        thread.shutdown();
+    }
+
+    private static void logsFailures(Path dir) throws Exception {
+        List<String> warnings = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        });
+        // The folder of the file is a file itself, so nothing can be written.
+        Path blocked = Files.writeString(dir.resolve("blocked"), "");
+        Path file = blocked.resolve("variables.json");
+        List<Runnable> ticks = new ArrayList<>();
+        Variables vars = new Variables(file, logger, ticks::add, Runnable::run);
+        vars.set("a", 1.0);
+        tick(ticks);
+        check(warnings.size() == 1 && warnings.get(0).contains("could not save variables"), "a failed write is logged: " + warnings);
+        vars.set("b", 1.0);
+        tick(ticks);
+        check(warnings.size() == 2, "every time");
+        Files.delete(blocked);
+        vars.set("c", 1.0);
+        tick(ticks);
+        check(read(file).equals("{\"a\":1,\"b\":1,\"c\":1}\n") && warnings.size() == 2, "the next write that works has it all");
     }
 
     public static void main(String[] args) throws Exception {
@@ -109,6 +257,10 @@ public final class VariablesSaveTest {
         seeded.save();
         check(!read(seededFile).contains("-seeded") && read(seededFile).contains("\"plain\":2"),
                 "a memory-only key already in the file is dropped on the next save");
+
+        writesInBackground(dir);
+        waitsForTheWriter(dir);
+        logsFailures(dir);
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
