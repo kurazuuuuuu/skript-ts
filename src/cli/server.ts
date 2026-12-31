@@ -17,7 +17,9 @@ export interface SandboxServerOptions {
   /**
    * Extra JVM arguments appended after the defaults (for example to
    * raise a specific limit). Default: SKRIPT_TS_SERVER_JVM_ARGS,
-   * split on whitespace, when set.
+   * split on whitespace, when set. Later occurrences of a size flag
+   * win, but selecting another GC also needs -XX:-UseSerialGC, or
+   * the JVM refuses to start with both collectors selected.
    */
   jvmArgs?: string[];
   /** Called for every output line (stdout and stderr merged). */

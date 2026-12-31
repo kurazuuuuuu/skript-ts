@@ -18,7 +18,7 @@ import {
   victim,
 } from "../src/index.js";
 import { stripAnsi } from "../src/cli/ansi.js";
-import { SandboxServer } from "../src/cli/server.js";
+import { DEFAULT_SERVER_HEAP, SandboxServer, serverJvmArgs } from "../src/cli/server.js";
 import { SkriptLogParser, mapError } from "../src/cli/skript-log.js";
 import type { SourceMapFile } from "../src/source-map.js";
 
@@ -188,6 +188,58 @@ describe("stripAnsi", () => {
       /Successfully reloaded the config|Encountered \d+ errors? while reloading/;
     expect(verifyPattern.test(raw)).toBe(false);
     expect(verifyPattern.test(stripAnsi(raw))).toBe(true);
+  });
+});
+
+describe("serverJvmArgs", () => {
+  const heapArg = (args: string[]): string | undefined => args.find((a) => a.startsWith("-Xmx"));
+
+  function withEnv(env: Record<string, string | undefined>, fn: () => void): void {
+    const prev = new Map<string, string | undefined>();
+    for (const key of Object.keys(env)) {
+      prev.set(key, process.env[key]);
+      const value = env[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    try {
+      fn();
+    } finally {
+      for (const [key, value] of prev) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
+  it("defaults to the capped set with the default heap", () => {
+    withEnv({ SKRIPT_TS_SERVER_HEAP: undefined, SKRIPT_TS_SERVER_JVM_ARGS: undefined }, () => {
+      const args = serverJvmArgs();
+      expect(heapArg(args)).toBe(`-Xmx${DEFAULT_SERVER_HEAP}`);
+      expect(args).toContain("-XX:+UseSerialGC");
+      expect(args).toContain("-XX:MaxMetaspaceSize=192m");
+      expect(args).toContain("-Xss1m");
+      expect(args).toContain("-XX:TieredStopAtLevel=1");
+    });
+  });
+
+  it("heap precedence is option, then env, then default; blank values are skipped", () => {
+    withEnv({ SKRIPT_TS_SERVER_HEAP: "1G" }, () => {
+      expect(heapArg(serverJvmArgs())).toBe("-Xmx1G");
+      expect(heapArg(serverJvmArgs({ maxHeap: "768m" }))).toBe("-Xmx768m");
+      expect(heapArg(serverJvmArgs({ maxHeap: "  " }))).toBe("-Xmx1G");
+    });
+    withEnv({ SKRIPT_TS_SERVER_HEAP: " " }, () => {
+      expect(heapArg(serverJvmArgs())).toBe(`-Xmx${DEFAULT_SERVER_HEAP}`);
+    });
+  });
+
+  it("extra args come from the option, or the env var split on whitespace", () => {
+    withEnv({ SKRIPT_TS_SERVER_JVM_ARGS: "-XX:MaxMetaspaceSize=256m  -Xss2m" }, () => {
+      expect(serverJvmArgs().slice(-2)).toEqual(["-XX:MaxMetaspaceSize=256m", "-Xss2m"]);
+      expect(serverJvmArgs({ jvmArgs: ["-XX:+UseG1GC"] }).slice(-1)).toEqual(["-XX:+UseG1GC"]);
+      expect(serverJvmArgs({ jvmArgs: [] })).not.toContain("-Xss2m");
+    });
   });
 });
 
