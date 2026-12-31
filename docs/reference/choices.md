@@ -33,7 +33,7 @@ onChoice("elder", (ctx) => [
   letter. Anything else is a `RangeError`, and so are no choices at all and a
   plain number of seconds that is not allowed. A computed one counts as 60.
 - A label without a value, or an empty one, is left out. Nothing is sent when
-  that leaves no label.
+  that leaves no label; earlier choices with the same `id` end all the same.
 - When the target is no player, nothing happens.
 
 ## Which clicks count
