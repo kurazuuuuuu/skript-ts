@@ -18,6 +18,7 @@ export { emitters as eventValues } from "./event-values/emit.js";
 export { emitters as extensions } from "./extensions/emit.js";
 export { emitters as fishing } from "./fishing/emit.js";
 export { emitters as functions } from "./functions/emit.js";
+export { emitters as interactions } from "./interactions/emit.js";
 export { emitters as inventories } from "./inventories/emit.js";
 export { emitters as itemEvents } from "./item-events/emit.js";
 export { emitters as itemTags } from "./item-tags/emit.js";

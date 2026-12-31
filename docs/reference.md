@@ -34,6 +34,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   attributes and velocity
 - [Display entities](reference/displays.md) — floating texts, block and
   item models, their animation
+- [Interaction entities](reference/interactions.md) — boxes that take clicks
 - [World operations and periodical events](reference/world.md)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code

@@ -1,0 +1,69 @@
+command /intboard:
+    trigger:
+        spawn text display at location of player ~ vector(0, 1, 2)
+        set text of last spawned entity to "&6Notices"
+        set glowing of last spawned entity to true
+        set glow color override of last spawned entity to rgb(255, 136, 0)
+        add "int-text" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        spawn interaction at location of player ~ vector(0, 0, 2)
+        set interaction width of last spawned entity to 1.5
+        set interaction height of last spawned entity to 2
+        make last spawned entity responsive
+        add "int-board" to scoreboard tags of last spawned entity
+        make last spawned entity not persistent
+        send "intboard: %type of last spawned entity%" to player
+
+on right click on interaction:
+    if scoreboard tags of clicked entity contains "int-board":
+        send "You read the notices." to player
+
+on damage of interaction:
+    if scoreboard tags of victim contains "int-board":
+        send "You knock on the board, %attacker%." to attacker
+
+command /intchange:
+    trigger:
+        set {_skript-ts interactions::*} to (first element of (all interactions where [input has the scoreboard tag "int-board"]))
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        set interaction width of {_skript-ts interactions::*} to 3
+        make {_skript-ts interactions::*} unresponsive
+        set {_skript-ts displays::*} to display within (first element of (all displays where [input has the scoreboard tag "int-text"]))
+        set glowing of {_skript-ts displays::*} to false
+        reset glow color override of {_skript-ts displays::*}
+        send "intchange: done" to player
+
+command /intedges:
+    trigger:
+        set {_skript-ts interactions::*} to (first element of (all interactions where [input has the scoreboard tag "int-board"]))
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        set interaction width of {_skript-ts interactions::*} to {_unset}
+        set interaction height of {_skript-ts interactions::*} to (-1 / 0)
+        add {_unset} to scoreboard tags of {_skript-ts interactions::*}
+        spawn villager at location of player ~ vector(3, 0, 3)
+        set {_both::*} to (all interactions where [input has the scoreboard tag "int-board"])
+        set {_villager} to last spawned entity
+        set {_skript-ts interactions::*} to {_villager}
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        add "int-villager" to scoreboard tags of {_skript-ts interactions::*}
+        set {_skript-ts interactions::*} to {_villager}
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        delete entities within {_skript-ts interactions::*}
+        set {_skript-ts interactions::*} to {_unset}
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        delete entities within {_skript-ts interactions::*}
+        set {_skript-ts interactions::*} to {_both::*}
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        add "int-list" to scoreboard tags of {_skript-ts interactions::*}
+        send "intedges: done" to player
+
+command /intclear:
+    trigger:
+        set {_skript-ts interactions::*} to (all interactions where [input has the scoreboard tag "int-board"])
+        set {_skript-ts interactions::*} to {_skript-ts interactions::*} where [input is an interaction]
+        delete entities within {_skript-ts interactions::*}
+        wait 1 ticks
+        if (first element of (all interactions where [input has the scoreboard tag "int-board"])) is set:
+            send "intclear: left" to player
+        else:
+            send "intclear: gone" to player

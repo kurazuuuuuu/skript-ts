@@ -47,7 +47,9 @@ export type DisplayProp =
   | { prop: "viewRange" | "shadowRadius" | "shadowStrength"; value: Expr }
   | { prop: "background"; red: number; green: number; blue: number; alpha: number }
   | { prop: "opacity" | "lineWidth"; value: Expr }
-  | { prop: "textShadow" | "seeThrough" | "persistent"; value: boolean }
+  | { prop: "textShadow" | "seeThrough" | "persistent" | "glowing"; value: boolean }
+  // null removes the override: the outline has its team's color again.
+  | { prop: "glowColor"; value: { red: number; green: number; blue: number } | null }
   | { prop: "align"; value: DisplayTextAlign }
   | { prop: "itemTransform"; value: ItemDisplayTransform }
   | { prop: "tag"; value: Expr };

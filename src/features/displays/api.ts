@@ -11,7 +11,8 @@ import type {
   TextExprInput,
   TimespanExprInput,
 } from "../../ast.js";
-import { toNumExpr, withLoc } from "../../builder.js";
+import { withLoc } from "../../builder.js";
+import { numberArg, tagArg, textArg } from "./args.js";
 import type {
   DisplayBillboard,
   DisplayProp,
@@ -69,6 +70,10 @@ export interface DisplayOptions extends DisplayTransform {
   /** Size and darkness of the shadow on the ground (default 0 and 1). */
   shadowRadius?: NumArg;
   shadowStrength?: NumArg;
+  /** Whether it has a glowing outline, seen through walls (default false). */
+  glowing?: boolean;
+  /** The color of the outline: "#RRGGBB", or "team" for the color of its scoreboard team (the default). */
+  glowColor?: `#${string}` | "team";
   /** How long a teleport takes on the screen, up to 59 ticks (default 0). */
   teleportDuration?: DisplayDuration;
   /** A scoreboard tag to add, to find the display with displayTagged(). */
@@ -147,24 +152,8 @@ function oneOf<T extends string>(what: string, value: T, allowed: readonly T[]):
   return value;
 }
 
-/** A number slot. Only plain numbers can be checked here; the runtimes clamp the others. */
-function numberIn(what: string, value: NumArg, min: number, max: number, whole = false): Expr {
-  if (
-    typeof value === "number" &&
-    !(value >= min && value <= max && Number.isFinite(value) && (!whole || Number.isInteger(value)))
-  ) {
-    const range =
-      max === Infinity
-        ? min === -Infinity
-          ? ""
-          : ` of at least ${min}`
-        : ` from ${min} to ${max}`;
-    throw new RangeError(
-      `display ${what} must be a ${whole ? "whole" : "finite"} number${range}, got ${value}`,
-    );
-  }
-  return toNumExpr(value);
-}
+const numberIn = (what: string, value: NumArg, min: number, max: number, whole?: boolean): Expr =>
+  numberArg(`display ${what}`, value, min, max, whole);
 
 const anyNumber = (what: string, value: NumArg): Expr => numberIn(what, value, -Infinity, Infinity);
 
@@ -172,17 +161,6 @@ function duration(what: string, value: DisplayDuration, max = Infinity): Expr {
   if (typeof value !== "number") return value;
   numberIn(what, value, 0, max, true);
   return { kind: "timespan", amount: value, unit: "ticks" };
-}
-
-function textExpr(value: string | TextExprInput): Expr {
-  return typeof value === "string" ? { kind: "string", value } : value;
-}
-
-function tagExpr(tag: string | TextExprInput): Expr {
-  if (typeof tag === "string" && tag.trim() === "") {
-    throw new RangeError("display tag must be a non-empty string");
-  }
-  return textExpr(tag);
 }
 
 function vector(
@@ -252,10 +230,20 @@ function blockState(block: string): string {
   return `minecraft:${m[1]}${m[2] === undefined ? "" : `[${m[2]}]`}`;
 }
 
+function glowColor(color: string): Extract<DisplayProp, { prop: "glowColor" }> {
+  if (color === "team") return { prop: "glowColor", value: null };
+  const m = COLOR_PATTERN.exec(color);
+  if (m === null || m[4] !== undefined) {
+    throw new RangeError(`display glow color must be "#RRGGBB" or "team", got ${String(color)}`);
+  }
+  const [red, green, blue] = [m[1]!, m[2]!, m[3]!].map((h) => parseInt(h, 16));
+  return { prop: "glowColor", value: { red: red!, green: green!, blue: blue! } };
+}
+
 /** The properties of an options object, in the order they are applied. */
 function propsOf(o: DisplayChanges & Partial<DisplayAnimation>): DisplayProp[] {
   const props: DisplayProp[] = [];
-  if (o.text !== undefined) props.push({ prop: "text", value: textExpr(o.text) });
+  if (o.text !== undefined) props.push({ prop: "text", value: textArg(o.text) });
   if (o.block !== undefined) props.push({ prop: "block", value: blockState(o.block) });
   if (o.item !== undefined) props.push({ prop: "item", value: o.item });
   if (o.billboard !== undefined) {
@@ -308,6 +296,8 @@ function propsOf(o: DisplayChanges & Partial<DisplayAnimation>): DisplayProp[] {
       value: numberIn("shadow strength", o.shadowStrength, 0, Infinity),
     });
   }
+  if (o.glowing !== undefined) props.push({ prop: "glowing", value: o.glowing });
+  if (o.glowColor !== undefined) props.push(glowColor(o.glowColor));
   if (o.background !== undefined) props.push(background(o.background));
   if (o.opacity !== undefined) {
     props.push({ prop: "opacity", value: numberIn("opacity", o.opacity, 0, 255, true) });
@@ -329,7 +319,7 @@ function propsOf(o: DisplayChanges & Partial<DisplayAnimation>): DisplayProp[] {
       value: oneOf("item transform", o.itemTransform, ITEM_TRANSFORMS),
     });
   }
-  if (o.tag !== undefined) props.push({ prop: "tag", value: tagExpr(o.tag) });
+  if (o.tag !== undefined) props.push({ prop: "tag", value: tagArg("display", o.tag) });
   if (o.persistent !== undefined) props.push({ prop: "persistent", value: o.persistent });
   return props;
 }
@@ -414,12 +404,12 @@ export function dismountDisplay(target: DisplayTarget): Stmt {
 
 /** Construct an expression for the display that carries a scoreboard tag, or no value. Only loaded chunks are searched; with several, any one. */
 export function displayTagged(tag: string | TextExprInput): EntityExpr {
-  return { kind: "displayTagged", tag: tagExpr(tag) } as EntityExpr;
+  return { kind: "displayTagged", tag: tagArg("display", tag) } as EntityExpr;
 }
 
 /** Construct an expression for all displays that carry a scoreboard tag, in the loaded chunks. */
 export function displaysTagged(tag: string | TextExprInput): DisplayListExpr {
-  return { kind: "displaysTagged", tag: tagExpr(tag) };
+  return { kind: "displaysTagged", tag: tagArg("display", tag) };
 }
 
 /** Construct an expression for the text of a text display. No value for anything else. */

@@ -55,6 +55,8 @@ removeDisplay(displaysTagged("shop"));
 | `viewRange`                        | `1`           | 見える距離。64 ブロックの何倍か                                                            |
 | `shadowRadius`、`shadowStrength`   | `0`、`1`      | 地面の影                                                                                   |
 | `teleportDuration`                 | `0`           | `teleport` が画面の上でかかる時間。59 tick まで                                            |
+| `glowing`                          | `false`       | 壁越しにも見える縁取り                                                                     |
+| `glowColor`                        | `"team"`      | 縁取りの色。`"#RRGGBB"` か、スコアボードのチームの色                                       |
 | `tag`                              | なし          | 付けるスコアボードのタグ                                                                   |
 | `persistent`                       | `true`        | チャンクと一緒に保存するか（[後述](#再起動チャンク再読み込み)）                            |
 | `background`（文字）               | `"#00000040"` | `"#RRGGBB"`、`"#RRGGBBAA"`、`"transparent"`                                                |
@@ -158,5 +160,5 @@ removeDisplay(displaysTagged("shop"));
 
 ## 対象外
 
-interaction エンティティ（クリックできる箱）、発光の色、描画を省く範囲、
-文字以外の項目の読み取り。
+描画を省く範囲と、文字以外の項目の読み取り。クリックを受けるには、表示を
+[interaction エンティティ](interactions.ja.md)で囲みます。
