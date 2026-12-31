@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   blockAt,
   blockLine,
@@ -28,12 +29,12 @@ import {
   uniformFill,
 } from "../src/index.js";
 import type { Script, Stmt } from "../src/index.js";
+import { evaluate } from "../src/preview/evaluate.js";
 
 // A build that was once run on a real server; preview.test.ts compares
 // the preview with what the server had placed
-// (fixtures/preview-server.json). To record it again, run /pvshapes,
-// /pvcommands and /pvjoins with the engine in an empty world whose
-// chunks from -32,-32 to 95,47 are loaded, and read the saved blocks.
+// (fixtures/preview-server.json). preview-record.ts explains how to
+// record it again.
 
 const at = location;
 const run = (text: string): Stmt => executeConsoleCommand(str(text));
@@ -210,3 +211,65 @@ const joins = command("pvjoins", null, [
 ]);
 
 export const previewBuild: Script = script(shapes, pillar, commands, joins);
+
+/** The part of the test world the build stays inside. */
+export const BUILD_AREA = { min: [-32, 60, -32], max: [95, 159, 47] } as const;
+
+/** States worth comparing, with the value a script leaves out by default. */
+const COMPARED: readonly (readonly [RegExp, Readonly<Record<string, string>>])[] = [
+  [/_wall$/, { north: "none", east: "none", south: "none", west: "none", up: "true" }],
+  [/_fence$|glass_pane$|_bars$/, { north: "false", east: "false", south: "false", west: "false" }],
+  [/_stairs$/, { facing: "north", half: "bottom" }],
+  [/_fence_gate$/, { facing: "north" }],
+  [/_slab$/, { type: "bottom" }],
+  [/_log$/, { axis: "y" }],
+];
+
+/** One block as a line of text, the same for a preview and a saved world. */
+export function blockLineOf(
+  at: readonly [number, number, number],
+  name: string,
+  props: Readonly<Record<string, string>>,
+): string {
+  const defaults = COMPARED.find(([pattern]) => pattern.test(name))?.[1] ?? {};
+  const states = Object.entries(defaults).map(([key, value]) => `${key}=${props[key] ?? value}`);
+  return `${at.join(",")} ${name}[${states.join()}]`;
+}
+
+/** Count and hash per block name, small enough to commit. */
+export function digest(
+  lines: readonly string[],
+): Record<string, { count: number; sha256: string }> {
+  const byName = new Map<string, string[]>();
+  for (const line of [...lines].sort()) {
+    const name = /^\S+ ([a-z0-9_]+)/.exec(line)?.[1] ?? "";
+    byName.set(name, [...(byName.get(name) ?? []), line]);
+  }
+  return Object.fromEntries(
+    [...byName]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([name, list]) => [
+        name,
+        {
+          count: list.length,
+          sha256: createHash("sha256").update(list.join("\n")).digest("hex"),
+        },
+      ]),
+  );
+}
+
+/** What the preview places for this build. */
+export function previewedLines(): string[] {
+  const { worlds } = evaluate([{ name: "preview-build.ts", script: previewBuild }]);
+  const map = worlds.get("world");
+  const out: string[] = [];
+  for (const { cx, cy, cz, data } of map?.sections() ?? []) {
+    data.forEach((id, i) => {
+      const state = map?.palette.states[id];
+      if (state === undefined || state.name === "air") return;
+      const position = [cx * 16 + (i & 15), cy * 16 + (i >> 8), cz * 16 + ((i >> 4) & 15)] as const;
+      out.push(blockLineOf(position, state.name, state.props));
+    });
+  }
+  return out;
+}

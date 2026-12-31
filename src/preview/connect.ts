@@ -60,41 +60,49 @@ export function updateConnections(
   z: number,
   self: boolean,
 ): void {
-  if (self && settle(map, x, y, z, DIRECTIONS)) return;
-  notifyNeighbours(map, x, y, z);
+  // Blocks that must look again: x, y, z and the side to look at, or a constant below.
+  const queue: number[] = [];
+  const notifyNeighbours = (nx: number, ny: number, nz: number): void => {
+    DIRECTIONS.forEach(([, dx, dz], side) => queue.push(nx - dx, ny, nz - dz, side));
+    queue.push(nx, ny - 1, nz, ONLY_ABOVE);
+  };
+  if (self) settle(map, x, y, z, ALL_SIDES);
+  notifyNeighbours(x, y, z);
+  for (let i = 0; i < queue.length; i += 4) {
+    const [nx, ny, nz, side] = queue.slice(i, i + 4) as [number, number, number, number];
+    if (settle(map, nx, ny, nz, side)) notifyNeighbours(nx, ny, nz);
+  }
 }
 
-function notifyNeighbours(map: VoxelMap, x: number, y: number, z: number): void {
-  for (const side of DIRECTIONS) settle(map, x - side[1], y, z - side[2], [side]);
-  settle(map, x, y - 1, z, []);
-}
+const ALL_SIDES = -1;
+const ONLY_ABOVE = -2;
 
 /**
- * Recompute the given sides of the block at a position, and a wall's
- * dependence on what stands above it. True when the block changed, in
- * which case its neighbours have been told.
+ * Recompute one side (or all) of the block at a position, and a
+ * wall's dependence on what stands above it. True when it changed.
  */
-function settle(map: VoxelMap, x: number, y: number, z: number, sides: typeof DIRECTIONS): boolean {
+function settle(map: VoxelMap, x: number, y: number, z: number, only: number): boolean {
   const { states } = map.palette;
   const state = states[map.get(x, y, z)] as BlockState;
   const family = familyOf(state.name);
-  if (family === null || (family !== "wall" && sides.length === 0)) return false;
+  if (family === null || (family !== "wall" && only === ONLY_ABOVE)) return false;
   const props = { ...state.props };
   const none = family === "wall" ? "none" : "false";
-  for (const [side, dx, dz, opposite] of sides) {
+  DIRECTIONS.forEach(([side, dx, dz, opposite], index) => {
+    if (only !== ALL_SIDES && only !== index) return;
     const other = states[map.get(x + dx, y, z + dz)] as BlockState;
     const joined = joins(state, family, other, opposite);
     if (joined !== ((props[side] ?? none) !== none)) {
       props[side] = !joined ? none : family === "wall" ? "low" : "true";
     }
-  }
-  if (family === "wall")
+  });
+  if (family === "wall") {
     settleHeight(props, states[y < MAX_Y ? map.get(x, y + 1, z) : 0] as BlockState);
+  }
   const defaults = (side: string): string => (side === "up" ? "true" : none);
   const keys = Object.keys(props);
   if (keys.every((key) => props[key] === (state.props[key] ?? defaults(key)))) return false;
   map.set(x, y, z, map.palette.id({ name: state.name, props }));
-  notifyNeighbours(map, x, y, z);
   return true;
 }
 

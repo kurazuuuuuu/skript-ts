@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,7 +13,7 @@ import {
 import { stateKey } from "../src/preview/voxels.js";
 import { paintScript } from "../examples/paint.js";
 import { worldScript } from "../examples/world.js";
-import { previewBuild } from "./preview-build.js";
+import { digest, previewedLines } from "./preview-build.js";
 
 type Top = Parameters<typeof t.script>[number];
 
@@ -48,38 +47,10 @@ const con = (text: string): Stmt => t.executeConsoleCommand(t.str(text));
 
 describe("preview against a real server", () => {
   it("places exactly the blocks the engine placed, joined the same way", () => {
-    const map = evaluate([{ name: "preview-build.ts", script: previewBuild }]).worlds.get("world");
-    const lines = new Map<string, string[]>();
-    for (let x = -32; x < 96; x++) {
-      for (let y = 60; y < 160; y++) {
-        for (let z = -32; z < 48; z++) {
-          const state = map?.palette.states[map.get(x, y, z)];
-          if (state === undefined || state.name === "air") continue;
-          const { name, props } = state;
-          const isWall = name.endsWith("_wall");
-          const sides = /_fence$|glass_pane$|_bars$|_wall$/.test(name)
-            ? ["north", "east", "south", "west"].map((s) => props[s] ?? (isWall ? "none" : "false"))
-            : [];
-          if (isWall) sides.push(props["up"] ?? "true");
-          const list = lines.get(name) ?? [];
-          list.push(`${x},${y},${z} ${sides.join()}`);
-          lines.set(name, list);
-        }
-      }
-    }
-    const seen = Object.fromEntries(
-      [...lines].map(([name, list]) => [
-        name,
-        {
-          count: list.length,
-          sha256: createHash("sha256").update(list.join("\n")).digest("hex"),
-        },
-      ]),
-    );
     const recorded: unknown = JSON.parse(
       readFileSync(join(import.meta.dirname, "fixtures", "preview-server.json"), "utf8"),
     );
-    expect(seen).toEqual(recorded);
+    expect(digest(previewedLines())).toEqual(recorded);
   });
 });
 
@@ -181,6 +152,11 @@ describe("preview of console commands", () => {
     ).toEqual(["0,64,0 oak_log[axis=x]", "1,64,0 stone"]);
   });
 
+  it("joins very long rows", () => {
+    const result = run([con("fill -9000 64 0 9000 64 0 oak_fence")]);
+    expect(blocks(result)).toContain("0,64,0 oak_fence[east=true,west=true]");
+  });
+
   it("reports what a server would refuse and what it cannot follow", () => {
     const why = (text: string): string | undefined => run([con(text)]).skipped[0]?.why;
     expect(why("fill 0 64 0 99 99 99 stone")).toContain("32768");
@@ -253,6 +229,64 @@ describe("preview of the logic around blocks", () => {
     const open = branch(t.hasPermission(t.player(), "build"));
     expect(blocks(open)).toEqual(["0,64,0 stone", "1,64,0 stone"]);
     expect(open.notes[0]?.why).toContain("both branches are shown");
+  });
+
+  it("says so when it goes on past a guard it cannot decide", () => {
+    const guard = t.stopIf(t.hasPermission(t.player(), "build"));
+    const guarded = run([guard, place(0, 64, 0)]);
+    expect(blocks(guarded)).toEqual(["0,64,0 stone"]);
+    expect(guarded.notes[0]?.why).toContain("as if the script went on");
+    expect(run([guard, t.send(t.player(), t.str("hi"))]).notes).toEqual([]);
+  });
+
+  it("follows the scripts' own commands where they are issued", () => {
+    const layer = t.command(
+      "layer",
+      [t.cmdArg("integer")],
+      [t.setBlockAt(at(0, t.argument(1), 0), stone), t.setBlockAt(t.locationOf(t.player()), stone)],
+    );
+    const build = t.command("build", null, [
+      t.loopRange(64, 66, [t.executeConsoleCommand(t.fmt("layer ", t.loopValue()))]),
+      con("layer"),
+    ]);
+    const result = preview([build, layer], { at: [9, 64, 9], run: ["/build"] });
+    expect(blocks(result)).toEqual(["0,64,0 stone", "0,65,0 stone", "0,66,0 stone"]);
+    expect(result.skipped.map(({ why }) => why)).toEqual([
+      "the location has no value, so nothing is placed",
+      "/layer is missing an argument, so it does not run",
+    ]);
+    const endless = preview([
+      t.command("again", null, [con("again"), con("setblock 0 0 0 stone")]),
+    ]);
+    expect(endless.skipped[0]?.why).toContain("runs itself");
+  });
+
+  it("remembers a cancelled event", () => {
+    const result = preview([
+      t.onJoin([
+        t.cancelEvent(),
+        t.ifElse(t.eventCancelled(), [place(0, 64, 0)], [place(1, 64, 0)]),
+      ]),
+    ]);
+    expect(blocks(result)).toEqual(["0,64,0 stone"]);
+  });
+
+  it("notes a wait inside a function, which lets the caller overtake it", () => {
+    const later = t.defineFunction("later", [], null, [t.wait(1, "seconds"), place(0, 64, 0)]);
+    const result = preview([later, t.command("go", null, [t.callStmt("later"), place(1, 64, 0)])]);
+    expect(result.notes).toMatchObject([{ what: "wait" }]);
+  });
+
+  it("forgets what a left-out loop changes, also through functions", () => {
+    const raise = t.defineFunction("raise", [], null, [t.add(t.variable("y"), t.num(1))]);
+    const go = t.command("go", null, [
+      t.set(t.variable("y"), t.num(64)),
+      t.loopTimes(t.variable("n"), [t.callStmt("raise")]),
+      t.setBlockAt(at(0, t.variable("y"), 0), stone),
+    ]);
+    const result = preview([raise, go]);
+    expect(blocks(result)).toEqual([]);
+    expect(result.skipped).toMatchObject([{ what: "setBlockAt" }]);
   });
 
   it("does not trust a variable that only some branches set", () => {

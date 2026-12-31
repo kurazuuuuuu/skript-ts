@@ -267,15 +267,21 @@ describe("skript-ts preview", () => {
   });
 
   it("fails with the reasons when there is nothing to draw", () => {
-    let failure: { status?: number; stdout?: string; stderr?: string } = {};
-    try {
-      cli("examples/world.ts");
-    } catch (error) {
-      failure = error as typeof failure;
-    }
-    expect(failure.status).toBe(1);
-    expect(failure.stdout).toContain("examples/world.ts:87:3  setBlockAt: only known at run time");
-    expect(failure.stderr).toContain("places no blocks");
+    const fail = (...args: string[]): { status?: number; stdout?: string; stderr?: string } => {
+      try {
+        cli(...args);
+        return {};
+      } catch (error) {
+        return error as ReturnType<typeof fail>;
+      }
+    };
+    const empty = fail("examples/world.ts");
+    expect(empty.status).toBe(1);
+    expect(empty.stdout).toContain("examples/world.ts:87:3  setBlockAt: only known at run time");
+    expect(empty.stderr).toContain("places no blocks");
+    const mistyped = fail("examples/world.ts", "--run", "/typo", "--json");
+    expect(mistyped.status).toBe(1);
+    expect(JSON.parse(mistyped.stdout ?? "")).toMatchObject({ command: "preview", ok: false });
   });
 
   it("parses slices and refuses unknown values", () => {

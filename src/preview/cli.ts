@@ -209,13 +209,25 @@ interface Material {
 }
 
 export async function runPreviewCommand(args: readonly string[]): Promise<number> {
+  const print = console.log.bind(console);
+  try {
+    return await preview(args, print);
+  } catch (error) {
+    // Whoever asked for JSON gets JSON, also about a mistyped option.
+    if (!args.includes("--json")) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    print(JSON.stringify({ command: "preview", ok: false, error: message }));
+    return 1;
+  }
+}
+
+async function preview(args: readonly string[], print: (text: string) => void): Promise<number> {
   const opts = parsePreviewArgs(args);
   if (opts === "help") {
     console.log(PREVIEW_USAGE);
     return 0;
   }
   const rootDir = process.cwd();
-  const print = console.log.bind(console);
   if (opts.json) {
     // stdout carries the JSON object only, whatever the script modules log.
     console.log = console.error;

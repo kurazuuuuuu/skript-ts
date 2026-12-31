@@ -112,7 +112,7 @@ interface Ended {
 interface Context {
   locals: Store;
   /** Absent inside functions, which have no event context. */
-  event: { player: EntityValue; other: EntityValue } | null;
+  event: { player: EntityValue | null; other: EntityValue; cancelled: boolean } | null;
   args: readonly Value[] | null;
   loopValue: Value;
   loopIndex: Value;
@@ -192,13 +192,16 @@ class Evaluator {
   private readonly notes = new Remarks();
   private readonly showing = new WeakMap<object, boolean>();
   private readonly here: LocationValue | Unknown;
-  private running: Entry[] = [];
   /**
    * Console commands issued while a command's own body still runs:
    * the server holds them back until that body ends or waits. Null
    * where they run at once (events, periodicals, after a wait).
    */
   private held: (() => void)[] | null = null;
+  /** Does the running entry place anything? If not, its assumptions do not matter. */
+  private placing = false;
+  /** How many commands deep the running one was dispatched by another. */
+  private nesting = 0;
   private statements = 0;
   private randomState = 0x5eed;
 
@@ -224,7 +227,6 @@ class Evaluator {
 
   run(): Evaluation {
     const chosen = this.chooseEntries();
-    this.running = chosen.map(({ entry }) => entry);
     try {
       for (const { entry, args } of chosen) this.runEntry(entry, args);
     } catch (error) {
@@ -233,7 +235,7 @@ class Evaluator {
     }
     return {
       worlds: this.worlds,
-      ran: this.running.map((entry) => entry.label),
+      ran: chosen.map(({ entry }) => entry.label),
       skipped: this.skipped.list(),
       notes: this.notes.list(),
     };
@@ -285,13 +287,45 @@ class Evaluator {
     });
   }
 
-  private runEntry(entry: Entry, args: readonly Value[] | null): void {
+  private runEntry(
+    entry: Entry,
+    args: readonly Value[] | null,
+    player: EntityValue | null = { type: "entity", player: true, at: this.here },
+  ): void {
+    const { placing } = this;
+    this.placing = this.shows(entry.body);
     if (entry.commands.length > 0) this.held = [];
     try {
-      this.runBody(entry, args);
+      this.runBody(entry, args, player);
     } finally {
       this.releaseHeld();
+      this.placing = placing;
     }
+  }
+
+  /** A command of the previewed scripts, issued as the console. */
+  private runOwnCommand(
+    entry: Entry,
+    text: string,
+    stmt: Extract<Stmt, { kind: "executeConsoleCommand" }>,
+  ): void {
+    if (this.nesting >= MAX_CALL_DEPTH) {
+      return this.skip(stmt, `${entry.label} runs itself more than ${MAX_CALL_DEPTH} levels deep`);
+    }
+    const words = text.trim().split(/\s+/).slice(1);
+    let args: readonly Value[];
+    try {
+      args = this.commandArguments(entry, words) ?? entry.args.map(() => null);
+    } catch (error) {
+      return this.skip(stmt, (error as Error).message);
+    }
+    if (entry.args.some((spec, i) => spec.optional !== true && args[i] === null)) {
+      return this.skip(stmt, `${entry.label} is missing an argument, so it does not run`);
+    }
+    this.nesting++;
+    // The console is not a player.
+    this.runEntry(entry, args, null);
+    this.nesting--;
   }
 
   private releaseHeld(): void {
@@ -300,12 +334,13 @@ class Evaluator {
     for (const run of held ?? []) run();
   }
 
-  private runBody(entry: Entry, args: readonly Value[] | null): void {
+  private runBody(entry: Entry, args: readonly Value[] | null, player: EntityValue | null): void {
     this.execute(entry.body, {
       locals: new Store(false),
       event: {
-        player: { type: "entity", player: true, at: this.here },
+        player,
         other: { type: "entity", player: false, at: this.here },
+        cancelled: false,
       },
       args,
       loopValue: null,
@@ -464,7 +499,18 @@ class Evaluator {
         return { value: this.expr(stmt.value, ctx) };
       case "wait":
       case "waitFor":
-        this.releaseHeld();
+        if (ctx.depth === 0) this.releaseHeld();
+        else if (this.placing) {
+          this.notes.add(
+            "wait",
+            "on a server the caller goes on while the function waits; here the rest of it runs first",
+            stmt.loc,
+          );
+        }
+        return undefined;
+      case "cancelEvent":
+      case "uncancelEvent":
+        if (ctx.event !== null) ctx.event.cancelled = stmt.kind === "cancelEvent";
         return undefined;
       case "stop":
         return { value: null };
@@ -556,8 +602,8 @@ class Evaluator {
     const name = commandName(text);
     const own = this.entries.find((entry) => entry.commands.includes(name));
     if (own !== undefined) {
-      if (this.running.includes(own)) return undefined;
-      return this.skip(stmt, `it runs ${own.label}, which --run left out`);
+      this.dispatch(() => this.runOwnCommand(own, text, stmt));
+      return undefined;
     }
     const parsed = parseCommand(text);
     if (parsed.kind === "irrelevant") return undefined;
@@ -568,14 +614,17 @@ class Evaluator {
         `"${parsed.block.name}" is not a block of Minecraft 1.21.11, so the command fails`,
       );
     }
-    const run = (): void => {
+    this.dispatch(() => {
       const outcome = runBlockCommand(this.world(MAIN_WORLD), parsed);
       if (outcome.rejected !== undefined) this.skip(stmt, outcome.rejected);
       if (outcome.assumedAir > 0) this.noteAssumedAir(stmt);
-    };
+    });
+    return undefined;
+  }
+
+  private dispatch(run: () => void): void {
     if (this.held === null) run();
     else this.held.push(run);
-    return undefined;
   }
 
   private branch(stmt: Extract<Stmt, { kind: "if" }>, ctx: Context): Ended | undefined {
@@ -584,10 +633,6 @@ class Evaluator {
     if (!(cond instanceof Unknown)) return this.execute(cond ? stmt.then : otherwise, ctx);
 
     // Undecided: show both branches, then keep only the variables they agree on.
-    if (this.shows(stmt.then) || this.shows(otherwise)) {
-      const both = stmt.else === undefined ? "shown as if it held" : "both branches are shown";
-      this.notes.add("condition", `${cond.reason}; ${both}`, stmt.loc);
-    }
     const locals = ctx.locals.copy();
     const globals = this.globals.copy();
     const first = this.execute(stmt.then, ctx);
@@ -596,6 +641,16 @@ class Evaluator {
     ctx.locals.restore(locals);
     this.globals.restore(globals);
     const second = this.execute(otherwise, ctx);
+    let assumption: string | null = null;
+    if (this.shows(stmt.then) || this.shows(otherwise)) {
+      assumption =
+        stmt.else === undefined ? "shown as if it held" : "both branches are shown, else on top";
+    } else if (this.placing && (first === undefined) !== (second === undefined)) {
+      assumption = "shown as if the script went on";
+    }
+    if (assumption !== null) {
+      this.notes.add("condition", `${cond.reason}; ${assumption}`, stmt.loc);
+    }
     // A branch that stopped the trigger does not reach what follows.
     if (first === undefined) {
       if (second === undefined) {
@@ -631,10 +686,11 @@ class Evaluator {
     return undefined;
   }
 
-  private forget(node: unknown, ctx: Context): void {
+  /** `ctx` is null inside a called function: its local variables are its own. */
+  private forget(node: unknown, ctx: Context | null, called = new Set<string>()): void {
     if (typeof node !== "object" || node === null) return;
     if (Array.isArray(node)) {
-      for (const child of node) this.forget(child, ctx);
+      for (const child of node) this.forget(child, ctx, called);
       return;
     }
     const stmt = node as Stmt;
@@ -643,15 +699,24 @@ class Evaluator {
         ? stmt.variable
         : stmt.kind === "listAdd" || stmt.kind === "listRemove"
           ? stmt.list
-          : stmt.kind === "deleteVar" || stmt.kind === "textReplace"
+          : stmt.kind === "deleteVar" ||
+              stmt.kind === "textReplace" ||
+              stmt.kind === "createBossBarSection"
             ? stmt.target
             : null;
     if (target !== null) {
       const reason = new Unknown(`{${target.name}} is changed by a loop only known at run time`);
-      this.storeOf(target, ctx).lose(target.name.toLowerCase(), reason);
-      return;
+      const store = target.kind.startsWith("local") ? ctx?.locals : this.globals;
+      store?.lose(target.name.toLowerCase(), reason);
     }
-    for (const child of Object.values(node)) this.forget(child, ctx);
+    const { kind, name } = node as { kind?: string; name?: string };
+    if ((kind === "callStmt" || kind === "functionCall") && name !== undefined) {
+      if (!called.has(name)) {
+        called.add(name);
+        for (const fn of this.functions.get(name) ?? []) this.forget(fn.body, null, called);
+      }
+    }
+    for (const child of Object.values(node)) this.forget(child, ctx, called);
   }
 
   /** Would running these statements change (or fail to change) the picture? */
@@ -668,7 +733,10 @@ class Evaluator {
       }
       if (kind === "executeConsoleCommand") {
         const { command } = node as Extract<Stmt, { kind: "executeConsoleCommand" }>;
-        return command.kind !== "string" || parseCommand(command.value).kind !== "irrelevant";
+        if (command.kind !== "string") return true;
+        const own = this.entries.find((e) => e.commands.includes(commandName(command.value)));
+        if (own !== undefined) return this.shows(own.body);
+        return parseCommand(command.value).kind !== "irrelevant";
       }
       if ((kind === "callStmt" || kind === "functionCall") && name !== undefined) {
         if ((this.functions.get(name) ?? []).some((fn) => this.shows(fn.body))) return true;
@@ -904,7 +972,7 @@ class Evaluator {
         return typeof value === "number" && this.random() < value;
       }
       case "eventCancelled":
-        return false;
+        return ctx.event?.cancelled === true;
       default:
         return new Unknown(`the condition "${cond.kind}" is only known at run time`);
     }
@@ -916,11 +984,13 @@ class Evaluator {
 
   /** A repeatable stand-in for the server's unseeded randomness. */
   private random(): number {
-    this.notes.add(
-      "random values",
-      "drawn from a fixed seed here; the server draws new ones, so the result will differ",
-      undefined,
-    );
+    if (this.placing) {
+      this.notes.add(
+        "random values",
+        "drawn from a fixed seed here; the server draws new ones, so the result will differ",
+        undefined,
+      );
+    }
     // mulberry32
     this.randomState = (this.randomState + 0x6d2b79f5) | 0;
     let t = Math.imul(this.randomState ^ (this.randomState >>> 15), 1 | this.randomState);

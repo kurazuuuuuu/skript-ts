@@ -75,7 +75,8 @@ entry ends with nothing. Use `--run /build`.
   [Console command execution](reference.md#effects-statements)).
 - Fences, panes, bars and walls join their neighbours after `setBlockAt`,
   `setblock` and `fill`, and stay lone posts after `paint` and `strict`.
-- Variables, lists, arithmetic, text, `if`, all loops, functions.
+- Variables, lists, arithmetic, text, `if`, all loops, functions, and the
+  scripts' own commands issued with `executeConsoleCommand`.
 
 ## What it approximates or leaves out
 
@@ -83,7 +84,8 @@ Each case that applies is printed, with the source position:
 
 - **Values only a server has** (online players, permissions, HTTP, the
   world outside the script). A statement that needs one is listed as not
-  shown. An `if` that depends on one shows both branches.
+  shown. An `if` that depends on one shows both branches, and a guard
+  such as `stopIf` is shown as if the script went on.
 - **Random numbers and chances** come from a fixed seed. The picture is
   the same every time, and differs from what a server draws.
 - **Ground the script did not place counts as air** for `replace` and
@@ -91,10 +93,13 @@ Each case that applies is printed, with the source position:
 - Console commands other than `setblock` and `fill` that could place
   blocks, such as `execute` or `clone`.
 - Particles, fireworks, entities and dropped items.
+- A `wait` inside a function: on a server the caller goes on meanwhile; in
+  a preview the rest of the function runs first.
 
 Not printed, because it holds for every preview:
 
-- Every chunk counts as loaded, and waiting takes no time.
+- Every chunk counts as loaded, and waiting takes no time. Entries run
+  one after another, never interleaved.
 - No physics: sand does not fall, water does not flow, and plants without
   support stay.
 - Doors, stairs, plants and similar blocks have simplified shapes. Stairs
@@ -116,8 +121,10 @@ They only color your PNG. Do not commit or publish the assets themselves.
 
 `tests/preview-build.ts` was run once by the engine on a Paper 1.21.11
 server. The recorded blocks are in `tests/fixtures/preview-server.json`,
-and a test compares the preview with them, including how fences and walls
-join.
+and a test compares the preview with them: every position and block, how
+fences and walls join, and the direction of stairs, slabs and logs.
+`tests/preview-record.ts` explains how to record them again and lists any
+difference by position.
 
 ## Time
 
