@@ -61,7 +61,32 @@ export const wrongRollScript: Script = script(onJoin([send(player(), `Dice roll:
 Minecraft で得られるもの：`/claimquest <id>` は `data/quests.yaml` に
 書かれたクエスト報酬をそのクエスト id に対して支払います。
 `/lootbox` は同じファイルの lootPool から重み付きランダムでアイテムを
-1 つ与えます。
+1 つ与えます。データファイル `data/quests.yaml`（クエスト2件、
+ドロップ3件）は次のとおりです。
+
+```yaml
+quests:
+  - id: slime_hunt
+    title: "スライム討伐"
+    rewardItem: "emerald"
+    rewardAmount: 5
+    announcement: "&aクエスト達成: &fスライム討伐!"
+  - id: iron_forge
+    title: "鉄の鍛冶"
+    rewardItem: "iron ingot"
+    rewardAmount: 8
+    announcement: "&bクエスト達成: &f鉄の鍛冶!"
+lootPool:
+  - item: "coal"
+    amount: 4
+    weight: 50
+  - item: "iron ingot"
+    amount: 2
+    weight: 30
+  - item: "diamond"
+    amount: 1
+    weight: 5
+```
 
 ```sh
 pnpm add zod yaml
@@ -173,7 +198,9 @@ Minecraft で得られるもの：`/watchtower` は `data/watchtower.nbt` に
 保存されたストラクチャーを、実行プレイヤーの位置にワールド軸の
 固定オフセット (2, 0, 2) を足した場所（プレイヤーの向きには依存
 しません）にペイントします。同じ素材の連続はブロックごとの文に
-せず直方体に結合されます。
+せず直方体に結合されます。自分のストラクチャーは、ゲーム内で
+ストラクチャーブロックで保存し、ワールドの `generated/` 配下に
+書き出される `.nbt` を `data/` にコピーしてください。
 
 ```sh
 pnpm add deepslate
@@ -485,7 +512,8 @@ Minecraft で得られるもの：`/heartart` は実行プレイヤーの前上�
 `data/heart.png` をペイントします。各ピクセルは色距離で最も近い
 パレットのブロックに写像されます。同じビルドで、変換結果のプレビュー
 を `data/heart-preview.png` にも書き出すので、サーバーを起動せずに
-確認できます。
+確認できます。対象は、ビルドしたい大きさにリサイズした任意の
+小さい 8bit RGB/RGBA PNG に置き換えられます。
 
 ```sh
 pnpm add fast-png culori
@@ -659,6 +687,8 @@ export const musicTonalScript: Script = script(command("chords", null, stmts));
 Minecraft で得られるもの：`/fanfare` は `data/fanfare.nbs` を実行
 プレイヤーに演奏します。ノートをティックごとにまとめ、各 `wait` は
 曲のテンポから換算し、楽器はノートブロックの音に写像されます。
+自分の曲は、Note Block Studio（OpenNBS）で `.nbs` として
+エクスポートし、`data/` に置いてください。
 
 ```sh
 pnpm add @nbsjs/core
@@ -745,12 +775,10 @@ export const musicNbsScript: Script = script(command("fanfare", null, stmts));
 | `csv-parse`                               | CSV 表をビルド時データとして読む。YAML レシピと同型。                      |
 | `three`                                   | カーブ系クラスだけ（下の注記を参照）。                                     |
 
-調査では一度 `three` を「大半が WebGL 描画コードで重い」という理由で
-外しました。ビルド時にはサイズはほとんど問題にならないので、実際に
-検証したところ、カーブ系クラス（`CatmullRomCurve3`、`*BezierCurve3`）
-を `three` から import して点を計算する処理は、DOM の無い素の Node で
-そのまま動きます。曲線計算が欲しいだけなら `three` は使えます。上の
-SVG レシピが `gl-matrix` を使うのは、2D のパスにはそれで十分だからです。
+カーブ系クラス（`CatmullRomCurve3`、`*BezierCurve3`）は、DOM の無い
+素の Node で import も計算もできます。3D 曲線には `three` を使って
+ください。上の SVG レシピが `gl-matrix` を使うのは、2D のパスには
+それで十分だからです。
 
 ### 試していない
 
@@ -775,7 +803,9 @@ SVG レシピが `gl-matrix` を使うのは、2D のパスにはそれで十分
   音声デバイスも DOM もない素の Node ビルドでは動けません。理論面は
   `tonal` を使ってください。
 - **`@strudel/mini`** — npm レジストリ上 AGPL-3.0-or-later です。
-  MIT ライセンスのこのプロジェクトには入れないでください。
+  これを使って作ったものを配布する場合、そのコピーレフト義務が
+  あなたに及びます。先にライセンスを確認してください。skript-ts
+  リポジトリ自体はこれを受け入れません。
 - **`minecraft-data`** — 展開後で約 530 MB（npm の
   `dist.unpackedSize`）あり、多くの Minecraft バージョン分のデータを
   同梱しています。skript-ts はビルド時に Paper 1.21.11 の素材名で

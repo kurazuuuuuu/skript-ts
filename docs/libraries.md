@@ -61,6 +61,31 @@ for the ones marked both) while this page was written.
 What you get in Minecraft: `/claimquest <id>` pays the reward listed for
 that quest id in `data/quests.yaml`; `/lootbox` gives a weighted-random
 item from the same file's loot pool.
+The data file, `data/quests.yaml` (two quests, three loot entries):
+
+```yaml
+quests:
+  - id: slime_hunt
+    title: "スライム討伐"
+    rewardItem: "emerald"
+    rewardAmount: 5
+    announcement: "&aクエスト達成: &fスライム討伐!"
+  - id: iron_forge
+    title: "鉄の鍛冶"
+    rewardItem: "iron ingot"
+    rewardAmount: 8
+    announcement: "&bクエスト達成: &f鉄の鍛冶!"
+lootPool:
+  - item: "coal"
+    amount: 4
+    weight: 50
+  - item: "iron ingot"
+    amount: 2
+    weight: 30
+  - item: "diamond"
+    amount: 1
+    weight: 5
+```
 
 ```sh
 pnpm add zod yaml
@@ -169,6 +194,9 @@ What you get in Minecraft: `/watchtower` paints the structure stored in
 `data/watchtower.nbt` anchored at the executing player plus a fixed
 (2, 0, 2) world-axis offset (not facing-relative), merging runs of the
 same material into cuboids instead of emitting one statement per block.
+To supply your own structure, save one with a structure block in-game and
+copy the `.nbt` the server writes under its world `generated/` folder
+into `data/`.
 
 ```sh
 pnpm add deepslate
@@ -478,7 +506,8 @@ What you get in Minecraft: `/heartart` paints `data/heart.png` standing
 in front of and above the executing player, each pixel mapped to the
 closest palette block by colour distance. The same build also writes a
 quantized preview to `data/heart-preview.png` so you can check the
-mapping without booting a server.
+mapping without booting a server. Point it at any small 8-bit RGB/RGBA
+PNG of your own, resized to the size you want to build first.
 
 ```sh
 pnpm add fast-png culori
@@ -649,7 +678,9 @@ Limits:
 
 What you get in Minecraft: `/fanfare` plays `data/fanfare.nbs` at the
 executing player: notes grouped by tick, with each wait converted from
-the song's tempo, and the instrument mapped to a note-block sound.
+the song's tempo, and the instrument mapped to a note-block sound. To
+supply your own song, export it from Note Block Studio (OpenNBS) as
+`.nbs` and put the file in `data/`.
 
 ```sh
 pnpm add @nbsjs/core
@@ -736,12 +767,10 @@ checked.
 | `csv-parse`                               | CSV tables as build-time data, like the YAML recipe.                       |
 | `three`                                   | Curve classes only — see the note below.                                   |
 
-A survey once dismissed `three` as too heavy because most of it is WebGL
-rendering code. Size matters little at build time, so this was tested
-directly: importing the curve classes (`CatmullRomCurve3`,
-`*BezierCurve3`) from `three` and computing points works in plain Node
-with no DOM present. If you want curve math, `three` is usable; the SVG
-recipe above stays with `gl-matrix` because a 2D path needs no more.
+The curve classes (`CatmullRomCurve3`, `*BezierCurve3`) import and
+compute in plain Node with no DOM present, so use `three` for 3D curves.
+The SVG recipe above stays with `gl-matrix` because a 2D path needs no
+more.
 
 ### Not tried
 
@@ -765,8 +794,10 @@ Avoid:
 - **`tone`** — it is built on the Web Audio API
   (`standardized-audio-context`) and cannot run in a plain Node build,
   which has no audio device or DOM. Use `tonal` for the theory side.
-- **`@strudel/mini`** — licensed AGPL-3.0-or-later (npm registry). Keep it
-  out of this MIT-licensed project.
+- **`@strudel/mini`** — licensed AGPL-3.0-or-later (npm registry). If you
+  distribute what you build with it, its copyleft obligations apply to
+  you, so check the license first; the skript-ts repository itself does
+  not accept it.
 - **`minecraft-data`** — about 530 MB unpacked (npm `dist.unpackedSize`),
   because it ships data for many Minecraft versions. skript-ts already
   checks item names against Paper 1.21.11 at build time (a near-miss
