@@ -64,6 +64,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Quests](reference/quests.md) — stages, counts and rewards
 - [Choices in the chat](reference/choices.md) — clickable answers
   (engine-only)
+- [NPCs](reference/npcs.md) — characters with a conversation
+  (engine-only)
 - [Particles and fireworks](reference/particles.md)
 - [Sound and music](reference/audio.md)
 - [Display effects and boss bars](reference/titles-and-boss-bars.md) —

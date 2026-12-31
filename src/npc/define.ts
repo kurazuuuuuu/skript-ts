@@ -1,0 +1,259 @@
+import type { EntityExpr, PlayerExpr, Stmt, TextExprInput, TopLevel } from "../ast.js";
+import { equals, type CondLike } from "../builder.js";
+import { actor, defineActor, isActor, type ActorOptions } from "../features/actors/api.js";
+import { clickedEntity, onRightClick } from "../features/block-events/api.js";
+import { cancelEvent } from "../features/event-values/api.js";
+import { choiceKey, onChoice, sendChoices } from "../features/choices/api.js";
+import { and, lessOrEqual, not } from "../features/conditions/api.js";
+import { ifElse, stopIf, wait, when } from "../features/control/api.js";
+import { setCustomName, setCustomNameVisible } from "../features/entities/api.js";
+import { uuidOf } from "../features/items/api.js";
+import { distanceBetween } from "../features/mob-control/api.js";
+import { send } from "../features/messages/api.js";
+import { fmt, player, str } from "../features/values/api.js";
+import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
+
+type Key<T> = Extract<keyof T, string>;
+
+/** One answer the player can click. */
+export interface NpcChoice<Node extends string = string> {
+  /** The text to click, with color codes. */
+  label: string | TextExprInput;
+  /** The node the NPC goes on with; `null` ends the conversation. */
+  to: Node | null;
+  /** Runs first when the player clicks. `player()` is that player. */
+  run?: readonly Stmt[];
+}
+
+/** What the NPC says at one point of the conversation, and the answers it offers. */
+export interface NpcNode<Node extends string = string> {
+  /** The lines, one after the other. `player()` is the player the NPC talks to. */
+  say: readonly (string | TextExprInput)[];
+  /** The answers by name, shown after the last line. Without any the conversation ends there. */
+  choices?: Readonly<Record<string, NpcChoice<Node>>>;
+}
+
+export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
+  ActorOptions,
+  "world" | "skin"
+> {
+  /** Where the NPC stands, as for `defineActor()`: x, y, z, and optionally its direction. */
+  at: NonNullable<ActorOptions["at"]>;
+  /** The name over its head and in front of its lines, with color codes. */
+  name: string;
+  /** Runs each time the NPC appears, for example to equip it. */
+  onSpawn?: (self: EntityExpr) => readonly Stmt[];
+  /**
+   * Where a conversation starts: the first node whose condition holds, or
+   * a node without a condition as the last entry. If none holds, the NPC
+   * does not answer.
+   */
+  open: (
+    player: PlayerExpr,
+  ) => readonly (readonly [condition: CondLike, node: Key<NoInfer<D>>] | Key<NoInfer<D>>)[];
+  /** Everything the NPC can say, by node. */
+  dialog: D & { [K in keyof D]: NpcNode<Key<NoInfer<D>>> };
+  /** What a line looks like in the chat (default: `name: line`). */
+  format?: (line: TextExprInput) => TextExprInput;
+  /** The time between two lines (default 1.5). */
+  secondsPerLine?: number;
+  /** How long the choices can be clicked (default 60). */
+  secondsToChoose?: number;
+  /** How near the player has to be when they click a choice, in blocks (default 8); `Infinity` for anywhere while the NPC is there. */
+  range?: number;
+}
+
+/** An NPC: the definitions to put in one script, and its entity for any script. */
+export interface Npc {
+  readonly id: string;
+  /** Put these in exactly one `script(...)`. */
+  readonly definitions: readonly TopLevel[];
+  /** The body, looked up anew each time. No value while its chunk is not loaded. */
+  entity(): EntityExpr;
+}
+
+/** Text equality and variable names ignore case, so names that differ only by case would be one. */
+const NAME = /^[a-z][a-z0-9_]*$/;
+
+/** Check what the types cannot see: a dialog read from a file, and nodes that nothing leads to. */
+function requireDialog(
+  id: string,
+  dialog: Readonly<Record<string, NpcNode>>,
+  starts: readonly string[],
+): void {
+  const fail = (message: string): never => {
+    throw new RangeError(`npc "${id}": ${message}`);
+  };
+  const seen = new Set<string>();
+  const visit = (name: string, where: string): void => {
+    if (!Object.hasOwn(dialog, name)) fail(`${where} names "${name}", which is not in the dialog`);
+    if (seen.has(name)) return;
+    seen.add(name);
+    for (const [key, { to }] of Object.entries((dialog[name] as NpcNode).choices ?? {})) {
+      if (!NAME.test(key)) fail(`invalid choice name "${key}" in "${name}"`);
+      if (to !== null) visit(to, `the choice "${key}" in "${name}"`);
+    }
+  };
+  for (const name of Object.keys(dialog)) {
+    if (!NAME.test(name)) fail(`invalid node name "${name}"`);
+  }
+  for (const start of starts) visit(start, "open");
+  for (const name of Object.keys(dialog)) {
+    if (!seen.has(name)) fail(`nothing leads to "${name}"`);
+  }
+}
+
+/**
+ * Define an NPC (engine-only): a body that stands at its place, and a
+ * conversation for whoever clicks it. An NPC knows nothing about quests
+ * or shops; the conditions of `open` and the statements in `run` connect
+ * it to them.
+ *
+ * A player is in one conversation at a time. Each has a number, and after
+ * every wait the lines stop if the player has another number by then.
+ */
+export function defineNpc<const D extends Record<string, NpcNode>>(
+  id: string,
+  options: NpcOptions<D>,
+): Npc {
+  if (!NAME.test(id)) throw new RangeError(`invalid npc id "${id}"`);
+  const {
+    at,
+    world,
+    skin,
+    name,
+    onSpawn,
+    secondsPerLine = 1.5,
+    secondsToChoose = 60,
+    range = 8,
+  } = options;
+  const { format = (line) => fmt(`${name}&r: `, line) } = options;
+  if (!(secondsPerLine >= 0 && secondsPerLine < Infinity)) {
+    throw new RangeError(`npc "${id}": secondsPerLine must be 0 or more, not ${secondsPerLine}`);
+  }
+  if (!(secondsToChoose > 0 && secondsToChoose < Infinity)) {
+    throw new RangeError(
+      `npc "${id}": secondsToChoose must be a finite number above 0, not ${secondsToChoose}`,
+    );
+  }
+  if (!(range > 0)) throw new RangeError(`npc "${id}": range must be greater than 0, not ${range}`);
+  const dialog: Readonly<Record<string, NpcNode>> = options.dialog;
+  const starts = options
+    .open(player())
+    .map((entry) => (typeof entry === "string" ? ([null, entry] as const) : entry));
+  if (starts.slice(0, -1).some(([condition]) => condition === null)) {
+    throw new RangeError(`npc "${id}": open can only end with a node without a condition`);
+  }
+  requireDialog(
+    id,
+    dialog,
+    starts.map(([, node]) => node),
+  );
+
+  // Actors and choices of the script are in the same two namespaces.
+  const own = `npc_${id}`;
+
+  // --- the state of a conversation ------------------------------------------
+
+  /** The number of the last conversation of all. */
+  const last = memoryVar("npc_last");
+  /** The number of the conversation the player is in. */
+  const current = memoryVar("npc_talk", uuidOf(player()));
+  /** The node whose choices the player can click, as `<npc>/<node>`. */
+  const offered = memoryVar("npc_offer", uuidOf(player()));
+  /** Counts how often the body appeared, which it does on every reload of the scripts. */
+  const bodies = memoryVar("npc_body", str(id));
+
+  const talk = localVar("npc_talk");
+  const body = localVar("npc_body");
+  const next = localVar("npc_next");
+
+  const begin: readonly Stmt[] = [
+    add(last, 1),
+    set(talk, last),
+    set(current, talk),
+    set(body, bodies),
+    deleteVar(offered),
+  ];
+  // A reload while the chunk is not loaded brings no new body: then there is none.
+  const stopIfOver = stopIf(
+    not(and(equals(current, talk), equals(bodies, body), isSet(actor(own)))),
+  );
+
+  // --- the nodes --------------------------------------------------------------
+
+  const say = (node: string, { say: lines, choices }: NpcNode): Stmt[] => [
+    ...lines.flatMap((line, i) => [
+      ...(i === 0 || secondsPerLine === 0 ? [] : [wait(secondsPerLine, "seconds"), stopIfOver]),
+      send(player(), format(typeof line === "string" ? str(line) : line)),
+    ]),
+    ...(choices === undefined
+      ? []
+      : [
+          sendChoices(
+            player(),
+            own,
+            Object.fromEntries(Object.entries(choices).map(([key, { label }]) => [key, label])),
+            { seconds: secondsToChoose },
+          ),
+          set(offered, `${id}/${node}`),
+        ]),
+  ];
+  // In the handler of the event, and not in a function: player() has no
+  // value there, and the lines, conditions and statements may use it.
+  const goOn: readonly Stmt[] = Object.entries(dialog).map(([node, def]) =>
+    when(equals(next, node), ...say(node, def)),
+  );
+
+  const start = starts.reduceRight<Stmt[]>((otherwise, [condition, node]) => {
+    const chosen = set(next, node);
+    if (condition === null) return [chosen];
+    return [ifElse(condition, [chosen], otherwise.length > 0 ? otherwise : undefined)];
+  }, []);
+
+  /** Whatever a choice does, the NPC has to be there. A distance has no value to compare in another world or without a body. */
+  const isWithinReach =
+    range === Infinity
+      ? isSet(actor(own))
+      : lessOrEqual(distanceBetween(player(), actor(own)), range);
+
+  const was = localVar("npc_was");
+  const answers = Object.entries(dialog).flatMap(([node, { choices }]) =>
+    Object.entries(choices ?? {}).map(([key, { to, run = [] }]) =>
+      when(
+        and(equals(was, `${id}/${node}`), equals(choiceKey(), key)),
+        ...begin,
+        ...run,
+        ...(to === null ? [] : [stopIfOver, set(next, to)]),
+      ),
+    ),
+  );
+
+  const definitions: TopLevel[] = [
+    defineActor(own, { at, world, skin, invulnerable: true }, (self) => [
+      add(bodies, 1),
+      setCustomName(self, str(name)),
+      setCustomNameVisible(self, true),
+      ...(onSpawn?.(self) ?? []),
+    ]),
+    onRightClick(
+      [
+        when(
+          isActor(clickedEntity(), own), // Not even a name tag is used on it.
+          cancelEvent(),
+          ...start,
+          stopIf(not(isSet(next))),
+          ...begin,
+          ...goOn,
+        ),
+      ],
+      { entity: "mannequin" },
+    ),
+  ];
+  if (answers.length > 0)
+    definitions.push(
+      onChoice(own, [stopIf(not(isWithinReach)), set(was, offered), ...answers, ...goOn]),
+    );
+
+  return { id, definitions, entity: () => actor(own) };
+}
