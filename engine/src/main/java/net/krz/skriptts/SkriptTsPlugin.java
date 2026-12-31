@@ -289,9 +289,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // their registrations are in place when scripts are checked.
         getServer().getScheduler().runTask(this, () -> loadScripts());
         getServer().getPluginManager().registerEvents(this, this);
-        for (Feature feature : engine.features) {
-            if (feature instanceof Listener listener) getServer().getPluginManager().registerEvents(listener, this);
-        }
+        for (Listener listener : engine.listeners()) getServer().getPluginManager().registerEvents(listener, this);
         // Watch trigger (phase 25): poll for the CLI watch loop's
         // reload.request marker every 10 ticks (0.5 s). The marker is
         // written only after a deploy completes, so a poll can never
@@ -315,9 +313,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         }
         if (worldMigrations != null) worldMigrations.shutdown();
         cancelPeriodicals();
-        if (engine != null) {
-            for (Feature feature : engine.features) feature.programEnds();
-        }
+        if (engine != null) engine.programEnds();
         unregisterScriptCommands();
         if (engine != null) engine.clearGuiRegistries();
         if (placeholders != null) placeholders.shutdown();
@@ -807,7 +803,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // program would fire into handlers that may no longer exist,
         // so they are dropped (documented phase 7 semantics).
         if (timers != null) timers.clearAll();
-        for (Feature feature : engine.features) feature.programEnds();
+        engine.programEnds();
         Path dir = getDataFolder().toPath().resolve("scripts");
         List<Map<String, Object>> tops = new ArrayList<>();
         List<String> failedFiles = new ArrayList<>();

@@ -31,13 +31,13 @@ final class PlayerEventsFeature extends Feature implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        for (Feature feature : engine.features) feature.playerJoins(player);
+        engine.playerJoins(player);
         engine.fireEvent("join", baseCtx(player), !player.hasPlayedBefore());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        for (Feature feature : engine.features) feature.playerQuits(event.getPlayer());
+        engine.playerQuits(event.getPlayer());
         engine.fireEvent("quit", baseCtx(event.getPlayer()), false);
     }
 
@@ -81,9 +81,9 @@ final class PlayerEventsFeature extends Feature implements Listener {
     }
 
     // ------------------------------------------------------------------
-    // More events (feedback batch D): consume, craft, projectile
-    // hit, toggle sneak — core language, fired from the Bukkit
-    // events the task spec names — plus the swap-hand event,
+    // More events (feedback batch D): consume, craft, toggle
+    // sneak — core language, fired from the Bukkit events the
+    // task spec names — plus the swap-hand event,
     // which is engine-only (Skript has no header for it under
     // any spelling, so Skript-mode deployment skips scripts
     // that use it; see ENGINE_ONLY_EVENTS on the TS side).

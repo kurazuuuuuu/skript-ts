@@ -344,10 +344,13 @@ function readFeature(name: string, source: string): FeatureClass | null {
   const constructor = `${name}(Engine engine) { super(engine); }`;
   if (start < 0 || find(constructor) < 0) return null;
   const known = [javaTokens("@Override void register("), javaTokens(constructor)];
-  const closed = !members.some(
-    (member) =>
-      isEntry(member) && !known.some((start) => start.every((token, j) => member[j] === token)),
-  );
+  // An annotation may also stand after a modifier, where isEntry does not look.
+  const hears =
+    declaration !== usual ||
+    members.some(
+      (member) =>
+        isEntry(member) && !known.some((start) => start.every((token, j) => member[j] === token)),
+    );
   const handlers = new Map<string, string>();
   let i = start;
   const next = (...wanted: string[]): boolean =>
@@ -380,7 +383,7 @@ function readFeature(name: string, source: string): FeatureClass | null {
     for (const kind of kinds) handlers.set(kind, `${handlers.get(kind) ?? ""}\n${code}`);
   }
   const rest = [...tokens.slice(0, start), ...tokens.slice(i)].join(" ");
-  return { handlers, rest, closed };
+  return { handlers, rest, closed: !hears };
 }
 
 /** The classes whose code names `name`. Strings and comments do not count. */
@@ -433,9 +436,17 @@ export function changedKinds(
 ): string[] | null {
   const sides = [base, head];
   const kinds = new Set<string>();
+  /** Does Features.java do more with this feature than list it? */
+  const usedByRegistry = (feature: string): boolean =>
+    sides.some((sources) =>
+      readRegistry(sources.get("Features") ?? "")
+        .rest.split(" ")
+        .includes(feature),
+    );
   /** Adds every kind of these features; false if one is reached in other ways, too. */
   const addAll = (features: Iterable<string>, to = kinds): boolean => {
     for (const feature of features) {
+      if (usedByRegistry(feature)) return false;
       for (const sources of sides) {
         const source = sources.get(feature);
         if (source === undefined) continue;
@@ -463,7 +474,7 @@ export function changedKinds(
     );
     if (was !== is) return null;
   } else if (isFeature(name)) {
-    if ([...users].some((user) => user !== "Features")) return null;
+    if ([...users].some((user) => user !== "Features") || usedByRegistry(name)) return null;
     const [old, now] = [before, after].map((source) =>
       source === undefined ? null : readFeature(name, source),
     );
