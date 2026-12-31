@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "632e5e17d98c38d668b7a45612d063c290f63dd6e1725b9e71501819ea6c3a99",
+  "summary": "`defineNpc` の実装を、配置エンティティ・選択肢・右クリックのエンジン側と照らして確認した。新しい AST・IR ノードやエミッタ、エンジンの変更は無く、既存の構文の組み合わせでエンジン専用になっている。会話番号、体の出現回数、選択肢の消費、距離の確認の流れは、文書（英日）の記述と合っている。テストの関所の緩和、クリーンルーム違反、セキュリティ上の問題、合意に反する変更は見当たらなかった。Crit・Major・Minor はなく、文書についての nit が 1 件だけある。テストと verify は実行せず、コードを読んで判定した。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "NPC が予約する選択肢 id と変数名が文書に無い",
+      "detail": "`src/npc/define.ts` は `npc_<id>` を actor の id だけでなく選択肢の id（sendChoices / onChoice）にも使う。記憶変数 `npc_last`・`npc_talk::*`・`npc_offer::*`・`npc_body::*` も使う。`docs/reference/npcs.md` と `npcs.ja.md` が触れているのは actor 名 `npc_<id>` だけ。",
+      "failureScenario": "利用者が自分のスクリプトで `sendChoices(player(), \"npc_baker\", ...)` を使うと、NPC の選択肢が置き換わって効かなくなり、押した結果が NPC の onChoice にも届く。",
+      "file": "docs/reference/npcs.md",
+      "line": 64
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 224231,
+    "outputTokens": 8678,
+    "durationMs": 61696
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "examples",
+          "docs",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 763,
+        "files": [
+          "src/index.ts",
+          "src/npc/define.ts",
+          "examples/behavior/npc.behavior.ts",
+          "examples/npc.ts",
+          "docs/changelog/npcs.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "tests/npc.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
