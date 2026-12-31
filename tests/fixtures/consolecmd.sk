@@ -12,3 +12,8 @@ command /consoleecho [<text>]:
     trigger:
         execute console command "say extconsole-echo %arg-1%"
         send "consoleecho: dispatched" to player
+
+command /consolebad:
+    trigger:
+        execute console command "setworldspawn 0 61 133 180"
+        send "consolebad: dispatched" to player
