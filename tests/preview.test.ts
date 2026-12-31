@@ -270,6 +270,17 @@ describe("preview of the logic around blocks", () => {
     expect(result.skipped).toHaveLength(1);
   });
 
+  it("goes an odd distance from the exact place, or stays without one", () => {
+    const from = t.location(0.5, 64, 0.5);
+    const block = t.blockAt(t.location(5, 64, 0));
+    const result = run([
+      t.setBlockAt(t.locationOf(t.relativeBlock(from, "above", 2.5)), stone),
+      t.setBlockAt(t.locationOf(t.relativeBlock(block, "above", 2.5)), stone),
+      t.setBlockAt(t.offsetLocation(from, t.num(9), t.localVar("nothing"), t.num(0)), stone),
+    ]);
+    expect(blocks(result)).toEqual(["0,64,0 stone", "0,66,0 stone", "5,67,0 stone"]);
+  });
+
   it("takes the decided branch, and shows both when only the server can decide", () => {
     const branch = (cond: t.Cond): Evaluation =>
       run([t.ifElse(cond, [place(0, 64, 0)], [place(1, 64, 0)])]);

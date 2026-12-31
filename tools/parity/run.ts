@@ -105,9 +105,12 @@ if (result.stopped.length > 0) {
   for (const line of result.stopped) console.log(line);
 }
 console.log("\n== Known differences");
-for (const [{ doc, says }, found] of result.known) {
+for (const [{ doc, says, sometimes }, found] of result.known) {
   // With all kinds run, an entry that matches nothing has been fixed.
-  const gone = found.length === 0 && only === undefined ? " -- GONE, remove it from known.ts" : "";
+  const gone =
+    found.length === 0 && only === undefined && sometimes !== true
+      ? " -- GONE, remove it from known.ts"
+      : "";
   console.log(`${found.length}\t${doc}: "${says}"${gone}`);
 }
 console.log(`\n== Not readable for Skript, so nothing to compare: ${result.unread.size} probes`);

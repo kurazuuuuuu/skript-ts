@@ -182,6 +182,8 @@ export const FIXED: Readonly<Record<string, string>> = {
 export const OMITTED: Readonly<Record<string, readonly string[]>> = {
   // Rounding to millions of decimals keeps Skript busy for minutes.
   "math.args#2": ["1234567.125", "1/0"],
+  // Billions of blocks away there is no world to compare.
+  "relativeBlock.amount": ["1/0"],
 };
 
 /** Expressions that give a list; everything else is read as one value. */

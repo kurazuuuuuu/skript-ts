@@ -113,9 +113,11 @@ final class WorldFeature extends Feature {
             Object dx = evalExpr(node(expr.get("dx")), ctx);
             Object dy = evalExpr(node(expr.get("dy")), ctx);
             Object dz = evalExpr(node(expr.get("dz")), ctx);
-            if (l == null
-                    || !(dx instanceof Number nx) || !(dy instanceof Number ny) || !(dz instanceof Number nz)) {
-                return null;
+            if (l == null) return null;
+            // Without three numbers there is no way to go, and the
+            // place stays the same (probed).
+            if (!(dx instanceof Number nx) || !(dy instanceof Number ny) || !(dz instanceof Number nz)) {
+                return l.clone();
             }
             return l.clone().add(nx.doubleValue(), ny.doubleValue(), nz.doubleValue());
         });
@@ -123,7 +125,8 @@ final class WorldFeature extends Feature {
             Location base = asLocation(evalExpr(node(expr.get("target")), ctx));
             if (base == null || base.getWorld() == null) return null;
             Object amount = evalExpr(node(expr.get("amount")), ctx);
-            double n = amount instanceof Number num ? num.doubleValue() : 1;
+            // Without a number the block itself (probed).
+            double n = amount instanceof Number num ? num.doubleValue() : 0;
             return relativeBlock(base, str(expr.get("direction")), n);
         });
         on.expression("world", (expr, ctx) -> Bukkit.getWorld(str(expr.get("name"))));
@@ -152,27 +155,26 @@ final class WorldFeature extends Feature {
 
     /**
      * The block `amount` blocks in `direction` from a place. The
-     * cardinals and above / below are absolute steps; front /
-     * behind go from the exact place where it looks, up and down,
-     * too (probed for entities, locations and blocks).
+     * cardinals and above / below are absolute; front / behind go
+     * where it looks, up and down, too. All go from the exact
+     * place, so 2.5 above the feet of a player is 2 blocks up, but
+     * 3 from the center of a block (probed for entities, locations
+     * and blocks).
      */
     private static Block relativeBlock(Location from, String direction, double amount) {
         if (direction == null) return null;
-        Block base = from.getBlock();
-        int n = (int) Math.round(amount);
-        return switch (direction) {
-            case "above" -> base.getRelative(0, n, 0);
-            case "below" -> base.getRelative(0, -n, 0);
-            case "north" -> base.getRelative(0, 0, -n);
-            case "south" -> base.getRelative(0, 0, n);
-            case "east" -> base.getRelative(n, 0, 0);
-            case "west" -> base.getRelative(-n, 0, 0);
-            case "front", "behind" -> {
-                double sign = "front".equals(direction) ? amount : -amount;
-                yield from.clone().add(from.getDirection().multiply(sign)).getBlock();
-            }
+        Vector one = switch (direction) {
+            case "above" -> new Vector(0, 1, 0);
+            case "below" -> new Vector(0, -1, 0);
+            case "north" -> new Vector(0, 0, -1);
+            case "south" -> new Vector(0, 0, 1);
+            case "east" -> new Vector(1, 0, 0);
+            case "west" -> new Vector(-1, 0, 0);
+            case "front" -> from.getDirection();
+            case "behind" -> from.getDirection().multiply(-1);
             default -> null;
         };
+        return one == null ? null : from.clone().add(one.multiply(amount)).getBlock();
     }
 
     /**

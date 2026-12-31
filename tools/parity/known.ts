@@ -76,6 +76,7 @@ export const KNOWN: readonly Known[] = [
   {
     doc: CONVERSIONS,
     says: "For an air block Skript says `0` or `1`",
+    sometimes: true,
     matches: (d) => of(d, "amountOf") && inputs(d).includes("air block"),
   },
   {

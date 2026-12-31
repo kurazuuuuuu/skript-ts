@@ -25,7 +25,8 @@ development log):
   coordinates (`x-coordinate of ...`).
   `offsetLocation(loc, dx, dy, dz)` shifts a location
   by a vector (`%location% ~ vector(...)`); the
-  components are expressions.
+  components are expressions. When one of the three has no
+  value or is not a number, the location stays the same.
 - **Relative blocks**: `relativeBlock(target,
   direction[, amount])` is the block in a direction
   from a block or location — `above`, `below`,
@@ -33,7 +34,9 @@ development log):
   `front` / `behind` (facing-relative: they follow where
   an entity or a location looks, up and down, too, from its
   exact position; a block with a `facing`, like a chest,
-  goes by that, and any other block faces south). The emitted shapes differ per
+  goes by that, and any other block faces south). A distance may
+  have a fraction: 2.5 above the feet of a player is 2 blocks up,
+  but 3 from a block, as that starts at its center. The emitted shapes differ per
   direction (`block above %t%`, `block 2 north of
   %t%`, `block in front of %t%`, `block behind %t%`),
   all probed.
