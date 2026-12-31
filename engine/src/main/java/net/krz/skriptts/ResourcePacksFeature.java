@@ -6,6 +6,9 @@ import net.kyori.adventure.resource.ResourcePackRequest;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
@@ -18,8 +21,8 @@ import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Texts.*;
 import static net.krz.skriptts.Values.*;
 
-/** Resource packs: the handlers of its node kinds, and what only they use. */
-final class ResourcePacksFeature extends Feature {
+/** Resource packs: the handlers of its node kinds, the server events it fires, and what only they use. */
+final class ResourcePacksFeature extends Feature implements Listener {
     ResourcePacksFeature(Engine engine) {
         super(engine);
     }
@@ -116,5 +119,19 @@ final class ResourcePacksFeature extends Feature {
             PackEntry pack = engine.packIndex.get(str(expr.get("namespace")));
             return pack != null && pack.required();
         });
+    }
+
+    /**
+     * Resource-pack status (RP-3): the client's answer to a pack
+     * offer, dispatched as the engine-only resourcePackStatus
+     * event with the player restored and resourcePackStatus()
+     * carrying the status text (the enum name lowercased, so a
+     * future status passes through unchanged in shape).
+     */
+    @EventHandler
+    public void onPlayerResourcePackStatus(PlayerResourcePackStatusEvent event) {
+        Engine.Ctx ctx = baseCtx(event.getPlayer());
+        ctx.packStatus = event.getStatus().name().toLowerCase(Locale.ROOT);
+        engine.fireEvent("resourcePackStatus", ctx, false);
     }
 }

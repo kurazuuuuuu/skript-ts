@@ -208,10 +208,14 @@ const tokensOf = new Map<string, string[]>();
 function javaTokens(source: string): string[] {
   const known = tokensOf.get(source);
   if (known !== undefined) return known;
+  // Unicode escapes come first, as in javac: one may end a comment or a string.
+  const text = source.replace(/\\(?:\\|u+([\da-fA-F]{4}))/g, (escape, code?: string) =>
+    code === undefined ? escape : String.fromCharCode(parseInt(code, 16)),
+  );
   const token =
-    /\/\/[^\n]*|\/\*[^]*?\*\/|\s+|"""[^]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[\w$]+|->|[^]/g;
-  const tokens = (source.match(token) ?? []).filter(
-    (text) => !/^\s/.test(text) && !text.startsWith("//") && !text.startsWith("/*"),
+    /\/\/[^\n\r]*|\/\*[^]*?\*\/|\s+|"""(?:\\[^]|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[\w$]+|->|[^]/g;
+  const tokens = (text.match(token) ?? []).filter(
+    (part) => !/^\s/.test(part) && !part.startsWith("//") && !part.startsWith("/*"),
   );
   tokensOf.set(source, tokens);
   return tokens;
@@ -279,28 +283,71 @@ const actsAtStart = (member: readonly string[]): boolean => {
   return value !== null && !QUIET_VALUE.test(value);
 };
 
+/**
+ * Can code outside the class reach this member without naming the class?
+ * A listener is called by the server, and a method that is not private may
+ * override one that the engine calls on every feature. What is private or
+ * static is only reached through the class itself or by its name.
+ */
+function isEntry(member: readonly string[]): boolean {
+  let i = 0;
+  let annotated = false;
+  while (member[i] === "@") {
+    const from = i;
+    for (i += 2; member[i] === "."; i += 2);
+    if (member.slice(from, i).join("") !== "@SuppressWarnings") annotated = true;
+    if (member[i] !== "(") continue;
+    let depth = 0;
+    do {
+      if (member[i] === "(") depth++;
+      if (member[i] === ")") depth--;
+    } while (++i < member.length && depth > 0);
+  }
+  const declared = member.slice(i);
+  const head = declared.slice(
+    0,
+    declared.findIndex((token) => /^[({=;]$/.test(token)),
+  );
+  if (declared[head.length] !== "(") return annotated && !head.includes("class"); // a field or a type
+  return annotated || !(head.includes("private") || head.includes("static"));
+}
+
 interface FeatureClass {
   /** The code that each node kind is registered with. */
   handlers: Map<string, string>;
   /** Everything else. */
   rest: string;
+  /** Is `register` the only way into the class? */
+  closed: boolean;
 }
 
 /**
  * Take `class XFeature` apart; null if it looks unfamiliar. It must be
- * alone in its file, creating it must do nothing, and `register` nothing
- * but `on.statement("kind", ...);` and the like.
+ * alone in its file and extend Feature, at most as a Listener; creating it
+ * must do nothing, and `register` nothing but `on.statement("kind", ...);`
+ * and the like.
  */
 function readFeature(name: string, source: string): FeatureClass | null {
   const tokens = javaTokens(source);
-  if (membersOf(tokens)?.some(actsAtStart) !== false) return null;
+  const members = membersOf(tokens);
+  if (members === null || members.some(actsAtStart)) return null;
+  const body = tokens.indexOf("{");
+  const declaration = tokens.slice(tokens.lastIndexOf(";", body) + 1, body).join(" ");
+  const usual = `final class ${name} extends Feature`;
+  if (declaration !== usual && declaration !== `${usual} implements Listener`) return null;
   const find = (code: string): number => {
     const wanted = javaTokens(code);
     const at = tokens.findIndex((_, i) => wanted.every((token, j) => tokens[i + j] === token));
     return at < 0 ? -1 : at + wanted.length;
   };
   const start = find("void register(Kinds on) {");
-  if (start < 0 || find(`${name}(Engine engine) { super(engine); }`) < 0) return null;
+  const constructor = `${name}(Engine engine) { super(engine); }`;
+  if (start < 0 || find(constructor) < 0) return null;
+  const known = [javaTokens("@Override void register("), javaTokens(constructor)];
+  const closed = !members.some(
+    (member) =>
+      isEntry(member) && !known.some((start) => start.every((token, j) => member[j] === token)),
+  );
   const handlers = new Map<string, string>();
   let i = start;
   const next = (...wanted: string[]): boolean =>
@@ -313,7 +360,7 @@ function readFeature(name: string, source: string): FeatureClass | null {
     const kinds: string[] = [];
     do {
       const label = tokens[i++] ?? "";
-      if (!/^"[^"]+"$/.test(label)) return null;
+      if (!/^"[^"\\]+"$/.test(label)) return null;
       kinds.push(label.slice(1, -1));
     } while (several && next(","));
     if ((several && !next(")")) || !next(",")) return null;
@@ -333,7 +380,7 @@ function readFeature(name: string, source: string): FeatureClass | null {
     for (const kind of kinds) handlers.set(kind, `${handlers.get(kind) ?? ""}\n${code}`);
   }
   const rest = [...tokens.slice(0, start), ...tokens.slice(i)].join(" ");
-  return { handlers, rest };
+  return { handlers, rest, closed };
 }
 
 /** The classes whose code names `name`. Strings and comments do not count. */
@@ -374,6 +421,10 @@ export const REWRITTEN_KINDS: Readonly<Record<string, string>> = {
  *   when anything around the handlers does;
  * - Features.java: the kinds of the features added or removed;
  * - a class that only feature classes use: the kinds of these.
+ *
+ * The last two, and code around the handlers, take a feature that is only
+ * reached through `register`: one that listens to events or overrides more
+ * of Feature takes part in every program.
  */
 export function changedKinds(
   name: string,
@@ -382,15 +433,15 @@ export function changedKinds(
 ): string[] | null {
   const sides = [base, head];
   const kinds = new Set<string>();
-  /** Adds every kind of these features; false if one looks unfamiliar. */
-  const addAll = (features: Iterable<string>): boolean => {
+  /** Adds every kind of these features; false if one is reached in other ways, too. */
+  const addAll = (features: Iterable<string>, to = kinds): boolean => {
     for (const feature of features) {
       for (const sources of sides) {
         const source = sources.get(feature);
         if (source === undefined) continue;
         const read = readFeature(feature, source);
-        if (read === null) return false;
-        for (const kind of read.handlers.keys()) kinds.add(kind);
+        if (!read?.closed) return false;
+        for (const kind of read.handlers.keys()) to.add(kind);
       }
     }
     return true;
@@ -406,17 +457,21 @@ export function changedKinds(
       ...now.names.filter((feature) => !old.names.includes(feature)),
     ];
     if (!addAll(changed)) return null;
+    // The order of the others is the order in which they hear of an event.
+    const [was, is] = [old, now].map(({ names }) =>
+      names.filter((feature) => !addAll([feature], new Set())).join(),
+    );
+    if (was !== is) return null;
   } else if (isFeature(name)) {
     if ([...users].some((user) => user !== "Features")) return null;
-    if (!addAll([name])) return null;
     const [old, now] = [before, after].map((source) =>
       source === undefined ? null : readFeature(name, source),
     );
     if (old && now && old.rest === now.rest) {
-      for (const kind of kinds) {
-        if (old.handlers.get(kind) === now.handlers.get(kind)) kinds.delete(kind);
+      for (const kind of new Set([...old.handlers.keys(), ...now.handlers.keys()])) {
+        if (old.handlers.get(kind) !== now.handlers.get(kind)) kinds.add(kind);
       }
-    }
+    } else if (!addAll([name])) return null;
   } else {
     if (users.size === 0 || ![...users].every(isFeature)) return null;
     for (const source of [before, after]) {
