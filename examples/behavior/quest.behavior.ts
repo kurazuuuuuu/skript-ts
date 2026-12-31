@@ -93,6 +93,8 @@ export default defineBehavior(async (t) => {
     };
 
     await t.console("op QuestBot"); // for the reload; the server also lets operators type faster
+    // An earlier suite may leave the world on peaceful, where a zombie is gone at once.
+    await t.console("difficulty easy");
     await t.console("tp QuestBot 900 -60 900");
 
     // --- not started ---
