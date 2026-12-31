@@ -51,11 +51,12 @@ final class LoadChunkFeature extends Feature {
         int cx = at.getBlockX() >> 4;
         int cz = at.getBlockZ() >> 4;
         List<CompletableFuture<?>> loads = new ArrayList<>();
+        List<Spot> held = new ArrayList<>();
         for (int x = cx - radius; x <= cx + radius; x++) {
             for (int z = cz - radius; z <= cz + radius; z++) {
                 // Completes on the server's main thread.
                 loads.add(world.getChunkAtAsync(x, z).thenAccept(chunk -> {
-                    if (chunk != null && plugin.isEnabled()) hold(chunk, plugin, keepTicks);
+                    if (chunk != null && plugin.isEnabled()) held.add(hold(chunk, plugin));
                 }));
             }
         }
@@ -65,23 +66,28 @@ final class LoadChunkFeature extends Feature {
                 logger.log(java.util.logging.Level.WARNING, "skript-ts: loadChunk could not load the chunk "
                         + cx + ", " + cz + " of '" + world.getName() + "'", failure);
             }
+            // The time counts from here, so that the first chunks of a large
+            // area are still there when the last one has come.
+            engine.delayHost.runLater(1 + keepTicks, () -> held.forEach(spot -> release(world, spot, plugin)));
             // Through the scheduler, like `wait`: a failure in the rest of
             // the trigger is reported there, and a future would swallow it.
             engine.delayHost.runLater(1, cont);
         });
     }
 
-    /** Keep a chunk loaded for some time. */
-    private void hold(Chunk chunk, Plugin plugin, long ticks) {
+    /** Keep a chunk loaded until it is released. */
+    private Spot hold(Chunk chunk, Plugin plugin) {
         World world = chunk.getWorld();
         Spot spot = new Spot(world.getUID(), chunk.getX(), chunk.getZ());
         holds.merge(spot, 1, Integer::sum);
         // Also when it is held already: a world migration takes all tickets back.
         world.addPluginChunkTicket(spot.x(), spot.z(), plugin);
-        engine.delayHost.runLater(ticks, () -> {
-            if (holds.merge(spot, -1, (a, b) -> a + b == 0 ? null : a + b) == null) {
-                world.removePluginChunkTicket(spot.x(), spot.z(), plugin);
-            }
-        });
+        return spot;
+    }
+
+    private void release(World world, Spot spot, Plugin plugin) {
+        if (holds.merge(spot, -1, (a, b) -> a + b == 0 ? null : a + b) == null) {
+            world.removePluginChunkTicket(spot.x(), spot.z(), plugin);
+        }
     }
 }

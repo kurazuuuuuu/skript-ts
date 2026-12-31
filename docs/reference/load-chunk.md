@@ -28,7 +28,8 @@ built.
   is always in a later tick, also when they were loaded already, so
   `cancelEvent()` comes too late after it. A function that loads a chunk
   returns to its caller at once, without a value.
-- **`keepSeconds` starts when the chunk is loaded.** The server unloads it
+- **`keepSeconds` starts when all the chunks are loaded**, and the trigger
+  with it. The server unloads it
   some seconds after the time is up, unless a player or something else
   keeps it. When several `loadChunk` keep the same chunk, the longest time
   counts. A chunk that has to stay for good needs the command `forceload`.
@@ -39,7 +40,9 @@ built.
   and the trigger goes on. When loading fails, the log says so, and the
   trigger goes on, too: `chunkLoaded(place)` tells.
 - Nothing is kept across a restart. A world migration
-  (`skript-ts world up`) that ends in the same world ends the time early.
+  (`skript-ts world up`) that ends in the same world ends the time early. The
+  other way round, the end of the time also frees a chunk that a migration
+  is about to write; do not use both on the same chunks at once.
 
 ## How long it takes
 
