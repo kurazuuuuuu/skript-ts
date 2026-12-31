@@ -135,6 +135,8 @@ interface RunResult {
   stages: StageResult[];
   skriptErrors: MappedError[];
   behavior: BehaviorResult[];
+  /** Build warnings (unknown item/block names); never affect `ok`. */
+  warnings: string[];
 }
 
 const USAGE = `usage:
@@ -903,6 +905,7 @@ async function main(): Promise<number> {
 
   // 2. Transpile
   let build: BuildResult | null = null;
+  let buildWarnings: string[] = [];
   await runStage("Transform", async (h) => {
     build = await buildProject({
       rootDir,
@@ -911,6 +914,7 @@ async function main(): Promise<number> {
       ignore: ["to-sk-files.ts"],
       onFile: (rel) => h.update(rel),
     });
+    buildWarnings = build.warnings;
     for (const warning of build.warnings) console.error(warning);
     const n = build.scripts.length;
     const skippedNote = build.skipped.length > 0 ? `, ${build.skipped.length} skipped` : "";
@@ -918,7 +922,11 @@ async function main(): Promise<number> {
       build.packs.length > 0
         ? `, ${build.packs.length} pack${build.packs.length === 1 ? "" : "s"}`
         : "";
-    return { note: `${n} file${n === 1 ? "" : "s"}${skippedNote}${packNote}` };
+    const warningNote =
+      build.warnings.length > 0
+        ? `, ${build.warnings.length} warning${build.warnings.length === 1 ? "" : "s"}`
+        : "";
+    return { note: `${n} file${n === 1 ? "" : "s"}${skippedNote}${packNote}${warningNote}` };
   });
 
   // 3. Deploy
@@ -1185,6 +1193,7 @@ async function main(): Promise<number> {
     stages,
     skriptErrors,
     behavior: behaviorResults,
+    warnings: buildWarnings,
   };
 
   if (opts.json) {
