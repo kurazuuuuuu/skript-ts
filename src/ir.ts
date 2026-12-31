@@ -1,4 +1,5 @@
 import type { Script } from "./ast.js";
+import { engineOnlyEvents, engineOnlyKinds } from "./emit.js";
 import { extensionVersions, isEngineOnlyExtension } from "./extension.js";
 
 /**
@@ -66,54 +67,9 @@ export function toIr(script: Script): IrNode {
  * by isEngineOnlyExtension). A script containing any of them is engine-only — the
  * build writes its IR but no `.sk`, and Skript-mode deployment skips it.
  */
-const ENGINE_ONLY_KINDS: ReadonlySet<string> = new Set([
-  "packSha1",
-  "packRequired",
-  "sendResourcePack",
-  "resourcePackStatus",
-  "defineArea",
-  "areaName",
-  "cuboidShape",
-  "sphereShape",
-  "cylinderShape",
-  "lineShape",
-  "uniformFill",
-  "mixFill",
-  "noiseFill",
-  "paint",
-  "eventCursor",
-  "setCursorItem",
-  "freeSpaceFor",
-  "itemTag",
-  "hasItemTag",
-  "setItemTag",
-  "chunkTag",
-  "hasChunkTag",
-  "setChunkTag",
-  "deleteChunkTag",
-  "setSidebar",
-  "clearSidebar",
-  "sidebarTitle",
-  "sidebarLine",
-  "sidebarLineCount",
-  "hasSidebar",
-  "spawnParticle",
-  "launchFirework",
-  "openGuiTagged",
-  "guiEventIs",
-  "guiEventId",
-]);
+const ENGINE_ONLY_KINDS: ReadonlySet<string> = engineOnlyKinds();
 
-const ENGINE_ONLY_EVENTS: ReadonlySet<string> = new Set([
-  "resourcePackStatus",
-  // Feedback batch D: Skript has no swap-hand event under any
-  // spelling, so the event exists only in the engine.
-  "swapHand",
-  // Ext-events U3: area enter/leave are engine-only (the
-  // original's region events need a regions plugin).
-  "areaEnter",
-  "areaLeave",
-]);
+const ENGINE_ONLY_EVENTS: ReadonlySet<string> = engineOnlyEvents();
 
 function containsEngineOnly(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsEngineOnly);

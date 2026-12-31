@@ -19,11 +19,11 @@ import type {
   LocationExprInput,
   NumArg,
   PlayerExprInput,
-  SoundCategoryName,
   Stmt,
   TextExprInput,
   TopLevel,
 } from "./ast.js";
+import type { SoundCategoryName } from "./features/audio/ast.js";
 import {
   add,
   callStmt,

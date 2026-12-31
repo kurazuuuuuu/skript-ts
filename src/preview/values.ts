@@ -3,7 +3,8 @@
  * over them. The rules (missing operands, text equality, rounding,
  * number formatting) are the engine's; see docs/reference.md.
  */
-import type { ArithOp, FunctionTypeName, MathFn } from "../ast.js";
+import type { ArithOp, MathFn } from "../features/math/ast.js";
+import type { FunctionTypeName } from "../features/functions/ast.js";
 import type { Fill } from "./fill.js";
 import { javaRound, type Shape } from "./region.js";
 
