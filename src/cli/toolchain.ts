@@ -38,8 +38,8 @@ export function tsxLoaderUrl(): string {
     return pathToFileURL(packageRequire.resolve("tsx")).href;
   } catch {
     throw new Error(
-      "tsx が skript-ts パッケージ内に見つかりません。" +
-        `依存をインストールしてください: (cd ${packageRootDir()} && pnpm install)`,
+      "tsx not found inside the skript-ts package. " +
+        `Install the dependencies: (cd ${packageRootDir()} && pnpm install)`,
     );
   }
 }
@@ -68,7 +68,7 @@ export function typescriptBinPath(projectRoot: string): string {
     return resolveTscBin(createRequire(join(projectRoot, "package.json")));
   } catch {
     throw new Error(
-      "typescript が見つかりません。skript-ts パッケージ側で依存をインストールしてください: " +
+      "typescript not found. Install the dependencies in the skript-ts package: " +
         `(cd ${packageRootDir()} && pnpm install)`,
     );
   }

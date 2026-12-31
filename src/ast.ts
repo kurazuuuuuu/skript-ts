@@ -33,7 +33,11 @@ export type Expr =
   | { kind: "string"; value: string }
   | { kind: "number"; value: number }
   | { kind: "boolean"; value: boolean }
-  | { kind: "item"; name: string }
+  // An item type name as written. `loc` (when captured) is the
+  // item() call site: like every `loc` field it is stripped from
+  // the IR and ignored by the emitter, but the build uses it to
+  // point unknown-name warnings at the TypeScript source.
+  | { kind: "item"; name: string; loc?: SourceLoc }
   | { kind: "locationOf"; target: Expr }
   | { kind: "format"; parts: readonly (string | Expr)[] }
   | { kind: "worldOf"; target: Expr }
@@ -1090,6 +1094,19 @@ export interface FunctionParam<T extends FunctionTypeName = FunctionTypeName> {
   default?: Expr;
 }
 
+/** A sound category: the client volume slider a sound belongs to. */
+export type SoundCategoryName =
+  | "master"
+  | "music"
+  | "record"
+  | "weather"
+  | "block"
+  | "hostile"
+  | "neutral"
+  | "player"
+  | "ambient"
+  | "voice";
+
 /** Represents a wait duration unit (phase 12). */
 export type TimeUnit = "ticks" | "seconds" | "minutes";
 
@@ -1405,13 +1422,10 @@ export type Stmt =
   //   or at an entity (`spawn [<n> of] <type> at %location%`) and
   //   updates lastSpawnedEntity. dropItem drops an item-valued
   //   expression at a location (`drop %item% at %location%`).
-  //   playSound plays a sound by registry name at a location or
-  //   entity (`play sound "<name>" at %location%`); the original
-  //   resolves the name through the sound registry (the packet
-  //   carries the registry id), has no working volume option
-  //   (the form does not parse) and parses but does not apply a
-  //   pitch option (the wire pitch stayed 1 for 0.5 and 2), so
-  //   neither is offered.
+  // - playSound plays a sound by name at a location or entity, and
+  //   stopSound cuts one (without a name: every sound) for the
+  //   target players (builders and probed semantics: audio-api.ts,
+  //   docs/reference.md "Sound and music").
   | { kind: "setHealth"; target: Expr; value: Expr; loc?: SourceLoc }
   | { kind: "setMaxHealth"; target: Expr; value: Expr; loc?: SourceLoc }
   | { kind: "setFoodLevel"; target: Expr; value: Expr; loc?: SourceLoc }
@@ -1457,7 +1471,23 @@ export type Stmt =
   | { kind: "setVelocity"; target: Expr; x: Expr; y: Expr; z: Expr; loc?: SourceLoc }
   | { kind: "spawnEntity"; entityType: string; at: Expr; count?: number; loc?: SourceLoc }
   | { kind: "dropItem"; item: Expr; at: Expr; loc?: SourceLoc }
-  | { kind: "playSound"; name: string; at: Expr; loc?: SourceLoc }
+  | {
+      kind: "playSound";
+      name: string;
+      at: Expr;
+      volume?: Expr;
+      pitch?: Expr;
+      category?: SoundCategoryName;
+      to?: Expr;
+      loc?: SourceLoc;
+    }
+  | {
+      kind: "stopSound";
+      name?: string;
+      target: Expr;
+      category?: SoundCategoryName;
+      loc?: SourceLoc;
+    }
   // Core-language display effects and boss bar changes
   // (phase 21), mirroring the forms probed against the real
   // Skript 2.17.1 (raw client packets; see the development

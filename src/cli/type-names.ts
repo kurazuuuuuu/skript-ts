@@ -1,42 +1,80 @@
+import type { SourceLoc } from "../ast.js";
 import { MATERIAL_NAMES } from "./material-names.js";
 
 /**
- * An item type name problem found while validating a Script value.
+ * An item/block name problem found while validating a Script
+ * value.
  *
- * Hard issues are near misses against the canonical Bukkit material names and
- * should fail the build. Soft issues are names the material list does not know;
- * they may still be valid Skript slotted aliases, so they are only warnings and
- * must never fail the build.
+ * `hard` issues are near misses of a canonical material name
+ * (`suggestions` carries the nearest ones, spaced lowercase,
+ * closest first) in a plain item() name, and fail the build.
+ * The rest are warnings: a near miss in give() or behind a
+ * leading amount (Skript itself takes plurals such as
+ * "3 diamonds" there, so an error could reject a working
+ * script), a
+ * name the list does not know at all may be a Skript alias or a
+ * newer-version block, and `amount` marks a known name written
+ * with a leading amount ("3 stone"), which Skript resolves but
+ * the engine does not. `loc` is the item() (or give()) call site
+ * when the builder captured one.
  */
 export interface ItemNameIssue {
   name: string;
   suggestions: string[];
   hard: boolean;
+  amount?: true;
+  /** The name was written in give(), which takes the amount as an argument. */
+  give?: true;
+  loc?: SourceLoc;
 }
 
-const MATERIAL_NAME_SET: ReadonlySet<string> = new Set(MATERIAL_NAMES);
+/**
+ * Canonical names in the spaced lowercase form scripts write
+ * ("stone bricks"), derived from MATERIAL_NAMES.
+ */
+const CANONICAL_NAMES: readonly string[] = MATERIAL_NAMES.map((name) =>
+  name.toLowerCase().replace(/_/g, " "),
+);
+/** A leading amount in a written name ("3 stone"). */
+const LEADING_AMOUNT = /^\s*\d+\s+/;
+
+const CANONICAL_NAME_SET: ReadonlySet<string> = new Set(CANONICAL_NAMES);
 
 /**
- * Recursively walks a Script value structurally, looking for any object with
- * `kind: "item"` and a string `name`. The walk is structural: it does not rely
- * on a particular script shape, so any `{ kind: "item", name: "..." }` node
- * nested in objects or arrays is considered.
+ * Recursively walks a Script value structurally, looking for item
+ * name literals: `{ kind: "item", name: "..." }` expression nodes
+ * and `{ kind: "give", itemName: "..." }` statements. The walk is
+ * structural: it does not rely on a particular script shape, so
+ * any such node nested in objects or arrays is considered.
+ *
+ * Known-name decision: the written name is normalized (trimmed,
+ * a leading amount dropped, a `minecraft:` namespace dropped,
+ * underscores treated as spaces, case folded, whitespace
+ * collapsed) and compared against the canonical spaced names.
+ * A known name with a leading amount is reported as a warning.
+ * One issue is reported per distinct normalized name (item()
+ * and give() apart, as their severity differs), keeping the
+ * first occurrence's written form and location.
  */
 export function findItemNameIssues(root: unknown): ItemNameIssue[] {
-  const names = collectItemNames(root);
+  const found = collectItemNames(root);
   const issues: ItemNameIssue[] = [];
 
-  for (const name of names) {
-    const normalized = normalizeItemName(name);
-    if (MATERIAL_NAME_SET.has(normalized)) {
+  for (const entry of found) {
+    const lookup = normalizeItemName(entry.name);
+    const amount = LEADING_AMOUNT.test(entry.name);
+    const known = CANONICAL_NAME_SET.has(lookup);
+    if (known && !amount) {
       continue;
     }
-
-    const suggestions = suggestMaterialNames(normalized);
+    const suggestions = known ? [] : suggestMaterialNames(lookup);
     issues.push({
-      name,
+      name: entry.name,
       suggestions,
-      hard: suggestions.length > 0,
+      hard: suggestions.length > 0 && !entry.give && !amount,
+      ...(known ? { amount: true as const } : {}),
+      ...(entry.give ? { give: true as const } : {}),
+      ...(entry.loc !== undefined ? { loc: entry.loc } : {}),
     });
   }
 
@@ -44,26 +82,33 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
 }
 
 /**
- * Formats an item name issue for CLI output.
- *
- * Hard issues are build errors and include typo suggestions. Soft issues are
- * warnings only: slotted Skript aliases are valid at runtime even though they
- * are not Bukkit material names.
+ * Formats an item name issue for CLI output. The location is the
+ * captured TypeScript call site when present, else the source
+ * file the issue was found in.
  */
 export function formatItemNameIssue(relSource: string, issue: ItemNameIssue): string {
-  if (issue.hard) {
-    const suggestions = issue.suggestions
-      .map((suggestion) => `"${suggestion.toLowerCase().replace(/_/g, " ")}"`)
-      .join(", ");
-    return `${relSource}: unknown item type "${issue.name}" — did you mean ${suggestions}?`;
+  const where =
+    issue.loc !== undefined ? `${issue.loc.file}:${issue.loc.line}:${issue.loc.column}` : relSource;
+  if (issue.suggestions.length > 0) {
+    const suggestions = issue.suggestions.map((suggestion) => `"${suggestion}"`).join(", ");
+    return `${where}: ${issue.hard ? "" : "warning: "}unknown item/block name "${issue.name}" — did you mean ${suggestions}?`;
   }
-
-  return `${relSource}: item type "${issue.name}" is not a known material name (it may be a Skript alias; the engine resolves material names only)`;
+  if (issue.amount) {
+    return `${where}: warning: item name "${issue.name}" carries a leading amount, which Skript resolves but the engine does not — ${issue.give ? "pass the amount as give()'s third argument" : "use withAmount()"} instead`;
+  }
+  return `${where}: warning: unknown item/block name "${issue.name}" (not a known material name; it may be a Skript alias or a newer-version name — Skript may resolve it, the engine resolves canonical material names only)`;
 }
 
-function collectItemNames(root: unknown): string[] {
-  const names: string[] = [];
-  const seenNames = new Set<string>();
+interface CollectedItemName {
+  name: string;
+  /** Written in give() rather than item(). */
+  give: boolean;
+  loc?: SourceLoc;
+}
+
+function collectItemNames(root: unknown): CollectedItemName[] {
+  const names: CollectedItemName[] = [];
+  const seenKeys = new Set<string>();
   const visited = new WeakSet<object>();
 
   const visit = (value: unknown): void => {
@@ -83,11 +128,19 @@ function collectItemNames(root: unknown): string[] {
     }
 
     const record = value as Record<string, unknown>;
-    if (record.kind === "item" && typeof record.name === "string") {
-      const name = record.name;
-      if (!seenNames.has(name)) {
-        seenNames.add(name);
-        names.push(name);
+    const written =
+      record.kind === "item" && typeof record.name === "string"
+        ? record.name
+        : record.kind === "give" && typeof record.itemName === "string"
+          ? record.itemName
+          : undefined;
+    if (written !== undefined) {
+      const give = record.kind === "give";
+      const key = `${give ? "give:" : ""}${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        const loc = asSourceLoc(record.loc);
+        names.push({ name: written, give, ...(loc !== undefined ? { loc } : {}) });
       }
     }
 
@@ -100,17 +153,43 @@ function collectItemNames(root: unknown): string[] {
   return names;
 }
 
-function normalizeItemName(name: string): string {
-  return name.trim().replace(/\s+/g, "_").toUpperCase();
+function asSourceLoc(value: unknown): SourceLoc | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.file === "string" &&
+    typeof record.line === "number" &&
+    typeof record.column === "number"
+  ) {
+    return { file: record.file, line: record.line, column: record.column };
+  }
+  return undefined;
 }
 
-function suggestMaterialNames(normalized: string): string[] {
+/**
+ * The lookup form of a written name: trimmed, a leading amount
+ * ("3 stone") dropped, a `minecraft:` namespace dropped,
+ * underscores as spaces, case folded, whitespace collapsed.
+ * Applied identically to written names and (via CANONICAL_NAMES)
+ * to the canonical list, so those spellings compare equal. The
+ * amount form is still reported as a warning (see `amount`).
+ */
+function normalizeItemName(name: string): string {
+  let normalized = name.trim().toLowerCase();
+  normalized = normalized.replace(LEADING_AMOUNT, "");
+  if (normalized.startsWith("minecraft:")) {
+    normalized = normalized.slice("minecraft:".length);
+  }
+  return normalized.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function suggestMaterialNames(lookup: string): string[] {
   const candidates: { distance: number; name: string }[] = [];
 
-  for (const materialName of MATERIAL_NAMES) {
-    const distance = levenshtein(normalized, normalizeItemName(materialName));
+  for (const canonicalName of CANONICAL_NAMES) {
+    const distance = levenshtein(lookup, canonicalName);
     if (distance <= 2) {
-      candidates.push({ distance, name: materialName });
+      candidates.push({ distance, name: canonicalName });
     }
   }
 
@@ -124,6 +203,12 @@ function suggestMaterialNames(normalized: string): string[] {
   return candidates.slice(0, 3).map((candidate) => candidate.name);
 }
 
+/**
+ * Damerau-Levenshtein distance (optimal string alignment): an
+ * adjacent transposition counts as one edit, so the classic
+ * two-letters-swapped typo ("stnoe") ranks its intended name
+ * ("stone", distance 1) ahead of merely close spellings.
+ */
 function levenshtein(left: string, right: string): number {
   if (left === right) {
     return 0;
@@ -135,27 +220,33 @@ function levenshtein(left: string, right: string): number {
     return left.length;
   }
 
-  let previous = Array.from({ length: right.length + 1 }, () => 0);
-  for (let column = 0; column <= right.length; column += 1) {
-    previous[column] = column;
-  }
+  const rows = left.length + 1;
+  const cols = right.length + 1;
+  const dist: number[][] = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => 0),
+  );
+  for (let i = 0; i < rows; i += 1) (dist[i] as number[])[0] = i;
+  for (let j = 0; j < cols; j += 1) (dist[0] as number[])[j] = j;
 
-  for (let row = 1; row <= left.length; row += 1) {
-    const current = Array.from({ length: right.length + 1 }, () => 0);
-    current[0] = row;
-    const leftChar = left.charAt(row - 1);
-
-    for (let column = 1; column <= right.length; column += 1) {
-      const rightChar = right.charAt(column - 1);
-      const substitutionCost = leftChar === rightChar ? 0 : 1;
-      const deletion = (previous[column] ?? 0) + 1;
-      const insertion = (current[column - 1] ?? 0) + 1;
-      const substitution = (previous[column - 1] ?? 0) + substitutionCost;
-      current[column] = Math.min(deletion, insertion, substitution);
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < cols; j += 1) {
+      const substitutionCost = left.charAt(i - 1) === right.charAt(j - 1) ? 0 : 1;
+      const cell = Math.min(
+        ((dist[i - 1] as number[])[j] as number) + 1,
+        ((dist[i] as number[])[j - 1] as number) + 1,
+        ((dist[i - 1] as number[])[j - 1] as number) + substitutionCost,
+      );
+      (dist[i] as number[])[j] = cell;
+      if (
+        i > 1 &&
+        j > 1 &&
+        left.charAt(i - 1) === right.charAt(j - 2) &&
+        left.charAt(i - 2) === right.charAt(j - 1)
+      ) {
+        (dist[i] as number[])[j] = Math.min(cell, ((dist[i - 2] as number[])[j - 2] as number) + 1);
+      }
     }
-
-    previous = current;
   }
 
-  return previous[right.length] ?? 0;
+  return (dist[left.length] as number[])[right.length] ?? 0;
 }

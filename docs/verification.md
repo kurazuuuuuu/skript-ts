@@ -46,9 +46,9 @@ consumer needs no bridge copy of the jar at the project root. The
 engine directory is chosen as a unit: the pinned PlaceholderAPI
 companion comes from the same directory as the jar.
 
-`verify` runs: typecheck → transpile → deploy → server start → script
-load check (initial load plus `skript reload all`) → behavior tests →
-stop. With `--json`, progress goes to stderr and a single JSON result
+`verify` runs: Type check → Transform → Deploy → Server start → Load
+check (initial load plus `skript reload all`) → Behavior tests → Stop.
+With `--json`, progress goes to stderr and a single JSON result
 (per-stage status, mapped errors, behavior results) is printed to
 stdout; the exit code is 0 only when everything passes.
 

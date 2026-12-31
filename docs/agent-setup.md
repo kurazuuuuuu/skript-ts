@@ -153,9 +153,9 @@ From the repository root:
 bin/skript-ts.mjs verify --json
 ```
 
-This runs: typecheck → transpile the examples → deploy into the
-sandbox → boot Paper → load check (initial load plus
-`skript reload all`) → mineflayer behavior tests → stop. With
+This runs: Type check → Transform the examples → Deploy into the
+sandbox → Server start → Load check (initial load plus
+`skript reload all`) → Behavior tests (mineflayer) → Stop. With
 `--json`, progress goes to stderr and one JSON result is printed to
 stdout; the exit code is 0 only when every stage passes.
 
