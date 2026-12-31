@@ -9,7 +9,10 @@ Two stages, both required:
 
 1. **Golden tests** — `pnpm typecheck` and `pnpm test` (vitest). Every
    construct and every sample program is compared against expected `.sk`
-   output in [`tests/fixtures/`](../tests/fixtures/).
+   output in [`tests/fixtures/`](../tests/fixtures/). A new feature
+   adds `tests/golden/<feature>.test.ts`, named like its folder in
+   `src/features/`, and its fixtures. The tests of some older features,
+   such as `tests/sidebar.test.ts`, are directly in `tests/`.
 2. **Real server check** — the emitted sample `.sk` files are loaded by an
    actual Paper server with the Skript plugin, and the console log must
    show no Skript errors. The server harness lives in `server/`
