@@ -1,0 +1,70 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "08348de58c239a3de69d3b32515a7f41b94b2ce6ed04bf758d4cd3d918fe870d",
+  "summary": "Crit と Major に当たる問題は見つかりませんでした。`enderChestOf`・`itemsIn` は `.sk` の出力とエンジンの解釈が対応しています。`itemsIn` のループは、エンジンでもスロットを順に遅延して読みます。`contentsOf`・`withContents` はエンジン専用として文書と型の扱いが揃っています。golden とテストは追加だけで、関所を緩める変更はありません。`hasItem`・`itemCountIn` のリスト対応と、`loopListStep` のイテレータ化でも、既存の挙動は変わっていないと読みました。Skript 本体での挙動は PR 記載の probe と verify の結果に依拠しており、こちらでは実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "withContents で箱の中にシュルカーボックスを入れられる",
+      "detail": "`ContainersFeature.withContents` は `Container` のスロットに中身をそのまま入れます。そのため、バニラでは作れない「シュルカーボックスの中のシュルカーボックス」ができます。`docs/reference/containers.md` は、バンドルがプレイヤーの上限を超えて受け取ることは書いていますが、箱の入れ子には触れていません。弾くか、文書に書くとよいです。",
+      "failureScenario": "スクリプトが、箱を含むリストを `withContents(item(\"shulker box\"), list)` に渡すと、何段にも入れ子になったシュルカーボックスがプレイヤーに配られることがあります。",
+      "file": "engine/src/main/java/net/krz/skriptts/ContainersFeature.java",
+      "line": 70
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 263538,
+    "outputTokens": 8664,
+    "durationMs": 60089
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "examples",
+          "engine",
+          "docs",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1420,
+        "files": [
+          "tests/fixtures/bags.ir.json",
+          "tests/fixtures/enderchest.sk",
+          "tests/golden/containers.test.ts",
+          "examples/bags.ts",
+          "examples/behavior/bags.behavior.ts",
+          "examples/behavior/enderchest.behavior.ts",
+          "examples/enderchest.ts",
+          "engine/src/main/java/net/krz/skriptts/ContainersFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ControlFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "docs/changelog/containers.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/containers.ja.md",
+          "docs/reference/containers.md",
+          "src/api.ts",
+          "src/ast.ts",
+          "src/features/containers/api.ts",
+          "src/features/containers/ast.ts",
+          "src/features/containers/emit.ts",
+          "src/features/control/api.ts",
+          "src/features/emitters.ts",
+          "src/features/inventories/api.ts",
+          "src/features/nodes.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
