@@ -84,6 +84,32 @@ public final class VariablesSaveTest {
         sync.set("a", 1.0);
         check(read(syncFile).contains("\"a\":1"), "without a deferrer a set saves immediately");
 
+        // Memory-only keys (names starting with "-"): kept in
+        // memory, never written, and changing one does not even
+        // schedule a save — including a key a hand-edited file
+        // already holds.
+        Path memFile = dir.resolve("memory.json");
+        List<Runnable> memQueued = new ArrayList<>();
+        Variables mem = new Variables(memFile, logger, memQueued::add);
+        mem.set("-last_place::p1", "here");
+        mem.add("-counter", 3);
+        check(memQueued.isEmpty(), "memory-only mutations queue no save (got " + memQueued.size() + ")");
+        check(Double.valueOf(3.0).equals(mem.get("-counter")), "a memory-only value still reads back");
+        mem.set("plain", 7.0);
+        check(memQueued.size() == 1, "a persistent mutation after memory-only ones queues one save");
+        memQueued.remove(0).run();
+        String memSaved = read(memFile);
+        check(memSaved.contains("\"plain\":7"), "the save writes the persistent entry");
+        check(!memSaved.contains("-last_place") && !memSaved.contains("-counter"),
+                "the save leaves memory-only entries out");
+        Path seededFile = dir.resolve("seeded-memory.json");
+        Files.writeString(seededFile, "{\"-seeded\":1,\"plain\":2}\n");
+        Variables seeded = new Variables(seededFile, logger);
+        seeded.load();
+        seeded.save();
+        check(!read(seededFile).contains("-seeded") && read(seededFile).contains("\"plain\":2"),
+                "a memory-only key already in the file is dropped on the next save");
+
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
             System.exit(1);

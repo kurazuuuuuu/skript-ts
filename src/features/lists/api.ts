@@ -52,6 +52,26 @@ export function listVar(name: string): ListExpr {
 }
 
 /**
+ * Construct a whole memory-only list expression (feedback #7):
+ * listVar() under the name "-{name}", so its entries — the
+ * {name::index} keys of memoryVar(name, index) — are never
+ * saved, exactly as memoryVar() itself is not (see there).
+ * Emits {-name::*}; probed against Skript 2.17.1 (whole-list
+ * reads and size of a "-" list work like any list's).
+ */
+export function memoryList(name: string): ListExpr {
+  if (typeof name !== "string" || name.trim() === "") {
+    throw new RangeError("memory list name must be a non-empty string");
+  }
+  if (name.startsWith("-")) {
+    throw new RangeError(
+      'memory list name must not start with "-": memoryList adds the prefix itself',
+    );
+  }
+  return { kind: "variableList", name: `-${name}` };
+}
+
+/**
  * Construct a list-size expression: the number of entries in the
  * list (0 when unset). Accepts a list variable or any list-valued
  * expression (phase 28: draggedSlots()).

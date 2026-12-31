@@ -23,7 +23,7 @@
 - [式](reference/expressions.ja.md) — 基本の式、算術、数学関数、乱数
 - [条件](reference/conditions.ja.md)
 - [リスト・ループ・while・wait](reference/lists-and-loops.ja.md)
-- [変数ハンドル](reference/variables.md)（英語）
+- [変数ハンドル](reference/variables.ja.md)
 - [メソッドチェーン](reference/method-chains.md)（英語）
 - [カスタム関数](reference/functions.ja.md)
 - [テキスト操作](reference/text.ja.md) — 文字列のエスケープも

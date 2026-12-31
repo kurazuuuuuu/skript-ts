@@ -45,6 +45,26 @@ constructors reject an empty name with a RangeError at the
 definition site (`variable()` itself performs no name check;
 `localVar()`'s non-empty rule is applied eagerly).
 
+`memoryVar(name, ...indices)` (feedback #7) is `variable()`
+with the name `-{name}` — the same node and type, so it works
+wherever a `variable()` does: `set(memoryVar("last_place",
+player()), locationOf(player()))`. Neither runtime writes a
+`-`-prefixed variable to its store file (Skript's
+`variables.csv`, the engine's `variables.json`): in Skript
+this is the original's own rule (probed on 2.17.1 — after a
+shutdown the csv holds the plain variable but not the `-` one,
+and after a restart the `-` value is gone while the plain one
+survives), and the engine mirrors it, including not scheduling
+a save at all when only memory variables change. The value
+lives for the session: it survives a script reload (probed
+under Skript; the engine's store likewise survives its own
+script reload) and is gone at a restart. `memoryList(name)` is the whole-list form —
+`listVar()` under the same `-` name, holding exactly the
+entries `memoryVar(name, index)` addresses.
+Both reject an empty name and a name that already starts with
+"-" (they add the prefix themselves) with a RangeError.
+`examples/memoryvar.ts` shows both.
+
 Keying note: in the engine, a player used as a variable index
 keys by the player's **UUID** (feedback B6), so a handle's
 slots survive a rename. Skript mode emits the same

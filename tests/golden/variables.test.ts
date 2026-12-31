@@ -11,7 +11,10 @@ import {
   isSet,
   item,
   localHandle,
+  listVar,
   localVar,
+  memoryList,
+  memoryVar,
   not,
   num,
   onJoin,
@@ -29,6 +32,7 @@ import { uuidofScript } from "../../examples/uuidof.js";
 import { varhandlesScript } from "../../examples/varhandles.js";
 import { varindexScript } from "../../examples/varindex.js";
 import { issetScript } from "../../examples/isset.js";
+import { memoryvarScript } from "../../examples/memoryvar.js";
 import { varrestartScript } from "../../examples/varrestart.js";
 import { staleScript } from "../../examples/stale.js";
 import { fixture } from "./fixture.js";
@@ -48,6 +52,9 @@ describe("whole sample programs (golden fixtures)", () => {
   });
   it("isset", () => {
     expect(emit(issetScript)).toBe(fixture("isset.sk"));
+  });
+  it("memoryvar", () => {
+    expect(emit(memoryvarScript)).toBe(fixture("memoryvar.sk"));
   });
   it("varrestart", () => {
     expect(emit(varrestartScript)).toBe(fixture("varrestart.sk"));
@@ -227,6 +234,35 @@ describe("isSet condition (feedback T3 / C4)", () => {
     expect(emit(script(onJoin([whileLoop(not(isSet(localVar("v"))), y)])))).toBe(
       'on join:\n    while {_v} is not set:\n        broadcast "y"\n',
     );
+  });
+});
+
+describe("memory-only variables (feedback #7)", () => {
+  it("memoryVar is variable() under a '-'-prefixed name, with indices", () => {
+    expect(memoryVar("counter")).toEqual(variable("-counter"));
+    expect(memoryVar("last_place", player())).toEqual(variable("-last_place", player()));
+    expect(memoryVar("xp", player(), str("mining"))).toEqual(
+      variable("-xp", player(), str("mining")),
+    );
+    expect(emit(script(onJoin([set(memoryVar("counter"), num(1))])))).toBe(
+      "on join:\n    set {-counter} to 1\n",
+    );
+  });
+  it("memoryList is listVar() under a '-'-prefixed name", () => {
+    expect(memoryList("queue")).toEqual(listVar("-queue"));
+    expect(emit(script(onJoin([send(player(), fmt(memoryList("queue")))])))).toBe(
+      'on join:\n    send "%{-queue::*}%" to player\n',
+    );
+  });
+  it("memoryVar/memoryList reject empty and already-prefixed names", () => {
+    expect(() => memoryVar("")).toThrow(RangeError);
+    expect(() => memoryVar("  ")).toThrow(RangeError);
+    expect(() => memoryVar("-counter")).toThrow(RangeError);
+    expect(() => memoryList("")).toThrow(RangeError);
+    expect(() => memoryList("-queue")).toThrow(RangeError);
+  });
+  it("the sample is core language, not engine-only", () => {
+    expect(isEngineOnlyScript(memoryvarScript)).toBe(false);
   });
 });
 

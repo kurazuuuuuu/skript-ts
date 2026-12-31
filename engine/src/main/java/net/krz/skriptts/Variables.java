@@ -153,6 +153,11 @@ final class Variables {
         return unread.containsKey(key);
     }
 
+    /** A memory-only key (memoryVar/memoryList: the name starts with "-"): kept in memory, never written. */
+    private static boolean isMemoryKey(String key) {
+        return key.startsWith("-");
+    }
+
     synchronized void set(String key, Object value) {
         unread.remove(key);
         if (value == null) {
@@ -160,7 +165,7 @@ final class Variables {
         } else {
             values.put(key, value);
         }
-        requestSave();
+        if (!isMemoryKey(key)) requestSave();
     }
 
     /** Numeric add: a missing or non-numeric current value counts as 0. Returns the new value. */
@@ -170,12 +175,13 @@ final class Variables {
         double next = base + delta;
         unread.remove(key);
         values.put(key, next);
-        requestSave();
+        if (!isMemoryKey(key)) requestSave();
         return next;
     }
 
     /** Put all entries and save once (used for database result cells). */
     synchronized void setAll(Map<String, Object> entries) {
+        boolean persistent = false;
         for (Map.Entry<String, Object> e : entries.entrySet()) {
             Object value = e.getValue();
             unread.remove(e.getKey());
@@ -184,8 +190,9 @@ final class Variables {
             } else {
                 values.put(e.getKey(), value);
             }
+            if (!isMemoryKey(e.getKey())) persistent = true;
         }
-        requestSave();
+        if (persistent) requestSave();
     }
 
     /** Snapshot of the raw keys starting with the given prefix (used for list enumeration). */
@@ -201,7 +208,7 @@ final class Variables {
     synchronized void removePrefix(String prefix) {
         values.keySet().removeIf(k -> k.startsWith(prefix));
         unread.keySet().removeIf(k -> k.startsWith(prefix));
-        requestSave();
+        if (!isMemoryKey(prefix)) requestSave();
     }
 
     synchronized void load() {
@@ -445,6 +452,12 @@ final class Variables {
         Map<Location, String> locations = new IdentityHashMap<>();
         StringBuilder out = new StringBuilder("{");
         for (Map.Entry<String, Object> e : values.entrySet()) {
+            // Memory-only variables (names starting with "-") are
+            // never written, mirroring the original (probed on
+            // Skript 2.17.1): they live for the session only. The
+            // mutation paths skip requestSave() for them too, so
+            // this also covers a file hand-edited to contain one.
+            if (isMemoryKey(e.getKey())) continue;
             String json;
             try {
                 Object encoded = encode(e.getValue());
@@ -465,6 +478,7 @@ final class Variables {
         }
         savedLocations = locations;
         for (Map.Entry<String, Object> e : unread.entrySet()) {
+            if (isMemoryKey(e.getKey())) continue;
             appendEntry(out, e.getKey(), Json.writeWithInfinities(e.getValue()));
         }
         out.append("}\n");

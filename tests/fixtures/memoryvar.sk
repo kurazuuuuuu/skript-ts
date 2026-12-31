@@ -1,0 +1,17 @@
+command /memset:
+    trigger:
+        set {-last_place::%player%} to "spawn"
+        add 1 to {-counter}
+        delete {-queue::*}
+        add "ticket" to {-queue::*}
+        set {perm_coin::%player%} to 5
+        broadcast "memset done"
+
+command /memget:
+    trigger:
+        broadcast "place=%{-last_place::%player%}% count=%{-counter}% queue=%{-queue::*}% qsize=%size of {-queue::*}% coin=%{perm_coin::%player%}%"
+
+command /memclear:
+    trigger:
+        delete {-counter}
+        broadcast "cleared=%{-counter}%"
