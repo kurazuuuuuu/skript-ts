@@ -844,10 +844,12 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             // periodical scheduling all follow this sequence.
             record ParsedScript(String name, double loadOrder, List<?> body) {}
             List<ParsedScript> parsedScripts = new ArrayList<>();
+            // The same few names make up most of every script.
+            Map<String, String> sharedTexts = new HashMap<>();
             for (Path file : files) {
                 String name = relativeScriptId(dir, file);
                 try {
-                    Object parsed = Json.parse(Files.readString(file, StandardCharsets.UTF_8));
+                    Object parsed = Json.parse(Files.readString(file, StandardCharsets.UTF_8), sharedTexts);
                     if (!(parsed instanceof Map<?, ?> root) || !"script".equals(root.get("kind"))) {
                         throw new IllegalArgumentException("root node is not a script");
                     }
