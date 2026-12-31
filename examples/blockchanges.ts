@@ -121,8 +121,8 @@ export const blockChangesScript: Script = script(
       when(inPlot(hangingEntity()), cancelEvent()),
     ),
   ]),
-  // To Skript, buckets and item frames are also broken and placed; what
-  // was stopped above does not get here.
-  onBlockBreak(seen("broken: ")),
-  onBlockPlace(seen("placed: ")),
+  // To Skript, buckets and item frames are also broken and placed. A
+  // later priority leaves out what was stopped above.
+  onBlockBreak(seen("broken: "), { priority: "highest" }),
+  onBlockPlace(seen("placed: "), { priority: "highest" }),
 );

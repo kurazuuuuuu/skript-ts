@@ -634,12 +634,21 @@ final class Engine extends Evaluator {
      * the start and runs all the same, see isCancelled.
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
+        if (firstJoin) fireEvents(ctx, event, "firstJoin");
+        else fireEvents(ctx, event);
+    }
+
+    /**
+     * Fire a server event that is several events to a script. Their
+     * handlers share the levels, as they do under Skript (probed with
+     * `on bucket fill` and `on break`).
+     */
+    void fireEvents(Ctx ctx, String... events) {
+        List<String> fired = List.of(events);
         List<Map<String, Object>> handlers = new ArrayList<>();
         for (Map<String, Object> top : topLevels) {
             if (!"event".equals(kind(top))) continue;
-            String ev = str(top.get("event"));
-            boolean match = ev.equals(event) || (firstJoin && "join".equals(event) && "firstJoin".equals(ev));
-            if (match && filterMatches(top, ctx)) handlers.add(top);
+            if (fired.contains(str(top.get("event"))) && filterMatches(top, ctx)) handlers.add(top);
         }
         handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         int slot = -1;

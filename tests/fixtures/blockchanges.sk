@@ -151,7 +151,7 @@ on break of item frame or glow item frame or painting:
                                 if z-coordinate of location of hanging entity is less than 790:
                                     cancel event
 
-on block break:
+on block break with priority highest:
     if x-coordinate of location of event-block is greater than or equal to 775:
         if x-coordinate of location of event-block is less than 800:
             if z-coordinate of location of event-block is greater than or equal to 780:
@@ -163,7 +163,7 @@ on block break:
                 if z-coordinate of location of hanging entity is less than 790:
                     broadcast "broken: %type of hanging entity%"
 
-on block place:
+on block place with priority highest:
     if x-coordinate of location of event-block is greater than or equal to 775:
         if x-coordinate of location of event-block is less than 800:
             if z-coordinate of location of event-block is greater than or equal to 780:

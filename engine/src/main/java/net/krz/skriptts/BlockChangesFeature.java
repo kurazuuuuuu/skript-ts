@@ -114,11 +114,10 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onBucketFill(PlayerBucketFillEvent event) {
-        fire("bucketFill", event.getPlayer(), event.getBlock(), null, event);
         Engine.Ctx ctx = ctx(event.getPlayer(), event.getBlock(), null, event);
         Material type = event.getBlock().getType();
         ctx.eventItem = type.isItem() ? new ItemStack(type) : null;
-        engine.fireEvent("blockBreak", ctx, false);
+        engine.fireEvents(ctx, "bucketFill", "blockBreak");
     }
 
     @EventHandler
@@ -127,8 +126,7 @@ final class BlockChangesFeature extends Feature implements Listener {
         // clicked block itself (a cauldron, a slab): as in Skript.
         Block beside = event.getBlockClicked().getRelative(event.getBlockFace());
         Block poured = ofType(beside, event.getBucket() == Material.LAVA_BUCKET ? Material.LAVA : Material.WATER);
-        fire("bucketEmpty", event.getPlayer(), poured, null, event);
-        fire("blockPlace", event.getPlayer(), poured, null, event);
+        engine.fireEvents(ctx(event.getPlayer(), poured, null, event), "bucketEmpty", "blockPlace");
     }
 
     @EventHandler
@@ -137,23 +135,21 @@ final class BlockChangesFeature extends Feature implements Listener {
         change.hanging = event.getEntity();
         change.remover = event instanceof HangingBreakByEntityEvent by ? by.getRemover() : null;
         Player player = change.remover instanceof Player p ? p : null;
+        Engine.Ctx ctx = ctx(player, null, change, event);
+        ctx.eventEntity = change.remover;
+        // The knot of a lead is a hanging entity as well.
         if (change.hanging instanceof ItemFrame || change.hanging instanceof Painting) {
-            fireHanging("hangingBreak", player, change, event);
+            engine.fireEvents(ctx, "hangingBreak", "blockBreak");
+        } else {
+            engine.fireEvents(ctx, "blockBreak");
         }
-        fireHanging("blockBreak", player, change, event);
     }
 
     @EventHandler
     public void onHangingPlace(HangingPlaceEvent event) {
         BlockChange change = new BlockChange();
         change.hanging = event.getEntity();
-        fireHanging("blockPlace", event.getPlayer(), change, event);
-    }
-
-    private void fireHanging(String kind, Player player, BlockChange change, Cancellable cancellable) {
-        Engine.Ctx ctx = ctx(player, null, change, cancellable);
-        ctx.eventEntity = change.remover;
-        engine.fireEvent(kind, ctx, false);
+        engine.fireEvents(ctx(event.getPlayer(), null, change, event), "blockPlace");
     }
 
     /** The block as it will be: Skript's event-block of an emptied bucket is the liquid already. */
