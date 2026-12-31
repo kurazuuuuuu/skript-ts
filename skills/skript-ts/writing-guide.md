@@ -221,6 +221,7 @@ a complete program that doubles as a golden-test fixture:
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
 | Filling and clearing boxes of blocks (engine)  | `examples/fillblocks.ts`                                                     |
 | Conversations, yes / no in the chat (engine)   | `examples/choices.ts`                                                        |
+| An NPC with a conversation (engine)            | `examples/npc.ts`                                                            |
 | Sound effects, instruments, songs              | `examples/music.ts`                                                          |
 | Titles, action bars, boss bars                 | `examples/display.ts`, `examples/bossbar.ts`                                 |
 | Timespans                                      | `examples/timespan.ts`                                                       |
