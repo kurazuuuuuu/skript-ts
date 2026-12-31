@@ -15,6 +15,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
+- [Inside chests and bags](reference/containers.md) — ender chests, the
+  items of an inventory as a list, bundles and shulker boxes
 - [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option

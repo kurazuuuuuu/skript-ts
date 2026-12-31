@@ -15,6 +15,7 @@ export * from "./features/combat-events/api.js";
 export * from "./features/commands/api.js";
 export * from "./features/conditions/api.js";
 export * from "./features/console/api.js";
+export * from "./features/containers/api.js";
 export * from "./features/control/api.js";
 export * from "./features/database/api.js";
 export * from "./features/displays/api.js";
