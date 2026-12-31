@@ -1,0 +1,59 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "500e0a96d54d48a7388558e9e76620dcfec5fc9a20a3f8627364afab8b2c8263",
+  "summary": "`parseNumber` の builder・AST・`.sk` のエミッタ・エンジンの `NumberText`・golden・動作テスト・例・文書を確認しました。両方のランタイムに対応する実装があり、`.sk` は括弧で囲んだ `… parsed as number` を出すだけです。文字列は既存の `emitValue` を通っています。既存の golden やテストを緩める変更はなく、英語版と日本語版の文書は一致しています。Crit と Major は無く、大きな整数での両ランタイムの差が文書に書かれていない点を Minor で1件挙げます。本家の数の読み方は実行して確かめられないため、PR 本文の probe と verify の報告を前提にしています。既存の問題として、本文にあるとおり1000兆以上の整数の表示がエンジンと本家で違います。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "大きな整数の差が文書に無く「両方同じ」と書いている",
+      "detail": "docs/reference/parse-number.md は「both runtimes agree」、日本語版は「両方のランタイムで同じ結果になります」と書いています。一方、`NumberText.parse` は整数も常に `Double` にするため、大きな整数はエンジンと本家で表示が変わります。PR 本文も 1000 兆以上の整数は表示が違うと認めています。さらに 2^53 を超える整数は double では正確に保てないので、本家が整数のまま持つ場合は値もずれえます。表示の差自体は前からあるものですが、この PR でプレイヤーの入力からそこに届く経路ができるため、両言語の文書に例外を書くとよいです。",
+      "failureScenario": "プレイヤーがチャットに `10000000000000000000` と打ち、その値を `fmt` で表示すると、本家ではそのまま、エンジンでは `1.0E19` と出ます。",
+      "file": "docs/reference/parse-number.md",
+      "line": 8
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 66316,
+    "outputTokens": 3794,
+    "durationMs": 27314
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "engine",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 340,
+        "files": [
+          "examples/behavior/parsenumber.behavior.ts",
+          "examples/parsenumber.ts",
+          "docs/changelog/parse-number.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/parse-number.ja.md",
+          "docs/reference/parse-number.md",
+          "tests/fixtures/parsenumber.sk",
+          "tests/golden/parse-number.test.ts",
+          "engine/src/main/java/net/krz/skriptts/NumberText.java",
+          "engine/src/main/java/net/krz/skriptts/TextFeature.java",
+          "src/features/text/api.ts",
+          "src/features/text/ast.ts",
+          "src/features/text/emit.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
