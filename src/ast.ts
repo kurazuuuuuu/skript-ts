@@ -767,6 +767,17 @@ export type LocationExprInput = LocationExpr | UnbrandedExpr;
 /** The number counterpart of {@link PlayerExprInput}. */
 export type NumExprInput = NumExpr | UnbrandedExpr;
 
+/**
+ * A number-argument position: a number expression, or a plain
+ * JavaScript number. Builders normalize a plain number to the
+ * `{ kind: "number", value }` node num() builds, so the AST, the
+ * emitted .sk and the IR are identical either way — `location(1, 2, 3)`
+ * and `location(num(1), num(2), num(3))` build the same node. Only
+ * number slots widen this way: no other kind converts implicitly
+ * (a plain string where a location is expected stays a type error).
+ */
+export type NumArg = NumExprInput | number;
+
 /** The boolean counterpart of {@link PlayerExprInput}. */
 export type BoolExprInput = BoolExpr | UnbrandedExpr;
 
