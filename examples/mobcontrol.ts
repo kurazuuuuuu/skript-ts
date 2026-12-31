@@ -187,6 +187,8 @@ const nobody = command("mcnobody", null, [
   ...[localVar("unset"), localVar("text"), player()].flatMap((who) => [
     moveTo(who, POST),
     setTargetOf(who, cow),
+    setTargetOf(who, localVar("unset")),
+    setTargetOf(who, null),
   ]),
   lookAt(localVar("unset"), POST),
   setNoDamageTicks(localVar("unset"), 40),

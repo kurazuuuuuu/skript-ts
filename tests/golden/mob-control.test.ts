@@ -62,10 +62,12 @@ describe("steering mobs", () => {
     ]);
   });
 
-  it("sets and clears a target", () => {
+  it("sets and clears a target, and leaves alone what a player looks at", () => {
     expect(lines(setTargetOf(MOB, player()), setTargetOf(MOB, null))).toEqual([
-      "set target of {_mob} to player",
-      "clear target of {_mob}",
+      "if {_mob} is not a player:",
+      "    set target of {_mob} to player",
+      "if {_mob} is not a player:",
+      "    clear target of {_mob}",
     ]);
   });
 

@@ -52,14 +52,18 @@ command /mcgo:
 
 command /mcattack:
     trigger:
-        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
-        set target of {-mobcontrol.guard} to {-mobcontrol.other}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {-mobcontrol.other}
         send "mcattack: done" to player
 
 command /mcpeace:
     trigger:
-        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
-        clear target of {-mobcontrol.guard}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        if {-mobcontrol.guard} is not a player:
+            clear target of {-mobcontrol.guard}
         send "mcpeace: done" to player
 
 command /mchits:
@@ -97,26 +101,45 @@ command /mcnobody:
     trigger:
         set {_text} to "guard"
         make {_unset} pathfind towards location(900.5, -60, 900.5) at speed 1
-        set target of {_unset} to {-mobcontrol.cow}
+        if {_unset} is not a player:
+            set target of {_unset} to {-mobcontrol.cow}
+        if {_unset} is not a player:
+            set target of {_unset} to {_unset}
+        if {_unset} is not a player:
+            clear target of {_unset}
         make {_text} pathfind towards location(900.5, -60, 900.5) at speed 1
-        set target of {_text} to {-mobcontrol.cow}
+        if {_text} is not a player:
+            set target of {_text} to {-mobcontrol.cow}
+        if {_text} is not a player:
+            set target of {_text} to {_unset}
+        if {_text} is not a player:
+            clear target of {_text}
         make player pathfind towards location(900.5, -60, 900.5) at speed 1
-        set target of player to {-mobcontrol.cow}
+        if player is not a player:
+            set target of player to {-mobcontrol.cow}
+        if player is not a player:
+            set target of player to {_unset}
+        if player is not a player:
+            clear target of player
         make {_unset} look at location(900.5, -60, 900.5)
         set invulnerability time of {_unset} to 40 ticks
         make {-mobcontrol.guard} look at {_unset}
         make {-mobcontrol.guard} pathfind towards {_unset} at speed 1
-        set target of {-mobcontrol.guard} to {-mobcontrol.cow}
-        set target of {-mobcontrol.guard} to {_unset}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {-mobcontrol.cow}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {_unset}
         send "mcnobody: done" to player
 
 command /mcunloaded:
     trigger:
         make {-mobcontrol.far} look at location(900.5, -60, 900.5)
         make {-mobcontrol.far} pathfind towards location(900.5, -60, 900.5) at speed 1
-        set target of {-mobcontrol.far} to {-mobcontrol.cow}
+        if {-mobcontrol.far} is not a player:
+            set target of {-mobcontrol.far} to {-mobcontrol.cow}
         set invulnerability time of {-mobcontrol.far} to 40 ticks
-        set target of {-mobcontrol.guard} to {-mobcontrol.far}
+        if {-mobcontrol.guard} is not a player:
+            set target of {-mobcontrol.guard} to {-mobcontrol.far}
         make {-mobcontrol.guard} pathfind towards {-mobcontrol.far} at speed 1
         make {-mobcontrol.guard} look at {-mobcontrol.far}
         if {-mobcontrol.far} is set:

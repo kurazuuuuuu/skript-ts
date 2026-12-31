@@ -25,6 +25,10 @@ when(lessThan(distanceBetween(guard, player()), 5), send(player(), "止まれ！
 | `setNoDamageTicks(entity, ticks)`  | `set invulnerability time of ... to (... * 1 ticks)` |
 | `distanceBetween(a, b)`            | `distance between ... and ...`                       |
 
+`setTargetOf` は `if ... is not a player:` で囲んで出力します。Skript では、
+プレイヤーの target は見ている先のエンティティを指し、それを外すと、その
+エンティティが消えるためです。
+
 見る相手、目的地、距離の両端は、エンティティか位置です。攻撃の相手は
 エンティティです。
 

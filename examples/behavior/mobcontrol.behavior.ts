@@ -129,7 +129,16 @@ export default defineBehavior(async (t) => {
     await t.console("tp MobBot 896.5 -60 910.5 0 0");
 
     // -- Nothing there: nothing happens, and no target is left over. --
+    // The player looks at the cow: for a player, Skript's own syntax would
+    // delete what they look at.
+    await t.console("tp MobBot 903.5 -60 903.5 180 20");
+    await until("the player faces the cow", async () => {
+      const [facing] = await data(bot, "MobBot", "Rotation");
+      return Math.round(Math.abs(facing!)) === 180;
+    });
     await ask(bot, "/mcnobody", /^mcnobody: done$/);
+    expect("the cow is still there", await there(bot, "mc-cow"), true);
+    await t.console("tp MobBot 896.5 -60 910.5 0 0");
     await walks("without a target from a variable");
     expect("the cow was left alone", await cowHealth(bot), [10]);
     await ask(bot, "/mcpeace", /^mcpeace: done$/);

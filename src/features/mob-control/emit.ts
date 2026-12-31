@@ -17,15 +17,19 @@ export const emitters: Emitters<Nodes> = {
         s.loc,
       ),
     ],
-    setTargetOf: (s, prefix, path) => [
-      own(
+    // Skript's "target of" a player is what the player looks at, and
+    // clearing that, also by setting it to nothing, deletes the entity.
+    setTargetOf: (s, prefix, path) => {
+      const mob = emitValue(s.target);
+      const change =
         s.victim === undefined
-          ? `${prefix}clear target of ${emitValue(s.target)}`
-          : `${prefix}set target of ${emitValue(s.target)} to ${emitValue(s.victim)}`,
-        path,
-        s.loc,
-      ),
-    ],
+          ? `clear target of ${mob}`
+          : `set target of ${mob} to ${emitValue(s.victim)}`;
+      return [
+        own(`${prefix}if ${mob} is not a player:`, path, s.loc),
+        own(`${prefix}    ${change}`, path, s.loc),
+      ];
+    },
     setNoDamageTicks: (s, prefix, path) => [
       own(
         `${prefix}set invulnerability time of ${emitValue(s.target)} to ${emitValue(s.time)}`,

@@ -26,6 +26,9 @@ when(lessThan(distanceBetween(guard, player()), 5), send(player(), "Halt!"));
 | `setNoDamageTicks(entity, ticks)`  | `set invulnerability time of ... to (... * 1 ticks)` |
 | `distanceBetween(a, b)`            | `distance between ... and ...`                       |
 
+`setTargetOf` is wrapped in `if ... is not a player:`. To Skript, the target
+of a player is the entity they look at, and clearing it deletes that entity.
+
 A target, a destination and both ends of a distance are an entity or a
 location; a victim is an entity.
 
