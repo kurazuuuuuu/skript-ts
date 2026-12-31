@@ -87,11 +87,17 @@ async function main(): Promise<void> {
     }
   };
 
+  /** The server is gone afterwards, if need be killed; the host still has to clean up. */
+  const stopServer = (timeoutMs: number): Promise<void> =>
+    server
+      .stop(timeoutMs)
+      .catch((err: unknown) => console.error(err instanceof Error ? err.message : String(err)));
+
   const shutdown = async (via: "request" | "signal"): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
     clearInterval(timer);
-    await server.stop(60_000);
+    await stopServer(60_000);
     writeStopped({ stopped: true, via });
     removePidFiles();
     logStream.end();
@@ -124,7 +130,7 @@ async function main(): Promise<void> {
         if (shuttingDown) return;
         shuttingDown = true;
         clearInterval(timer);
-        await server.stop(30_000);
+        await stopServer(30_000);
         writeStopped({
           unexpected: true,
           reason: err instanceof Error ? err.message : String(err),

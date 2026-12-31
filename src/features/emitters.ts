@@ -27,6 +27,7 @@ export { emitters as items } from "./items/emit.js";
 export { emitters as lists } from "./lists/emit.js";
 export { emitters as math } from "./math/emit.js";
 export { emitters as messages } from "./messages/emit.js";
+export { emitters as mobControl } from "./mob-control/emit.js";
 export { emitters as paint } from "./paint/emit.js";
 export { emitters as particles } from "./particles/emit.js";
 export { emitters as permissions } from "./permissions/emit.js";

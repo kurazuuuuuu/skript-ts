@@ -14,7 +14,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
-  smelting, moves and areas
+  smelting and moves
+- [Areas](reference/areas.md) — named boxes that players enter and leave
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option
 - [Commands](reference/commands.md) — arguments, permissions, cooldowns
@@ -31,6 +32,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Text operations](reference/text.md) — and string escaping
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
+- [Entities, blocks and players as other values](reference/value-conversions.md) —
+  what converts to a location or an inventory, names
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
@@ -39,6 +42,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
 - [Actors](reference/actors.md) (engine-only) — entities the engine
   puts into the world and takes out again, such as shopkeepers
+- [Steering mobs](reference/mob-control.md) — looking, walking, targets,
+  time without damage, distances
 - [World operations and periodical events](reference/world.md)
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code

@@ -5,9 +5,10 @@ import type {
   Expr,
   ItemExpr,
   ItemExprInput,
-  LocationExprInput,
+  PlaceExprInput,
   NumArg,
   NumExpr,
+  PlayerExpr,
   Stmt,
   TextExpr,
 } from "../../ast.js";
@@ -98,14 +99,21 @@ export function setEquipment(
   });
 }
 
-/** Construct a custom-name expression: an entity's custom (name-tag) name, or no value when unnamed. Not a player's account name — see nameOf for that. */
-export function customNameOf(target: EntityExprInput): TextExpr {
+/** Construct a custom-name expression: an entity's custom (name-tag) name, or no value when unnamed. A player's is their display name (nameOf is the account name), an item's is its name. */
+export function customNameOf(target: EntityExprInput | ItemExprInput): TextExpr {
   return { kind: "customNameOf", target } as TextExpr;
 }
 
-/** Construct a set-custom-name statement: rename an entity (its name-tag name). */
+/** Construct a set-custom-name statement: rename an entity (its name-tag name) and make the name visible. For a player it is the display name. An empty text stays an empty name: use clearCustomName to take the name away. Do not pass a name with no value: what Skript does then varies. */
 export function setCustomName(target: EntityExprInput, name: Expr): Stmt {
   return withLoc({ kind: "setCustomName", target, name });
+}
+
+/** Construct a clear-custom-name statement: the entity has no custom name any more, and the name tag is hidden. Not for a player: give them their own name back with `setCustomName(p, nameOf(p))`. */
+export function clearCustomName<T extends EntityExprInput>(
+  target: T extends PlayerExpr ? never : T,
+): Stmt {
+  return withLoc({ kind: "clearCustomName", target });
 }
 
 /** Construct a set-custom-name-visible statement: show or hide an entity's custom name tag (the original's `show/hide custom name of <target>` effects). */
@@ -227,11 +235,7 @@ export function setVelocity(target: EntityExprInput, x: NumArg, y: NumArg, z: Nu
  * an entity. The last spawned entity is readable afterwards via
  * lastSpawnedEntity(). The count defaults to 1.
  */
-export function spawnEntity(
-  entityType: string,
-  at: LocationExprInput | EntityExprInput,
-  count?: number,
-): Stmt {
+export function spawnEntity(entityType: string, at: PlaceExprInput, count?: number): Stmt {
   const canonical = requireEntityType(entityType);
   if (count !== undefined && (!Number.isInteger(count) || count < 1)) {
     throw new RangeError("spawn count must be a positive integer");
@@ -245,6 +249,6 @@ export function spawnEntity(
 }
 
 /** Construct a drop-item statement (`drop <item> at <at>`): drop an item-valued expression at a location or at an entity. */
-export function dropItem(itemValue: ItemExprInput, at: LocationExprInput): Stmt {
+export function dropItem(itemValue: ItemExprInput, at: PlaceExprInput): Stmt {
   return withLoc({ kind: "dropItem", item: itemValue, at });
 }

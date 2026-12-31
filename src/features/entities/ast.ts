@@ -63,8 +63,9 @@ export type EntitiesStmt =
   //   to %item%` and friends; the hands use the tool forms).
   //   An item expression with no value clears the slot.
   // - setCustomName renames an entity (`set custom name of
-  //   %entity% to %text%`); setCustomNameVisible toggles the
-  //   name tag's visibility.
+  //   %entity% to %text%`); clearCustomName takes the name away
+  //   (`delete custom name of ...`); setCustomNameVisible
+  //   toggles the name tag's visibility.
   // - setAi switches a living entity's AI; addEntityTag /
   //   removeEntityTag edit its scoreboard tag set.
   // - setAttribute writes an attribute's BASE value (the
@@ -74,6 +75,7 @@ export type EntitiesStmt =
   //   its three numeric components (blocks per tick).
   | { kind: "setEquipment"; target: Expr; slot: string; item: Expr; loc?: SourceLoc }
   | { kind: "setCustomName"; target: Expr; name: Expr; loc?: SourceLoc }
+  | { kind: "clearCustomName"; target: Expr; loc?: SourceLoc }
   | { kind: "setCustomNameVisible"; target: Expr; visible: boolean; loc?: SourceLoc }
   | { kind: "setAi"; target: Expr; enabled: boolean; loc?: SourceLoc }
   | { kind: "addEntityTag"; target: Expr; tag: string; loc?: SourceLoc }

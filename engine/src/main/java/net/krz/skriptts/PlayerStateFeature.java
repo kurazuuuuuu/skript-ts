@@ -107,7 +107,8 @@ final class PlayerStateFeature extends Feature {
                 int duration = stmt.get("durationSeconds") == null
                         ? 600
                         : (int) Math.round(num(stmt.get("durationSeconds")) * 20.0);
-                le.addPotionEffect(new PotionEffect(type, duration, Math.max(0, level - 1)));
+                // Not ambient, with particles and an icon (probed).
+                le.addPotionEffect(new PotionEffect(type, duration, Math.max(0, level - 1), false));
             }
             cont.run();
         });

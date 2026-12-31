@@ -288,6 +288,36 @@ describe("SandboxServer (server exits during startup)", () => {
   }, 20_000);
 });
 
+describe("SandboxServer (stop)", () => {
+  /** A server that runs `script`, stopped with little patience once it is up. */
+  const stopped = async (script: string): Promise<void> => {
+    const dir = mkdtempSync(join(tmpdir(), "skript-ts-fake-server-"));
+    const fakeJava = join(dir, "fake-java");
+    writeFileSync(fakeJava, `#!/bin/bash\n${script}\n`);
+    chmodSync(fakeJava, 0o755);
+    const server = new SandboxServer({ serverDir: dir, javaPath: fakeJava });
+    try {
+      server.start();
+      await server.waitForLine(/Done/, 10_000);
+      await server.stop(200, 200);
+    } finally {
+      expect(server.running).toBe(false);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("fails when the server had to be killed", async () => {
+    await expect(
+      stopped("trap 'echo no' TERM; echo Done; while :; do sleep 0.1; done"),
+    ).rejects.toThrow("did not stop and was killed");
+  }, 20_000);
+
+  it("takes a server that ends by itself or on SIGTERM", async () => {
+    await stopped("echo Done; read -r line");
+    await stopped("echo Done; exec sleep 30");
+  }, 20_000);
+});
+
 describe("SandboxServer (java cannot be started)", () => {
   it("fails the wait and has nothing to stop", async () => {
     const server = new SandboxServer({ serverDir: tmpdir(), javaPath: "/nonexistent/java" });

@@ -3,6 +3,7 @@ import type {
   EntityExprInput,
   Expr,
   InventoryExpr,
+  ChangeableInventoryExprInput,
   InventoryExprInput,
   ItemExpr,
   ItemExprInput,
@@ -304,11 +305,9 @@ export function onInventoryClose(
 //   ENGINE-ONLY expression: a script using it deploys IR-only,
 //   like the other engine builtins. canHoldItem is the portable
 //   boolean form of the same number.
-// - A target or pattern with no value (an unset item variable, a
-//   non-player target) reads as: has = false, count / free
-//   space = no value, remove = a no-op (engine micro-choice,
-//   mirroring how the other item operations treat missing
-//   values).
+// - A target without an inventory, or a pattern with no value (an
+//   unset item variable), reads as: has = false, count = 0, free
+//   space = no value, remove = a no-op.
 // ---------------------------------------------------------------------------
 
 /** Test whether a target inventory holds at least the pattern item's amount of matching items. */
@@ -316,18 +315,18 @@ export function hasItem(target: InventoryExprInput, item: ItemExprInput): Cond {
   return { kind: "hasItem", target, item };
 }
 
-/** Read how many items matching the pattern a target inventory holds (armor and offhand included for players). */
+/** Read how many items matching the pattern a target inventory holds (armor and offhand included for players); 0 when the target has no inventory. */
 export function itemCountIn(target: InventoryExprInput, item: ItemExprInput): NumExpr {
   return { kind: "itemCountIn", target, item } as NumExpr;
 }
 
 /** Remove up to the pattern item's amount of matching items from a target, in slot order; a shortfall removes what exists. */
-export function removeItem(target: InventoryExprInput, item: ItemExprInput): Stmt {
+export function removeItem(target: ChangeableInventoryExprInput, item: ItemExprInput): Stmt {
   return withLoc({ kind: "removeItem", target, item });
 }
 
 /** Remove every item matching the pattern from a target, whatever the count. The pattern must not carry an amount. */
-export function removeAllItems(target: InventoryExprInput, item: ItemExprInput): Stmt {
+export function removeAllItems(target: ChangeableInventoryExprInput, item: ItemExprInput): Stmt {
   if (item.kind === "itemWithAmount") {
     throw new RangeError(
       "removeAllItems takes a bare item pattern: 'remove all' has no counted form in Skript — " +
@@ -386,12 +385,18 @@ export function removeFromSlot(
 }
 
 /** Construct an add-to-inventory statement: add an item to an inventory (merge similar partial stacks, then empty slots); the rest is silently dropped. */
-export function addToInventory(inventory: InventoryExprInput, itemValue: ItemExprInput): Stmt {
+export function addToInventory(
+  inventory: ChangeableInventoryExprInput,
+  itemValue: ItemExprInput,
+): Stmt {
   return withLoc({ kind: "addToInventory", inventory, item: itemValue });
 }
 
 /** Construct a remove-from-inventory statement: subtract an item from an inventory by type, in slot order. */
-export function removeFromInventory(inventory: InventoryExprInput, itemValue: ItemExprInput): Stmt {
+export function removeFromInventory(
+  inventory: ChangeableInventoryExprInput,
+  itemValue: ItemExprInput,
+): Stmt {
   return withLoc({ kind: "removeFromInventory", inventory, item: itemValue });
 }
 
