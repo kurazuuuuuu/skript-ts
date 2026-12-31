@@ -1,0 +1,227 @@
+import { describe, expect, it } from "vitest";
+import { questScript, trial } from "../examples/quest.js";
+import {
+  asItem,
+  asPlayer,
+  attacker,
+  defineQuest,
+  emit,
+  eventPlayer,
+  fmt,
+  give,
+  giveItem,
+  ifElse,
+  isEngineOnlyScript,
+  isOp,
+  item,
+  localVar,
+  onJoin,
+  player,
+  script,
+  send,
+  set,
+  variable,
+  when,
+  whileLoop,
+  withAmount,
+  withName,
+} from "../src/index.js";
+import type { PlayerExpr, Quest, Stmt } from "../src/index.js";
+import { fixture } from "./golden/fixture.js";
+
+const reward = (p: PlayerExpr): Stmt[] => [send(p, "done")];
+
+function simple(options: { reward?: (p: PlayerExpr) => Stmt[] } = {}) {
+  return defineQuest("errand", {
+    title: "Errand",
+    first: "gather",
+    stages: {
+      gather: { goal: "Gather wood", count: 2, next: "report" },
+      report: { goal: "Report", next: "done" },
+    },
+    reward: options.reward ?? reward,
+  });
+}
+
+const sk = (quest: Pick<Quest<unknown>, "definitions">): string =>
+  emit(script(...quest.definitions));
+
+/** The lines of one generated function. */
+function body(text: string, name: string): string {
+  const found = text.split(/\n(?=\S)/).find((part) => part.startsWith(`function ${name}(`));
+  if (found === undefined) throw new Error(`no function ${name}`);
+  return found;
+}
+
+describe("defineQuest: output", () => {
+  it("emits the sample, which runs in both runtimes", () => {
+    expect(emit(questScript)).toBe(fixture("quest.sk"));
+    expect(isEngineOnlyScript(questScript)).toBe(false);
+  });
+
+  it("saves the stage before it pays the reward", () => {
+    const finish = body(sk(trial), "quest_smith_trial_finish");
+    const saved = finish.indexOf('to "done"');
+    expect(saved).toBeGreaterThan(finish.lastIndexOf("can't hold"));
+    expect(finish.indexOf("give ")).toBeGreaterThan(saved);
+  });
+
+  it("checks only items given directly in the reward", () => {
+    const finish = (r: (p: PlayerExpr) => Stmt[]): string =>
+      body(sk(simple({ reward: r })), "quest_errand_finish");
+    expect(finish(reward)).not.toContain("can't hold");
+    expect(finish((p) => [ifElse(isOp(p), [give(p, "dirt", 1)])])).not.toContain("can't hold");
+    expect(finish((p) => [giveItem(p, withAmount(item("dirt"), 2))])).toContain("can't hold");
+  });
+
+  it("leaves items for somebody else alone", () => {
+    const other = asPlayer(variable("partner"));
+    const finish = body(
+      sk(simple({ reward: () => [give(other, "dirt", 1), giveItem(other, item("stone"))] })),
+      "quest_errand_finish",
+    );
+    expect(finish).toContain("give 1 dirt to {partner}");
+    expect(finish).toContain("give stone to {partner}");
+    expect(finish).not.toContain("can't hold");
+  });
+
+  it("creates only the functions that are used", () => {
+    const plain = defineQuest("walk", {
+      title: "Walk",
+      first: "go",
+      stages: { go: { goal: "Go", next: "done" } },
+      reward,
+    });
+    expect(sk(plain)).not.toMatch(/function quest_walk_(progress|entered|stage)/);
+  });
+
+  it("points at the line that called defineQuest", () => {
+    const { definitions } = simple();
+    expect(definitions.length).toBeGreaterThan(0);
+    for (const { loc } of definitions) expect(loc?.file).toContain("quest.test.ts");
+  });
+});
+
+describe("defineQuest: mistakes the types stop", () => {
+  // Each of these also fails at run time, for stages the types cannot see.
+  const p = asPlayer(attacker());
+
+  it("rejects a stage that does not exist", () => {
+    // @ts-expect-error -- "gahter" is not a stage
+    expect(() => simple().advance(p, "gahter")).toThrow('"gahter" is not a stage');
+    // @ts-expect-error -- "done" is where the quest ends, not a stage to leave
+    expect(() => simple().advance(p, "done")).toThrow('"done" is not a stage');
+    // @ts-expect-error -- "finished" is not a stage; the end is called "done"
+    expect(() => simple().is(p, "finished")).toThrow('"finished" is not a stage');
+    simple().is(p, "done");
+  });
+
+  it("rejects progress in a stage without a count", () => {
+    simple().progress(p, "gather");
+    // @ts-expect-error -- "report" has no count
+    expect(() => simple().progress(p, "report")).toThrow('"report" is not a stage with a count');
+  });
+
+  it("rejects a misspelled next, first or renamed", () => {
+    const stages = { go: { goal: "Go", next: "done" } } as const;
+    expect(() =>
+      defineQuest("errand", {
+        title: "Errand",
+        first: "go",
+        stages: {
+          // @ts-expect-error -- "retrun" is not a stage
+          go: { goal: "Go", next: "retrun" },
+          return: { goal: "Return", next: "done" },
+        },
+        reward,
+      }),
+    ).toThrow('the stage "go" names "retrun", which is not a stage');
+    expect(() =>
+      // @ts-expect-error -- "og" is not a stage
+      defineQuest("errand", { title: "Errand", first: "og", stages, reward }),
+    ).toThrow('first names "og", which is not a stage');
+    expect(() =>
+      defineQuest("errand", {
+        title: "Errand",
+        first: "go",
+        stages,
+        reward,
+        // @ts-expect-error -- "og" is not a stage
+        renamed: { walk: "og" },
+      }),
+    ).toThrow('renamed names "og", which is not a stage');
+  });
+});
+
+describe("defineQuest: mistakes found when the script is built", () => {
+  const build = (
+    stages: Record<string, { goal: string; count?: number; next: string }>,
+    first = "a",
+    renamed: Record<string, string> = {},
+  ) => defineQuest("errand", { title: "Errand", first, stages, reward, renamed });
+
+  it("rejects stages that never end or are never reached", () => {
+    expect(() => build({ a: { goal: "A", next: "b" }, b: { goal: "B", next: "a" } })).toThrow(
+      'the stages lead back to "a" and never to "done"',
+    );
+    expect(() => build({ a: { goal: "A", next: "done" }, b: { goal: "B", next: "done" } })).toThrow(
+      'no stage leads to "b"',
+    );
+  });
+
+  it("rejects names and counts that cannot be saved", () => {
+    expect(() => build({ A: { goal: "A", next: "done" } }, "A")).toThrow('invalid stage name "A"');
+    expect(() => build({ done: { goal: "A", next: "done" } }, "done")).toThrow(
+      'invalid stage name "done"',
+    );
+    for (const count of [0, -1, 1.5, Number.NaN]) {
+      expect(() => build({ a: { goal: "A", count, next: "done" } })).toThrow(RangeError);
+    }
+    expect(() =>
+      defineQuest("Bad-Id", {
+        title: "",
+        first: "a",
+        stages: { a: { goal: "", next: "done" } },
+        reward,
+      }),
+    ).toThrow('invalid quest id "Bad-Id"');
+    expect(() => simple().progress(asPlayer(attacker()), "gather", 0)).toThrow(RangeError);
+  });
+
+  it("rejects an old name that is still a stage", () => {
+    expect(() =>
+      build({ a: { goal: "A", next: "b" }, b: { goal: "B", next: "done" } }, "a", { b: "a" }),
+    ).toThrow('renamed: "b" must be a name that is no longer a stage');
+  });
+
+  it("rejects an item the reward has yet to make", () => {
+    const sword = localVar("sword");
+    expect(() =>
+      simple({ reward: (p) => [set(sword, item("diamond sword")), giveItem(p, asItem(sword))] }),
+    ).toThrow("cannot come from a variable the reward sets");
+    const prize = variable("prize");
+    expect(() =>
+      simple({ reward: (p) => [set(prize, item("diamond")), giveItem(p, asItem(prize))] }),
+    ).toThrow("cannot come from a variable the reward sets");
+    simple({ reward: (p) => [giveItem(p, asItem(prize)), set(prize, item("dirt"))] });
+    simple({ reward: (p) => [giveItem(p, withName(item("diamond sword"), fmt("Of ", p)))] });
+  });
+
+  it("rejects player() in a callback, where there is no event", () => {
+    expect(() => simple({ reward: () => [give(player(), "dirt", 1)] })).toThrow(
+      'quest "errand": reward must use the player it is given, not player()',
+    );
+    expect(() => simple({ reward: () => [send(eventPlayer(), "x")] })).toThrow("not eventPlayer()");
+  });
+});
+
+describe("defineQuest: use", () => {
+  it("asks for a stage in one comparison, also when it was renamed", () => {
+    const wait = (quest: { is: typeof trial.is }): string =>
+      emit(script(onJoin([whileLoop(quest.is(player(), "report"), [send(player(), "x")])])));
+    expect(wait(trial)).toContain('while quest_smith_trial_stage(player) is "report":');
+    expect(
+      emit(script(onJoin([when(simple().is(player(), "report"), send(player(), "x"))]))),
+    ).toContain('if {quest_errand::%uuid of player%} is "report":');
+  });
+});

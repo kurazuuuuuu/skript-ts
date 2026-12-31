@@ -55,9 +55,12 @@ export const wrongRollScript: Script = script(onJoin([send(player(), `Dice roll:
 ディレクトリからビルドしてもパスが合います）。最初の 7 本は、CLI でビルドし、このページを書く過程で
 サンドボックスサーバー（エンジンモード。両対応と書いたものは Skript
 モードでも）で 1 回ずつ実行確認しました。8 番はパーティクル曲線 API と
-ともに足したもので、その文（サンプル点ごとに `spawnParticle` を1文）は
+ともに足したもので、その文（フレームごとに `spawnParticles` を1文、
+中ではサンプル点ごとにスポーン呼び出しを1回）は
 実物の `three` 曲線クラスに対して Node でビルドと確認をし、同じ形の文は
-パーティクルサンプルのサンドボックス検証で実行されています。
+パーティクルサンプルのサンドボックス検証で実行されています
+（以前の「点ごとに `spawnParticle` 1文」の形とパケット単位で同一であることも
+サンドボックスで確認済みです）。
 
 ### 1. クエスト／ドロップ表 — `zod` + `yaml`
 
@@ -430,7 +433,7 @@ Minecraft で得られるもの：`/svgstar` は実行プレイヤーの周り�
 pnpm add svg-path-properties gl-matrix
 ```
 
-実行系：**エンジン専用**（`spawnParticle` と `paint` はエンジン
+実行系：**エンジン専用**（`spawnParticles` と `paint` はエンジン
 ビルトイン）。
 
 ```ts
@@ -448,7 +451,7 @@ import {
   script,
   send,
   set,
-  spawnParticle,
+  spawnParticles,
   uniformFill,
 } from "skript-ts";
 import type { Script, Stmt } from "skript-ts";
@@ -466,19 +469,26 @@ mat4.rotateX(rot, rot, Math.PI / 6);
 mat4.rotateY(rot, rot, Math.PI / 4);
 
 const origin = localVar("o");
-const particleStmts: Stmt[] = [set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0))];
 
+// 傾けた星をオフセットにサンプルし、すべてを `spawnParticles` の
+// 1文で出します（エンジンは中心を1回だけ評価し、点ごとにスポーン呼び出しを1回します）。
+const starPoints: [number, number, number][] = [];
 const samples = 30;
 for (let i = 0; i < samples; i++) {
   const pt = props.getPointAtLength((totalLen * i) / samples);
   const v = vec3.fromValues(pt.x, -pt.y, 0);
   vec3.transformMat4(v, v, rot);
-  const rx = Math.round(v[0] * 100) / 100;
-  const ry = Math.round(v[1] * 100) / 100;
-  const rz = Math.round(v[2] * 100) / 100;
-  particleStmts.push(spawnParticle("END_ROD", offsetLocation(origin, rx, ry, rz), 1));
+  starPoints.push([
+    Math.round(v[0] * 100) / 100,
+    Math.round(v[1] * 100) / 100,
+    Math.round(v[2] * 100) / 100,
+  ]);
 }
-particleStmts.push(send(player(), "3D SVG star spawned!"));
+const particleStmts: Stmt[] = [
+  set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0)),
+  spawnParticles("END_ROD", origin, starPoints),
+  send(player(), "3D SVG star spawned!"),
+];
 
 // Compact block-outline version: 10 vertices -> 10 blockLine paint calls
 const vertices = Array.from({ length: 10 }, (_, i) => {
@@ -505,8 +515,10 @@ export const particlesSvgScript: Script = script(
 
 制約：
 
-- パーティクルはサンプリング点ごとに 1 文です（レシピでは 30 点）。
-  点数を抑えてください。ブロック枠があるのはそのためで、辺 1 本が
+- サンプルした 30 点はすべて `spawnParticles` の1文に乗るので、
+  点数を増やしてもファイルは小さく保たれます。コストは実行時に移ります
+  （1ティックに点ごとのスポーン呼び出し1回。1ティック1000粒を超えると
+  builder が警告します）。ブロック枠があるのはそのためで、辺 1 本が
   `paint` 1 文になります。
 - パーティクルの星は `gl-matrix` でビルド時に傾けられ、枠は 2 倍に
   拡大した平面の輪郭です。どちらも静的で、実行時にアニメーション
@@ -920,9 +932,9 @@ export const particlesThreeScript: Script = script(
   （`getLength()`、弧長パラメータ化）は使わないので、曲線がきつく
   曲がる所では点が密になり、直線部はまばらになります —
   リボンが点々に見える場合は `points` を増やしてください。
-- 点ごとにフレームごとに1文です。`/ribbonsin` は少しずつ描く
-  （`reveal`）ため、総数は 40 × 16 の約半分になります。1つの演出で
-  1ティックあたり 1000 粒、または展開される文が 5000 を超えると、
+- フレームごとに1文です（エンジン側では中でも点ごとにスポーン呼び出しを1回します）。
+  `/ribbonsin` は少しずつ描く（`reveal`）ため、総数は 40 × 16 の約半分になります。
+  1ティックあたり 1000 粒、または焼き込まれる点が 10000 を超えると、
   builder がビルド時に警告します。
 - `three` はあなたのプロジェクトの devDependency で、曲線クラスだけです。
   レンダラーを import すると、ビルドにはない DOM が必要になります
@@ -1026,7 +1038,9 @@ export const particlesThreeScript: Script = script(
   形状については [ワールドペイント](reference/paint.ja.md) を参照してください。
 - `paint` は領域全体を 1 回のエンジン操作で書くので、100 ブロックが
   1 つの直方体に入れば文は 100 文ではなく 1 文です。
-- パーティクルだけが例外で、点ごとに `spawnParticle` が 1 文必要です。
+- パーティクルは1点違います。エンジン側のスポーン呼び出しは点ごとに1回ですが、
+  スクリプト側はフレームごとに `spawnParticles` の1文（中心はフレームごとに1回評価）で
+  持てるので、サンプル数を抑えるのはティック負荷のためであり、ファイルサイズのためではありません。
   曲線全体をサンプリングせず、サンプル数を抑えてください
   （レシピでは 30 点）。
 

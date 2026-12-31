@@ -216,6 +216,7 @@ a complete program that doubles as a golden-test fixture:
 | World operations, periodical triggers          | `examples/world.ts`                                                          |
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
+| Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
 | Sound effects, instruments, songs              | `examples/music.ts`                                                          |
 | Titles, action bars, boss bars                 | `examples/display.ts`, `examples/bossbar.ts`                                 |
 | Timespans                                      | `examples/timespan.ts`                                                       |

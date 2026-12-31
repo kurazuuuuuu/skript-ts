@@ -28,10 +28,10 @@ final class AreasFeature extends Feature implements Listener {
     }
 
     // ------------------------------------------------------------------
-    // Smelt and move events (ext-events U1/U2, core language —
-    // both headers exist in the original and were probed against
-    // the real Skript 2.17.1), plus the engine-only area
-    // enter/leave events (U3), which ride the same move listener:
+    // The move event (ext-events U2, core language — the header
+    // exists in the original and was probed against the real
+    // Skript 2.17.1), plus the engine-only area enter/leave
+    // events (U3), which ride the same move listener:
     // whenever a player's BLOCK position changes, the engine
     // compares the destination against every defineArea cuboid
     // and fires the transition events. A move cancelled by a
