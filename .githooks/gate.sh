@@ -76,7 +76,7 @@ cleanup() {
     local job pid running
     running="$(for job in $(jobs -p); do tree_of "$job"; done)"
     for pid in $running; do kill "$pid" 2>/dev/null || true; done
-    for _ in $(seq 60); do
+    for _ in $(seq 20); do
         running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
         [ -n "$running" ] || break
         sleep 0.5
