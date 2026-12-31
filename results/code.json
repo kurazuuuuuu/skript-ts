@@ -1,0 +1,65 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "eb1269e98907ccf42b446d4be1a5f3e09c0926c89f2d90db876f468ec2581ff6",
+  "summary": "`src/quest/define.ts`・`src/loc.ts`・export・テスト・golden・振る舞いテスト・例・文書(英日)を読み、Crit に当たる問題は見つからなかった。変更は既存のビルダーの組み合わせだけで、AST・IR・エミッタ・エンジンは変わっていない。golden は新規の追加で、既存の関所を緩める変更は無い。段階を保存してから報酬を渡す順序や、入らない分を足元に落とす処理も、本文と文書の説明に合っている。指摘は端のケースの Minor 2 件で、どちらもコードを読んで推定したもので、実サーバーでは確かめていない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "足元に落とす大きな数の報酬がエンジンでは1個の実体になる",
+      "detail": "一緒には入らないアイテムは `dropItem` で落とす。エンジンの `dropItem`(EntitiesFeature.java)は、ItemStack を最大スタック数で分けずに `dropItemNaturally` へそのまま渡す。Skript の `drop` は分けて落とすと考えられるので、最大スタックを超える数では両ランタイムの結果が違いうる。99 を超える数の実体は、保存できず失われる可能性がある。`dropItem` の実装は変更前からのものだが、この PR は報酬が自動でこの経路を通るようにした。実サーバーでは未確認。",
+      "failureScenario": "`reward` が `give(p, \"gold ingot\", 5)` と `give(p, \"diamond\", 128)` のように複数のアイテムを渡し、一緒には入らないとき、エンジンでは 128 個が 1 個の実体として落ち、拾う前にチャンクが保存されると失われる恐れがある。",
+      "file": "src/quest/define.ts",
+      "line": 218
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "値の無い報酬アイテムで最後の段階から進めなくなる",
+      "detail": "`finish` は報酬のアイテムをすべて `canHoldItem` で先に確かめる。エンジンでは、値の無いアイテムは `toItemStack` が null を返し、`canHoldItem` が false になる(InventoriesFeature.java の canHoldItem)。そのため `quest_fits` が false になり、`reward` は一度も実行されず、毎回 `noRoom` が実行される。文書(quests.md / quests.ja.md)は、関数や拡張の文が設定する変数について「the item is the one from before, or none(設定する前の値、無ければ空)」と書いていて、報酬の残りは実行されるように読める。`requireKnownItem` はこのケースを検出しない。",
+      "failureScenario": "`reward` が `giveItem(p, asItem(variable(\"prize\")))` で、`prize` が未設定(管理者が未登録、または `reward` から呼ぶ関数が設定する)だと、持ち物が空でもプレイヤーは「空きが無い」と言われ続け、クエストを終えられない。",
+      "file": "src/quest/define.ts",
+      "line": 227
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 191654,
+    "outputTokens": 9513,
+    "durationMs": 70485
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "examples",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1217,
+        "files": [
+          "src/index.ts",
+          "src/loc.ts",
+          "src/quest/define.ts",
+          "tests/fixtures/quest.sk",
+          "tests/quest.test.ts",
+          "docs/changelog/quests.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/quests.ja.md",
+          "docs/reference/quests.md",
+          "examples/behavior/quest.behavior.ts",
+          "examples/quest.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
