@@ -1,0 +1,53 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "8e8de69a095565528c2d71f803439897e6b25826558bceb43f0ee9d89aaaf8b1",
+  "summary": "CLI の失敗表示と --help、probe ホストの監視タイマー、MaxNewSize の追加、テスト、worldmap スイート、文書を、周辺コードと照らして確認しました。Crit の 6 つに当たる問題はありません。`.sk` の出力とエンジンには変更がなく、golden の書き換えやテストの削除もありません。probe ホストの終了経路、MaxNewSize の計算と追加引数の優先順、エラー全文の表示は、コードを読んだ範囲で説明どおりでした（テストは実行していません）。指摘は worldmap スイートの事前消去に関する minor 1 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "事前の fill air で sample の適用先が新規ワールドと異なる",
+      "detail": "`examples/behavior/worldmap.behavior.ts` の新しい fill は、sample の描画の外接直方体をすべて air にします。この範囲には Y-1（-61）の舗装層、つまりフラットワールドの地表も含まれます（`examples/worldmap.ts`）。コメントは「新規ワールドと同じ survey 経路」としていますが、実際の下地は草ブロックではなく air です。そのため、自然の地形の上に sample を適用する場合はこのスイートで通らなくなります。最後の `up([sample], 0)` のあとも、地表に穴が残ると考えられます。また、直前の `up([...history, three], 0)` が範囲内にブロックを残す不具合があっても、fill が消してしまいます。Ver.0 の確認は 284 行目の 1 マスだけです。",
+      "failureScenario": "自然地形（草ブロック）の上への最初の適用、またはそこからの down が壊れる変更が入っても、sample の手順は air の下地で動くため検出できません。",
+      "file": "examples/behavior/worldmap.behavior.ts",
+      "line": 316
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 203800,
+    "outputTokens": 4526,
+    "durationMs": 33077
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "examples",
+          "docs",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 241,
+        "files": [
+          "tests/cli-entry.test.ts",
+          "tests/harness.test.ts",
+          "tests/verify-sandbox.test.ts",
+          "src/cli.ts",
+          "src/cli/probe-host.ts",
+          "src/cli/server.ts",
+          "examples/behavior/worldmap.behavior.ts",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "CHANGELOG.md"
+        ]
+      }
+    ]
+  }
+}
