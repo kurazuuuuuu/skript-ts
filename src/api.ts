@@ -55,4 +55,5 @@ export * from "./features/titles/api.js";
 export * from "./features/values/api.js";
 export * from "./features/variables/api.js";
 export * from "./features/websockets/api.js";
+export * from "./features/world-border/api.js";
 export * from "./features/world/api.js";
