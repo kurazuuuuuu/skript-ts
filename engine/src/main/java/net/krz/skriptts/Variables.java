@@ -475,7 +475,8 @@ final class Variables {
                     writeEnded();
                 }
             });
-        } catch (RejectedExecutionException e) {
+        } catch (RejectedExecutionException | Error e) {
+            // Shut down, or no memory for another thread.
             writing = false;
             write(snapshot);
         }

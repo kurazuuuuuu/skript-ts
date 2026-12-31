@@ -132,6 +132,17 @@ public final class VariablesSaveTest {
         caller.set("k", "w");
         tick(ticks);
         check(read(refused).contains("\"k\":\"w\""), "every time");
+
+        Path threadless = dir.resolve("no-thread.json");
+        Variables starved = new Variables(threadless, Logger.getLogger("VariablesSaveTest"), ticks::add, task -> {
+            throw new OutOfMemoryError("unable to create native thread");
+        });
+        starved.set("k", "v");
+        tick(ticks);
+        check(read(threadless).contains("\"k\":\"v\""), "so does a writer that cannot start its thread");
+        starved.set("k", "w");
+        starved.save();
+        check(read(threadless).contains("\"k\":\"w\""), "and save() does not wait for it");
     }
 
     private static void waitsForTheWriter(Path dir) throws Exception {
