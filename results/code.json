@@ -1,0 +1,43 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "111dedd2b250b1f9b957bd84e3b2cbab9e7bd8659d2d32468eb5dd6f84ac86b2",
+  "summary": "`src/quest/reward.ts`・`define.ts`・`extension.ts`、golden、単体テスト、振る舞いテスト、英日の文書を確認し、エンジンの `canHoldItem`・`dropItem`・`setItemAmount`・`amountOf` とも照らしましたが、Crit・Major に当たる問題はありません。golden の変化 (空の 4 段チェストでの判定、64 個ずつのループ、`smith_hoard` の追加) は本文の説明どおりで、テストは弱められておらず、`verify --suites quest` は両モード合格と書かれています。書き換える変数の一覧は AST の型と拡張の `variable` 欄から取る形になっていて、実装と文書も一致しています。実サーバーでの確認のうち、64 個ずつのループを通すのは `give` の数指定 (金 200 個) で、変数に保持された ItemStack が 64 個を超える場合は読んだ範囲では確かめられていません (特殊な最大スタック数が要る端の条件なので指摘にはしていません)。既存の問題: 変数名の一致の判定は大文字小文字を区別するため、`Prize` を書き換えてから `prize` を報酬に使う形は、変更前と同じく検出できません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 421666,
+    "outputTokens": 10053,
+    "durationMs": 75196
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 515,
+        "files": [
+          "src/extension.ts",
+          "src/quest/define.ts",
+          "src/quest/reward.ts",
+          "tests/fixtures/quest.sk",
+          "tests/quest.test.ts",
+          "docs/reference/player-state.ja.md",
+          "docs/reference/player-state.md",
+          "docs/reference/quests.ja.md",
+          "docs/reference/quests.md",
+          "examples/behavior/quest.behavior.ts",
+          "examples/quest.ts"
+        ]
+      }
+    ]
+  }
+}
