@@ -21,6 +21,7 @@ import {
   writeMigration,
   type MigrationFile,
 } from "../world/migration.js";
+import { BLOCK_STATES } from "./block-states.js";
 import { createProgress, type ProgressReporter } from "./progress.js";
 import { findItemNameIssues } from "./type-names.js";
 
@@ -86,7 +87,7 @@ export async function makeWorldVersion(
     name,
     parent: history[history.length - 1]?.hash ?? "",
   });
-  const problems = blockNameProblems(canvas.palette);
+  const problems = blockProblems(canvas.palette);
   for (const check of definition.checks ?? []) {
     try {
       problems.push(...((await check(canvas)) ?? []));
@@ -101,12 +102,46 @@ export async function makeWorldVersion(
   return migration === null ? null : writeMigration(dir, migration);
 }
 
-function blockNameProblems(palette: readonly string[]): string[] {
-  const names = palette.slice(1).map((b) => ({ kind: "item", name: b.split("[", 1)[0] }));
-  return findItemNameIssues(names).map(({ name, suggestions }) => {
-    const hint = suggestions.map((s) => s.toLowerCase()).join(" / ");
-    return `no block named "${name}"${hint === "" ? "" : ` (did you mean ${hint}?)`}`;
-  });
+/** What the server would refuse: names that are no blocks, and states a block does not take. */
+function blockProblems(palette: readonly string[]): string[] {
+  const statesOf = new Map<string, string>();
+  for (const [states, blocks] of BLOCK_STATES) {
+    for (const block of blocks.split(" ")) statesOf.set(block, states);
+  }
+  const unknown = new Set<string>();
+  const problems: string[] = [];
+  for (const text of palette.slice(1)) {
+    const [name, written] = text.replace("]", "").split("[") as [string, string?];
+    const states = statesOf.get(name);
+    if (states === undefined) {
+      unknown.add(name);
+      continue;
+    }
+    const allowed = new Map(states.split(",").map((s) => s.split("=") as [string, string]));
+    const seen = new Set<string>();
+    for (const state of written?.split(",") ?? []) {
+      const [key, value] = state.split("=") as [string, string];
+      const values = allowed.get(key)?.split("|");
+      if (values === undefined) {
+        problems.push(`${text}: ${name} has no state "${key}"`);
+      } else if (!values.includes(value)) {
+        problems.push(`${text}: ${key} must be one of ${values.join(", ")}`);
+      } else if (seen.has(key)) {
+        problems.push(`${text}: ${key} is given twice`);
+      }
+      seen.add(key);
+    }
+  }
+  for (const name of unknown) {
+    const [issue] = findItemNameIssues({ kind: "item", name });
+    const hint = (issue?.suggestions ?? []).map((s) => s.toLowerCase()).join(" / ");
+    problems.push(
+      issue === undefined
+        ? `"${name}" is an item, not a block`
+        : `no block named "${name}"${hint === "" ? "" : ` (did you mean ${hint}?)`}`,
+    );
+  }
+  return problems;
 }
 
 // --- talking to the engine --------------------------------------------
@@ -304,6 +339,14 @@ export async function worldUp(options: {
       stage?.finish("passed", `${count(changed)} blocks`);
     } catch (err) {
       stage?.finish("failed");
+      // Refused for what the file holds: no later Ver. gets past it either.
+      if (err instanceof WorldRequestError && (err.code === "block" || err.code === "height")) {
+        throw new WorldRequestError(
+          err.code,
+          `Ver.${version} cannot be applied, and none of it was: ${err.message}\n` +
+            `If no server has it yet, delete ${migration.path} and any newer files beside it, fix the definition, and make the Ver. again`,
+        );
+      }
       throw err;
     }
   }
@@ -441,6 +484,12 @@ export async function runWorldCommand(argv: readonly string[], rootDir: string):
     const serverDir = args.serverDir === null ? null : resolve(rootDir, args.serverDir);
     if (serverDir !== null && !existsSync(join(serverDir, "server.properties"))) {
       throw new Error(`not a server directory: ${serverDir}`);
+    }
+
+    if (args.action === "up" && history.length === 0) {
+      throw new Error(
+        `no migration files in ${dir}; name another folder with --dir, or make the first Ver. with "skript-ts world make <name>"`,
+      );
     }
 
     if (args.action === "status") {

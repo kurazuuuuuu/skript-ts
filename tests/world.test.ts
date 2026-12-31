@@ -208,6 +208,20 @@ describe("migrations", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
+  it("refuses blocks the server would refuse", async () => {
+    const draw = (...blocks: string[]) =>
+      make((c) => blocks.forEach((block, x) => c.set(x, 0, 0, block)));
+    await expect(draw("diamond_sword")).rejects.toThrow('"diamond_sword" is an item, not a block');
+    await expect(draw("oak_stairs[facing=sideways]")).rejects.toThrow(
+      "facing must be one of north, south, west, east",
+    );
+    await expect(draw("stone[facing=north]")).rejects.toThrow('stone has no state "facing"');
+    await expect(draw("oak_log[axis=x,axis=y]")).rejects.toThrow("axis is given twice");
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+    const good = ["water[level=3]", "oak_leaves", "chest[facing=west,type=left]", "cave air"];
+    expect(await draw(...good)).toMatchObject({ version: 1, changed: 4 });
+  });
+
   it("checks the block names in replace", async () => {
     const run = make((c) =>
       c.paint(cuboid(location(0, 0, 0), location(1, 0, 0)), item("glass"), { replace: "ston" }),
@@ -311,6 +325,10 @@ describe("migrations", () => {
     const up = cli("up", "--file", "town.ts");
     expect(up.status).not.toBe(0);
     expect(up.stderr).toContain("--server-dir");
+    writeFileSync(join(src, "server.properties"), "");
+    const nothing = cli("up", "--file", "town.ts", "--dir", "nowhere", "--server-dir", ".");
+    expect(nothing.status).toBe(1);
+    expect(nothing.stderr).toContain(join("src", "nowhere"));
 
     const outDir = join(dir, "out");
     const build = await buildProject({ rootDir: src, srcDir: src, outDir, ignore: [] });

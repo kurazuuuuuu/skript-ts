@@ -2048,7 +2048,9 @@ skript-ts world status --server-dir ./server
   without a world. `replace` with a bare name matches any
   state, as in `paint()`; with states written out, it
   matches only cells drawn with exactly the same states.
-  An undrawn cell counts as its base block.
+  An undrawn cell counts as its base block. Painting over
+  a block of the same material gives it the fill's states,
+  where `paint()` on the server would leave it alone.
 - **Drawn and undrawn cells.** Only drawn cells are ever
   written; drawn `air` clears a cell. A cell that stops
   being drawn, or that a step back to an older Ver.
@@ -2077,6 +2079,14 @@ them: each one names its predecessor by hash, and a
 damaged, missing or foreign file stops `up` before a block
 changes. To redo the newest Ver. before it was applied
 anywhere, delete its file and `make` again.
+
+`make` refuses names and states that Minecraft 1.21.11
+does not have. If the server still refuses a Ver. for its
+blocks or its height, `up` stops before writing any of it
+and names the file; Vers. made on top of it cannot get past
+it. As long as no server has it, delete that file and any
+newer ones, fix the definition, and `make` again. `up`
+without any migration files is an error.
 
 `up` over several Vers. applies and records them one at a
 time. If the server stops halfway, only the Ver. it was

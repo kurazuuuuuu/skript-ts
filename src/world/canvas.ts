@@ -122,6 +122,8 @@ export class WorldCanvas {
    * only cells holding that block are drawn: a bare name matches any
    * state (paint() compares nothing else), a name with states only the
    * same states as drawn, and an undrawn cell counts as its base block.
+   * Unlike paint(), which leaves a block of the same material alone, a
+   * drawn cell always takes the fill's states.
    */
   paint(shape: Expr, fill: Expr | BlockSpec, options: { replace?: Expr | BlockSpec } = {}): void {
     const uniform = this.uniformId(fill);

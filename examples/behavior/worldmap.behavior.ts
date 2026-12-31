@@ -13,7 +13,13 @@ import {
 } from "../../src/cli/world.js";
 import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
 import { WorldCanvas as Canvas } from "../../src/world/canvas.js";
-import type { MigrationFile } from "../../src/world/migration.js";
+import {
+  diffWorlds,
+  replay,
+  writeMigration,
+  type Migration,
+  type MigrationFile,
+} from "../../src/world/migration.js";
 import example from "../worldmap.js";
 import { openWorld, sameBlock } from "./anvil.js";
 
@@ -155,8 +161,22 @@ export default defineBehavior(async (t) => {
         canvas.set(X, Y, Z, "oak_stairs[facing=sideways]");
       },
     });
-    const bad = (await makeWorldVersion(badState, dir, "ない状態")) as MigrationFile;
-    await refused("block", apply(bad.path, "up"));
+    // make refuses it already; a file made for another server may still hold such a state.
+    const problem = await makeWorldVersion(badState, dir, "ない状態").catch(String);
+    must(String(problem).includes("facing must be one of"), `make must refuse: ${String(problem)}`);
+    const drawn = new Canvas();
+    for (const migration of history) replay(drawn, migration);
+    const badCanvas = new Canvas();
+    await badState.draw(badCanvas);
+    const meta = { version: 3, name: "ない状態", parent: two.hash };
+    const bad = writeMigration(dir, diffWorlds(drawn, badCanvas, meta) as Omit<Migration, "hash">);
+    const stuck = up([...history, bad], 3);
+    await refused("block", stuck);
+    const advice = await stuck.catch(String);
+    must(
+      String(advice).includes("Ver.3 cannot be applied") && String(advice).includes(bad.path),
+      `the way out must be named: ${String(advice)}`,
+    );
     rmSync(bad.path);
     await matches(second, "after refusals");
 
@@ -199,8 +219,16 @@ export default defineBehavior(async (t) => {
       },
     });
     const three = (await makeWorldVersion(large, dir, "大きい")) as MigrationFile;
-    const running = up([...history, three], 3, 2);
+    let settled = false;
+    const running = up([...history, three], 3, 2).finally(() => {
+      settled = true;
+    });
+    running.catch(() => {}); // reported by the awaits below
     for (;;) {
+      if (settled) {
+        await running;
+        throw new Error("Ver.3 was done before it was seen under way");
+      }
       if ((await readWorldState(serverDir, "world")).pending?.version === 3) break;
       await t.sleep(50);
     }
