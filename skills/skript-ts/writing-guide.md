@@ -8,7 +8,9 @@ Java plugin development.
 
 The full builder list with emitted `.sk` forms is the
 repository's `docs/reference.md`. This guide teaches the shape;
-the reference settles details.
+the reference settles details. For npm libraries usable at build time
+(data files, generated shapes, music), see
+[Using npm libraries at build time](../../docs/libraries.md).
 
 ## Module shape
 

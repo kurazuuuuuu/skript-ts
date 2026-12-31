@@ -119,6 +119,9 @@ on join:
   対応範囲外です。
 - [拡張](docs/extensions.md)（英語）— `defineExtension()` で、
   ライブラリを編集せずに文・式・条件・イベントを足す方法。
+- [ビルド時に使う npm ライブラリ](docs/libraries.ja.md) —
+  ビルド時に npm ライブラリを使うレシピ（データファイル、
+  ストラクチャー、生成形状、音楽）と、避けるべきパッケージ。
 - [能力マニフェスト](docs/capabilities.md)（英語）— `build` が出す
   `skript-ts.capabilities.json`。スクリプトごとのコマンド・権限・
   通信先・env・DB・拡張の一覧。
