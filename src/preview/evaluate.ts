@@ -25,6 +25,8 @@ import {
   BUILD_HEIGHT,
   commandName,
   isIrrelevant,
+  isVanilla,
+  issuedCommand,
   parseCommand,
   runBlockCommand,
 } from "./console.js";
@@ -142,6 +144,13 @@ function variableSlots(args: ExtArgs): VariableExpr[] {
   );
 }
 
+/** Can these statements end the trigger or function they are in? */
+function mayEnd(node: unknown): boolean {
+  if (typeof node !== "object" || node === null) return false;
+  const { kind } = node as { kind?: string };
+  return kind === "stop" || kind === "return" || Object.values(node).some(mayEnd);
+}
+
 /** Why a statement list ended early: `stop` / `return`. */
 interface Ended {
   value: Value;
@@ -150,7 +159,7 @@ interface Ended {
 interface Context {
   locals: Store;
   /** Absent inside functions, which have no event context. */
-  event: { player: EntityValue | null; other: EntityValue; cancelled: boolean } | null;
+  event: { player: EntityValue | null; other: EntityValue; cancelled: boolean | Unknown } | null;
   args: readonly Value[] | null;
   loopValue: Value;
   loopIndex: Value;
@@ -663,6 +672,7 @@ class Evaluator {
     }
     const parsed = parseCommand(text);
     if (parsed.kind === "irrelevant") return undefined;
+    this.dispatch(() => this.forgetCommand(issuedCommand(text), "a command not followed here"));
     if (parsed.kind === "unsupported") return this.skip(stmt, parsed.reason);
     if (blockColor(parsed.block.name) === null) {
       return this.skip(
@@ -678,12 +688,14 @@ class Evaluator {
     return undefined;
   }
 
-  /** The name of the command a statement issues: often literal even when the rest is not. */
+  /** The name of the command a statement issues, often literal even when the rest is not. */
   private issued({ command }: Extract<Stmt, { kind: "executeConsoleCommand" }>): string | null {
-    if (command.kind === "string") return commandName(command.value);
+    if (command.kind === "string") return issuedCommand(command.value);
     const head = command.kind === "format" ? command.parts[0] : undefined;
     const literal = typeof head === "object" && head.kind === "string" ? head.value : head;
-    return typeof literal === "string" && /^\S+\s/.test(literal) ? commandName(literal) : null;
+    if (typeof literal !== "string" || !/^\S+\s/.test(literal)) return null;
+    const name = issuedCommand(literal);
+    return name === "execute" || name === "return" ? null : name;
   }
 
   private dispatch(run: () => void): void {
@@ -699,11 +711,14 @@ class Evaluator {
     // Undecided: show both branches, then keep only the variables they agree on.
     const locals = ctx.locals.copy();
     const globals = this.globals.copy();
+    const cancelled = ctx.event?.cancelled;
     const first = this.execute(stmt.then, ctx);
+    const cancelledAfter = ctx.event?.cancelled;
     const localsAfter = ctx.locals.copy();
     const globalsAfter = this.globals.copy();
     ctx.locals.restore(locals);
     this.globals.restore(globals);
+    if (ctx.event !== null && cancelled !== undefined) ctx.event.cancelled = cancelled;
     const second = this.execute(otherwise, ctx);
     let assumption: string | null = null;
     if (this.shows(stmt.then) || this.shows(otherwise)) {
@@ -720,9 +735,15 @@ class Evaluator {
       if (second === undefined) {
         ctx.locals.mergeWith(localsAfter);
         this.globals.mergeWith(globalsAfter);
+        if (ctx.event !== null && ctx.event.cancelled !== cancelledAfter) {
+          ctx.event.cancelled = cond;
+        }
       } else {
         ctx.locals.restore(localsAfter);
         this.globals.restore(globalsAfter);
+        if (ctx.event !== null && cancelledAfter !== undefined) {
+          ctx.event.cancelled = cancelledAfter;
+        }
       }
       return undefined;
     }
@@ -746,6 +767,9 @@ class Evaluator {
   /** Leave a loop out, forgetting the variables it would have changed. */
   private skipLoop(stmt: Stmt, body: readonly Stmt[], why: Unknown, ctx: Context): undefined {
     if (this.shows(body)) this.skip(stmt, `the loop is left out: ${why.reason}`);
+    else if (this.placing && mayEnd(body)) {
+      this.notes.add("loop", `${why.reason}; shown as if the script went on`, stmt.loc);
+    }
     const by = "a loop only known at run time";
     this.forget(body, ctx, by);
     // Its commands may be held back, and so act only after what follows.
@@ -794,16 +818,26 @@ class Evaluator {
         break;
       }
       case "executeConsoleCommand": {
-        const name = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
-        if (name === null) this.globals.loseAll(); // it may be a command of any script
-        else
-          for (const entry of this.entries) {
-            if (entry.commands.includes(name)) this.forget(entry.body, null, by, seen);
-          }
+        const stmt = node as Extract<Stmt, { kind: "executeConsoleCommand" }>;
+        this.forgetCommand(this.issued(stmt), by, seen);
         break;
       }
+      case "cancelEvent":
+      case "uncancelEvent":
+        if (ctx !== null && ctx.event !== null) {
+          ctx.event.cancelled = new Unknown(`the event may be cancelled by ${by}`);
+        }
+        break;
     }
     for (const child of Object.values(node)) this.forget(child, ctx, by, seen);
+  }
+
+  /** Give up on what a console command may write; `name` is null when it is not known. */
+  private forgetCommand(name: string | null, by: string, seen = new Set<unknown>()): void {
+    const own = this.entries.filter(({ commands }) => name !== null && commands.includes(name));
+    for (const { body } of own) this.forget(body, null, by, seen);
+    // Another script or a plugin may define it.
+    if (name === null || (own.length === 0 && !isVanilla(name))) this.globals.loseAll();
   }
 
   /**
@@ -1096,7 +1130,7 @@ class Evaluator {
         return typeof value === "number" && this.random() < value;
       }
       case "eventCancelled":
-        return ctx.event?.cancelled === true;
+        return ctx.event?.cancelled ?? false;
       default:
         this.runNested(cond, ctx);
         return new Unknown(`the condition "${cond.kind}" is only known at run time`);

@@ -41,6 +41,14 @@ const IRRELEVANT: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
+/** Vanilla commands that may place blocks or draw something, in ways not all evaluated. */
+const BUILDING: ReadonlySet<string> = new Set(
+  (
+    "clone execute fill fillbiome function item loot place return ride rotate schedule setblock " +
+    "summon"
+  ).split(" "),
+);
+
 /** The gamerule default a single `fill` may not exceed. */
 export const FILL_LIMIT = 32768;
 
@@ -48,6 +56,20 @@ export const FILL_LIMIT = 32768;
 export function commandName(command: string): string {
   const [word = ""] = command.trim().replace(/^\//, "").split(/\s/, 1);
   return word.replace(/^minecraft:/, "").toLowerCase();
+}
+
+/** The command that runs in the end: `execute … run x` and `return run x` issue `x`. */
+export function issuedCommand(command: string): string {
+  const name = commandName(command);
+  const inner = /\srun\s+(.*)$/s.exec(command)?.[1];
+  return (name === "execute" || name === "return") && inner !== undefined
+    ? issuedCommand(inner)
+    : name;
+}
+
+/** Does Minecraft itself define this command? The others belong to scripts and plugins. */
+export function isVanilla(name: string): boolean {
+  return name === "" || IRRELEVANT.has(name) || BUILDING.has(name);
 }
 
 /** Does the command of this name change nothing a preview could show? */

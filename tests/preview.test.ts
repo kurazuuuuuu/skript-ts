@@ -281,6 +281,24 @@ describe("preview of the logic around blocks", () => {
     expect(blocks(result)).toEqual(["0,64,0 stone"]);
   });
 
+  it("does not decide on a cancellation it cannot decide", () => {
+    const unsure = t.ifElse(t.hasPermission(t.player(), "build"), [t.cancelEvent()]);
+    const looped = t.loopTimes(t.variable("n"), [t.cancelEvent()]);
+    for (const change of [unsure, looped]) {
+      const check = t.ifElse(t.eventCancelled(), [place(0, 64, 0)]);
+      expect(preview([t.onJoin([change, check])]).notes).toMatchObject([{ what: "condition" }]);
+    }
+  });
+
+  it("says so when it goes on past a loop that may end the script", () => {
+    const height = t.defineFunction("height", [], "number", [
+      t.loopTimes(t.variable("n"), [t.returnValue(t.num(70))]),
+      t.returnValue(t.num(64)),
+    ]);
+    const go = t.command("go", null, [t.setBlockAt(at(0, t.call("height"), 0), stone)]);
+    expect(preview([height, go]).notes).toMatchObject([{ what: "loop" }]);
+  });
+
   it("notes a wait inside a function, which lets the caller overtake it", () => {
     const later = t.defineFunction("later", [], null, [t.wait(1, "seconds"), place(0, 64, 0)]);
     const result = preview([later, t.command("go", null, [t.callStmt("later"), place(1, 64, 0)])]);
@@ -320,6 +338,9 @@ describe("preview of the logic around blocks", () => {
       t.callStmt("elsewhere"),
       t.executeConsoleCommand(unseen),
       t.executeConsoleCommand(t.fmt("bump ", unseen)),
+      con("elsewhere now"),
+      con("execute as @a run bump"),
+      t.executeConsoleCommand(t.fmt("execute as ", unseen, " run bump")),
       t.loopTimes(unseen, [ext({ into: n })]),
       t.loopTimes(unseen, [con("bump")]),
     ]) {
@@ -332,6 +353,7 @@ describe("preview of the logic around blocks", () => {
     // A command held back until the body ends also undoes what the body sets after it.
     const late = changed(t.loopTimes(unseen, [con("bump")]), t.set(n, t.num(1)));
     expect(blocks(late)).toEqual([]);
+    expect(blocks(changed(con("execute if entity @a run say hi")))).toHaveLength(1);
     // Untouched variables and lists the extension was not given stay known.
     expect(blocks(changed(ext({ into: t.variable("m"), from: t.str("n") })))).toHaveLength(1);
     // A function runs also where its result is not drawn.

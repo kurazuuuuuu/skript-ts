@@ -86,9 +86,10 @@ the rest; `--json` carries all of them.
 
 - **Values only a server has** (online players, permissions, HTTP, the
   world outside the script). A statement that needs one is listed as not
-  shown. The same holds for a variable after an extension, or code the
-  preview cannot follow, may have changed it. An `if` that depends on one shows both branches, and a guard
-  such as `stopIf` is shown as if the script went on.
+  shown. The same holds for a variable that an extension, or code the
+  preview cannot follow, may have changed. An `if` that depends on one
+  shows both branches, and a guard such as `stopIf`, or a loop that may
+  return, is shown as if the script went on.
 - **Random numbers and chances** come from a fixed seed. The picture is
   the same every time, and differs from what a server draws.
 - **Ground the script did not place counts as air** for `replace` and
