@@ -49,6 +49,11 @@ const BUILDING: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
+/** Commands that move players or entities, or run code that may. */
+const MOVING: ReadonlySet<string> = new Set(
+  "datapack debug function kill reload ride schedule spectate spreadplayers teleport tp".split(" "),
+);
+
 /** The gamerule default a single `fill` may not exceed. */
 export const FILL_LIMIT = 32768;
 
@@ -70,6 +75,11 @@ export function issuedCommand(command: string): string {
 /** Does Minecraft itself define this command? The others belong to scripts and plugins. */
 export function isVanilla(name: string): boolean {
   return name === "" || IRRELEVANT.has(name) || BUILDING.has(name);
+}
+
+/** May the command of this name move a player or entity? */
+export function mayMove(name: string): boolean {
+  return MOVING.has(name);
 }
 
 /** Does the command of this name change nothing a preview could show? */

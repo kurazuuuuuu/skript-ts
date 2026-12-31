@@ -26,6 +26,7 @@ import {
   commandName,
   isIrrelevant,
   isVanilla,
+  mayMove,
   issuedCommand,
   parseCommand,
   runBlockCommand,
@@ -141,6 +142,13 @@ function writeTarget(node: object): { kind: string; name: string } | null {
       return null;
   }
 }
+
+/**
+ * Where players and entities stand, kept with the global variables so
+ * that branches, loops and calls treat it like one. No script can
+ * name a variable like this.
+ */
+const POSITION = "\0position";
 
 function unknownArgument(index: number): Unknown {
   return new Unknown(`argument ${index} is only known at run time (pass --run "/command value")`);
@@ -314,7 +322,10 @@ class Evaluator {
   run(): Evaluation {
     const chosen = this.chooseEntries();
     try {
-      for (const { entry, args } of chosen) this.runEntry(entry, args);
+      for (const { entry, args } of chosen) {
+        this.globals.set(POSITION, this.here);
+        this.runEntry(entry, args);
+      }
     } catch (error) {
       if (!(error instanceof OutOfBudget)) throw error;
       this.skipped.add("evaluation", error.message, undefined);
@@ -363,7 +374,7 @@ class Evaluator {
           return word === "true";
         case "player":
         case "offlinePlayer":
-          return { type: "entity", player: true, at: this.here };
+          return { type: "entity", player: true };
         case "item":
           return { type: "item", name: word.replace(/^minecraft:/, "") };
         case "text":
@@ -375,7 +386,7 @@ class Evaluator {
   private runEntry(
     entry: Entry,
     args: readonly Value[] | null,
-    player: EntityValue | null = { type: "entity", player: true, at: this.here },
+    player: EntityValue | null = { type: "entity", player: true },
   ): void {
     const { placing } = this;
     this.placing = this.matters(entry.body);
@@ -431,7 +442,7 @@ class Evaluator {
           ? null
           : {
               player,
-              other: { type: "entity", player: false, at: this.here },
+              other: { type: "entity", player: false },
               cancelled: false,
             },
       args,
@@ -584,7 +595,7 @@ class Evaluator {
         if (this.shows(stmt.body)) {
           this.notes.add("loopPlayers", "shown for one player", stmt.loc);
         }
-        const player: Value = { type: "entity", player: true, at: this.here };
+        const player: Value = { type: "entity", player: true };
         return this.execute(stmt.body, { ...ctx, loopPlayer: player, loopValue: player });
       }
       case "while":
@@ -614,6 +625,12 @@ class Evaluator {
         return undefined;
       case "stop":
         return { value: null };
+
+      case "teleport":
+      case "setVelocity":
+        this.runNested(stmt, ctx);
+        this.loseTrack(`"${stmt.kind}"`);
+        return undefined;
 
       case "createBossBarSection":
         this.runNested(stmt, ctx);
@@ -705,8 +722,8 @@ class Evaluator {
       return undefined;
     }
     const parsed = parseCommand(text);
-    if (parsed.kind === "irrelevant") return undefined;
     this.dispatch(() => this.forgetCommand(issuedCommand(text), "a command not followed here"));
+    if (parsed.kind === "irrelevant") return undefined;
     if (parsed.kind === "unsupported") return this.skip(stmt, parsed.reason);
     if (blockColor(parsed.block.name) === null) {
       return this.skip(
@@ -827,6 +844,10 @@ class Evaluator {
       store?.lose(target.name.toLowerCase(), reason(target.name));
     }
     switch (kind) {
+      case "teleport":
+      case "setVelocity":
+        this.loseTrack(by);
+        break;
       case "extStmt":
       case "extExpr":
       case "extCond":
@@ -837,7 +858,7 @@ class Evaluator {
       case "callStmt":
       case "functionCall": {
         const overloads = this.functions.get((node as { name: string }).name);
-        if (overloads === undefined) this.globals.loseAll();
+        if (overloads === undefined) this.loseEverything();
         for (const fn of overloads ?? []) this.forget(fn.body, null, by, seen);
         break;
       }
@@ -861,7 +882,23 @@ class Evaluator {
     const own = this.entries.filter(({ commands }) => name !== null && commands.includes(name));
     for (const { body } of own) this.forget(body, null, by, seen);
     // Another script or a plugin may define it.
-    if (name === null || (own.length === 0 && !isVanilla(name))) this.globals.loseAll();
+    if (name === null || (own.length === 0 && !isVanilla(name))) this.loseEverything();
+    else if (own.length === 0 && mayMove(name)) this.loseTrack(`the console command "${name}"`);
+  }
+
+  /** Code that is not in the previewed files ran, and may have done anything. */
+  private loseEverything(): void {
+    this.globals.loseAll();
+    this.loseTrack("code that is not followed here");
+  }
+
+  private loseTrack(by: string): void {
+    this.globals.lose(POSITION, new Unknown(`players and entities may have been moved by ${by}`));
+  }
+
+  /** Where a player or entity stands: at --at, until something may have moved it. */
+  private position(): LocationValue | Unknown {
+    return this.globals.get(POSITION) as LocationValue | Unknown;
   }
 
   /**
@@ -938,7 +975,11 @@ class Evaluator {
       if (target !== null && !target.kind.startsWith("local")) {
         found.writes.add(rootName(target.name));
       }
-      if (kind === "variable" || kind === "variableList") {
+      if (kind === "teleport" || kind === "setVelocity") {
+        found.writes.add(POSITION);
+      } else if (kind === "locationOf" || kind === "relativeBlock" || kind === "worldOf") {
+        found.mentions.add(POSITION);
+      } else if (kind === "variable" || kind === "variableList") {
         found.mentions.add(rootName(name as string));
       } else if (kind === "extStmt" || kind === "extExpr" || kind === "extCond") {
         for (const slot of variableSlots((node as ExtensionNode).args)) {
@@ -950,6 +991,7 @@ class Evaluator {
         const issued = this.issued(node as Extract<Stmt, { kind: "executeConsoleCommand" }>);
         const own = this.entries.filter((e) => issued !== null && e.commands.includes(issued));
         for (const { body } of own) visit(body);
+        if (issued !== null && own.length === 0 && mayMove(issued)) found.writes.add(POSITION);
       }
       Object.values(node).forEach(visit);
     };
@@ -1097,14 +1139,14 @@ class Evaluator {
     const args = argExprs.map((arg) => this.expr(arg, ctx));
     const fn = this.pickFunction(name, args);
     if (fn === null) {
-      this.globals.loseAll(); // another file may define it
+      this.loseEverything(); // another file may define it
       const why = `no function "${name}" in the previewed files takes these arguments`;
       if (stmt !== undefined) this.skip(stmt, why);
       else this.skipped.add("function call", why, this.where);
       return new Unknown(why);
     }
     if (ctx.depth >= MAX_CALL_DEPTH) {
-      this.globals.loseAll();
+      this.loseEverything();
       const why = `"${name}" calls itself more than ${MAX_CALL_DEPTH} levels deep`;
       this.skipped.add("function call", why, fn.loc);
       return new Unknown(why);
@@ -1379,7 +1421,7 @@ class Evaluator {
         const target = this.expr(expr.target, ctx);
         if (target instanceof Unknown) return target;
         if (!isObject(target)) return null;
-        if (target.type === "entity") return target.at;
+        if (target.type === "entity") return this.position();
         if (target.type !== "block") return null;
         const { x, y, z, world } = target;
         return { type: "location", x: x + 0.5, y: y + 0.5, z: z + 0.5, world };
@@ -1418,7 +1460,13 @@ class Evaluator {
         const target = this.expr(expr.target, ctx);
         if (target instanceof Unknown) return target;
         if (!isObject(target)) return null;
-        if (target.type === "entity") return { type: "world", name: MAIN_WORLD };
+        if (target.type === "entity") {
+          const at = this.position();
+          // Without --at the position is open, but the world is still assumed.
+          if (at === this.here || !(at instanceof Unknown))
+            return { type: "world", name: MAIN_WORLD };
+          return at;
+        }
         if (target.type !== "location" && target.type !== "block") return null;
         return { type: "world", name: target.world };
       }
@@ -1520,7 +1568,7 @@ class Evaluator {
 
   private relativeBlock(expr: Extract<Expr, { kind: "relativeBlock" }>, ctx: Context): Value {
     let base = this.expr(expr.target, ctx);
-    if (isObject(base) && base.type === "entity") base = base.at;
+    if (isObject(base) && base.type === "entity") base = this.position();
     const amount = this.expr(expr.amount, ctx);
     const unknown = firstUnknown(base, amount);
     if (unknown !== null) return unknown;

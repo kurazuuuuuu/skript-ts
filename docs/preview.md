@@ -90,6 +90,10 @@ the rest; `--json` carries all of them.
   preview cannot follow, may have changed. An `if` that depends on one
   shows both branches, and a guard such as `stopIf`, or a loop that may
   return, is shown as if the script went on.
+- **Where players and entities stand** is `--at` when an entry starts. After
+  a `teleport`, `setVelocity`, a command such as `tp`, or code the preview
+  cannot follow, it is unknown, also when the destination is written in the
+  script.
 - **Random numbers and chances** come from a fixed seed. The picture is
   the same every time, and differs from what a server draws.
 - **Ground the script did not place counts as air** for `replace` and
