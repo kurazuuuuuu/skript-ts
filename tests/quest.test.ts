@@ -4,7 +4,10 @@ import {
   asItem,
   asPlayer,
   attacker,
+  dbExecute,
+  defineExtension,
   defineQuest,
+  deleteVar,
   emit,
   eventPlayer,
   fmt,
@@ -13,20 +16,24 @@ import {
   ifElse,
   isEngineOnlyScript,
   isOp,
+  isSet,
   item,
   localVar,
   onJoin,
   player,
+  replaceAllIn,
   script,
   send,
   set,
+  setItemName,
+  str,
   variable,
   when,
   whileLoop,
   withAmount,
   withName,
 } from "../src/index.js";
-import type { PlayerExpr, Quest, Stmt } from "../src/index.js";
+import type { ItemExpr, PlayerExpr, Quest, Stmt } from "../src/index.js";
 import { fixture } from "./golden/fixture.js";
 
 const reward = (p: PlayerExpr): Stmt[] => [send(p, "done")];
@@ -72,6 +79,26 @@ describe("defineQuest: output", () => {
     expect(finish(reward)).not.toContain("can't hold");
     expect(finish((p) => [ifElse(isOp(p), [give(p, "dirt", 1)])])).not.toContain("can't hold");
     expect(finish((p) => [giveItem(p, withAmount(item("dirt"), 2))])).toContain("can't hold");
+  });
+
+  it("drops what may be more than a stack in stacks", () => {
+    const finish = (given: ItemExpr): string =>
+      body(sk(simple({ reward: (p) => [giveItem(p, given)] })), "quest_errand_finish");
+    expect(finish(withAmount(item("dirt"), 64))).not.toContain("while");
+    expect(finish(withName(item("dirt"), str("x")))).not.toContain("while");
+    expect(finish(withAmount(item("dirt"), 65))).toContain(
+      "while amount of {_quest_item1} is greater than 64:",
+    );
+    expect(finish(asItem(variable("prize")))).toContain("while");
+  });
+
+  it("waits for room only for what an empty inventory could hold", () => {
+    expect(body(sk(trial), "quest_smith_trial_finish")).toContain(
+      `    if chest inventory with 4 rows can hold {_quest_item1}:
+        if {_p} can't hold {_quest_item1}:
+            set {_quest_fits} to false
+`,
+    );
   });
 
   it("leaves items for somebody else alone", () => {
@@ -204,6 +231,49 @@ describe("defineQuest: mistakes found when the script is built", () => {
       simple({ reward: (p) => [set(prize, item("diamond")), giveItem(p, asItem(prize))] }),
     ).toThrow("cannot come from a variable the reward sets");
     simple({ reward: (p) => [giveItem(p, asItem(prize)), set(prize, item("dirt"))] });
+    // Reading it, or changing another one, is fine.
+    simple({ reward: (p) => [send(p, fmt(prize)), giveItem(p, asItem(prize))] });
+    simple({ reward: (p) => [set(variable("other"), prize), giveItem(p, asItem(prize))] });
+  });
+
+  // Which statements change a variable follows from their types: see
+  // CHANGES in src/quest/reward.ts, which does not compile without one.
+  it("knows every way to change the variable of an item", () => {
+    const prize = variable("prize");
+    const [data, words] = [variable("data"), variable("words")];
+    const store = defineExtension({
+      namespace: "questtest",
+      version: "1.0.0",
+      statements: { load: { args: { from: "any", into: "variable?" } } },
+    });
+    const changes: Stmt[] = [
+      replaceAllIn(prize, str("a"), str("b")),
+      setItemName(prize, str("x")),
+      dbExecute(data, str("select 1"), prize),
+      store.load({ from: words, into: prize }),
+      when(isSet(words), deleteVar(prize)),
+    ];
+    for (const change of changes) {
+      expect(() => simple({ reward: (p) => [change, giveItem(p, asItem(prize))] })).toThrow(
+        "cannot come from a variable the reward sets",
+      );
+    }
+    simple({ reward: (p) => [store.load({ from: prize }), giveItem(p, asItem(prize))] });
+  });
+
+  it("rejects what is no item", () => {
+    const wrong =
+      (given: ItemExpr): (() => unknown) =>
+      () =>
+        simple({ reward: (p) => [giveItem(p, given)] });
+    expect(wrong(item("air"))).toThrow("an item of the reward cannot be air");
+    expect(wrong(withName(item("minecraft:air"), str("x")))).toThrow("cannot be air");
+    expect(wrong(withAmount(item("dirt"), 0))).toThrow(
+      "must be a whole number of at least 1, not 0",
+    );
+    expect(wrong(withName(withAmount(item("dirt"), 1.5), str("x")))).toThrow("not 1.5");
+    expect(wrong(asItem(str("dirt")))).toThrow('is not an item but "dirt"');
+    expect(() => simple({ reward: (p) => [give(p, "dirt", -1)] })).toThrow("not -1");
     simple({ reward: (p) => [giveItem(p, withName(item("diamond sword"), fmt("Of ", p)))] });
   });
 

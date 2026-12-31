@@ -624,6 +624,15 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
   return lookup(id, category).def.sk === undefined;
 }
 
+/** The arguments of an extension node its handler can write to: those in a "variable" slot. */
+export function writtenArgs(node: { kind: string; id: string; args: ExtArgs }): VariableExpr[] {
+  const category = CATEGORY_OF_KIND[node.kind];
+  if (category === undefined) return [];
+  return Object.entries(lookup(node.id, category).def.args)
+    .filter(([name, type]) => type.replace(/\?$/, "") === "variable" && name in node.args)
+    .map(([name]) => node.args[name] as VariableExpr);
+}
+
 /** The version of every namespace the extension node ids belong to, sorted by namespace. */
 export function extensionVersions(ids: Iterable<string>): Record<string, string> {
   const namespaces = new Set<string>();

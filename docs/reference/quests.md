@@ -83,15 +83,22 @@ Everything else can be used in any script.
 checked before the quest is finished. If one of them does not fit, the player stays in
 the last stage and `noRoom` runs; the next `advance` or `progress`
 tries again. Items that fit one by one but not together are paid, and
-those left over are dropped at the player's feet.
+those left over are dropped at the player's feet, at most 64 in one
+piece: more than 99 would be lost when the chunk is unloaded.
 
+- Only what an empty inventory could hold is waited for. A variable
+  without a value, or with something that is no item, gives nothing,
+  and more than 36 slots of an item is dropped at once; the quest ends
+  either way. (The engine takes a text that names an item, such as
+  `"diamond"`, for that item; Skript does not.)
+- What is wrong for certain is an error when the script is built: air,
+  an amount that is not a whole number of at least 1, a text instead of an item.
 - These items are worked out before the rest of `reward` runs. An item
   from a variable that `reward` sets first is an error; build it in
   place instead, as in
   `giveItem(p, withName(item("diamond sword"), str("Oath")))`. A
-  variable set by a function that `reward` calls, or by a statement of
-  an extension, is not noticed: the item is the one from before, or
-  none.
+  variable set by a function that `reward` calls is not noticed: the
+  item is the one from before the call, or none.
 - Room that `reward` itself makes, for example with `removeItem`, does
   not count, because the check comes first.
 - Items for somebody else, and items inside another statement such as

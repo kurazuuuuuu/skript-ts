@@ -33,11 +33,13 @@ function quest_smith_trial_advance(p: player, from: text):
 function quest_smith_trial_finish(p: player):
     set {_quest_fits} to true
     set {_quest_item1} to 3 of diamond
-    if {_p} can't hold {_quest_item1}:
-        set {_quest_fits} to false
+    if chest inventory with 4 rows can hold {_quest_item1}:
+        if {_p} can't hold {_quest_item1}:
+            set {_quest_fits} to false
     set {_quest_item2} to 5 of gold ingot
-    if {_p} can't hold {_quest_item2}:
-        set {_quest_fits} to false
+    if chest inventory with 4 rows can hold {_quest_item2}:
+        if {_p} can't hold {_quest_item2}:
+            set {_quest_fits} to false
     if {_quest_fits} is true:
         set {quest_smith_trial::%uuid of {_p}%} to "done"
         delete {questcount_smith_trial::%uuid of {_p}%}
@@ -82,6 +84,71 @@ function quest_smith_trial_stage(p: player) :: text:
 function quest_smith_trial_entered(p: player, goal: text):
     send "&6次の目標: &f%{_goal}%" to {_p}
 
+function quest_smith_hoard_goal(p: player) :: text:
+    if {_p} is not set:
+        stop
+    if {quest_smith_hoard::%uuid of {_p}%} is "ask":
+        return "蓄えをもらう"
+
+function quest_smith_hoard_start(p: player):
+    if {_p} is not set:
+        stop
+    if {quest_smith_hoard::%uuid of {_p}%} is not set:
+        set {quest_smith_hoard::%uuid of {_p}%} to "ask"
+        set {questcount_smith_hoard::%uuid of {_p}%} to 0
+
+function quest_smith_hoard_advance(p: player, from: text):
+    if {_p} is not set:
+        stop
+    if {_from} is "ask":
+        if {quest_smith_hoard::%uuid of {_p}%} is "ask":
+            quest_smith_hoard_finish({_p})
+
+function quest_smith_hoard_finish(p: player):
+    set {_quest_fits} to true
+    set {_quest_item1} to 1 of iron ingot
+    if chest inventory with 4 rows can hold {_quest_item1}:
+        if {_p} can't hold {_quest_item1}:
+            set {_quest_fits} to false
+    set {_quest_item2} to 200 of gold ingot
+    if chest inventory with 4 rows can hold {_quest_item2}:
+        if {_p} can't hold {_quest_item2}:
+            set {_quest_fits} to false
+    set {_quest_item3} to {quest_nothing}
+    if chest inventory with 4 rows can hold {_quest_item3}:
+        if {_p} can't hold {_quest_item3}:
+            set {_quest_fits} to false
+    if {_quest_fits} is true:
+        set {quest_smith_hoard::%uuid of {_p}%} to "done"
+        delete {questcount_smith_hoard::%uuid of {_p}%}
+        if {_p} can hold {_quest_item1}:
+            give {_quest_item1} to {_p}
+        else:
+            drop {_quest_item1} at location of {_p}
+        if {_p} can hold {_quest_item2}:
+            give {_quest_item2} to {_p}
+        else:
+            while amount of {_quest_item2} is greater than 64:
+                drop 64 of {_quest_item2} at location of {_p}
+                set amount of {_quest_item2} to (amount of {_quest_item2} - 64)
+            drop {_quest_item2} at location of {_p}
+        if {_p} can hold {_quest_item3}:
+            give {_quest_item3} to {_p}
+        else:
+            while amount of {_quest_item3} is greater than 64:
+                drop 64 of {_quest_item3} at location of {_p}
+                set amount of {_quest_item3} to (amount of {_quest_item3} - 64)
+            drop {_quest_item3} at location of {_p}
+        send "&a蓄えをもらった!" to {_p}
+    else:
+        send "&c持ち物に空きが無い" to {_p}
+
+function quest_smith_hoard_reset(p: player):
+    if {_p} is not set:
+        stop
+    delete {quest_smith_hoard::%uuid of {_p}%}
+    delete {questcount_smith_hoard::%uuid of {_p}%}
+
 on death of zombie:
     quest_smith_trial_progress(attacker, "hunt", 1)
 
@@ -93,6 +160,9 @@ command /quest [<text>]:
             quest_smith_trial_advance(player, "report")
         if arg-1 is "reset":
             quest_smith_trial_reset(player)
+        if arg-1 is "hoard":
+            quest_smith_hoard_start(player)
+            quest_smith_hoard_advance(player, "ask")
         if arg-1 is "old":
             set {quest_smith_trial::%uuid of player%} to "slay"
             set {questcount_smith_trial::%uuid of player%} to 2

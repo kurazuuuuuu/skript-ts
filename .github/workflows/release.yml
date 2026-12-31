@@ -197,7 +197,6 @@ jobs:
           test -f build/hello.ir.json
           echo "pack smoke OK: typecheck + build from $tarball"
 
-
   publish:
     name: Attest and publish release
     needs: build
