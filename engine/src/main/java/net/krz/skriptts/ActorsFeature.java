@@ -214,14 +214,8 @@ final class ActorsFeature extends Feature implements Listener {
             return;
         }
         actor.dismissed = false;
-        if (at != null) {
-            appear(actor, at);
-        } else {
-            // Now if the chunk is loaded, otherwise as soon as it is.
-            takeAway(actor);
-            actor.pause = 0;
-            look();
-        }
+        Location place = at != null ? at : home(actor);
+        if (place != null) appear(actor, place); // else look() does, once the world is there
     }
 
     private void appear(Actor actor, Location at) {

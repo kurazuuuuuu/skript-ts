@@ -60,7 +60,10 @@ export default defineBehavior(async (t) => {
     await s.settles("removeActor", SMITH, 0);
     await s.loadAnew();
     await s.settles("removeActor and a new chunk", SMITH, 0);
-    s.send("actorsummon smith");
+    await s.loadChunk(false);
+    await t.sleep(3000);
+    await s.ask("actorsummon smith", /smith appeared/); // also without the chunk
+    await s.loadChunk(true);
     await s.settles("summonActor", SMITH, 1);
     s.send("actorsummon smith");
     await s.settles("summonActor again", SMITH, 1);
