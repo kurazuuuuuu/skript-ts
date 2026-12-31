@@ -143,6 +143,12 @@ export class SandboxServer {
       const waiters = this.exitWaiters;
       this.exitWaiters = [];
       for (const w of waiters) w(this.exitInfo);
+    });
+    // Reject waiters on close, not exit: exit can fire while the
+    // stdio streams are still flushing, which would drop the final
+    // output lines (often the JVM's own reason for dying) from the
+    // tail attached to the error.
+    proc.on("close", (code, signal) => {
       for (const w of this.waiters.splice(0)) {
         clearTimeout(w.timer);
         w.reject(
