@@ -75,9 +75,9 @@ final class LoadChunkFeature extends Feature {
     private void hold(Chunk chunk, Plugin plugin, long ticks) {
         World world = chunk.getWorld();
         Spot spot = new Spot(world.getUID(), chunk.getX(), chunk.getZ());
-        if (holds.merge(spot, 1, Integer::sum) == 1) {
-            world.addPluginChunkTicket(spot.x(), spot.z(), plugin);
-        }
+        holds.merge(spot, 1, Integer::sum);
+        // Also when it is held already: a world migration takes all tickets back.
+        world.addPluginChunkTicket(spot.x(), spot.z(), plugin);
         engine.delayHost.runLater(ticks, () -> {
             if (holds.merge(spot, -1, (a, b) -> a + b == 0 ? null : a + b) == null) {
                 world.removePluginChunkTicket(spot.x(), spot.z(), plugin);
