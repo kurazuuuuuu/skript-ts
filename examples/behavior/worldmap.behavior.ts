@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -177,6 +185,16 @@ export default defineBehavior(async (t) => {
       String(advice).includes("Ver.3 cannot be applied") && String(advice).includes(bad.path),
       `the way out must be named: ${String(advice)}`,
     );
+    // The same refusal when an earlier run had begun it: part of it may be in the world.
+    const before = readFileSync(record, "utf8");
+    const pending = { version: 3, hash: bad.hash };
+    writeFileSync(record, JSON.stringify({ version: 2, hash: two.hash, pending }));
+    const resumed = String(await up([...history, bad], 3).catch(String));
+    must(
+      resumed.includes("Ver.3 cannot be finished") && !resumed.includes("none of it"),
+      `a resumed Ver. must not claim to be untouched: ${resumed}`,
+    );
+    writeFileSync(record, before);
     rmSync(bad.path);
     await matches(second, "after refusals");
 
@@ -207,6 +225,26 @@ export default defineBehavior(async (t) => {
     await up(history, 1);
     await up(history, 2);
     await matches(second, "after unexpected errors");
+
+    // -- A request that cannot be read, or not even deleted, is answered once. --
+    const requests = join(serverDir, "plugins", "skript-ts", "world");
+    writeFileSync(join(requests, "broken.request.json"), "{");
+    mkdirSync(join(requests, "folder.request.json", "inner"), { recursive: true });
+    await t.sleep(1500);
+    const answers = ["broken", "folder"].map((id) => join(requests, `${id}.status.json`));
+    const answered = answers.map((path) => readFileSync(path, "utf8"));
+    must(
+      answered.every((text) => (JSON.parse(text) as { code: string }).code === "request"),
+      `unreadable requests must fail: ${answered.join(" | ")}`,
+    );
+    must(!existsSync(join(requests, "broken.request.json")), "a broken request must be removed");
+    await t.sleep(1500);
+    must(
+      answers.every((path, i) => readFileSync(path, "utf8") === answered[i]),
+      "an unreadable request must not be answered again and again",
+    );
+    rmSync(join(requests, "folder.request.json"), { recursive: true });
+    for (const path of answers) rmSync(path);
 
     // -- One at a time. A large, slow migration, and a second request. --
     const large = defineWorld({
@@ -243,8 +281,31 @@ export default defineBehavior(async (t) => {
     const sample = (await makeWorldVersion(example, sampleDir, "基準")) as MigrationFile;
     await up([sample], 1);
     await matches(example, "sample");
+
+    // -- Baseline: a world that already looks like Ver.1 but has no record,
+    // with a player's block in the drawing. Nothing is written. --
+    rmSync(record);
+    const drawnSample = new Canvas(example);
+    await example.draw(drawnSample);
+    let spot: readonly [number, number, number] | undefined;
+    drawnSample.forEach((x, y, z) => (spot ??= [x, y, z]));
+    const [px, py, pz] = spot as readonly [number, number, number];
+    await t.console(`forceload add ${px} ${pz}`);
+    await t.sleep(500);
+    await t.console(`setblock ${px} ${py} ${pz} gold_block`);
+    const baseline = { action: "baseline", world: "world", version: 1, hash: sample.hash };
+    const { world: recorded } = await requestWorld(serverDir, baseline);
+    must(
+      recorded?.version === 1 && recorded.hash === sample.hash && recorded.pending === undefined,
+      `baseline must record Ver.1: ${JSON.stringify(recorded)}`,
+    );
+    must((await up([sample], 1)).steps.length === 0, "a baselined Ver. is not applied again");
+    await t.console("save-all flush");
+    await t.sleep(1500);
+    must(openWorld(worldDir)(px, py, pz) === "gold_block", "baseline must not write blocks");
+    await t.console(`forceload remove ${px} ${pz}`);
     await up([sample], 0);
-    must(readdirSync(join(serverDir, "plugins", "skript-ts", "world")).length === 0, "files left");
+    must(readdirSync(requests).length === 0, "files left");
   } finally {
     bot.disconnect();
     rmSync(record, { force: true });

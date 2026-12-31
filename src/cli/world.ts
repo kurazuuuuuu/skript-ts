@@ -290,6 +290,29 @@ export function planSteps(
   return steps;
 }
 
+/** What to do about a Ver. the server refuses for what its file holds; running `up` again cannot help. */
+export function refusalMessage(
+  { migration, direction }: WorldStep,
+  resumed: boolean,
+  reason: string,
+): string {
+  const { version, path } = migration;
+  if (resumed) {
+    return (
+      `Ver.${version} cannot be finished: ${reason}\n` +
+      "An earlier run stopped partway, so some of its blocks may be in the world already. " +
+      `Keep ${path}; finish it on the server version it was started on, or restore a backup of the world`
+    );
+  }
+  if (direction === "down") {
+    return `Ver.${version} cannot be undone, and none of it was: ${reason}`;
+  }
+  return (
+    `Ver.${version} cannot be applied, and none of it was: ${reason}\n` +
+    `If no server has it yet, delete ${path} and any newer files beside it, fix the definition, and make the Ver. again`
+  );
+}
+
 export interface WorldUpResult {
   from: WorldState;
   version: number;
@@ -339,12 +362,12 @@ export async function worldUp(options: {
       stage?.finish("passed", `${count(changed)} blocks`);
     } catch (err) {
       stage?.finish("failed");
-      // Refused for what the file holds: no later Ver. gets past it either.
       if (err instanceof WorldRequestError && (err.code === "block" || err.code === "height")) {
+        // Only the first step can be one that an earlier run left unfinished.
+        const resumed = result.steps.length === 0 && from.pending !== undefined;
         throw new WorldRequestError(
           err.code,
-          `Ver.${version} cannot be applied, and none of it was: ${err.message}\n` +
-            `If no server has it yet, delete ${migration.path} and any newer files beside it, fix the definition, and make the Ver. again`,
+          refusalMessage({ migration, direction }, resumed, err.message),
         );
       }
       throw err;

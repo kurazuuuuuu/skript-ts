@@ -2093,11 +2093,16 @@ anywhere, delete its file and `make` again.
 
 `make` refuses names and states that Minecraft 1.21.11
 does not have. If the server still refuses a Ver. for its
-blocks or its height, `up` stops before writing any of it
-and names the file; Vers. made on top of it cannot get past
+blocks or its height, `up` stops before writing any more of
+it and names the file; Vers. made on top of it cannot get past
 it. As long as no server has it, delete that file and any
 newer ones, fix the definition, and `make` again. `up`
 without any migration files is an error.
+
+Run `baseline` before the first `up` on a world that is
+already built: `up` starts from nothing on a world without
+a record, and writes every drawn cell, players' changes
+included.
 
 `up` over several Vers. applies and records them one at a
 time. If the server stops halfway, only the Ver. it was

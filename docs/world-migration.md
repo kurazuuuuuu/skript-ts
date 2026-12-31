@@ -62,7 +62,9 @@ world is at the neighbouring Ver. with the matching hash, that all
 blocks exist on this server, and that the height fits.
 
 The applied Ver. is in the world's own folder, in
-`skript-ts-world.json`, so it travels with backups of that folder:
+`skript-ts-world.json`, so it travels with backups of that folder. (On servers
+that keep each dimension in a folder of its own, that is
+`world/dimensions/minecraft/overworld/`.)
 
 ```json
 { "version": 1, "hash": "…", "pending": { "version": 2, "hash": "…" } }

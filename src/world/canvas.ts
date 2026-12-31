@@ -25,6 +25,9 @@ export function sectionCoords(key: number): [sx: number, sy: number, sz: number]
 }
 
 const HORIZONTAL_LIMIT = 30_000_000;
+/** The lowest and highest y any Minecraft world can have. */
+const LOWEST_Y = -2032;
+const HIGHEST_Y = 2031;
 
 /**
  * One spelling per block: lowercase, `_` for spaces, no `minecraft:`,
@@ -65,7 +68,7 @@ const typeName = (block: string): string => block.split("[", 1)[0] as string;
 type Picker = (x: number, y: number, z: number) => number;
 
 export interface CanvasOptions {
-  /** Lowest and highest drawable y. Default `[-64, 319]`, the overworld. */
+  /** Lowest and highest drawable y, whole numbers. Default `[-64, 319]`, the overworld. */
   height?: readonly [min: number, max: number];
   /** What a cell nobody drew is taken to hold. Default air. */
   base?: Expr | BlockSpec | ((x: number, y: number, z: number) => Expr | BlockSpec);
@@ -88,7 +91,17 @@ export class WorldCanvas {
   private readonly base: (x: number, y: number, z: number) => number;
 
   constructor(options: CanvasOptions = {}) {
-    [this.minY, this.maxY] = options.height ?? [-64, 319];
+    const [min, max] = options.height ?? [-64, 319];
+    if (
+      !(Number.isInteger(min) && Number.isInteger(max)) ||
+      !(LOWEST_Y <= min && min <= max && max <= HIGHEST_Y)
+    ) {
+      throw new RangeError(
+        `invalid height [${min}, ${max}]: give the lowest and the highest y as whole numbers from ${LOWEST_Y} to ${HIGHEST_Y}`,
+      );
+    }
+    this.minY = min;
+    this.maxY = max;
     const base = options.base ?? "air";
     if (typeof base === "function") {
       this.base = (x, y, z) => this.idOf(blockText(base(x, y, z)));

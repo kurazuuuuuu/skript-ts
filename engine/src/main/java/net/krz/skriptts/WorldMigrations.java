@@ -11,8 +11,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
@@ -52,6 +54,8 @@ final class WorldMigrations {
     private final JavaPlugin plugin;
     private final Path dir;
     private final BukkitTask pollTask;
+    /** Requests already answered whose file could not be deleted. */
+    private final Set<String> undeletable = new HashSet<>();
     /** The one migration under way; null when idle. */
     private Job job;
 
@@ -76,15 +80,28 @@ final class WorldMigrations {
         if (names == null) return;
         for (String name : names) {
             var m = REQUEST.matcher(name);
-            if (m.matches()) handle(m.group(1));
+            if (m.matches() && !undeletable.contains(m.group(1))) handle(m.group(1));
+        }
+    }
+
+    /** Takes a request out of the folder, whatever is in it, so that it is answered only once. */
+    private String take(String id) throws IOException {
+        Path path = dir.resolve(id + ".request.json");
+        try {
+            return Files.readString(path, StandardCharsets.UTF_8);
+        } finally {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException e) {
+                undeletable.add(id);
+                plugin.getLogger().warning("skript-ts: cannot delete " + path + ", ignoring it from now on: " + e);
+            }
         }
     }
 
     private void handle(String id) {
-        Path requestPath = dir.resolve(id + ".request.json");
         try {
-            Map<?, ?> request = (Map<?, ?>) Json.parse(Files.readString(requestPath, StandardCharsets.UTF_8));
-            Files.delete(requestPath);
+            Map<?, ?> request = (Map<?, ?>) Json.parse(take(id));
             World world = Bukkit.getWorld(String.valueOf(request.get("world")));
             if (world == null) {
                 throw new Refused("world", "the server has no world \"" + request.get("world") + "\"");

@@ -58,14 +58,20 @@ function fold(v: number, ch: number, cl: number): void {
   mix64();
 }
 
-/** A seed split into the two halves of a long, truncated the way the engine does. */
+/** A seed split into the two halves of a long. */
 export interface Seed {
   hi: number;
   lo: number;
 }
 
+/** Java's conversion to a long, as in the engine: truncate, and stop at the ends of the range. */
 export function seedOf(value: number): Seed {
-  const n = BigInt.asIntN(64, BigInt(Math.trunc(value)));
+  const n =
+    value >= 2 ** 63
+      ? 2n ** 63n - 1n
+      : value <= -(2 ** 63)
+        ? -(2n ** 63n)
+        : BigInt(Math.trunc(value));
   return { hi: Number(BigInt.asIntN(32, n >> 32n)), lo: Number(BigInt.asIntN(32, n)) };
 }
 
