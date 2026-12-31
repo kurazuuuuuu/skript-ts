@@ -44,7 +44,7 @@ server console (see the development log):
 - **Something that is gone has no health left**: once an
   entity is killed or removed, its chunk is unloaded, or
   a player leaves, `healthOf` a variable that still holds
-  it reads `0`. Writing or healing does not change that,
+  it reads `0`. Writing or healing does not change what is read,
   and `heal(t, n)` counts from the 0. What else a
   variable keeps of it is in
   [Lists, variables and loops](lists-and-loops.md).
