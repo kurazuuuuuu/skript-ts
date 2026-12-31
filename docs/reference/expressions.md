@@ -47,6 +47,12 @@ none, like `isSet` treats it. The result's type
 comes from the fallback: a number literal (or `num()`)
 fallback gives a `NumExpr`, and likewise for text and
 boolean; an expression fallback gives its own type.
+One embedding limit (probed): a fallback literal containing
+"%" — or a nested `fmt(...)` — cannot sit inside a message
+interpolation, where Skript would read the inner `%` as the
+end of the expression; the emitter refuses it at build time.
+Assign it to a variable first and interpolate the variable
+(in a value position the same literal is fine).
 `examples/orelse.ts` shows all of it.
 
 | TypeScript                                                                 | value position                                               | inside a string                        |

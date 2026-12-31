@@ -58,6 +58,20 @@ describe("orElse: the value or its default (feedback #9)", () => {
       "on join:\n    set {t} to (({coin} otherwise 2) * 3)\n",
     );
   });
+  it("a %-carrying literal default works in a value position but is refused inside a message", () => {
+    expect(emit(script(onJoin([set(variable("x"), orElse(variable("rate"), "50%"))])))).toBe(
+      'on join:\n    set {x} to ({rate} otherwise "50%%")\n',
+    );
+    expect(() => emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), "50%")))])))).toThrow(
+      /cannot be embedded in a message/,
+    );
+    expect(() =>
+      emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), fmt("guest ", player()))))]))),
+    ).toThrow(/cannot be embedded in a message/);
+    expect(emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), "plain")))])))).toBe(
+      'on join:\n    broadcast "%({rate} otherwise "plain")%"\n',
+    );
+  });
   it("the result type comes from the fallback", () => {
     const needsNum = (e: NumExpr): void => void e;
     const needsText = (e: TextExpr): void => void e;
