@@ -50,9 +50,13 @@ while [ $# -gt 0 ]; do
 done
 sha="$(git rev-parse --verify "$sha^{commit}")"
 branch="${branch:-$(git branch --show-current)}"
+log() { echo "gate: $*" >&2; }
+if [ -n "$body_file" ] && { [ ! -r "$body_file" ] || [ -d "$body_file" ]; }; then
+    log "cannot read the pull request body $body_file (looked from $PWD)"
+    exit 1
+fi
 if [ -n "$body_file" ]; then body_file="$(cd "$(dirname "$body_file")" && pwd)/$(basename "$body_file")"; fi
 
-log() { echo "gate: $*" >&2; }
 started=$SECONDS
 repo="$(gh repo view "$(git remote get-url "$remote" 2>/dev/null || echo "$remote")" --json nameWithOwner --jq .nameWithOwner)"
 cache="${SKRIPT_TS_GATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/skript-ts-gate}"
@@ -119,12 +123,24 @@ if [ "$(git -C "$tree" rev-parse --git-common-dir 2>/dev/null || true)" != "$(cd
 fi
 git -C "$tree" merge --abort 2>/dev/null || true
 git -C "$tree" checkout -q --force --detach "$base"
-git -C "$tree" clean -fdq
-if ! git -C "$tree" merge -q --no-ff -m "gate: $sha" "$sha" >&2; then
-    log "conflicts with main; merge main first"
+# As empty as the checkout CI gets. What an earlier commit built must not
+# be there: the CLI prefers dist/, and some suites read build/. Only the
+# downloaded libraries stay; fetch-libs.sh verifies them.
+git -C "$tree" clean -ffdxq -e '/engine/libs/*.jar'
+if ! git -C "$tree" -c commit.gpgsign=false merge -q --no-ff -m "gate: $sha" "$sha" >"$logs/merge.log" 2>&1; then
+    cat "$logs/merge.log" >&2
+    if [ -n "$(git -C "$tree" ls-files --unmerged)" ]; then
+        log "conflicts with main; merge main first"
+    else
+        log "could not merge the commit into main for the test, though nothing conflicts (see above)"
+    fi
     exit 1
 fi
 cd "$tree"
+# build.sh refuses a library that is no longer listed.
+for jar in engine/libs/*.jar; do
+    [ -f "$jar.sha512" ] || rm -f "$jar"
+done
 
 # --- plan, with the scripts CI uses ------------------------------------
 stop() {
@@ -197,10 +213,17 @@ run_engine_jar() {
     sh engine/build.sh
     sh engine/test.sh
 }
-# Each mode has a server directory and a port of its own.
+# Each mode has a server directory and a port of its own. Like in CI, the
+# server is new and the output goes to build/, where some suites look for
+# the pack; only what verify-sandbox.sh and Paper download stays.
 run_verify() {
-    local name="$1" port="$2" args=(--suites "$3")
-    SANDBOX_DIR="$cache/server-$name" SANDBOX_PORT="$port" bash .github/scripts/verify-sandbox.sh
+    local name="$1" port="$2" args=(--suites "$3") server="$cache/server-$1"
+    rm -rf build
+    mkdir -p "$server/plugins"
+    find "$server" -mindepth 1 -maxdepth 1 ! -name paper.jar ! -name plugins \
+        ! -name cache ! -name libraries ! -name versions -exec rm -rf {} +
+    find "$server/plugins" -mindepth 1 -maxdepth 1 ! -name 'Skript.jar*' -exec rm -rf {} +
+    SANDBOX_DIR="$server" SANDBOX_PORT="$port" bash .github/scripts/verify-sandbox.sh
     if [ "$name" = engine ]; then
         args+=(--engine)
         set -a
@@ -209,7 +232,7 @@ run_verify() {
         set +a
     fi
     node bin/skript-ts.mjs verify "${args[@]}" --java "$SKRIPT_TS_JDK/bin/java" \
-        --server-dir "$cache/server-$name" --out "$cache/out-$name"
+        --server-dir "$server"
 }
 
 skript="$(suites skript)" && skript_planned=true || skript_planned=false
@@ -256,10 +279,6 @@ if ! $verify_here; then
     log "server verification is left to CI: too many suites for a push. To run it here:"
     log "  bin/skript-ts.mjs verify, and with --engine (docs/verification.md)"
 elif ! passed verify; then
-    # Some suites look at the pack in build/, whatever --out says.
-    if $engine_planned || $skript_planned; then
-        node bin/skript-ts.mjs build >"$logs/build.log" 2>&1 || { cat "$logs/build.log" >&2 && exit 1; }
-    fi
     # One after the other: two servers at once take too much memory.
     done_list=""
     if $skript_planned; then

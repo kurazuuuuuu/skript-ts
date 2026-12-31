@@ -87,15 +87,18 @@ git fetch origin main && git show origin/main:.githooks/install.sh | bash
 Never set `core.hooksPath` to `.githooks`, and unset it where it is
 set (`git config --unset core.hooksPath`): with it, checking out
 someone's branch runs the hooks that branch brings. The installed hook
-always runs the scripts of `origin/main`. Pushing a branch then runs these gates and the AI review here, on
-the commit merged into `main`, and records the pass on GitHub; CI
-and the AI review accept that record and do not run again, unless
-`main` has moved in between. Only the repository owner's records count. The tests of `tools/ai-review` run
-on GitHub in any case. Notes for agents:
+always runs the scripts of `origin/main`.
+
+Pushing a branch then runs these gates and the AI review here, on the
+commit merged into `main`, and records the pass on GitHub; CI and the
+AI review accept that record and do not run again, unless `main` has
+moved in between. Only the repository owner's records count. The tests
+of `tools/ai-review` run on GitHub in any case. Notes for agents:
 
 - `verify` runs only the suites the change can affect, chosen by
   `.github/scripts/verify-plan.ts`, which logs why. The hook runs up
-  to ten of them itself; a longer plan it leaves to CI, and says so.
+  to ten of them itself, counting both modes together (five suites in
+  both modes are ten); a longer plan it leaves to CI, and says so.
   Run the push in the background.
 - A new sample or suite whose names do not match needs an entry in
   `.github/scripts/verify-affected.ts`; a unit test says so.
