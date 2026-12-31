@@ -6,10 +6,11 @@ import { withLoc } from "../../builder.js";
  * being handled has been flagged cancelled. Skript's form is
  * `event is cancelled` (the native negation `event is not
  * cancelled` is used for not(...) and while heads). Probed
- * against the real Skript 2.17.1: because a handler only ever
- * runs while the event is not cancelled (see the priority
- * notes on the event builders), the condition reads false on
- * entry and becomes true after the handler itself calls
+ * against the real Skript 2.17.1: a priority slot only begins
+ * while the event is not cancelled (see the priority notes on
+ * the event builders), so the condition reads false on entry,
+ * unless an earlier handler of the same slot has cancelled the
+ * event. It becomes true after the handler itself calls
  * cancelEvent() — and false again after uncancelEvent(). In
  * an event that cannot be cancelled (respawn, bed leave) it
  * always reads false; outside an event (a command, a function

@@ -316,7 +316,8 @@ parses but is not emitted). It is a leaf condition, so it
 works in `ifElse`, in `and`/`or`/`not` logic, and as a
 `whileLoop` head. What it reads is the _live_ state of the
 event being handled — which, given the dispatch rule below,
-means: **false when the handler starts, true after the
+means: **false when the handler starts (true when a handler
+of the same slot has cancelled before), true after the
 handler itself calls `cancelEvent()`, false again after
 `uncancelEvent()`**. In an event that cannot be cancelled
 (respawn, bed leave) it always reads false — the condition
@@ -352,9 +353,13 @@ the explicit-`high` handlers. Only an explicit `"normal"`
 lands in the normal slot. (Probed directly: an undeclared
 handler declared before an explicit-`normal` one still ran
 after it, and before an explicit-`highest` one.) And once
-the event is cancelled, **no later handler runs at all** —
-monitor included. A handler only ever starts while the
-event is un-cancelled. That is the mechanic behind the
+the event is cancelled, **no later slot runs at all** —
+monitor included. The handlers of **the same slot still
+run**: the state is looked at once, when a slot begins
+(probed with several handlers and files in one slot; they
+read `eventCancelled()` as true, and one of them may
+`uncancelEvent()`). So two handlers without a priority both
+run, whichever of them cancels. That is the mechanic behind the
 safe-zone pattern from real server work: put the guard
 that cancels at an early priority (`lowest`, `low` or
 `normal` — all ahead of the high slot where undeclared
@@ -362,8 +367,7 @@ handlers sit) and the XP/reward handler at `highest` or
 `monitor`, and a cancelled hit never reaches the reward
 handler — no per-module area checks needed. (Reading
 `eventCancelled()` at the top of the late handler and
-stopping is the belt-and-braces form; the skip rule is what
-actually closes the hole.) A handler body suspended by a
+stopping is what a handler in the guard's own slot needs.) A handler body suspended by a
 `wait` is the one exception to reason about: the remaining
 handlers start while it waits, as under Skript, so a cancel
 issued only after a wait cannot hold them back.
@@ -384,7 +388,7 @@ say, the high phase therefore cannot hold back engine
 handlers the way it holds back a high-priority Skript
 trigger.
 
-`examples/priority.ts` exercises all of it — eight damage
+`examples/priority.ts` exercises all of it — nine damage
 handlers declared out of order around a low-priority guard
 that cancels hits on one named bot, including an undeclared
 handler pinning the high-slot rule — and
