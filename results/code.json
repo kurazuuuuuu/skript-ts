@@ -1,0 +1,33 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "7b13d47c4512713eda9c694708ce3d5e5c3c3b134ab9a6af74ae1e6a9bc9ec8a",
+  "summary": "`AreasFeature.fire` で `engine.fireEvent` を `Engine.attempt` で区切った変更と、`AreasTest` に足した 2 件、changelog を確認し、指摘はありません。位置と `inside` の記録はハンドラの実行前に済むため、1 件の失敗の後も残りの区域とプレイヤーの通知は続き、changelog の記述と一致します。失敗は `skript-ts: AreasFeature.<event> failed` として SEVERE で記録されます。対象は engine-only の区域イベントなので `.sk` の出力には影響せず、既存のテストの期待値は緩めていません。テストは読んだだけで、実行結果はこちらでは確かめていません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 50284,
+    "outputTokens": 1425,
+    "durationMs": 12002
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 20,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+          "engine/tests/AreasTest.java",
+          "docs/changelog/area-handler-errors.md"
+        ]
+      }
+    ]
+  }
+}
