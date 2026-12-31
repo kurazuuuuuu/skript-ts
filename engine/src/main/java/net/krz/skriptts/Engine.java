@@ -616,7 +616,8 @@ final class Engine extends Evaluator {
      * cancelling lowest handler): a handler only ever starts
      * while the event is un-cancelled, which is also why the
      * eventCancelled condition can only read true after the
-     * running handler's own cancel.
+     * running handler's own cancel (a click into the air is the
+     * exception, see isCancelled).
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
         List<Map<String, Object>> handlers = new ArrayList<>();

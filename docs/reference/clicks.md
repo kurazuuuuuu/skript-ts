@@ -68,8 +68,10 @@ engine only; a script with them gets no `.sk` file, and `emit()` throws.
 | `"off"`  | when the off hand clicks, also after the main hand     |
 | `"any"`  | once for each hand that clicks (twice for most clicks) |
 
-With a `hand`, no click is missed: a left click or a click on another block
-in the same tick does not hide it. That makes `hand: "any"` the one to
+With a `hand`, no click gets past the script: a left click or a click on
+another block in the same tick does not hide it. (When the first click of the
+tick was cancelled, the rest are cancelled, too, without running a handler.)
+That makes `hand: "any"` the one to
 protect things with.
 
 `clickedHand()` is the text `"main"` or `"off"`; a left click is always
