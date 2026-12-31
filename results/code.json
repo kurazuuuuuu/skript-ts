@@ -1,0 +1,45 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ee13f2b468b9830fcd6ced532d556bf660f291dca2bd2a36cc502c640664fe1b",
+  "summary": "release.yml の tarball 作成、smoke ジョブの分離、publish の名前と SHA-256 の照合を、bin/skript-ts.mjs・package.json の files・tsconfig.build.json・engine/build.sh と照らして確認しました。publish は引き続きリポジトリのコードを実行せず、書き込み権限は build と smoke に渡っていません。action はフル SHA 固定で、秘密が tarball に入る経路やテストの関所が緩む変更は見当たりません。SECURITY.md と docs/verification の英日はワークフローの内容と対応しています。ワークフローは実行できないため、npm pack とスモーク手順が通るかは PR の本文のローカル再現の記述に依っており、指摘は PR が挙げる `pnpm add` の導入経路が未検証である点の 1 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "`pnpm add` での導入がスモーク検証されていない",
+      "detail": "PR の概要は「`pnpm add <リリースの tgz の URL>` だけで入れられる」としています。一方、smoke ジョブは `npm install --ignore-scripts` だけを試し、`## 確認したこと` にも pnpm での確認はありません。pnpm は依存のビルドスクリプト (tsx が使う esbuild など) の扱いが npm と違います。また package.json の版は `2026.11.14.1` のような 4 区切りで semver ではないため、pnpm が tarball の依存をどう扱うかは別に確かめる必要があります。実際に失敗するかは、この判定では確認していません。",
+      "failureScenario": "利用者がリリースの tgz の URL を `pnpm add` して、ビルドスクリプトの拒否や版の扱いで失敗しても、smoke は npm しか見ないためリリースはそのまま公開されます。",
+      "file": ".github/workflows/release.yml",
+      "line": 230
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 105336,
+    "outputTokens": 5064,
+    "durationMs": 35580
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github",
+          "root",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 185,
+        "files": [
+          ".github/workflows/release.yml",
+          "SECURITY.md",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
