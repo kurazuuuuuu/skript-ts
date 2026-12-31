@@ -151,7 +151,9 @@ final class AreasFeature extends Feature implements Listener {
         ctx.areaName = name;
         ctx.eventLocation = to.clone();
         ctx.pastEventLocation = from == null ? null : from.clone();
-        engine.fireEvent(event, ctx, false);
+        // The place is already noted: a handler that fails must not cost the
+        // player the other areas, nor the other players theirs.
+        Engine.attempt(engine.logger, event + " of area " + name, () -> engine.fireEvent(event, ctx, false));
     }
 
     /** The names of the areas around a location; cuboids of one name are one area. */
