@@ -12,6 +12,7 @@ import {
   itemCountIn,
   itemsIn,
   listVar,
+  localVar,
   loopIndex,
   loopList,
   loopTimes,
@@ -20,6 +21,7 @@ import {
   openInventory,
   player,
   script,
+  set,
   setSlot,
   withContents,
 } from "../../src/index.js";
@@ -56,9 +58,10 @@ describe("containers", () => {
 
   it("the inside of an item is engine-only", () => {
     for (const [value, kind] of [
-      [contentsOf(item("bundle")), "contentsOf"],
+      [itemCountIn(contentsOf(item("bundle")), item("stick")), "contentsOf"],
       [withContents(item("bundle"), []), "withContents"],
       [withContents(item("bundle"), listVar("loot")), "withContents"],
+      [withContents(item("bundle"), itemsIn(player())), "withContents"],
     ] as const) {
       const program = script(onJoin([broadcast(fmt(value))]));
       expect(isEngineOnlyScript(program)).toBe(true);
@@ -76,6 +79,10 @@ describe("containers", () => {
   it("the items of an inventory are for a loop without an index", () => {
     // @ts-expect-error a list is not an inventory: Skript cannot count in it
     itemCountIn(itemsIn(player()), item("diamond"));
+    // @ts-expect-error and it does not fit into one variable
+    set(localVar("all"), itemsIn(player()));
+    // @ts-expect-error the contents are a list, and one item is none
+    withContents(item("bundle"), item("stick"));
     const say = broadcast(fmt(loopIndex()));
     expect(() => loopList(itemsIn(player()), [loopTimes(2, [say])])).toThrow(
       "loopIndex() is not known in a loop over itemsIn()",

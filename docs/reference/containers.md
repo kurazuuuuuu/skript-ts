@@ -61,7 +61,7 @@ these are for the engine alone.
 
 - The items fill the slots from the first on. A box has 27 slots, and what is
   more is left out; a bundle takes everything, also more than a player could
-  put in. For an item that cannot hold anything there is no value.
+  put in. An item that cannot hold anything stays as it is.
 
 `examples/enderchest.ts` (both runtimes) and `examples/bags.ts` (engine) show
 all of this, and the suites of the same names test it.

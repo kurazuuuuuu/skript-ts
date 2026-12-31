@@ -451,17 +451,20 @@
             "parts": [
               "stone with contents: ",
               {
-                "kind": "withContents",
-                "base": {
-                  "kind": "item",
-                  "name": "stone"
-                },
-                "items": [
-                  {
+                "kind": "typeOf",
+                "target": {
+                  "kind": "withContents",
+                  "base": {
                     "kind": "item",
-                    "name": "stick"
-                  }
-                ]
+                    "name": "stone"
+                  },
+                  "items": [
+                    {
+                      "kind": "item",
+                      "name": "stick"
+                    }
+                  ]
+                }
               }
             ]
           }

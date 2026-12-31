@@ -46,7 +46,7 @@ export default defineBehavior(async (t) => {
 
     // A box from the script. Stone holds nothing, so there is no such item.
     await t.console("clear BagBot");
-    await expect("bagkit", "stone with contents: <none>");
+    await expect("bagkit", "stone with contents: stone");
     await expect("baglist", "inside: 5 diamond", "inside: 1 stick", "three diamonds");
     await expect("bagfull", `inside: ${27 * 64} and ${30 * 64}`);
   } finally {

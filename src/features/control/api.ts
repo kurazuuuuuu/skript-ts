@@ -1,4 +1,12 @@
-import type { Expr, NumArg, PlayerExpr, Stmt, TimespanExprInput, TopLevel } from "../../ast.js";
+import type {
+  Expr,
+  ItemListExpr,
+  NumArg,
+  PlayerExpr,
+  Stmt,
+  TimespanExprInput,
+  TopLevel,
+} from "../../ast.js";
 import type { CondLike, EventBody } from "../../builder.js";
 import { bodyOf, toCond, toNumExpr, withLoc } from "../../builder.js";
 import { leafCondKinds } from "../../emit.js";
@@ -77,7 +85,8 @@ function readsLoopIndex(node: unknown): boolean {
  * 28: draggedSlots()); expression lists are indexed 1-based,
  * except for those of INDEXLESS_LISTS.
  */
-export function loopList(list: Expr, body: readonly Stmt[]): Stmt {
+export function loopList(over: Expr | ItemListExpr, body: readonly Stmt[]): Stmt {
+  const list = over as Expr;
   if (INDEXLESS_LISTS.has(list.kind) && readsLoopIndex(body)) {
     throw new RangeError(
       `loopIndex() is not known in a loop over ${list.kind}(): Skript has no loop-index there`,

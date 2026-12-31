@@ -60,7 +60,7 @@ final class ContainersFeature extends Feature {
         return List.of();
     }
 
-    /** The item with other contents, or null when it cannot hold any. Whatever does not fit is left out. */
+    /** The item with other contents, or the item as it is when it cannot hold any. Whatever does not fit is left out. */
     private static ItemStack withContents(ItemStack item, List<ItemStack> contents) {
         ItemMeta meta = item.getItemMeta();
         if (meta instanceof BundleMeta bundle) {
@@ -73,7 +73,7 @@ final class ContainersFeature extends Feature {
             }
             block.setBlockState(container);
         } else {
-            return null;
+            return item;
         }
         item.setItemMeta(meta);
         return item;

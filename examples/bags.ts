@@ -87,7 +87,10 @@ export const bagsScript: Script = script(
       player(),
       withContents(item("shulker box"), [withAmount(item("diamond"), 5), item("stick")]),
     ),
-    send(player(), fmt("stone with contents: ", withContents(item("stone"), [item("stick")]))),
+    send(
+      player(),
+      fmt("stone with contents: ", typeOf(withContents(item("stone"), [item("stick")]))),
+    ),
   ]),
   // More than a box has slots, and more than a player could put into a bundle.
   command("bagfull", null, [
