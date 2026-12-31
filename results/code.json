@@ -1,0 +1,52 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "a2fb0be582da039c88d041d330cd7543b4345dc965b14fdf6286ded570774fe8",
+  "summary": "効果音・楽器・曲の追加について、差分全体と `src/audio-api.ts` の曲の展開部、エンジンの `playSound`・`stopSound`・関数呼び出しを確認しました。`src/emit.ts` の出力形と `Engine.java` の解釈は対応しており、`playSound(name, at)` の 2 引数形の `.sk` と IR は変わりません。新規の golden は新しい例のためのもので、既存のテストや golden を緩める変更は見当たりません。合意（Tone.js を基準に音声を扱う）に反する点やクリーンルーム・セキュリティ上の問題もなく、`docs/reference.md` と `docs/reference.ja.md` は両方更新されています。本文によると、最後の取り込み後の verify は両モードとも一部のスイートだけの再実行で、残りは未実行です。Read・Grep だけの判定なので、リロードをまたぐ待ちの挙動などの実行時の確認は、本文の verify と振る舞いテストの記述に拠っています。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 320664,
+    "outputTokens": 9295,
+    "durationMs": 67943
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples",
+          "docs",
+          "engine",
+          "root",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 2797,
+        "files": [
+          "src/api.ts",
+          "src/ast.ts",
+          "src/audio-api.ts",
+          "src/behavior.ts",
+          "src/emit.ts",
+          "src/index.ts",
+          "src/loc.ts",
+          "tests/audio.test.ts",
+          "tests/fixtures/music.sk",
+          "examples/behavior/music.behavior.ts",
+          "examples/music.ts",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "CHANGELOG.md",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
