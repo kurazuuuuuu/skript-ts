@@ -64,7 +64,12 @@ export default defineBehavior(async (t) => {
     await t.console("forceload add 8008 8008");
     await until(`if entity ${COW}`);
     await expectSaid("staleread", ["stale read: cow 0/5"]);
-    const nothing = ["stale set: cow 0/5", "stale healed by 1: cow 0/5", "stale healed: cow 0/5"];
+    const nothing = [
+      "stale set: cow 0/5",
+      "stale healed by 1: cow 0/5",
+      "stale healed: cow 0/5",
+      "stale lowered by 1: cow 0/5",
+    ];
     await expectSaid("stalewrite", nothing);
     // The cow in the world is another object: still 4 hearts.
     await until(`if entity @e[type=cow,tag=stalecow,nbt={Health:8.0f}]`);
@@ -77,6 +82,7 @@ export default defineBehavior(async (t) => {
       "stale set: cow 3/5",
       "stale healed by 1: cow 4/5",
       "stale healed: cow 5/5",
+      "stale lowered by 1: cow 4/5",
     ]);
     await t.console(`kill ${COW}`);
     await expectSaid("staleread", ["stale read: cow 0/5"]);

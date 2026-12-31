@@ -20,6 +20,8 @@ command /stalewrite:
         broadcast "stale healed by 1: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
         heal {stalecow}
         broadcast "stale healed: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
+        remove 1 from health of {stalecow}
+        broadcast "stale lowered by 1: %type of {stalecow}% %health of {stalecow}%/%max health of {stalecow}%"
 
 command /stalewait:
     trigger:

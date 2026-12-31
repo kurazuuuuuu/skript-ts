@@ -19,6 +19,7 @@ import {
   not,
   num,
   player,
+  removeFrom,
   script,
   send,
   set,
@@ -43,7 +44,7 @@ import type { Script } from "../src/index.js";
 //
 //   /stalespawn   (console) a cow with 4 of its 5 hearts
 //   /staleread    (console) what the variable says about the cow
-//   /stalewrite   (console) set and heal its health, then read it
+//   /stalewrite   (console) set, heal and lower its health, reading it each time
 //   /stalewait    (player) keep the player in variables, and greet
 //                 them through these after /stalego
 //   /staleplayer  (console) the health of the kept player
@@ -79,6 +80,8 @@ export const staleScript: Script = script(
     report("healed by 1"),
     heal(variable("stalecow")),
     report("healed"),
+    removeFrom(healthOf(variable("stalecow")), num(1)),
+    report("lowered by 1"),
   ]),
   command("stalewait", null, [
     deleteVar(variable("stalego")),
