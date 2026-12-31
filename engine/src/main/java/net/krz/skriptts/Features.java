@@ -33,6 +33,7 @@ final class Features {
             new ListsFeature(engine),
             new MathFeature(engine),
             new MessagesFeature(engine),
+            new MobControlFeature(engine),
             new PaintFeature(engine),
             new ParticlesFeature(engine),
             new PermissionsFeature(engine),

@@ -510,11 +510,13 @@ describe("engine changes", () => {
 
   it("runs the suites of the samples that use a changed handler", () => {
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
-    expect(change("ConsoleFeature", line, `${line} probe();`)).toBe("consolecmd,consolehold");
+    expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
+      "consolecmd,consolehold,mobcontrol",
+    );
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,world");
-    // Reached through setHealth as well, which only these three use.
+    // Reached through healthOf as well, which only these four use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "conversions,stale,state",
+      "conversions,mobcontrol,stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.
