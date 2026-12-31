@@ -65,6 +65,7 @@ describe("playSound / stopSound", () => {
   it("rejects bad literals", () => {
     const at = player();
     expect(() => playSound("a b", at)).toThrow(RangeError);
+    expect(() => playSound("a:b:c", at)).toThrow(RangeError);
     expect(() => playSound("a", at, { volume: -1 })).toThrow(/volume/);
     expect(() => playSound("a", at, { pitch: 2.1 })).toThrow(/pitch/);
     expect(() => playSound("a", at, { pitch: Number.NaN })).toThrow(/pitch/);

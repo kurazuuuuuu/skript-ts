@@ -102,8 +102,11 @@ export interface StopSoundOptions {
   category?: SoundCategoryName;
 }
 
+/** `path` or `namespace:path`; anything else is not a resource key and could never play. */
+const SOUND_NAME = /^(?=[a-z0-9])(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/i;
+
 function requireSoundName(name: string): string {
-  if (typeof name !== "string" || !/^[a-z0-9][a-z0-9_.:/-]*$/i.test(name.trim())) {
+  if (typeof name !== "string" || !SOUND_NAME.test(name.trim())) {
     throw new RangeError(`invalid sound name: ${String(name)}`);
   }
   return name.trim();

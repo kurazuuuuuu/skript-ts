@@ -5415,7 +5415,8 @@ final class Engine {
         if (loc == null || loc.getWorld() == null) return;
         String key = soundKey(str(stmt.get("name")));
         NamespacedKey id = NamespacedKey.fromString(key);
-        Sound sound = id == null ? null : Registry.SOUNDS.get(id);
+        if (id == null) return; // not a resource key: the builder rejects it
+        Sound sound = Registry.SOUNDS.get(id);
         if (sound == null && key.startsWith("minecraft:") && unknownSounds.add(key)) {
             logger.warning("skript-ts: unknown sound '" + stmt.get("name")
                     + "' (it plays only if a resource pack has it)");

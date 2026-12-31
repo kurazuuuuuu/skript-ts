@@ -2250,17 +2250,19 @@ every playback of the song; notes already sounding ring out.
 
 **Timing.** A tick is 50 ms, so a note can sound up to 25 ms from its
 written time. The time of each note is rounded, not the gap between
-notes, so the error never adds up. (Only a note right before the end can be
-further off: it must not pass the start of the next loop.) If the song is not a whole number of
-ticks long, the start of each pass is rounded in the same way: passes
-differ by one tick, and a loop stays in time however long it runs.
+notes, so the error never adds up. (Only a note right before the end can
+be further off: it must not pass the start of the next loop.) If the
+song is not a whole number of ticks long, the start of each pass is
+rounded in the same way. Passes then differ by one tick, and that start
+can add up to 25 ms of its own, but no more however long the loop runs.
 `song.timing` has the numbers at build time: `seconds`, `ticks`,
 `maxErrorMs` (within a pass), `loopErrorMs` (what a pass's start can
 add) and `mergedNotes` (notes too close together to get ticks of their
-own). With `maxErrorMs` in the options, a larger error fails the build.
-A quarter note is `1200 / bpm` ticks: sixteenths are exact at bpm 50,
-60, 75, 100, 150 and 300, and eighths also at bpm 120 and 200. On a
-server below 20 ticks per second the whole song slows down.
+own). With `maxErrorMs` in the options, a larger error within a pass
+fails the build. A quarter note is `1200 / bpm` ticks: sixteenths are
+exact at bpm 50, 60, 75, 100, 150 and 300, and eighths also at bpm 120
+and 200. On a server below 20 ticks per second the whole song slows
+down.
 
 **In the output.** A song is a function `skts_song_<name>` made of
 `wait` and `play sound` lines, plus an `on quit` handler. The variables
