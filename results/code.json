@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "dfa847de6d27308cf898e160e899018e7873788c755493353e1e86955f9b6481",
+  "summary": "パーティクル形状を1フレーム1文の `spawnParticles` にまとめる変更を、builder、AST、エミッタの登録、プレビュー、エンジンのハンドラ、テスト、文書で確認しました。旧形式と比べて、ダストの既定値、速さと広がり、個数の扱いは一致しており、`.sk` 側は従来どおり engine-only として拒否されます。テストの期待値の変更は新しい文の形と本文にある警告基準の変更で説明でき、Crit に当たる問題は見つかりませんでした。指摘は文書の不正確な記述2件だけです。パケット等価性と verify の結果は本文の記載によるもので、この判定では実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "libraries のレシピ説明が実際の文の形と食い違う",
+      "detail": "`docs/libraries.md` の「Keeping output small」は「the script carries one `spawnParticles` statement per frame ... (30 in the recipe)」と書き換えられています。しかし、30点のレシピ (SVG の星) は今もループで `spawnParticle` を点ごとに1文ずつ積んでいます (476行目)。同じレシピの Limits にも「Particles are one statement per sampled point (30 here)」と残っています。`docs/libraries.ja.md` の対応する段落も同じです。",
+      "failureScenario": "文書を読んだ利用者やエージェントが、点ごとの `spawnParticle` を並べたレシピも1文にまとまると考え、ファイルサイズを気にせず点数を増やして IR が肥大します。",
+      "file": "docs/libraries.md",
+      "line": 1019
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "文が3つになったのに「both statements」のまま",
+      "detail": "`docs/reference/particles.md` の冒頭は「both statements are engine-only」「Neither statement」のままですが、表には `spawnParticles` が加わり、エンジン専用の文は3つになりました。`particles.ja.md` の「どちらの文にも」も同様です。",
+      "failureScenario": "読者が `spawnParticles` も engine-only で失敗しない文なのかを、冒頭の説明から判断しにくくなります。",
+      "file": "docs/reference/particles.md",
+      "line": 9
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 267756,
+    "outputTokens": 5526,
+    "durationMs": 38388
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "tests",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 608,
+        "files": [
+          "src/features/particles/api.ts",
+          "src/features/particles/ast.ts",
+          "src/features/particles/emit.ts",
+          "src/preview/evaluate.ts",
+          "docs/changelog/particles.md",
+          "docs/libraries.ja.md",
+          "docs/libraries.md",
+          "docs/reference/particles.ja.md",
+          "docs/reference/particles.md",
+          "tests/particles.test.ts",
+          "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java"
+        ]
+      }
+    ]
+  }
+}
