@@ -522,7 +522,7 @@ describe("engine changes", () => {
   it("runs the suites of the samples that use a changed handler", () => {
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
-      "consolecmd,consolehold,mobcontrol",
+      "actormobs,consolecmd,consolehold,mobcontrol",
     );
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe("conversions,world");
     // Reached through healthOf as well, which only these four use.
