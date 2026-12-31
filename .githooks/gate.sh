@@ -142,6 +142,9 @@ finish() {
             failed=1
             tail -n 60 "$logs/${names[$i]}.log" >&2
             log "${names[$i]}: FAILED (log: $logs/${names[$i]}.log)"
+            if grep -q EADDRINUSE "$logs/${names[$i]}.log"; then
+                log "a port was in use: another verify runs on this machine? Push again after it"
+            fi
         fi
     done
     names=()

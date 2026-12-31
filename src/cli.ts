@@ -559,7 +559,7 @@ async function runProbeCommand(
         ),
       );
     } else {
-      console.log(`状態: ${state.running ? "起動中" : "停止中"}`);
+      console.log(`Status: ${state.running ? "running" : "stopped"}`);
       console.log(`host pid: ${state.hostPid ?? "-"}`);
       console.log(`server pid: ${state.serverPid ?? "-"}`);
       console.log(`ready: ${state.ready ? "yes" : "no"}`);
@@ -568,14 +568,17 @@ async function runProbeCommand(
   }
 
   if (action === "start") {
-    const handle = ctx.progress.begin("プローブサーバー起動");
+    const handle = ctx.progress.begin("Probe server start");
     try {
       const res = await startProbeServer({
         rootDir: ctx.rootDir,
         serverDir: ctx.serverDir,
         javaPath: resolveJava(opts),
       });
-      handle.finish("passed", `起動 ${(res.bootMs / 1000).toFixed(1)}s、host pid ${res.hostPid}`);
+      handle.finish(
+        "passed",
+        `started in ${(res.bootMs / 1000).toFixed(1)}s, host pid ${res.hostPid}`,
+      );
       if (opts.json) {
         console.log(
           JSON.stringify(
@@ -604,7 +607,7 @@ async function runProbeCommand(
   }
 
   if (action === "run") {
-    const handle = ctx.progress.begin("プローブラウンド");
+    const handle = ctx.progress.begin("Probe round");
     try {
       const res = await runProbeRound({
         serverDir: ctx.serverDir,
@@ -619,7 +622,7 @@ async function runProbeCommand(
       });
       handle.finish(
         "passed",
-        `リロード ${(res.reloadMs / 1000).toFixed(1)}s、エラー ${res.errors.length} 件`,
+        `reloaded in ${(res.reloadMs / 1000).toFixed(1)}s, ${res.errors.length} error${res.errors.length === 1 ? "" : "s"}`,
       );
       if (opts.json) {
         console.log(
@@ -646,7 +649,7 @@ async function runProbeCommand(
           console.log(`    ${e.message}`);
           if (e.sourceLine !== undefined) console.log(`    Line: ${e.sourceLine}`);
         }
-        console.log(`  出力: ${res.outFile}`);
+        console.log(`  Output: ${res.outFile}`);
       }
       return 0;
     } catch (err) {
@@ -656,10 +659,10 @@ async function runProbeCommand(
   }
 
   // action === "stop"
-  const handle = ctx.progress.begin("プローブサーバー停止");
+  const handle = ctx.progress.begin("Probe server stop");
   try {
     const res = await stopProbeServer({ serverDir: ctx.serverDir });
-    handle.finish("passed", res.wasRunning ? "停止を確認" : "起動していません");
+    handle.finish("passed", res.wasRunning ? "stop confirmed" : "not running");
     if (opts.json) {
       console.log(
         JSON.stringify(
@@ -769,14 +772,14 @@ async function runSkillsCommand(
   const packDir = join(packageRoot, "skills", "skript-ts");
   const skillsDir = resolve(ctx.rootDir, opts.skillsDir);
 
-  const handle = ctx.progress.begin("スキルパック導入");
+  const handle = ctx.progress.begin("Install skill pack");
   try {
     const res = installSkillPack({ packDir, skillsDir });
     const counts = { installed: 0, updated: 0, unchanged: 0 };
     for (const f of res.files) counts[f.status]++;
     handle.finish(
       "passed",
-      `${res.files.length} ファイル（新規 ${counts.installed}、更新 ${counts.updated}、変更なし ${counts.unchanged}）`,
+      `${res.files.length} file${res.files.length === 1 ? "" : "s"} (new ${counts.installed}, updated ${counts.updated}, unchanged ${counts.unchanged})`,
     );
     if (opts.json) {
       console.log(
@@ -797,7 +800,7 @@ async function runSkillsCommand(
       );
     } else {
       for (const f of res.files) console.log(`  ${f.status} ${f.file}`);
-      console.log(`  導入先: ${res.targetDir}`);
+      console.log(`  Installed to: ${res.targetDir}`);
     }
     return 0;
   } catch (err) {
@@ -913,7 +916,7 @@ async function main(): Promise<number> {
   };
 
   // 1. Typecheck
-  await runStage("型チェック", async () => {
+  await runStage("Type check", async () => {
     const res = runTypecheck(rootDir);
     if (!res.ok) throw new Error(`tsc failed:\n${res.output}`);
     return { note: "tsc --noEmit" };
@@ -922,7 +925,7 @@ async function main(): Promise<number> {
   // 2. Transpile
   let build: BuildResult | null = null;
   let buildWarnings: string[] = [];
-  await runStage("変換", async (h) => {
+  await runStage("Transform", async (h) => {
     build = await buildProject({
       rootDir,
       srcDir,
@@ -933,18 +936,24 @@ async function main(): Promise<number> {
     buildWarnings = build.warnings;
     for (const warning of build.warnings) console.error(warning);
     const n = build.scripts.length;
-    const skippedNote = build.skipped.length > 0 ? `、${build.skipped.length} 件スキップ` : "";
-    const packNote = build.packs.length > 0 ? `、パック ${build.packs.length} 件` : "";
-    const warningNote = build.warnings.length > 0 ? `、警告 ${build.warnings.length} 件` : "";
-    return { note: `${n} ファイル${skippedNote}${packNote}${warningNote}` };
+    const skippedNote = build.skipped.length > 0 ? `, ${build.skipped.length} skipped` : "";
+    const packNote =
+      build.packs.length > 0
+        ? `, ${build.packs.length} pack${build.packs.length === 1 ? "" : "s"}`
+        : "";
+    const warningNote =
+      build.warnings.length > 0
+        ? `, ${build.warnings.length} warning${build.warnings.length === 1 ? "" : "s"}`
+        : "";
+    return { note: `${n} file${n === 1 ? "" : "s"}${skippedNote}${packNote}${warningNote}` };
   });
 
   // 3. Deploy
   const wantDeploy = opts.command === "verify" || opts.deploy;
   if (!wantDeploy) {
-    skipStage("配置", "--deploy なし");
+    skipStage("Deploy", "--deploy not specified");
   } else if (opts.engine) {
-    await runStage("配置", async () => {
+    await runStage("Deploy", async () => {
       if (build === null) throw new Error("build result missing");
       const res = deployEngineScripts({
         scripts: build.scripts,
@@ -959,13 +968,17 @@ async function main(): Promise<number> {
         serverDir,
         opts.engineJar !== null ? { jarPath: resolve(rootDir, opts.engineJar) } : {},
       );
-      const removedNote = res.removed.length > 0 ? `、${res.removed.length} 件削除` : "";
+      const removedNote = res.removed.length > 0 ? `, ${res.removed.length} removed` : "";
       const packNote =
-        packRes.deployed.length > 0 ? `、パック ${packRes.deployed.length} ファイル` : "";
-      return { note: `IR ${res.deployed.length} ファイル${removedNote}${packNote}、${set.note}` };
+        packRes.deployed.length > 0
+          ? `, ${packRes.deployed.length} pack file${packRes.deployed.length === 1 ? "" : "s"}`
+          : "";
+      return {
+        note: `IR ${res.deployed.length} file${res.deployed.length === 1 ? "" : "s"}${removedNote}${packNote}, ${set.note}`,
+      };
     });
   } else {
-    await runStage("配置", async () => {
+    await runStage("Deploy", async () => {
       if (build === null) throw new Error("build result missing");
       // Deterministic plugin set: a previous engine run must not leak
       // skript-ts.jar (or a disabled Skript.jar) into Skript mode.
@@ -974,8 +987,10 @@ async function main(): Promise<number> {
         scripts: build.scripts,
         serverScriptsDir: join(serverDir, "plugins", "Skript", "scripts"),
       });
-      const removedNote = res.removed.length > 0 ? `、${res.removed.length} 件削除` : "";
-      return { note: `${res.deployed.length} ファイル${removedNote}` };
+      const removedNote = res.removed.length > 0 ? `, ${res.removed.length} removed` : "";
+      return {
+        note: `${res.deployed.length} file${res.deployed.length === 1 ? "" : "s"}${removedNote}`,
+      };
     });
   }
 
@@ -989,19 +1004,21 @@ async function main(): Promise<number> {
     let serverStarted = false;
 
     // 4. Server start
-    await runStage("サーバー起動", async (h) => {
+    await runStage("Server start", async (h) => {
       if (build === null) throw new Error("build result missing");
       if (opts.fresh) wipeSandboxState(serverDir);
       server.start();
       serverStarted = true;
-      h.update("Paper 起動待ち");
+      h.update("Waiting for Paper to start");
       await server.waitForLine(/Done \([0-9.]+s\)!/, 240_000);
-      if (opts.engine) return { note: "skript-ts エンジンで起動" };
-      return { note: `スクリプト ${parser.loadedScriptCount ?? "?"} 件読み込み` };
+      if (opts.engine) return { note: "started with the skript-ts engine" };
+      return {
+        note: `${parser.loadedScriptCount ?? "?"} script${parser.loadedScriptCount === 1 ? "" : "s"} loaded`,
+      };
     });
 
     // 5. Script load check (initial load + explicit reload)
-    await runStage("読み込み確認", async (h) => {
+    await runStage("Load check", async (h) => {
       if (build === null) throw new Error("build result missing");
       // On a wait timeout, attach the log received since the command
       // was sent: it separates "the reload never ran / the server is
@@ -1018,12 +1035,12 @@ async function main(): Promise<number> {
           const tail = server.logLines.slice(from).slice(-20).join("\n");
           throw new Error(
             `${err instanceof Error ? err.message : String(err)}\n` +
-              `--- コマンド送信後のサーバーログ (末尾最大20行) ---\n${tail}`,
+              `--- Server log after sending the command (last 20 lines) ---\n${tail}`,
           );
         }
       };
       if (opts.engine) {
-        h.update("skript-ts reload 実行");
+        h.update("Running skript-ts reload");
         const mark = server.mark();
         server.sendCommand("skript-ts reload");
         const m = await waitForLineDiagnosed(
@@ -1037,14 +1054,18 @@ async function main(): Promise<number> {
           .slice(mark)
           .filter((l) => l.includes("[skript-ts]") && l.includes("Failed to load"));
         if (failures.length > 0) {
-          throw new Error(`エンジン読み込みエラー: ${failures[0]?.trim()}`);
+          throw new Error(`Engine load error: ${failures[0]?.trim()}`);
         }
         if (loadedCount !== expected) {
-          throw new Error(`エンジン読み込み数 ${loadedCount} 件（期待 ${expected} 件）`);
+          throw new Error(
+            `Engine loaded ${loadedCount} script${loadedCount === 1 ? "" : "s"} (expected ${expected})`,
+          );
         }
-        return { note: `エンジン ${loadedCount} スクリプト、エラー 0 件` };
+        return {
+          note: `Engine: ${loadedCount} script${loadedCount === 1 ? "" : "s"}, 0 errors`,
+        };
       }
-      h.update("skript reload all 実行");
+      h.update("Running skript reload all");
       const mark = server.mark();
       server.sendCommand("skript reload all");
       await waitForLineDiagnosed(
@@ -1054,23 +1075,25 @@ async function main(): Promise<number> {
       );
       skriptErrors = parser.errors.map((e) => mapError(e, (build as BuildResult).maps));
       if (skriptErrors.length > 0) {
-        throw new Error(`Skript エラー ${skriptErrors.length} 件（詳細は結果を参照）`);
+        throw new Error(
+          `${skriptErrors.length} Skript error${skriptErrors.length === 1 ? "" : "s"} (see the result for details)`,
+        );
       }
       if (!parser.allLoadedOk)
-        throw new Error("起動時に 'All scripts loaded without errors' を確認できませんでした");
-      if (!parser.reloadOk) throw new Error("リロード成功を確認できませんでした");
-      return { note: "エラー 0 件" };
+        throw new Error("Missing 'All scripts loaded without errors' at startup");
+      if (!parser.reloadOk) throw new Error("Could not confirm a successful reload");
+      return { note: "0 errors" };
     });
 
     // 6. Behavior tests
     if (!opts.behavior) {
-      skipStage("振る舞いテスト", "--no-behavior");
+      skipStage("Behavior tests", "--no-behavior");
     } else if (opts.suites !== "all" && namedSuites.length === 0) {
-      skipStage("振る舞いテスト", "--suites の指定なし");
+      skipStage("Behavior tests", "--suites names none");
     } else {
-      await runStage("振る舞いテスト", async (h) => {
+      await runStage("Behavior tests", async (h) => {
         if (build === null) throw new Error("build result missing");
-        if (behaviorFiles.length === 0) return { note: "テストなし（スキップ扱い）" };
+        if (behaviorFiles.length === 0) return { note: "no tests (treated as skipped)" };
         // Loaded only here: behavior.js pulls in mineflayer (lazily,
         // at connect), and no other command should pay for it
         // (feedback A2).
@@ -1097,14 +1120,11 @@ async function main(): Promise<number> {
               unknown
             >;
             const fn = (mod["default"] ?? mod["behavior"]) as BehaviorTest | undefined;
-            if (typeof fn !== "function") throw new Error("default export に関数がありません");
+            if (typeof fn !== "function") throw new Error("default export is not a function");
             await Promise.race([
               fn(ctx),
               new Promise<never>((_, reject) =>
-                setTimeout(
-                  () => reject(new Error("テスト全体のタイムアウト (120s)")),
-                  120_000,
-                ).unref(),
+                setTimeout(() => reject(new Error("overall test timeout (120s)")), 120_000).unref(),
               ),
             ]);
             behaviorResults.push({
@@ -1134,7 +1154,7 @@ async function main(): Promise<number> {
         if (failures > 0) {
           const failed = behaviorResults.filter((r) => r.status === "failed").map((r) => r.name);
           throw new Error(
-            `振る舞いテスト ${failures}/${selected.length} 件失敗: ${failed.join(", ")}`,
+            `Behavior tests: ${failures} of ${selected.length} failed: ${failed.join(", ")}`,
           );
         }
         const slowest = behaviorResults.reduce<BehaviorResult | null>(
@@ -1143,38 +1163,40 @@ async function main(): Promise<number> {
         );
         const slowestNote =
           slowest !== null
-            ? `、最長 ${slowest.name} ${(slowest.durationMs / 1000).toFixed(1)}s`
+            ? `, slowest ${slowest.name} ${(slowest.durationMs / 1000).toFixed(1)}s`
             : "";
         if (opts.fast) {
           return {
-            note: `${selected.length}/${behaviorFiles.length} 件合格（--fast 決定的サブサンプル${slowestNote}）`,
+            note: `${selected.length}/${behaviorFiles.length} passed (--fast deterministic subsample${slowestNote})`,
           };
         }
-        const total = opts.suites === "all" ? "" : `/${behaviorFiles.length}`;
-        return { note: `${selected.length}${total} 件合格${slowestNote}` };
+        const total = opts.suites === "all" ? "" : ` of ${behaviorFiles.length}`;
+        return {
+          note: `${selected.length}${total} test${selected.length === 1 && total === "" ? "" : "s"} passed${slowestNote}`,
+        };
       });
     }
 
     // 7. Stop (always attempted when the server was started)
     if (serverStarted) {
-      const handle = progress.begin("停止");
+      const handle = progress.begin("Stop");
       const t0 = Date.now();
       try {
         await server.stop();
         handle.finish("passed");
-        stages.push({ name: "停止", status: "passed", durationMs: Date.now() - t0 });
+        stages.push({ name: "Stop", status: "passed", durationMs: Date.now() - t0 });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         handle.finish("failed", message);
         stages.push({
-          name: "停止",
+          name: "Stop",
           status: "failed",
           durationMs: Date.now() - t0,
           errors: [message],
         });
       }
     } else {
-      skipStage("停止", "サーバー未起動");
+      skipStage("Stop", "server not started");
     }
   }
 
@@ -1194,7 +1216,7 @@ async function main(): Promise<number> {
     writeResult(JSON.stringify(result, null, 2));
   } else {
     if (skriptErrors.length > 0) {
-      console.log("\nSkript エラー（TS 位置つき）:");
+      console.log("\nSkript errors (with TS positions):");
       for (const e of skriptErrors) {
         const loc =
           e.ts !== undefined
@@ -1208,10 +1230,10 @@ async function main(): Promise<number> {
     for (const b of behaviorResults) {
       if (b.status === "failed")
         console.log(
-          `振る舞いテスト失敗: ${b.name} (${(b.durationMs / 1000).toFixed(1)}s): ${b.error ?? ""}`,
+          `Behavior test failed: ${b.name} (${(b.durationMs / 1000).toFixed(1)}s): ${b.error ?? ""}`,
         );
     }
-    console.log(ok ? "\n結果: 合格" : "\n結果: 不合格");
+    console.log(ok ? "\nResult: passed" : "\nResult: failed");
   }
   return ok ? 0 : 1;
 }
