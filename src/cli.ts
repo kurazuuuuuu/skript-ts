@@ -1044,10 +1044,14 @@ async function main(): Promise<number> {
         try {
           return await server.waitForLine(re, timeoutMs, from);
         } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          // An exit failure already carries the server's last output
+          // lines (see SandboxServer); appending ours would print
+          // the same tail twice. Timeouts have no such block.
+          if (message.includes("--- last server output ---")) throw err;
           const tail = server.logLines.slice(from).slice(-20).join("\n");
           throw new Error(
-            `${err instanceof Error ? err.message : String(err)}\n` +
-              `--- Server log after sending the command (last 20 lines) ---\n${tail}`,
+            `${message}\n--- Server log after sending the command (last 20 lines) ---\n${tail}`,
           );
         }
       };
