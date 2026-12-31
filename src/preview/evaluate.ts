@@ -102,6 +102,7 @@ const NEEDS_AT = "only known at run time (pass --at x,y,z to assume a position)"
 /** Statements that show something in game which this preview does not draw. */
 const UNDRAWN: Readonly<Partial<Record<Stmt["kind"], readonly [builder: string, why: string]>>> = {
   spawnParticle: ["spawnParticle", "particles are not drawn"],
+  spawnParticles: ["spawnParticles", "particles are not drawn"],
   launchFirework: ["launchFirework", "fireworks are not drawn"],
   spawnEntity: ["spawnEntity", "entities are not drawn"],
   spawnDisplay: ["display entity", "entities are not drawn"],

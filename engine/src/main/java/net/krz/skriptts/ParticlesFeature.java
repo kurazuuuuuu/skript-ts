@@ -9,6 +9,7 @@ import org.bukkit.inventory.meta.FireworkMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static net.krz.skriptts.Values.*;
 
@@ -75,6 +76,61 @@ final class ParticlesFeature extends Feature {
                     }
                 } catch (RuntimeException e) {
                     logger.warning("skript-ts: cannot spawn particle '" + name + "': " + e.getMessage());
+                }
+            }
+            cont.run();
+        });
+        on.statement("spawnParticles", (stmt, ctx, cont) -> {
+            // One frame of a shape: the centre is evaluated ONCE
+            // (the whole frame shares it, so a moving player cannot
+            // tear the shape mid-frame), then one spawnParticle
+            // call per baked point offset — the same packets, in
+            // the same order, the one-statement-per-particle form
+            // sent. Points are [x, y, z] builder literals; dust,
+            // when present, aligns with them (white size-1 dust
+            // where an entry is missing, and for every point when
+            // no dust was given — Paper rejects data-less DUST).
+            // Speed/spread absent keep the plain-call defaults
+            // (speed 1, or 0 for DUST; spread 0); the shape
+            // builders always send both (0 unless asked).
+            Location center = asLocation(evalExpr(node(stmt.get("location")), ctx));
+            int count = stmt.get("count") == null ? 1 : (int) num(stmt.get("count"));
+            if (center != null && center.getWorld() != null && count > 0) {
+                String name = str(stmt.get("particle"));
+                try {
+                    Particle particle = Particle.valueOf(name);
+                    double speed = stmt.get("particleSpeed") == null
+                            ? (particle == Particle.DUST ? 0 : 1)
+                            : num(stmt.get("particleSpeed"));
+                    double spread = stmt.get("particleSpread") == null
+                            ? 0 : num(stmt.get("particleSpread"));
+                    List<Object> dusts = list(stmt.get("dust"));
+                    List<Object> points = list(stmt.get("points"));
+                    for (int index = 0; index < points.size(); index++) {
+                        List<Object> point = list(points.get(index));
+                        if (point.size() < 3) continue;
+                        Location at = center.clone().add(
+                                num(point.get(0)), num(point.get(1)), num(point.get(2)));
+                        if (particle == Particle.DUST) {
+                            Color color = Color.WHITE;
+                            double size = 1;
+                            if (index < dusts.size()
+                                    && dusts.get(index) instanceof Map) {
+                                Map<String, Object> dust = node(dusts.get(index));
+                                Color parsed = parseHexColor(str(dust.get("color")));
+                                if (parsed != null) color = parsed;
+                                if (dust.get("size") != null) size = num(dust.get("size"));
+                            }
+                            center.getWorld().spawnParticle(particle, at, count,
+                                    spread, spread, spread, speed,
+                                    new Particle.DustOptions(color, (float) size));
+                        } else {
+                            center.getWorld().spawnParticle(particle, at, count,
+                                    spread, spread, spread, speed, null);
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    logger.warning("skript-ts: cannot spawn particles '" + name + "': " + e.getMessage());
                 }
             }
             cont.run();

@@ -14,12 +14,13 @@ them. Neither statement has a result, and neither can
 fail a script — every failure mode below is a warned
 no-op or a skipped option in the engine.
 
-| TS builder                                         | Effect                                                                       |
-| -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `spawnParticle(particle, location, count?, opts?)` | `world.spawnParticle(...)` at the location (default count 1)                 |
-| `launchFirework(location, options?)`               | spawn a Firework at the location and apply one effect built from the options |
-| `particleShape(particle, center, shape, options?)` | one `spawnParticle` per sampled point of a curve (see below)                 |
-| `animateParticles(particle, center, shape, opts)`  | frames of a shape, spaced by waits, rotating/growing/drawing on              |
+| TS builder                                         | Effect                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `spawnParticle(particle, location, count?, opts?)` | `world.spawnParticle(...)` at the location (default count 1)                     |
+| `spawnParticles(particle, center, points, opts?)`  | one spawn call per point (`points` = `[x, y, z]` offsets), centre evaluated once |
+| `launchFirework(location, options?)`               | spawn a Firework at the location and apply one effect built from the options     |
+| `particleShape(particle, center, shape, options?)` | one `spawnParticles` statement carrying every sampled point (see below)          |
+| `animateParticles(particle, center, shape, opts)`  | frames of a shape, spaced by waits, rotating/growing/drawing on                  |
 
 - **Particle name contract**: `particle` is a Bukkit
   `Particle` enum name as a plain string — `"FLAME"`,
@@ -75,14 +76,21 @@ no-op or a skipped option in the engine.
 ### Shapes from curves (build time)
 
 `particleShape` and `animateParticles` turn a curve into
-`spawnParticle` statements. Everything is computed **at build
-time** (like the song scheduling in [Sound and
-music](audio.md)): the curve is sampled in Node, and
-each sampled point becomes one statement placing the particle
-at the centre expression plus a fixed offset
-(`offsetLocation(center, x, y, z)`). The centre stays a runtime
-expression — a player, a location variable — so the shape
-follows it, while no curve math runs on the server.
+`spawnParticles` statements — one per frame, carrying the
+centre expression and every point offset of that frame.
+`spawnParticles(particle, center, points, options?)` is also a
+public builder for hand-baked points: `points` is a non-empty
+list of `[x, y, z]` offsets, `options` takes `count` (per
+point), `dust` (one style for all points, or one per point —
+length must match), `speed` and `spread` with the same
+defaults as `spawnParticle`.
+Everything is computed **at build time** (like the song
+scheduling in [Sound and music](audio.md)): the curve is
+sampled in Node, and each frame's points are baked in as
+fixed offsets. The centre stays a runtime expression — a
+player, a location variable — evaluated once per frame by the
+engine (a shape cannot tear mid-frame if the player moves),
+so the shape follows it, while no curve math runs on the server.
 
 A shape is any of:
 
@@ -122,7 +130,7 @@ radius, a non-finite coordinate, a curve returning no finite
 point, …).
 
 `particleShape(particle, center, shape, options?)` returns
-one statement per point, to splice into a body:
+one statement for the whole shape, to splice into a body:
 
 ```ts
 command("ring", null, [
@@ -146,17 +154,25 @@ Options (all evaluated at build time):
 | `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                               |
 
 `color`/`size` on a particle other than `"DUST"` warn once at
-build time and are dropped. Two build-time budgets warn (never
-fail) past their limits, because they measure different costs:
-particles spawned **within one tick** (`points × count`, the
-fullest frame with an animation) past 1000 — on the sandbox,
-5000 spawn statements in one tick took ~35 ms of server time
-(1000 took ~15 ms), and every nearby client renders each
-particle; and **total statements** the effect expands to past
-5000 — each is a line in the emitted file (~200 bytes of IR),
-so the total is a file-size/load budget, not a tick one. An
-ordinary 40-point, 50-frame animation (40 per tick, 2000
-statements) warns on neither.
+build time and are dropped. A shape is one `spawnParticles`
+statement per frame: the centre expression is evaluated once
+per frame by the engine (a shape cannot tear mid-frame if the
+player moves), then one spawn call per point — the same
+packets, in the same order, as one statement per particle
+sent (verified by packet comparison on the sandbox). Two
+build-time budgets warn (never fail) past their limits, because
+they measure different costs: particles spawned **within one
+tick** (`points × count`, the fullest frame with an animation)
+past 1000 — on the sandbox, 5000 spawn calls in one tick took
+~20–35 ms of server time (1000 took ~15 ms), and every nearby
+client renders each particle; and **total baked points** past
+10000 — each point is an `[x, y, z]` triple in the emitted file
+(measured ~157 bytes of IR per point, against ~720 for a
+statement per particle; a 4840-particle effect measured
+3.49 MB before this bundling and 0.76 MB after), so the total
+is a file-size/load budget, not a tick one. An ordinary
+40-point, 50-frame animation (40 per tick, 2000 points) warns
+on neither.
 
 ### Animating a shape
 
