@@ -44,7 +44,8 @@ Probed against the real Skript 2.17.1, next to the server's own events.
   the clicked face and has the type of the liquid already (`water`,
   `lava`). That is also so when the liquid goes into the clicked block
   itself, a cauldron or a slab. Powder snow is scooped up as here, but put
-  down as a block: `onBlockPlace`.
+  down as a block: `onBlockPlace`. Milking a cow is filling a bucket, too:
+  `eventBlock()` and `eventItem()` are the air where the cow stands.
 - **Pistons.** The blocks of `movedBlocks()` are still where they were; an
   empty list is a piston that moves nothing. A cancel stops the whole
   piston. A redstone clock tries again every time.
@@ -89,8 +90,10 @@ So `onBlockBreak` and `onBlockPlace` run for them as well, in both runtimes:
   `onBlockBreak(body, { block: "water" })` matches, but
   `onBlockPlace(body, { block: "water" })` never does.
 - For a frame, painting or knot, `eventBlock()` and `eventItem()` have **no
-  value**, and `player()` has none either unless a player did it. A handler
-  with a `block` filter does not run.
+  value**, and `player()` has none either unless a player did it. A `block`
+  filter takes the name of the frame or painting: `{ block: "item frame" }`,
+  `"glow item frame"`, `"painting"`. No name matches a knot. `eventEntity()` is who put it up or
+  broke it, the same as `hangingRemover()`.
 
 Both belong to one event: a cancel in `onBucketFill` keeps the later
 priority slots of `onBlockBreak` from running, but not the same slot (see

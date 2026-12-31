@@ -116,7 +116,9 @@ final class BlockChangesFeature extends Feature implements Listener {
     public void onBucketFill(PlayerBucketFillEvent event) {
         Engine.Ctx ctx = ctx(event.getPlayer(), event.getBlock(), null, event);
         Material type = event.getBlock().getType();
+        // Milking a cow comes here as well, with the air it stands in and an item of air.
         ctx.eventItem = type.isItem() ? new ItemStack(type) : null;
+        ctx.eventEntity = event.getPlayer();
         engine.fireEvents(ctx, "bucketFill", "blockBreak");
     }
 
@@ -126,7 +128,9 @@ final class BlockChangesFeature extends Feature implements Listener {
         // clicked block itself (a cauldron, a slab): as in Skript.
         Block beside = event.getBlockClicked().getRelative(event.getBlockFace());
         Block poured = ofType(beside, event.getBucket() == Material.LAVA_BUCKET ? Material.LAVA : Material.WATER);
-        engine.fireEvents(ctx(event.getPlayer(), poured, null, event), "bucketEmpty", "blockPlace");
+        Engine.Ctx ctx = ctx(event.getPlayer(), poured, null, event);
+        ctx.eventEntity = event.getPlayer();
+        engine.fireEvents(ctx, "bucketEmpty", "blockPlace");
     }
 
     @EventHandler
@@ -149,7 +153,9 @@ final class BlockChangesFeature extends Feature implements Listener {
     public void onHangingPlace(HangingPlaceEvent event) {
         BlockChange change = new BlockChange();
         change.hanging = event.getEntity();
-        engine.fireEvents(ctx(event.getPlayer(), null, change, event), "blockPlace");
+        Engine.Ctx ctx = ctx(event.getPlayer(), null, change, event);
+        ctx.eventEntity = event.getPlayer();
+        engine.fireEvents(ctx, "blockPlace");
     }
 
     /** The block as it will be: Skript's event-block of an emptied bucket is the liquid already. */
@@ -159,6 +165,7 @@ final class BlockChangesFeature extends Feature implements Listener {
                     case "getType" -> type;
                     case "getBlockData" -> type.createBlockData();
                     case "isLiquid" -> true;
+                    case "equals" -> args[0] == self || block.equals(args[0]);
                     case "isEmpty", "isSolid" -> false;
                     default -> {
                         try {

@@ -28,7 +28,7 @@ export default defineBehavior(async (t) => {
     }
   };
   const NEWS =
-    /^(broken:|placed:|fill|empty|push|pull|flow|ignite|burn|plate|tripwire|a bottle) | (hits|changes|breaks) /;
+    /^(broken:|broken water:|placed:|never:|frame|fill|empty|push|pull|flow|ignite|burn|plate|tripwire|a bottle) | (hits|changes|breaks) /;
   const holds = async (condition: string, what: string): Promise<void> => {
     const mark = bot.messages.length;
     await t.console(`execute if ${condition} run tellraw PlotBot "checked"`);
@@ -60,6 +60,9 @@ export default defineBehavior(async (t) => {
   const [IN, OUT] = [784, 794];
   try {
     await t.sleep(1000);
+    // Monsters of the night would join in.
+    await t.console("difficulty peaceful");
+    await t.console("time set 1000");
     await t.console("gamemode survival PlotBot");
     await t.console("clear PlotBot");
     await stand(IN);
@@ -69,7 +72,7 @@ export default defineBehavior(async (t) => {
     // A bucket that is not stopped also breaks or places its liquid.
     for (const [x, left, also] of [
       [IN, "water", []],
-      [OUT, "air", ["broken: water"]],
+      [OUT, "air", ["broken: water", "broken water: water"]],
     ] as const) {
       await stand(x);
       await t.console(`setblock ${x} -61 785 water`);
@@ -213,12 +216,12 @@ export default defineBehavior(async (t) => {
     // Item frames and paintings.
     for (const [x, there, also] of [
       [IN, "if", []],
-      [OUT, "unless", ["broken: item frame"]],
+      [OUT, "unless", ["broken: item frame", "frame broken by player"]],
     ] as const) {
       await stand(x);
       await t.console(`setblock ${x} -59 786 stone`);
       await hold("item_frame");
-      await hear(`a frame put up at ${x}`, ["placed: item frame"], () =>
+      await hear(`a frame put up at ${x}`, ["placed: item frame", "frame placed by player"], () =>
         bot.rightClick({ x, y: -59, z: 786 }, ["main"]),
       );
       await hold("air");
@@ -232,6 +235,7 @@ export default defineBehavior(async (t) => {
       await t.console("kill @e[type=item_frame]");
     }
   } finally {
+    await t.console("difficulty easy");
     await t.console("gamerule random_tick_speed 3");
     await t.console("kill @e[type=item_frame]");
     bot.disconnect();

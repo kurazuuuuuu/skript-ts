@@ -42,7 +42,8 @@ onEntityChangeBlock([when(equals(typeOf(eventBlock()), "farmland"), cancelEvent(
 - **バケツ。** 空けるときの `eventBlock()` は、クリックした面の隣のブロックで、
   種類はもう液体（`water`、`lava`）です。大釜やハーフブロックのように、クリックした
   ブロック自身に液体が入るときも、この位置です。粉雪は、くむときはこのイベントですが、
-  置くときはブロックなので `onBlockPlace` です。
+  置くときはブロックなので `onBlockPlace` です。牛の乳しぼりも、くむことに
+  入ります。`eventBlock()` と `eventItem()` は、牛のいる場所の空気です。
 - **ピストン。** `movedBlocks()` のブロックは、まだ元の場所にあります。空のリストなら、
   何も動かさないピストンです。取り消すとピストン全体が止まります。
 - **爆発。** `onExplode` はエンティティの爆発（TNT、クリーパー、火の玉、ウィザー）が
@@ -80,8 +81,10 @@ Skript では、バケツでくむことは「壊す」、空けることは「�
   `onBlockBreak(body, { block: "water" })` は動き、
   `onBlockPlace(body, { block: "water" })` は動きません。
 - 額縁、絵画、結び目では、`eventBlock()` と `eventItem()` は**値なし**です。
-  プレイヤーがしたことでなければ、`player()` も値なしです。`block` を指定した
-  ハンドラは動きません。
+  プレイヤーがしたことでなければ、`player()` も値なしです。`block` には
+  額縁や絵画の名前を書けます（`{ block: "item frame" }`、`"glow item frame"`、
+  `"painting"`）。結び目に当たる名前はありません。`eventEntity()` は、掛けた、または壊した者で、
+  `hangingRemover()` と同じです。
 
 これらは 1 つのイベントです。`onBucketFill` で取り消すと、`onBlockBreak` の後の
 優先度の段は動きませんが、同じ段は動きます（[イベントの状態と優先度](events.ja.md)）。

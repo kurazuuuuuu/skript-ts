@@ -795,7 +795,9 @@ final class Engine extends Evaluator {
             Object value = "smelt".equals(ev) ? ctx.smeltSource
                     : ("pickup".equals(ev) || "drop".equals(ev)
                     || "entityPickup".equals(ev) || "entityDrop".equals(ev))
-                    ? ctx.eventItem : ctx.eventBlock;
+                    ? ctx.eventItem
+                    // A frame or painting is broken and placed under its own name (probed).
+                    : ctx.eventBlock == null && ctx.change != null ? ctx.change.hanging : ctx.eventBlock;
             if (!typeListMatches(names, value)) return false;
         }
         if (filter.get("victimTypes") instanceof List<?> names && !typeListMatches(names, ctx.victim)) return false;

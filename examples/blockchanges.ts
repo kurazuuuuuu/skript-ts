@@ -70,6 +70,9 @@ const seen = (what: string): readonly Stmt[] => [
   when(nearby(eventBlock()), broadcast(fmt(what, typeOf(eventBlock())))),
   when(nearby(hangingEntity()), broadcast(fmt(what, typeOf(hangingEntity())))),
 ];
+const by = (what: string): readonly Stmt[] => [
+  when(nearby(hangingEntity()), broadcast(fmt(what, typeOf(eventEntity())))),
+];
 const piston = (on: (body: readonly Stmt[]) => TopLevel, what: string): TopLevel =>
   on([
     loopList(movedBlocks(), [
@@ -124,4 +127,12 @@ export const blockChangesScript: Script = script(
   // later priority leaves out what was stopped above.
   onBlockBreak(seen("broken: "), { priority: "highest" }),
   onBlockPlace(seen("placed: "), { priority: "highest" }),
+  // By name, a scooped liquid and an item frame can be asked for, but a
+  // poured liquid cannot.
+  onBlockBreak(seen("broken water: "), { block: "water", priority: "highest" }),
+  onBlockPlace(seen("never: "), { block: "water", priority: "highest" }),
+  onBlockPlace(seen("never: "), { block: "lava", priority: "highest" }),
+  onBlockBreak(by("frame broken by "), { block: "item frame", priority: "highest" }),
+  onBlockPlace(by("frame placed by "), { block: "item frame", priority: "highest" }),
+  onBlockPlace(by("never: "), { block: "painting", priority: "highest" }),
 );

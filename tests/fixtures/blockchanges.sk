@@ -174,3 +174,53 @@ on block place with priority highest:
             if z-coordinate of hanging entity is greater than or equal to 780:
                 if z-coordinate of hanging entity is less than 790:
                     broadcast "placed: %type of hanging entity%"
+
+on block break of water with priority highest:
+    if x-coordinate of event-block is greater than or equal to 775:
+        if x-coordinate of event-block is less than 800:
+            if z-coordinate of event-block is greater than or equal to 780:
+                if z-coordinate of event-block is less than 790:
+                    broadcast "broken water: %type of event-block%"
+    if x-coordinate of hanging entity is greater than or equal to 775:
+        if x-coordinate of hanging entity is less than 800:
+            if z-coordinate of hanging entity is greater than or equal to 780:
+                if z-coordinate of hanging entity is less than 790:
+                    broadcast "broken water: %type of hanging entity%"
+
+on block place of water with priority highest:
+    if x-coordinate of event-block is greater than or equal to 775:
+        if x-coordinate of event-block is less than 800:
+            if z-coordinate of event-block is greater than or equal to 780:
+                if z-coordinate of event-block is less than 790:
+                    broadcast "never: %type of event-block%"
+    if x-coordinate of hanging entity is greater than or equal to 775:
+        if x-coordinate of hanging entity is less than 800:
+            if z-coordinate of hanging entity is greater than or equal to 780:
+                if z-coordinate of hanging entity is less than 790:
+                    broadcast "never: %type of hanging entity%"
+
+on block place of lava with priority highest:
+    if x-coordinate of event-block is greater than or equal to 775:
+        if x-coordinate of event-block is less than 800:
+            if z-coordinate of event-block is greater than or equal to 780:
+                if z-coordinate of event-block is less than 790:
+                    broadcast "never: %type of event-block%"
+    if x-coordinate of hanging entity is greater than or equal to 775:
+        if x-coordinate of hanging entity is less than 800:
+            if z-coordinate of hanging entity is greater than or equal to 780:
+                if z-coordinate of hanging entity is less than 790:
+                    broadcast "never: %type of hanging entity%"
+
+on block break with priority highest:
+    if x-coordinate of hanging entity is greater than or equal to 775:
+        if x-coordinate of hanging entity is less than 800:
+            if z-coordinate of hanging entity is greater than or equal to 780:
+                if z-coordinate of hanging entity is less than 790:
+                    broadcast "hands of %type of event-entity%"
+
+on block place with priority highest:
+    if x-coordinate of hanging entity is greater than or equal to 775:
+        if x-coordinate of hanging entity is less than 800:
+            if z-coordinate of hanging entity is greater than or equal to 780:
+                if z-coordinate of hanging entity is less than 790:
+                    broadcast "hands of %type of event-entity%"
