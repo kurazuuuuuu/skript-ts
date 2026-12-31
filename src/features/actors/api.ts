@@ -1,0 +1,150 @@
+import type {
+  Cond,
+  EntityExpr,
+  EntityExprInput,
+  LocationExprInput,
+  Stmt,
+  TextExprInput,
+  TopLevel,
+} from "../../ast.js";
+import { requireEntityType } from "../../builder.js";
+import { defineBuiltins } from "../../extension.js";
+
+// ---------------------------------------------------------------------------
+// Actors (engine-only): entities that belong to the script. The engine keeps
+// at most one body per id, never saves it with the world, and brings it back
+// or takes it away as docs/reference/actors.md says. The script holds the id,
+// not the entity: after a chunk unload the entity would be another one.
+// ---------------------------------------------------------------------------
+
+/** Where an actor stands: x, y, z, and optionally the direction it faces in degrees. */
+export type ActorPlace =
+  | readonly [x: number, y: number, z: number]
+  | readonly [x: number, y: number, z: number, yaw: number, pitch?: number];
+
+/** What defineActor() needs to know before the entity exists. */
+export interface ActorOptions {
+  /** The entity type, as in spawnEntity() (default "mannequin", a player-shaped body). */
+  type?: string;
+  /** The home of the actor: it is there whenever the chunk is loaded. Without one it only appears with summonActor(). */
+  at?: ActorPlace;
+  /** The world of `at` (default: the main world). */
+  world?: string;
+  /** Mannequins only: whose skin to wear, or a texture value (with its signature) from a skin service. */
+  skin?: string | { texture: string; signature?: string };
+  /** Whether only creative players, `/kill` and the void can hurt it (default false). */
+  invulnerable?: boolean;
+}
+
+const actors = defineBuiltins({
+  statements: {
+    summonActor: { args: { id: "text", at: "location?" } },
+    removeActor: { args: { id: "text" } },
+  },
+  expressions: {
+    actor: { args: { id: "text" }, returns: "entity" },
+  },
+  conditions: {
+    isActor: { args: { entity: "entity", id: "text" } },
+  },
+  events: {
+    defineActor: {
+      args: {
+        id: "textLiteral",
+        type: "textLiteral",
+        x: "numberLiteral?",
+        y: "numberLiteral?",
+        z: "numberLiteral?",
+        yaw: "numberLiteral?",
+        pitch: "numberLiteral?",
+        world: "textLiteral?",
+        skin: "textLiteral?",
+        texture: "textLiteral?",
+        signature: "textLiteral?",
+        invulnerable: "booleanLiteral",
+      },
+    },
+  },
+});
+
+function requireActorId<T>(id: T): T {
+  if (typeof id === "string" && !/^[a-z][a-z0-9_]*$/.test(id)) {
+    throw new RangeError(
+      `invalid actor id "${id}": use lower-case letters, digits and "_", starting with a letter`,
+    );
+  }
+  return id;
+}
+
+/**
+ * Define an actor: an entity that the engine puts into the world and
+ * takes out again. `onSpawn` runs right after each time it appears, to
+ * name and equip it; it may take the entity as `self`.
+ */
+export function defineActor(
+  id: string,
+  options: ActorOptions,
+  onSpawn: readonly Stmt[] | ((self: EntityExpr) => readonly Stmt[]) = [],
+): TopLevel {
+  const { at, world, skin, invulnerable = false } = options;
+  const type = requireEntityType(options.type ?? "mannequin");
+  if (at !== undefined && !(at.length >= 3 && at.every((n) => Number.isFinite(n)))) {
+    throw new RangeError(`actor "${id}": at must be [x, y, z] or [x, y, z, yaw, pitch]`);
+  }
+  if (world !== undefined && at === undefined) {
+    throw new RangeError(`actor "${id}": world belongs to at, which is missing`);
+  }
+  if (skin !== undefined && type !== "mannequin") {
+    throw new RangeError(`actor "${id}": only a mannequin has a skin`);
+  }
+  if (typeof skin === "string" && !/^\w{1,16}$/.test(skin)) {
+    throw new RangeError(`actor "${id}": skin "${skin}" is not a player name`);
+  }
+  const [x, y, z, yaw, pitch] = at ?? [];
+  return actors.onDefineActor(
+    {
+      id: requireActorId(id),
+      type,
+      x,
+      y,
+      z,
+      yaw,
+      pitch,
+      world,
+      skin: typeof skin === "string" ? skin : undefined,
+      texture: typeof skin === "string" ? undefined : skin?.texture,
+      signature: typeof skin === "string" ? undefined : skin?.signature,
+      invulnerable,
+    },
+    typeof onSpawn === "function" ? onSpawn(actor(id)) : onSpawn,
+  );
+}
+
+/**
+ * Make an actor appear, at `at` or else at its home. The body it had is
+ * taken away first, so there is never a second one.
+ */
+export function summonActor(
+  id: string | TextExprInput,
+  at?: LocationExprInput | EntityExprInput,
+): Stmt {
+  return actors.summonActor({
+    id: requireActorId(id),
+    at: at as LocationExprInput | undefined,
+  });
+}
+
+/** Take an actor out of the world, without a death or drops. It stays away until it is summoned or the scripts are reloaded. */
+export function removeActor(id: string | TextExprInput): Stmt {
+  return actors.removeActor({ id: requireActorId(id) });
+}
+
+/** The entity of an actor, looked up anew each time. No value while it is not in the world. */
+export function actor(id: string | TextExprInput): EntityExpr {
+  return actors.actor({ id: requireActorId(id) });
+}
+
+/** Whether an entity is this actor. Also true in the handler of its death, when actor() has no value any more. */
+export function isActor(entity: EntityExprInput, id: string | TextExprInput): Cond {
+  return actors.isActor({ entity, id: requireActorId(id) });
+}

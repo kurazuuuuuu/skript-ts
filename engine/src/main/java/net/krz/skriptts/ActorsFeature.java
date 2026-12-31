@@ -1,0 +1,296 @@
+package net.krz.skriptts;
+
+import com.destroystokyo.paper.profile.ProfileProperty;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import net.krz.skriptts.api.Extension;
+import net.kyori.adventure.util.TriState;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Mob;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Actors: entities that belong to the program instead of the world. The
+ * engine keeps at most one body per id. It is never saved, so nothing of
+ * it is left when its chunk unloads or the server stops, however that
+ * happens.
+ */
+final class ActorsFeature extends Feature implements Listener {
+    /** On every body: the id of its actor. */
+    private static final NamespacedKey MARK = new NamespacedKey("skript-ts", "actor");
+    /** Ticks between two looks after the actors. */
+    private static final long PERIOD = 10;
+    /** Looks at an empty home before the actor returns: more than a second, so that a dying body is gone. */
+    private static final int PAUSE = 3;
+
+    private static final class Actor {
+        final String id;
+        final EntityType type;
+        final Map<String, Object> args;
+        /** Its last entity, which may be gone. */
+        Entity body;
+        /** Taken away by the program: not brought back home. */
+        boolean dismissed;
+        /** Looks left before it returns home. */
+        int pause;
+        /** The last attempt to spawn it failed, and the log says so. */
+        boolean refused;
+        /** Its spawn handler is running. */
+        boolean appearing;
+
+        Actor(String id, EntityType type, Map<String, Object> args) {
+            this.id = id;
+            this.type = type;
+            this.args = args;
+        }
+    }
+
+    private final Map<String, Actor> actors = new HashMap<>();
+    private Extension builtins;
+    private boolean looking;
+
+    ActorsFeature(Engine engine) {
+        super(engine);
+    }
+
+    @Override
+    void register(Kinds on) {
+    }
+
+    @Override
+    void registerBuiltins(Extension on) {
+        builtins = on;
+        on.event("defineActor")
+                .onScriptsLoaded(this::load)
+                .statement("summonActor", call -> {
+                    Actor actor = known(call.text("id"));
+                    if (actor == null) return;
+                    Location at = call.has("at") ? call.location("at") : null;
+                    if (at != null || !call.has("at")) summon(actor, at);
+                })
+                .statement("removeActor", call -> {
+                    Actor actor = known(call.text("id"));
+                    if (actor == null) return;
+                    actor.dismissed = true;
+                    takeAway(actor);
+                })
+                .expression("actor", call -> {
+                    Actor actor = actors.get(call.text("id"));
+                    return actor == null ? null : body(actor);
+                })
+                .condition("isActor", call -> {
+                    Entity entity = call.entity("entity");
+                    String id = call.text("id");
+                    return entity != null && id != null && id.equals(mark(entity));
+                });
+    }
+
+    private Actor known(String id) {
+        Actor actor = actors.get(id);
+        if (actor == null) logger.warning("skript-ts: no actor '" + id + "' is defined");
+        return actor;
+    }
+
+    private static String mark(Entity entity) {
+        return entity.getPersistentDataContainer().get(MARK, PersistentDataType.STRING);
+    }
+
+    /** The actor's entity, or null when it has none that is alive and in the world. */
+    private static Entity body(Actor actor) {
+        if (actor.body == null || actor.body.isValid()) return actor.body;
+        // The same entity can become another object, in another world for example.
+        Entity same = Bukkit.getEntity(actor.body.getUniqueId());
+        if (same == null || !same.isValid()) return null;
+        actor.body = same;
+        return same;
+    }
+
+    /**
+     * Remove the actor's entity, also from a chunk that is unloading: its
+     * entities are hidden then, but not gone yet.
+     */
+    private static void takeAway(Actor actor) {
+        body(actor);
+        if (actor.body != null) actor.body.remove();
+        actor.body = null;
+    }
+
+    @Override
+    void programEnds() {
+        for (Actor actor : actors.values()) takeAway(actor);
+        actors.clear();
+    }
+
+    /** Read the definitions of the new program, and put the actors that have a home there. */
+    private void load() {
+        for (Map<String, Object> args : builtins.handlerArgs("defineActor")) {
+            String id = String.valueOf(args.get("id"));
+            EntityType type = typeOf(String.valueOf(args.get("type")));
+            if (type == null) {
+                logger.warning("skript-ts: actor '" + id + "' ignored: '" + args.get("type") + "' cannot be spawned");
+            } else if (actors.putIfAbsent(id, new Actor(id, type, args)) != null) {
+                logger.warning("skript-ts: actor '" + id + "' is defined twice; the first definition wins");
+            }
+        }
+        for (World world : Bukkit.getWorlds()) removeStrays(world.getEntities());
+        look();
+        if (!looking) {
+            looking = true;
+            keepLooking();
+        }
+    }
+
+    private static EntityType typeOf(String name) {
+        try {
+            EntityType type = EntityType.valueOf(name.toUpperCase(Locale.ROOT).replace(' ', '_'));
+            return type.isSpawnable() ? type : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private void keepLooking() {
+        engine.delayHost.runLater(PERIOD, () -> {
+            keepLooking();
+            look();
+        });
+    }
+
+    /** Bring back every actor that is missing from its home. */
+    private void look() {
+        for (Actor actor : List.copyOf(actors.values())) {
+            Location home = home(actor);
+            if (home == null || actor.dismissed) continue;
+            if (body(actor) != null) {
+                actor.pause = PAUSE;
+            } else if (!home.getWorld().isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4)) {
+                actor.pause = 0;
+            } else if (--actor.pause < 0) {
+                actor.pause = PAUSE;
+                appear(actor, home);
+            }
+        }
+    }
+
+    /** The place of the definition, or null when it has none or its world is not there. */
+    private static Location home(Actor actor) {
+        if (!(actor.args.get("x") instanceof Number x)) return null;
+        World world = actor.args.get("world") instanceof String name ? Bukkit.getWorld(name) : Bukkit.getWorlds().get(0);
+        return world == null ? null : new Location(world, x.doubleValue(), number(actor, "y"), number(actor, "z"),
+                (float) number(actor, "yaw"), (float) number(actor, "pitch"));
+    }
+
+    private static double number(Actor actor, String arg) {
+        return actor.args.get(arg) instanceof Number n ? n.doubleValue() : 0;
+    }
+
+    private void summon(Actor actor, Location at) {
+        if (actor.appearing) {
+            logger.warning("skript-ts: actor '" + actor.id + "' cannot be summoned by its own spawn handler");
+            return;
+        }
+        if (at == null && !(actor.args.get("x") instanceof Number)) {
+            logger.warning("skript-ts: actor '" + actor.id + "' has no home; summon it at a location");
+            return;
+        }
+        actor.dismissed = false;
+        if (at != null) {
+            appear(actor, at);
+        } else {
+            // Now if the chunk is loaded, otherwise as soon as it is.
+            takeAway(actor);
+            actor.pause = 0;
+            look();
+        }
+    }
+
+    private void appear(Actor actor, Location at) {
+        if (at.getWorld() == null) return;
+        takeAway(actor);
+        Entity entity;
+        try {
+            // Without the random equipment, age and riders of a natural spawn.
+            entity = at.getWorld().spawn(at, actor.type.getEntityClass(), false, body -> prepare(actor, body));
+        } catch (IllegalArgumentException e) {
+            entity = null; // a type that needs more than a place
+        }
+        if (entity == null || !entity.isValid()) {
+            if (!actor.refused) {
+                logger.warning("skript-ts: actor '" + actor.id + "' could not appear; the server or a plugin refused it");
+            }
+            actor.refused = true;
+            return;
+        }
+        actor.refused = false;
+        actor.body = entity;
+        actor.appearing = true;
+        try {
+            // Of two definitions with this id only the first counts.
+            boolean[] ran = {false};
+            builtins.fire("defineActor", null, Map.of(), args -> {
+                boolean first = !ran[0] && actor.id.equals(args.get("id"));
+                ran[0] |= first;
+                return first;
+            });
+        } finally {
+            actor.appearing = false;
+        }
+    }
+
+    private static void prepare(Actor actor, Entity body) {
+        body.setPersistent(false);
+        body.getPersistentDataContainer().set(MARK, PersistentDataType.STRING, actor.id);
+        body.setInvulnerable(Boolean.TRUE.equals(actor.args.get("invulnerable")));
+        if (body instanceof LivingEntity living) living.setRemoveWhenFarAway(false);
+        if (body instanceof Mob mob) mob.setDespawnInPeacefulOverride(TriState.FALSE);
+        if (body instanceof Mannequin mannequin) {
+            mannequin.setDescription(null); // "NPC", below the name
+            mannequin.setImmovable(actor.args.get("x") instanceof Number);
+            ResolvableProfile.Builder profile = ResolvableProfile.resolvableProfile();
+            if (actor.args.get("skin") instanceof String name) {
+                mannequin.setProfile(profile.name(name).build());
+            } else if (actor.args.get("texture") instanceof String texture) {
+                mannequin.setProfile(profile.addProperty(new ProfileProperty("textures", texture,
+                        actor.args.get("signature") instanceof String signature ? signature : null)).build());
+            }
+        }
+    }
+
+    /** A copy of a body that got into the world by other means, such as a structure block. */
+    private void removeStrays(List<Entity> entities) {
+        for (Entity entity : entities) {
+            String id = mark(entity);
+            if (id == null) continue;
+            Actor actor = actors.get(id);
+            if (actor == null || actor.body == null || !entity.getUniqueId().equals(actor.body.getUniqueId())) {
+                entity.remove();
+            }
+        }
+    }
+
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        removeStrays(event.getEntities());
+    }
+
+    /** A new entity would take the body's place, saved and without its mark. */
+    @EventHandler
+    public void onTransform(EntityTransformEvent event) {
+        if (mark(event.getEntity()) != null) event.setCancelled(true);
+    }
+}

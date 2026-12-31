@@ -256,10 +256,11 @@ and world borders, skript-db (`dataSource`, `dbExecute`,
 rest of the file constructs), HTTP with `env()` (`httpFetch`,
 `httpDownload`, `onHttpResponse` and its accessors), and the
 Cloudflare D1 / R2 operations (`cfD1Query`, `cfR2*`,
-`onCfResponse` and its accessors), and the PlaceholderAPI bridge
+`onCfResponse` and its accessors), the PlaceholderAPI bridge
 (`placeholderValue`, `onPlaceholderRequest`, its accessors and
 `setPlaceholderResult`; the event is `skript-ts:placeholderRequest`
-with a `prefixes` list). The received-text expression `wsMessage()` is
+with a `prefixes` list), and the
+[actors](reference/actors.md). The received-text expression `wsMessage()` is
 `skript-ts:wsText` in the IR, because `wsMessage` is the event.
 IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
 this on every deploy).

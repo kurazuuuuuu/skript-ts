@@ -37,6 +37,8 @@
 - [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
   アイテムの模型、その動き
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
+- [配置エンティティ](reference/actors.ja.md)（エンジン専用）— 店主や
+  ボスなど、エンジンが出し入れするエンティティ
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —

@@ -257,3 +257,15 @@ export function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): numbe
   }
   return value;
 }
+
+/** An entity type name in the form the runtimes take: "Cave_Spider" becomes "cave spider". */
+export function requireEntityType(name: string): string {
+  const canonical =
+    typeof name === "string"
+      ? name.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ")
+      : "";
+  if (!/^[a-z][a-z0-9 ]*$/.test(canonical)) {
+    throw new RangeError(`invalid entity type name: ${String(name)}`);
+  }
+  return canonical;
+}

@@ -148,7 +148,8 @@ so it cannot know whether one is there. This decides which way to use:
   ```
 
   After a reload it finds the old display and keeps it. To show a changed
-  text, remove the old one or rename the tag.
+  text, remove the old one or rename the tag. In an engine-only script an
+  [actor](actors.md#display-entities) does all of this.
 
 - **A display that is placed once**, by a command for example, keeps the
   default and gets a tag. To remove it, be near it and use
