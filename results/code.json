@@ -1,0 +1,67 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4fa443f4ca643ff9dfde2468fe351ff6dc48d5e463c3d50a2572ff19b309a71f",
+  "summary": "builder・AST・エミッタ・エンジン (`MobControlFeature`・`LookGoal`)・golden・動作テスト・文書の差分を照らした結果、Crit・Major・Minor に当たる問題は見つかりませんでした。5 つのノードは `.sk` とエンジンの両方に実装があります。別ワールドのガード、プレイヤーの標的を外さないガード、tick の切り捨ては、本文と文書の説明に合っています。途中で相手がワールドを移ると Skript でモブが消える点は、本文と文書に制限として書かれています。golden は新規の追加で、`verify-affected` の期待値の変更は新しい見本で説明できます。Skript の実挙動と実サーバーでの verify は、こちらでは実行して確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "lookAt は相手の式も 2 回計算すると明記する",
+      "detail": "`src/features/mob-control/emit.ts` の lookAt は、モブだけでなく見る相手 (`at`) の式も、`if world of … is world of …:` と `make … look at …` で 2 回出力します。文書は「Skript therefore works out the entity twice」(日本語版は「エンティティの式を 2 回計算します」) と書いていて、相手の式も対象だと読み取りにくいです。英語版と日本語版の両方で、相手の式も含むと書くとよいです。",
+      "failureScenario": "`lookAt(guard, <無作為に選ぶ相手>)` と書くと、Skript ではワールドを確かめた相手と実際に見る相手が別になりえます。後者が別のワールドにいると、モブが消えます。",
+      "file": "docs/reference/mob-control.md",
+      "line": 36
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 428324,
+    "outputTokens": 9422,
+    "durationMs": 65532
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "tests",
+          "docs",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1465,
+        "files": [
+          "examples/behavior/mobcontrol.behavior.ts",
+          "examples/mobcontrol.ts",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/LookGoal.java",
+          "engine/src/main/java/net/krz/skriptts/MobControlFeature.java",
+          "engine/test.sh",
+          "engine/tests/MobControlTest.java",
+          "tests/fixtures/mobcontrol.sk",
+          "tests/golden/mob-control.test.ts",
+          "tests/verify-affected.test.ts",
+          "docs/changelog/mob-control.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/mob-control.ja.md",
+          "docs/reference/mob-control.md",
+          "src/api.ts",
+          "src/features/emitters.ts",
+          "src/features/mob-control/api.ts",
+          "src/features/mob-control/ast.ts",
+          "src/features/mob-control/emit.ts",
+          "src/features/nodes.ts",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
