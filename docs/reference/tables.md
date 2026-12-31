@@ -1,0 +1,41 @@
+# Tables
+
+Part of the [supported subset](../reference.md).
+
+`table(name, entries)` (feedback #8) defines a build-time
+read-only table from a plain object whose values share one
+scalar type — `const price = table("price", { bread: 5,
+apple: 3 })` — and the returned handle reads from it:
+`price.get(id)`, or `price.get(id, 0)` when a missing key
+should read as a default instead of no value. The handle's
+reads are typed from the entries (a number table reads as
+`NumExpr`, a text table as `TextExpr`, a boolean table as
+`BoolExpr`), and the key may be a literal or any expression.
+
+Include the handle — or its `.definition` — in `script()`:
+that is where the entries are stored, once. Under Skript the
+definition emits one `on load` trigger filling memory-only
+variables (`{-price::bread}` and friends, never saved), and
+each `get` is an indexed read of them; in the engine the
+definition allocates one map at load and each `get` reads
+through it. However often the table is read, the entries are
+stored once — not once per lookup, as a `when` chain in
+front of every read would (measured on an 80-entry table
+with three lookups: 1,706 bytes of IR against 15,805 for the
+when-chain form).
+
+Keys match by Skript's variable-index rules, probed on the
+real 2.17.1 and mirrored in the engine: matching is
+case-insensitive, and a number and its numeric text are the
+same key — `price.get("BREAD")`, `price.get(5)` and a key
+arriving from a variable all land on their entries. The
+builder enforces what those rules imply: keys differing only
+by case or numeric form (`Bread` / `bread`, `"5"` / `"05"`)
+are a build error, as are an empty key, surrounding
+whitespace, and keys containing `"`, `%`, `{`, `}` or `:`
+(those cannot be written as a variable index in the emitted
+`.sk` — a quoted colon key truncates at the colon under
+Skript, and a quoted key breaks inside message
+interpolations; both probed). Values must be finite scalars
+of one shared type. A missing key reads as no value, like
+an unset variable. `examples/table.ts` shows all of it.

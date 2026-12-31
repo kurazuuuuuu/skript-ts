@@ -291,6 +291,8 @@ class Evaluator {
   private readonly worlds = new Map<string, VoxelMap>();
   private readonly globals = new Store(true);
   private readonly functions = new Map<string, FunctionDecl[]>();
+  /** Build-time tables by name, keyed by the variable-index segment form. */
+  private readonly tables = new Map<string, Map<string, Value>>();
   private readonly entries: Entry[];
   private readonly skipped = new Remarks();
   private readonly notes = new Remarks();
@@ -321,10 +323,18 @@ class Evaluator {
     this.entries = entriesOf(sources);
     for (const { script } of sources) {
       for (const top of script.body) {
-        if (top.kind !== "function") continue;
-        const overloads = this.functions.get(top.name) ?? [];
-        overloads.push(top);
-        this.functions.set(top.name, overloads);
+        if (top.kind === "function") {
+          const overloads = this.functions.get(top.name) ?? [];
+          overloads.push(top);
+          this.functions.set(top.name, overloads);
+        } else if (top.kind === "tableDef" && !this.tables.has(top.name)) {
+          const entries = new Map<string, Value>();
+          for (const [key, value] of top.entries) {
+            const segment = indexSegment(key);
+            if (!(segment instanceof Unknown)) entries.set(segment, value);
+          }
+          this.tables.set(top.name, entries);
+        }
       }
     }
     const { at } = options;
@@ -1380,6 +1390,15 @@ class Evaluator {
       case "format":
         return this.format(expr.parts, ctx);
 
+      case "tableGet": {
+        const key = this.expr(expr.key, ctx);
+        if (key instanceof Unknown) return key;
+        const segment = indexSegment(key);
+        if (segment instanceof Unknown) return segment;
+        const value = this.tables.get(expr.name)?.get(segment);
+        if (value !== undefined) return value;
+        return expr.fallback === undefined ? null : this.expr(expr.fallback, ctx);
+      }
       case "variable":
       case "localVariable": {
         const key = this.key(expr, ctx);

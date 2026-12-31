@@ -320,6 +320,8 @@ final class Engine extends Evaluator {
     private List<Map<String, Object>> topLevels = List.of();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     Map<String, List<Map<String, Object>>> functions = Map.of();
+    /** Build-time tables (feedback #8) by name: normalized key -> entry value, allocated once per definition at load. */
+    Map<String, Map<String, Object>> tables = Map.of();
     /**
      * Whether a player value used as a variable index keys by the
      * player's UUID (true, the default) or by their name (the
@@ -582,6 +584,37 @@ final class Engine extends Evaluator {
             areas.add(new AreaDef(name, a, b));
         }
         this.areaDefs = areas;
+        // Table definitions (feedback #8): each is allocated
+        // once here into a normalized-key map; lookups read
+        // through it however many there are. Keys normalize by
+        // indexSegment — the variable-index rules — so a lookup
+        // by "BREAD", 5 or "5" lands on the same entry as under
+        // Skript. A duplicate definition keeps the first;
+        // within one, a normalized duplicate keeps its first
+        // entry (the builder rejects both at build time, so
+        // this only guards hand-written IR).
+        Map<String, Map<String, Object>> tableDefs = new LinkedHashMap<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"tableDef".equals(kind(top))) continue;
+            String name = str(top.get("name"));
+            if (name == null || tableDefs.containsKey(name)) {
+                if (name != null) {
+                    logger.warning("skript-ts: duplicate table '" + name + "' ignored; the first definition wins");
+                }
+                continue;
+            }
+            Map<String, Object> entries = new LinkedHashMap<>();
+            for (Object pair : list(top.get("entries"))) {
+                List<Object> entry = list(pair);
+                if (entry.size() != 2) continue;
+                String key = str(entry.get(0));
+                Object value = entry.get(1);
+                if (key == null || value == null) continue;
+                entries.putIfAbsent(indexSegment(key), value);
+            }
+            tableDefs.put(name, entries);
+        }
+        this.tables = tableDefs;
     }
 
     /** A named cuboid area (ext-events U3): the two corners normalized to min/max block coordinates. */

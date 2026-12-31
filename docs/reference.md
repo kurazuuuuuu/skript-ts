@@ -30,6 +30,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Method chains](reference/method-chains.md)
 - [Custom functions](reference/functions.md)
 - [Text operations](reference/text.md) — and string escaping
+- [Tables](reference/tables.md) — build-time read-only tables
 - [Numbers from text](reference/parse-number.md) — what a player typed as a
   number
 - [Time](reference/time.md) — timespans, dates, the current time
