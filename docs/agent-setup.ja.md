@@ -140,6 +140,9 @@ C2 コンパイルの無効化です。上のサーバー
 並行して動かせます。ヒープを上書きする場合は
 `SKRIPT_TS_SERVER_HEAP`（例: `SKRIPT_TS_SERVER_HEAP=1G`）、JVM
 引数を追加する場合は `SKRIPT_TS_SERVER_JVM_ARGS` を使ってください。
+（GC 自体を切り替える場合は `-XX:-UseSerialGC -XX:+UseG1GC` の
+ように両方のフラグが必要です。SerialGC を外さずに別の GC を選ぶと
+JVM が起動しません。）
 
 ## 4. 初回検証（Skript モード）
 

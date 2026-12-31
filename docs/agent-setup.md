@@ -143,7 +143,9 @@ server settings above, the whole server process stays below 1 GiB
 developer machine. Override the heap with `SKRIPT_TS_SERVER_HEAP`
 (for example `SKRIPT_TS_SERVER_HEAP=1G`) and append extra JVM
 arguments with `SKRIPT_TS_SERVER_JVM_ARGS` when a suite genuinely
-needs more.
+needs more. (Switching the GC itself takes both flags, e.g.
+`-XX:-UseSerialGC -XX:+UseG1GC` — selecting a second collector
+without deselecting SerialGC makes the JVM refuse to start.)
 
 ## 4. First verification (Skript mode)
 
