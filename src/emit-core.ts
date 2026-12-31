@@ -145,12 +145,15 @@ export function emitString(e: Expr): string {
           `Unhandled Expr in emitString: '${e.kind}' is an engine-only builtin with no .sk form`,
         );
       }
+      const emitted = emitValue(e);
       // A string literal carrying a "%" (or a nested format with
       // expression parts) inside the %-wrapped form breaks
       // Skript's own parsing of the message (probed on 2.17.1:
       // the inner %% is read as the end of the interpolation).
       // In a value position the same literal is fine, so this is
       // a build error with the workaround, not a silent mis-emit.
+      // Checked after emitValue so an engine-only node's own
+      // refusal still surfaces first.
       if (hasUnembeddableString(e)) {
         throw new Error(
           'Unhandled Expr in emitString: a string literal containing "%" (or a nested fmt(...)) cannot be embedded in a message expression; assign it to a variable first and interpolate the variable',
@@ -158,7 +161,7 @@ export function emitString(e: Expr): string {
       }
       // Inside a string, a variable must be %-wrapped to interpolate
       // its value; a bare {..} would be literal text in Skript.
-      return `%${emitValue(e)}%`;
+      return `%${emitted}%`;
   }
 }
 
