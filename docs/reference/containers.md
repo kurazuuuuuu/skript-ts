@@ -31,7 +31,11 @@ Probed against the real Skript 2.17.1.
   player has left, but it does not change what is saved then.
 - **`itemsIn(inventory)`** is for `loopList()`. It has the items slot by slot,
   without the empty slots; of a player it has the armor and the off hand, too.
-  Use `loopValue()`; Skript has no `loopIndex()` for it. Where the slot matters,
+  The loop goes from slot to slot, and `loopValue()` is what is in the slot at
+  the moment: a slot that the body fills further on is visited, one that it
+  empties is not, and after `setSlot()` on the current slot `loopValue()` is the
+  new item. Keep a copy with `set(variable, loopValue())` where that matters.
+  There is no `loopIndex()`: the builder throws. Where the slot matters,
   loop with `loopRange()` and `slotItem()`.
 
 ## Inside an item (engine-only)

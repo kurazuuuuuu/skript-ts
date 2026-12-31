@@ -9,6 +9,7 @@ export default defineBehavior(async (t) => {
   const expect = async (command: string, ...want: readonly string[]): Promise<void> => {
     const mark = bot.messages.length;
     const got = (): string[] => bot.messages.slice(mark).filter((m) => NEWS.test(m));
+    await t.sleep(600); // pace commands (Paper command-spam kick)
     bot.chat(`/${command}`);
     for (let i = 0; i < 80 && got().length < want.length; i++) await t.sleep(100);
     if (got().join(" | ") !== want.join(" | ")) {

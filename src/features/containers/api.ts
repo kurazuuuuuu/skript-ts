@@ -5,6 +5,7 @@ import type {
   InventoryExprInput,
   ItemExpr,
   ItemExprInput,
+  ItemListExpr,
   PlayerExprInput,
 } from "../../ast.js";
 
@@ -13,9 +14,9 @@ export function enderChestOf(player: PlayerExprInput): InventoryExpr {
   return { kind: "enderChestOf", target: player } as InventoryExpr;
 }
 
-/** Construct an items-in expression: the items of an inventory, slot by slot without the empty ones, for loopList(). A player's armor and off hand are in it. There is no loopIndex() for it. */
-export function itemsIn(inventory: InventoryExprInput): Expr {
-  return { kind: "itemsIn", inventory };
+/** Construct an items-in expression: the items of an inventory, slot by slot without the empty ones, for loopList(). A player's armor and off hand are in it. The loop goes from slot to slot, and loopValue() is what is in the slot now, also after a change to it. There is no loopIndex() for it. */
+export function itemsIn(inventory: InventoryExprInput): ItemListExpr {
+  return { kind: "itemsIn", inventory } as ItemListExpr;
 }
 
 /**

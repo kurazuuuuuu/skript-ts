@@ -58,13 +58,31 @@ export function loopIndex(): Expr {
   return { kind: "loopIndex" };
 }
 
+/** The lists whose loops have no loop-index in Skript 2.17.1 (probed): reading it is a parse error there. */
+const INDEXLESS_LISTS: ReadonlySet<string> = new Set(["itemsIn"]);
+
+/** Whether a loop body reads loopIndex(), leaving out the loops in it that have an index of their own. */
+function readsLoopIndex(node: unknown): boolean {
+  if (typeof node !== "object" || node === null) return false;
+  if (Array.isArray(node)) return node.some(readsLoopIndex);
+  const { kind, body, ...rest } = node as { kind?: unknown; body?: unknown };
+  if (kind === "loopIndex") return true;
+  return readsLoopIndex(Object.values(rest)) || (kind !== "loopList" && readsLoopIndex(body));
+}
+
 /**
  * Construct a loop over a list's entries, exposing loopValue()
  * and loopIndex(). The list may be a list variable (entries are
  * visited as a snapshot) or any list-valued expression (phase
- * 28: draggedSlots()); expression lists are indexed 1-based.
+ * 28: draggedSlots()); expression lists are indexed 1-based,
+ * except for those of INDEXLESS_LISTS.
  */
 export function loopList(list: Expr, body: readonly Stmt[]): Stmt {
+  if (INDEXLESS_LISTS.has(list.kind) && readsLoopIndex(body)) {
+    throw new RangeError(
+      `loopIndex() is not known in a loop over ${list.kind}(): Skript has no loop-index there`,
+    );
+  }
   return withLoc({ kind: "loopList", list, body });
 }
 

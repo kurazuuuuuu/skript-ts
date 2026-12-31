@@ -12,7 +12,9 @@ import {
   itemCountIn,
   itemsIn,
   listVar,
+  loopIndex,
   loopList,
+  loopTimes,
   loopValue,
   onJoin,
   openInventory,
@@ -69,6 +71,16 @@ describe("containers", () => {
     });
     // @ts-expect-error the contents are a list, not an inventory to open
     openInventory(player(), contentsOf(item("bundle")));
+  });
+
+  it("the items of an inventory are for a loop without an index", () => {
+    // @ts-expect-error a list is not an inventory: Skript cannot count in it
+    itemCountIn(itemsIn(player()), item("diamond"));
+    const say = broadcast(fmt(loopIndex()));
+    expect(() => loopList(itemsIn(player()), [loopTimes(2, [say])])).toThrow(
+      "loopIndex() is not known in a loop over itemsIn()",
+    );
+    expect(() => loopList(itemsIn(player()), [loopList(listVar("loot"), [say])])).not.toThrow();
   });
 
   it("the sample programs", () => {

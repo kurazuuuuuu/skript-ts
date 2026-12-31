@@ -17,6 +17,16 @@ command /ecopen:
     trigger:
         open player's ender chest to player
 
+command /ecedit:
+    trigger:
+        loop items in player's ender chest:
+            set {_before} to loop-value
+            set slot 4 of player's ender chest to 9 of gold ingot
+            set slot 6 of player's ender chest to air
+            set slot 12 of player's ender chest to emerald
+            send "edit: %type of {_before}% to %amount of loop-value% %type of loop-value%" to player
+        send "ecedit: done" to player
+
 command /ecworn:
     trigger:
         loop items in player:

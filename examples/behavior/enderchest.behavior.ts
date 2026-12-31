@@ -8,11 +8,12 @@ export default defineBehavior(async (t) => {
   const ask = async (command: string): Promise<string> => {
     const mark = bot.messages.length;
     const fresh = (): readonly string[] => bot.messages.slice(mark);
+    await t.sleep(600); // pace commands (Paper command-spam kick)
     bot.chat(`/${command}`);
     for (let i = 0; i < 80 && !fresh().includes(`${command}: done`); i++) await t.sleep(100);
     if (!fresh().includes(`${command}: done`)) throw new Error(`no answer to /${command}`);
     return fresh()
-      .filter((m) => /^(diamonds|in it|slot|worn)/.test(m))
+      .filter((m) => /^(diamonds|in it|slot|worn|edit)/.test(m))
       .join(" | ");
   };
   const expect = async (command: string, want: string): Promise<void> => {
@@ -32,6 +33,13 @@ export default defineBehavior(async (t) => {
       "ecstat",
       "diamonds in the chest: 10 | in it: 5 diamond | in it: 1 coal | in it: 5 diamond | slot 4: diamond",
     );
+    await expect(
+      "ecedit",
+      "edit: diamond to 9 gold ingot | edit: diamond to 5 diamond | edit: emerald to 1 emerald",
+    );
+    await t.console("item replace entity ChestBot enderchest.4 with diamond 5");
+    await t.console("item replace entity ChestBot enderchest.6 with coal");
+    await t.console("item replace entity ChestBot enderchest.12 with air");
     await ask("ectake");
     await expect(
       "ecstat",
