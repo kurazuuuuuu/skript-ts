@@ -38,11 +38,11 @@ export const PAPI_SANDBOX_JAR = "PlaceholderAPI.jar";
  * What the engine's log says went wrong, without a line for it
  * elsewhere: a script that did not load, a step (Engine.attempt) that
  * failed while the engine went on, or variables that were not saved
- * (Variables.save). No test need notice any of it.
+ * or loaded (Variables.java). No test need notice any of it.
  */
 export function engineFailures(lines: readonly string[]): string[] {
   const failure =
-    /\[skript-ts\] (Failed to load .+|skript-ts: (?:[\w.-]+ failed|could not save variables .+))$/;
+    /\[skript-ts\] (Failed to load .+|skript-ts: (?:[\w.-]+ failed|could not (?:save|load) variables .+))$/;
   return lines.flatMap((line) => failure.exec(line)?.[1]?.replace(/^skript-ts: /, "") ?? []);
 }
 
