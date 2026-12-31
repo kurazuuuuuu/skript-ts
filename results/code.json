@@ -1,0 +1,100 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "531fe7aeabc132931b48896f55ef748c4c84e6f2b373711fca629f4247a084d2",
+  "summary": "**.github・tests・docs**: この範囲 (verify のスイート選定スクリプト 2 件、その単体テスト、verification の文書 2 件) に Crit・Major は見つからなかった。`changedKinds` の新しい規則は、機能クラスのハンドラ以外の経路 (`Feature` の上書き、生成時に動く初期化子、他クラスからの参照、サブフォルダのクラス) から共有コードに影響しうる場合、確認した範囲では全スイートに倒れる。現在の 36 機能クラスは `register` 以外を上書きしておらず、別の種類のノードを作るのは `PlayerStateFeature` の 1 箇所だけで、`REWRITTEN_KINDS` と対応している。テストの期待値の変更は新しい選定規則に沿うもので、理由は概要に書かれている。日英の文書も実装と食い違わない。指摘は、テストの確認が弱いという nit 1 件だけ。\n\n**engine**: エンジンの 46 ファイルについて、この PR が持ち込んだ Crit や指摘すべき問題は見つかりませんでした。Engine.java、Kinds、Feature、Evaluator、Features、ControlFeature、ExtensionsFeature、FunctionsFeature、ConsoleFeature を読み、文の継続の扱い、未知の種類への警告、wait の処理、登録表、SkriptTsPlugin が呼ぶ Engine のメンバーに崩れがないことを確かめました。機能クラスには生成時に値を抱え込むインスタンスフィールドや synchronized が無いことを Grep で確かめたので、後から設定される extensions や delayHost の参照もずれないと判断しています。ほかの機能クラス、Values・Texts・Items・Commands、Database.java の 1 行の変更は、全文を読んでいません（一部は Grep のみ）。「269 個のハンドラの字句が一致する」という本文の主張は独自には照合できておらず、挙動の確認は CI のビルドとエンジンモードの verify に依存します。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "実クラスのテストは null でないことしか見ていない",
+      "detail": "`takes every real feature class apart` は、各機能クラスの末尾に `;` を足し、`changedKinds` が null でないことと `Features` への登録だけを確かめる。返る種類が空でも通る。PR 本文の「その機能の種類を使うスイートだけになる」という確認より弱い。返る種類が 1 つ以上あること、できればそのクラスが登録する種類と一致することも確かめるとよい。",
+      "failureScenario": "`readFeature` が将来あるクラスの登録を読み落として空の種類を返すようになっても、このテストは通り、そのクラスの変更は読み込みの確認だけになる。",
+      "file": "tests/verify-affected.test.ts"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 429824,
+    "outputTokens": 12803,
+    "durationMs": 59220
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github",
+          "tests",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 594,
+        "files": [
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-plan.ts",
+          "tests/verify-affected.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      },
+      {
+        "units": [
+          "engine"
+        ],
+        "mode": "stat",
+        "lines": 11711,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AreasFeature.java",
+          "engine/src/main/java/net/krz/skriptts/AudioFeature.java",
+          "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/BossbarsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ChunkTagsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/CombatEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Commands.java",
+          "engine/src/main/java/net/krz/skriptts/ConditionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ConsoleFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ControlFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Database.java",
+          "engine/src/main/java/net/krz/skriptts/EnchantmentsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/EntitiesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Evaluator.java",
+          "engine/src/main/java/net/krz/skriptts/EventValuesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ExtensionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Feature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/FishingFeature.java",
+          "engine/src/main/java/net/krz/skriptts/FunctionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemTagsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Kinds.java",
+          "engine/src/main/java/net/krz/skriptts/ListsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/MathFeature.java",
+          "engine/src/main/java/net/krz/skriptts/MessagesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PaintFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PermissionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerStateFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ResourcePacksFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SidebarsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SmeltingFeature.java",
+          "engine/src/main/java/net/krz/skriptts/TextFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/TimeFeature.java",
+          "engine/src/main/java/net/krz/skriptts/TitlesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "engine/src/main/java/net/krz/skriptts/ValuesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/VariablesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java"
+        ]
+      }
+    ]
+  }
+}
