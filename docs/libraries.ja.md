@@ -852,6 +852,78 @@ export const musicNbsScript: Script = script(
   （`defineSong` にはノートが少なくとも1つ必要です）。テンポが
   0 の場合も失敗します。
 
+### 8. パーティクルの曲線 — `three`
+
+Minecraft で得られるもの: `/ribbons` は実行するプレイヤーの周りの
+4つの制御点を通る滑らかなリボンを `END_ROD` パーティクルで描きます。
+`/ribbonsin` は同じリボンをアニメーションで流します —
+少しずつ描かれながら回転し、ダストの色がオレンジからピンクへ移ります。
+
+```sh
+pnpm add -D three
+```
+
+実行系: **エンジン専用**（`spawnParticle` はエンジンのビルトインです）。
+`three` のコードがサーバーに届くことはありません。曲線はビルド時に
+サンプルされ、中心からの固定オフセットだけが文に焼かれます
+（[パーティクルと花火](reference.ja.md#パーティクルと花火エンジン専用)）。
+
+```ts
+import { CatmullRomCurve3, Vector3 } from "three";
+import {
+  animateParticles,
+  broadcast,
+  command,
+  locationOf,
+  particleShape,
+  player,
+  script,
+  str,
+} from "skript-ts";
+import type { Script } from "skript-ts";
+
+// three.js の Curve<Vector3> は skript-ts の構造的な CurveLike を
+// そのまま満たします: getPoint(t) は数値の x/y/z を持つ点を返します。
+const ribbon = new CatmullRomCurve3([
+  new Vector3(-3, 0, 0),
+  new Vector3(-1, 1.5, 1),
+  new Vector3(1, 0.5, -1),
+  new Vector3(3, 1, 0),
+]);
+
+export const particlesThreeScript: Script = script(
+  command("ribbons", null, [
+    ...particleShape("END_ROD", locationOf(player()), ribbon, { points: 40 }),
+    broadcast(str("ribbon spawned")),
+  ]),
+  command("ribbonsin", null, [
+    ...animateParticles("DUST", locationOf(player()), ribbon, {
+      points: 40,
+      frames: 16,
+      intervalTicks: 2,
+      rotate: Math.PI / 16,
+      reveal: true,
+      color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      size: 1.5,
+    }),
+    broadcast(str("ribbon done")),
+  ]),
+);
+```
+
+制限:
+
+- 読むのは `getPoint(t)` だけです。曲線の長さ
+  （`getLength()`、弧長パラメータ化）は使わないので、曲線がきつく
+  曲がる所では点が密になり、直線部はまばらになります —
+  リボンが点々に見える場合は `points` を増やしてください。
+- 点ごとにフレームごとに1文です。`/ribbonsin` は少しずつ描く
+  （`reveal`）ため、総数は 40 × 16 の約半分になります。1つの演出で
+  1000 粒を超えると、builder がビルド時に警告します。
+- `three` はあなたのプロジェクトの devDependency で、曲線クラスだけです。
+  レンダラーを import すると、ビルドにはない DOM が必要になります
+  （下記の落とし穴を参照）。
+
 ## その他の候補
 
 「試した」は、このページの元になった調査の時点で実際にインストール

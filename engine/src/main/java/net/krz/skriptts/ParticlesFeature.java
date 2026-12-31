@@ -30,14 +30,30 @@ final class ParticlesFeature extends Feature {
             // spawn) logs a warning and does nothing — a
             // visual effect must never crash the script.
             // The count defaults to 1; a count of 0 or less
-            // is a no-op.
+            // is a no-op. A "DUST" spawn always carries
+            // Particle.DustOptions: Paper rejects a data-less
+            // DUST spawn ("missing required data class
+            // Particle$DustOptions", probed on the sandbox), so
+            // dustColor (builder-validated "#RRGGBB", default
+            // white) and dustSize (default 1) are supplied even
+            // when the script gave neither. They are ignored
+            // for every other particle.
             Location loc = asLocation(evalExpr(node(stmt.get("location")), ctx));
             int count = stmt.get("count") == null ? 1 : (int) num(stmt.get("count"));
             if (loc != null && loc.getWorld() != null && count > 0) {
                 String name = str(stmt.get("particle"));
                 try {
                     Particle particle = Particle.valueOf(name);
-                    loc.getWorld().spawnParticle(particle, loc, count);
+                    String dustColor = str(stmt.get("dustColor"));
+                    if (particle == Particle.DUST) {
+                        Color color = dustColor == null ? Color.WHITE : parseHexColor(dustColor);
+                        if (color == null) color = Color.WHITE;
+                        double size = stmt.get("dustSize") == null ? 1 : num(stmt.get("dustSize"));
+                        loc.getWorld().spawnParticle(particle, loc, count, 0, 0, 0, 0,
+                                new Particle.DustOptions(color, (float) size));
+                    } else {
+                        loc.getWorld().spawnParticle(particle, loc, count);
+                    }
                 } catch (RuntimeException e) {
                     logger.warning("skript-ts: cannot spawn particle '" + name + "': " + e.getMessage());
                 }

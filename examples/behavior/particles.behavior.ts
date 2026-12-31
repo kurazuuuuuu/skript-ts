@@ -19,6 +19,19 @@ export default defineBehavior(async (t) => {
     await bot.waitForMessage("firework launched");
     bot.chat("/fireworkdefault");
     await bot.waitForMessage("default firework launched");
+    // Shapes and animation (particleShape/animateParticles): each
+    // follow-up text is unique to its command, so a message from
+    // an earlier command cannot satisfy a later wait. The spiral
+    // broadcast comes after the animation's waits, so this also
+    // proves the frames ran in order to completion.
+    bot.chat("/ring");
+    await bot.waitForMessage("ring spawned");
+    bot.chat("/wave");
+    await bot.waitForMessage("wave spawned");
+    bot.chat("/spiral");
+    await bot.waitForMessage("spiral done");
+    bot.chat("/dustplain");
+    await bot.waitForMessage("dust spawned");
   } finally {
     bot.disconnect();
   }

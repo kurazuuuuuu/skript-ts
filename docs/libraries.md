@@ -838,6 +838,80 @@ Limits:
 - A song with no playable notes fails the build (`defineSong` needs at
   least one note), as does a tempo of 0.
 
+### 8. Particle curves — `three`
+
+What you get in Minecraft: `/ribbons` draws a smooth ribbon of
+`END_ROD` particles through four control points around the
+executing player; `/ribbonsin` plays the same ribbon animated —
+drawn on progressively while it turns and its dust shifts from
+orange to pink.
+
+```sh
+pnpm add -D three
+```
+
+Runtime: **engine only** (`spawnParticle` is an engine builtin).
+No `three` code reaches the server: the curve is sampled while
+you build, and only the fixed offsets from the centre are baked
+into statements ([Particles and fireworks](reference.md#particles-and-fireworks-engine-only)).
+
+```ts
+import { CatmullRomCurve3, Vector3 } from "three";
+import {
+  animateParticles,
+  broadcast,
+  command,
+  locationOf,
+  particleShape,
+  player,
+  script,
+  str,
+} from "skript-ts";
+import type { Script } from "skript-ts";
+
+// three.js's Curve<Vector3> satisfies skript-ts's structural
+// CurveLike as-is: getPoint(t) returns a point with numeric x/y/z.
+const ribbon = new CatmullRomCurve3([
+  new Vector3(-3, 0, 0),
+  new Vector3(-1, 1.5, 1),
+  new Vector3(1, 0.5, -1),
+  new Vector3(3, 1, 0),
+]);
+
+export const particlesThreeScript: Script = script(
+  command("ribbons", null, [
+    ...particleShape("END_ROD", locationOf(player()), ribbon, { points: 40 }),
+    broadcast(str("ribbon spawned")),
+  ]),
+  command("ribbonsin", null, [
+    ...animateParticles("DUST", locationOf(player()), ribbon, {
+      points: 40,
+      frames: 16,
+      intervalTicks: 2,
+      rotate: Math.PI / 16,
+      reveal: true,
+      color: (t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      size: 1.5,
+    }),
+    broadcast(str("ribbon done")),
+  ]),
+);
+```
+
+Limits:
+
+- Only `getPoint(t)` is read. Curve length (`getLength()`,
+  arc-length parameterization) is not used, so points bunch up
+  where the curve bends tightly — raise `points` there if the
+  ribbon looks dotted.
+- One statement per point per frame: `/ribbonsin` draws on
+  progressively (`reveal`), so it spawns about half of
+  40 × 16 in total. The builders warn at build time past
+  1000 particles in one effect.
+- `three` is a devDependency of your project only, and only
+  its curve classes: importing the renderer would need a DOM
+  the build does not have (see the pitfalls below).
+
 ## Other candidates
 
 "Tried" means the package was installed and built into a script while the
