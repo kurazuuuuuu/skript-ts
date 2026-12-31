@@ -14,6 +14,7 @@
  *   skript-ts probe status [--server-dir <dir>] [--json]
  *   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
  *                    [--engine-jar <path>] [--no-engine-jar] [--json]
+ *   skript-ts preview <script.ts|dir> [--at x,y,z] [--view <name>] [--html <file>] ...
  *   skript-ts skills install [--dir <dir>] [--json]
  *   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
  *   skript-ts world make|up|status|baseline ...  (see cli/world.ts)
@@ -51,6 +52,8 @@
  *         another. Changed files are refreshed, identical files are
  *         left alone and unrelated files are never touched, so
  *         re-running install is safe.
+ * preview: draws the blocks a script places as a PNG (and an
+ *         interactive page) without a server; see docs/preview.md.
  *
  * With --json, progress is written to stderr and a single JSON result
  * object is printed to stdout. Exit code is 0 on success, 1 on failure.
@@ -159,6 +162,7 @@ const USAGE = `usage:
   skript-ts probe status [--server-dir <dir>] [--json]
   skript-ts watch --server-dir <dir> [--src <dir>] [--out <dir>] [--yes] [--debounce-ms <n>]
                    [--engine-jar <path>] [--no-engine-jar] [--json]
+  skript-ts preview <script.ts|dir> [options]   (preview --help lists them)
   skript-ts skills install [--dir <dir>] [--json]
   skript-ts quantize <png-file> [--colors N] [--size WxH] [--id <resource-id>]
 ${WORLD_USAGE}`;
@@ -813,6 +817,10 @@ async function runSkillsCommand(
 }
 
 async function main(): Promise<number> {
+  if (process.argv[2] === "preview") {
+    const { runPreviewCommand } = await import("./preview/cli.js");
+    return runPreviewCommand(process.argv.slice(3));
+  }
   const startedAt = Date.now();
   if (process.argv[2] === "world") return runWorldCommand(process.argv.slice(3), process.cwd());
   const opts = parseArgs(process.argv.slice(2));
