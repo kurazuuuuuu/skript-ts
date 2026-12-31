@@ -433,7 +433,7 @@ Minecraft で得られるもの：`/svgstar` は実行プレイヤーの周り�
 pnpm add svg-path-properties gl-matrix
 ```
 
-実行系：**エンジン専用**（`spawnParticle` と `paint` はエンジン
+実行系：**エンジン専用**（`spawnParticles` と `paint` はエンジン
 ビルトイン）。
 
 ```ts
@@ -451,7 +451,7 @@ import {
   script,
   send,
   set,
-  spawnParticle,
+  spawnParticles,
   uniformFill,
 } from "skript-ts";
 import type { Script, Stmt } from "skript-ts";
@@ -469,19 +469,26 @@ mat4.rotateX(rot, rot, Math.PI / 6);
 mat4.rotateY(rot, rot, Math.PI / 4);
 
 const origin = localVar("o");
-const particleStmts: Stmt[] = [set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0))];
 
+// 傾けた星をオフセットにサンプルし、すべてを `spawnParticles` の
+// 1文で出します（エンジンは中心を1回だけ評価し、点ごとにスポーン呼び出しを1回します）。
+const starPoints: [number, number, number][] = [];
 const samples = 30;
 for (let i = 0; i < samples; i++) {
   const pt = props.getPointAtLength((totalLen * i) / samples);
   const v = vec3.fromValues(pt.x, -pt.y, 0);
   vec3.transformMat4(v, v, rot);
-  const rx = Math.round(v[0] * 100) / 100;
-  const ry = Math.round(v[1] * 100) / 100;
-  const rz = Math.round(v[2] * 100) / 100;
-  particleStmts.push(spawnParticle("END_ROD", offsetLocation(origin, rx, ry, rz), 1));
+  starPoints.push([
+    Math.round(v[0] * 100) / 100,
+    Math.round(v[1] * 100) / 100,
+    Math.round(v[2] * 100) / 100,
+  ]);
 }
-particleStmts.push(send(player(), "3D SVG star spawned!"));
+const particleStmts: Stmt[] = [
+  set(origin, offsetLocation(locationOf(player()), 0, 2.5, 0)),
+  spawnParticles("END_ROD", origin, starPoints),
+  send(player(), "3D SVG star spawned!"),
+];
 
 // Compact block-outline version: 10 vertices -> 10 blockLine paint calls
 const vertices = Array.from({ length: 10 }, (_, i) => {
@@ -508,8 +515,10 @@ export const particlesSvgScript: Script = script(
 
 制約：
 
-- パーティクルはサンプリング点ごとに 1 文です（レシピでは 30 点）。
-  点数を抑えてください。ブロック枠があるのはそのためで、辺 1 本が
+- サンプルした 30 点はすべて `spawnParticles` の1文に乗るので、
+  点数を増やしてもファイルは小さく保たれます。コストは実行時に移ります
+  （1ティックに点ごとのスポーン呼び出し1回。1ティック1000粒を超えると
+  builder が警告します）。ブロック枠があるのはそのためで、辺 1 本が
   `paint` 1 文になります。
 - パーティクルの星は `gl-matrix` でビルド時に傾けられ、枠は 2 倍に
   拡大した平面の輪郭です。どちらも静的で、実行時にアニメーション
