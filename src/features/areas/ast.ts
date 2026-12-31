@@ -9,6 +9,11 @@ export type AreasExpr =
   // need a regions plugin the subset does not carry).
   | { kind: "areaName" };
 
+export type AreasCond =
+  // Whether a location (or where an entity or block is) lies in the
+  // areas of that name right now. Engine-only, like the areas.
+  { kind: "inArea"; target: Expr; name: Expr };
+
 export type AreasTopLevel =
   // A named cuboid area definition (ext-events U3, engine-only):
   // the two corner expressions are evaluated once when the
@@ -23,7 +28,7 @@ export type AreasTopLevel =
 export interface Nodes {
   event: AreasEvent;
   expr: AreasExpr;
-  cond: never;
+  cond: AreasCond;
   stmt: never;
   top: AreasTopLevel;
 }
