@@ -28,8 +28,8 @@ import type {
   ItemExprInput,
   LocationExpr,
   LocationExprInput,
+  NumArg,
   NumExpr,
-  NumExprInput,
   PlayerExpr,
   PlayerExprInput,
   SourceLoc,
@@ -114,7 +114,7 @@ type InputOf<T extends string> = T extends "player"
         : T extends "location"
           ? LocationExprInput
           : T extends "number"
-            ? NumExprInput | number
+            ? NumArg
             : T extends "text" | "template"
               ? TextExprInput | string
               : T extends "variable"
