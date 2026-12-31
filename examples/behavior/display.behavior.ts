@@ -196,6 +196,26 @@ export default defineBehavior(async (t) => {
     await waitMsg(mark, /ord2=2/);
     await waitMsg(mark, /q1=0\.7/);
     await waitMsg(mark, /q2=0\.7/);
+
+    // -- A clickable label from the server itself, and a click
+    // on it. Nothing listens here; the server closes the
+    // connection when the packet is malformed, and then no
+    // command is answered. What a click does is up to
+    // choices.behavior.ts. --
+    mark = bot.messages.length;
+    await t.console(
+      'tellraw DisplayBot ["Pick: ",{"text":"[This]","color":"green","click_event":{"action":"custom","id":"display:this"}}]',
+    );
+    await waitMsg(mark, /^Pick: \[This\]$/);
+    const buttons = bot.chatButtons().map((b) => `${b.text} ${b.id}`);
+    if (buttons.join() !== "[This] display:this") {
+      throw new Error(`unexpected chat buttons: ${JSON.stringify(buttons)}`);
+    }
+    bot.pressChatButton("display:this");
+    await t.sleep(500); // a command right behind the click is still answered
+    mark = bot.messages.length;
+    await chat("/dbcast");
+    await waitMsg(mark, /^Colored News$/);
   } finally {
     bot.disconnect();
   }

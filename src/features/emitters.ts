@@ -5,6 +5,7 @@ export { emitters as areas } from "./areas/emit.js";
 export { emitters as audio } from "./audio/emit.js";
 export { emitters as blockEvents } from "./block-events/emit.js";
 export { emitters as bossbars } from "./bossbars/emit.js";
+export { emitters as choices } from "./choices/emit.js";
 export { emitters as chunkTags } from "./chunk-tags/emit.js";
 export { emitters as combatEvents } from "./combat-events/emit.js";
 export { emitters as commands } from "./commands/emit.js";

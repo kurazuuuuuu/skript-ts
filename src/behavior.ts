@@ -179,6 +179,21 @@ export interface BehaviorBot {
    * "downloaded" step to be honest.
    */
   answerResourcePack(statuses: readonly string[]): void;
+  /** The clickable labels in the chat messages received (sendChoices), oldest first. */
+  chatButtons(): readonly ChatButton[];
+  /**
+   * Click a chat label, as a player does. Any id can be sent, received or
+   * not: a modified client can do that, too.
+   */
+  pressChatButton(id: string): void;
+}
+
+/** A label in the chat that sends a custom click to the server. */
+export interface ChatButton {
+  /** The label as plain text. */
+  text: string;
+  /** The key the click sends. */
+  id: string;
 }
 
 /** A resource-pack offer the server sent a bot (RP-3): the download URL and the hash the server declared, when it sent one. */
@@ -413,6 +428,60 @@ function componentPlainText(v: unknown): string {
   return out;
 }
 
+/** The parts of a chat component that send a custom click. */
+function customClicks(component: unknown): ChatButton[] {
+  const v = plainNbt(component);
+  if (v === null || typeof v !== "object") return [];
+  const { click_event: click, extra } = v as {
+    click_event?: { action?: unknown; id?: unknown };
+    extra?: unknown;
+  };
+  if (click?.action === "custom" && typeof click.id === "string") {
+    return [{ text: componentPlainText(v), id: click.id }];
+  }
+  return Array.isArray(extra) ? extra.flatMap(customClicks) : [];
+}
+
+/** An NBT node as the plain value it holds. */
+function plainNbt(v: unknown): unknown {
+  if (v === null || typeof v !== "object") return v;
+  if (Array.isArray(v)) return v.map(plainNbt);
+  const rec = v as Record<string, unknown>;
+  if (typeof rec.type === "string" && "value" in rec) return plainNbt(rec.value);
+  return Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, plainNbt(x)]));
+}
+
+/** A protocol varint. */
+function varInt(value: number): number[] {
+  const out: number[] = [];
+  for (let rest = value; ; rest >>>= 7) {
+    if (rest < 0x80) return [...out, rest];
+    out.push((rest & 0x7f) | 0x80);
+  }
+}
+
+/** The number of a packet to the server in the Minecraft version the bot speaks. */
+function packetNumber(bot: Bot, name: string): number {
+  // The definition is [container, [the name: [mapper, { mappings: { number: name } }], ...]].
+  const { play } = (bot.registry as unknown as { protocol: ProtocolData }).protocol;
+  const [, fields] = play.toServer.types.packet;
+  for (const [number, known] of Object.entries(fields[0]?.type[1].mappings ?? {})) {
+    if (known === name) return Number(number);
+  }
+  throw new Error(`Minecraft ${bot.version} has no ${name} packet`);
+}
+
+/** The part of minecraft-data's protocol that numbers the packets. */
+interface ProtocolData {
+  play: {
+    toServer: {
+      types: {
+        packet: [string, { type: [string, { mappings?: Record<string, string> }] }[]];
+      };
+    };
+  };
+}
+
 class MineflayerBehaviorBot implements BehaviorBot {
   readonly messages: string[] = [];
   private readonly sounds: SoundPacket[] = [];
@@ -425,6 +494,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
   private readonly bossBarLog: BossBarPacket[] = [];
   private readonly packOffers: ResourcePackOffer[] = [];
   private latestPackUuid: unknown = null;
+  private readonly buttonLog: ChatButton[] = [];
   private serverCursor: WindowSlotItem | null = null;
   private serverCursorFresh = false;
   private readonly waiters: {
@@ -511,6 +581,9 @@ class MineflayerBehaviorBot implements BehaviorBot {
         color: typeof p.color === "number" ? p.color : null,
         dividers: typeof p.dividers === "number" ? p.dividers : null,
       });
+    });
+    displayClient.on<{ content?: unknown }>("system_chat", (p) => {
+      this.buttonLog.push(...customClicks(p.content));
     });
     // Raw cursor packet (phase 28): the server's authoritative
     // carried item. mineflayer does not consume set_cursor_item,
@@ -1032,6 +1105,19 @@ class MineflayerBehaviorBot implements BehaviorBot {
       if (code === undefined) throw new Error(`unknown resource pack status "${status}"`);
       client.write("resource_pack_receive", { uuid: this.latestPackUuid, result: code });
     }
+  }
+
+  chatButtons(): readonly ChatButton[] {
+    return this.buttonLog;
+  }
+
+  pressChatButton(id: string): void {
+    // Written by hand: the packet's payload has a length in front (here 1
+    // byte, "no payload"), which minecraft-data's definition leaves out.
+    const client = (this.bot as unknown as { _client: { writeRaw(packet: Buffer): void } })._client;
+    const number = packetNumber(this.bot, "custom_click_action");
+    const key = Buffer.from(id, "utf8");
+    client.writeRaw(Buffer.from([...varInt(number), ...varInt(key.length), ...key, 1, 0]));
   }
 
   async craftItem(itemName: string, timeoutMs = 10_000): Promise<void> {

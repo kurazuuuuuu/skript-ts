@@ -7,6 +7,7 @@ export * from "./features/areas/api.js";
 export * from "./features/audio/api.js";
 export * from "./features/block-events/api.js";
 export * from "./features/bossbars/api.js";
+export * from "./features/choices/api.js";
 export * from "./features/chunk-tags/api.js";
 export * from "./features/cloudflare/api.js";
 export * from "./features/combat-events/api.js";
