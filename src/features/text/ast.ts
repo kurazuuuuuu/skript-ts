@@ -47,6 +47,9 @@ export type TextExpr =
   | { kind: "charAt"; target: Expr; index: Expr }
   | { kind: "upperCase"; target: Expr }
   | { kind: "lowerCase"; target: Expr }
+  // The number that a text is; no value for any other text. What
+  // counts as a number was probed, see docs/reference/parse-number.md.
+  | { kind: "parseNumber"; target: Expr }
   | { kind: "splitText"; target: Expr; delimiter: Expr; caseSensitive: boolean }
   | { kind: "joinText"; source: Expr; delimiter: Expr | null }
   | { kind: "coloredText"; target: Expr }

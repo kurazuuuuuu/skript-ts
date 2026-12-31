@@ -30,6 +30,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Method chains](reference/method-chains.md)
 - [Custom functions](reference/functions.md)
 - [Text operations](reference/text.md) — and string escaping
+- [Numbers from text](reference/parse-number.md) — what a player typed as a
+  number
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
 - [Entities, blocks and players as other values](reference/value-conversions.md) —

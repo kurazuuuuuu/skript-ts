@@ -12,6 +12,8 @@ export const emitters: Emitters<Nodes> = {
     charAt: (e) => `character at ${emitValue(e.index)} in ${emitValue(e.target)}`,
     upperCase: (e) => `${emitValue(e.target)} in uppercase`,
     lowerCase: (e) => `${emitValue(e.target)} in lowercase`,
+    // In parentheses it can be a part of any expression or condition (probed).
+    parseNumber: (e) => `(${emitValue(e.target)} parsed as number)`,
     splitText: (e) =>
       `split ${emitValue(e.target)} at ${emitValue(e.delimiter)}${e.caseSensitive ? " with case sensitivity" : ""}`,
     joinText: (e) =>
