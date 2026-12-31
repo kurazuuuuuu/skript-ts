@@ -1,0 +1,69 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "3ba320cbc7424480e0a7a2238ce27f4785db6ae1d494fd46518c5bcb7363c337",
+  "summary": "エンジンの `fillBlocks`、プレビュー、動作テスト、単体テスト、英日の `fill-blocks` 文書を確認し、Crit に当たるものはありませんでした。IR とエミッタは変わらず、この機能はエンジン専用なので `.sk` の出力への影響はありません。空気の扱いと、同じ素材のときだけ行う型キャストは、読む限り問題ありません。指摘は、プレビューとエンジンが端のケースで食い違うこと、塀・板ガラス・粉の分岐に自動テストが無いこと、古い接続や粉の強さが残りうることの 3 点です。エンジンの挙動は Paper 上で動かして確かめてはおらず、コードを読んだ判定です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "塀・板ガラス・粉の引き継ぎに自動テストが無い",
+      "detail": "`joined()` には MultipleFacing（Fence・GlassPane）、Wall、RedstoneWire の 3 つの分岐があります。`examples/behavior/fillblocks.behavior.ts` が確かめるのはオークのフェンスだけで、塀の高さと `up`、粉の接続と強さの引き継ぎは検証されません。文書は 4 種類すべてを保証しています。",
+      "failureScenario": "あとで Wall か RedstoneWire の分岐を壊しても、動作テストは通ったままマージされます。",
+      "file": "examples/behavior/fillblocks.behavior.ts",
+      "line": 83
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "水没フェンスなどの塗り直しでプレビューがエンジンと違う",
+      "detail": "エンジンの `joined()` は、水没など接続以外の状態が違う場合、接続を引き継いで書きます。プレビューの `isJoined` は、今の状態に `north`・`south`・`east`・`west`・`up` 以外のプロパティが 1 つでもあると false を返します。その場合は素の状態を `map.set` し、続く `updateConnections(..., false)` は書いたブロック自身を見直さないため、孤立した柱になります。`waterlogged=false` を明示しただけの状態でも同じです。PR の本文の「プレビューも同じ動きにしました」と食い違います。",
+      "failureScenario": "コンソールの `setblock` で `oak_fence[east=true,west=true,waterlogged=true]` を置いた所を `fillBlocks` で oak fence に塗り直すと、実機では接続が残りますが、プレビューでは柱 1 本になります。",
+      "file": "src/preview/connect.ts",
+      "line": 59
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "古い接続や粉の強さは塗り直しで直らなくなる",
+      "detail": "`physics: true` でも今の接続と強さをそのまま引き継ぐため、`physics: false` などで隣や電源だけが消えて残った古い状態は、同じ素材で塗り直しても書かれません。意図した挙動なら、文書に一言あると分かりやすくなります。",
+      "failureScenario": "電源を `physics: false` で消したあと、粉の箇所だけを `fillBlocks` で塗り直すと、光ったままで変化数は 0 になる可能性があります。",
+      "file": "engine/src/main/java/net/krz/skriptts/FillBlocksFeature.java",
+      "line": 101
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 108013,
+    "outputTokens": 5872,
+    "durationMs": 41838
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "src",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 105,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/FillBlocksFeature.java",
+          "examples/behavior/fillblocks.behavior.ts",
+          "examples/fillblocks.ts",
+          "src/preview/connect.ts",
+          "src/preview/evaluate.ts",
+          "docs/reference/fill-blocks.ja.md",
+          "docs/reference/fill-blocks.md",
+          "tests/preview.test.ts"
+        ]
+      }
+    ]
+  }
+}
