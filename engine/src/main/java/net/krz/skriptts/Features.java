@@ -17,6 +17,7 @@ final class Features {
             new ConditionsFeature(engine),
             new ConsoleFeature(engine),
             new ControlFeature(engine),
+            new DisplaysFeature(engine),
             new EnchantmentsFeature(engine),
             new EntitiesFeature(engine),
             new EventValuesFeature(engine),

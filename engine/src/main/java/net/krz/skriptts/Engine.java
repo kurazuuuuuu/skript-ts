@@ -370,11 +370,15 @@ final class Engine extends Evaluator {
         guiIds.clear();
     }
 
+    /** Every feature, in the order of {@link Features}. */
+    final List<Feature> features;
+
     Engine(Variables variables, Logger logger) {
         super(logger, new Kinds());
         this.variables = variables;
         this.materialWarnings = new MaterialWarnings(logger);
-        for (Feature feature : Features.all(this)) feature.register(kinds);
+        this.features = List.of(Features.all(this));
+        for (Feature feature : features) feature.register(kinds);
     }
 
     /** Select the variable key form for player indices (called by the plugin on enable). */

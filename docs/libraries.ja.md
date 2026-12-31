@@ -52,9 +52,12 @@ export const wrongRollScript: Script = script(onJoin([send(player(), `Dice roll:
 以下の各レシピは完結したスクリプトファイルです。データを読むレシピは
 次の配置を前提とします：スクリプトは `src/` に、データファイルはその
 隣の `data/` に置きます（`new URL("../data/...", import.meta.url)` で読むので、どの
-ディレクトリからビルドしてもパスが合います）。7 本すべて、CLI でビルドし、このページを書く過程で
+ディレクトリからビルドしてもパスが合います）。最初の 7 本は、CLI でビルドし、このページを書く過程で
 サンドボックスサーバー（エンジンモード。両対応と書いたものは Skript
-モードでも）で 1 回ずつ実行確認しました。
+モードでも）で 1 回ずつ実行確認しました。8 番はパーティクル曲線 API と
+ともに足したもので、その文（サンプル点ごとに `spawnParticle` を1文）は
+実物の `three` 曲線クラスに対して Node でビルドと確認をし、同じ形の文は
+パーティクルサンプルのサンドボックス検証で実行されています。
 
 ### 1. クエスト／ドロップ表 — `zod` + `yaml`
 
@@ -851,6 +854,79 @@ export const musicNbsScript: Script = script(
 - 再生可能なノートが1つもない曲はビルドに失敗します
   （`defineSong` にはノートが少なくとも1つ必要です）。テンポが
   0 の場合も失敗します。
+
+### 8. パーティクルの曲線 — `three`
+
+Minecraft で得られるもの: `/ribbons` は実行するプレイヤーの周りの
+4つの制御点を通る滑らかなリボンを `END_ROD` パーティクルで描きます。
+`/ribbonsin` は同じリボンをアニメーションで流します —
+少しずつ描かれながら回転し、ダストの色がオレンジからピンクへ移ります。
+
+```sh
+pnpm add -D three @types/three
+```
+
+実行系: **エンジン専用**（`spawnParticle` はエンジンのビルトインです）。
+`three` のコードがサーバーに届くことはありません。曲線はビルド時に
+サンプルされ、中心からの固定オフセットだけが文に焼かれます
+（[パーティクルと花火](reference/particles.ja.md)）。
+
+```ts
+import { CatmullRomCurve3, Vector3 } from "three";
+import {
+  animateParticles,
+  broadcast,
+  command,
+  locationOf,
+  particleShape,
+  player,
+  script,
+  str,
+} from "skript-ts";
+import type { Script } from "skript-ts";
+
+// three.js の Curve<Vector3> は skript-ts の構造的な CurveLike を
+// そのまま満たします: getPoint(t) は数値の x/y/z を持つ点を返します。
+const ribbon = new CatmullRomCurve3([
+  new Vector3(-3, 0, 0),
+  new Vector3(-1, 1.5, 1),
+  new Vector3(1, 0.5, -1),
+  new Vector3(3, 1, 0),
+]);
+
+export const particlesThreeScript: Script = script(
+  command("ribbons", null, [
+    ...particleShape("END_ROD", locationOf(player()), ribbon, { points: 40 }),
+    broadcast(str("ribbon spawned")),
+  ]),
+  command("ribbonsin", null, [
+    ...animateParticles("DUST", locationOf(player()), ribbon, {
+      points: 40,
+      frames: 16,
+      intervalTicks: 2,
+      rotate: Math.PI / 16,
+      reveal: true,
+      color: (_along, t) => (t < 0.5 ? "#FF8800" : "#FF0088"),
+      size: 1.5,
+    }),
+    broadcast(str("ribbon done")),
+  ]),
+);
+```
+
+制限:
+
+- 読むのは `getPoint(t)` だけです。曲線の長さ
+  （`getLength()`、弧長パラメータ化）は使わないので、曲線がきつく
+  曲がる所では点が密になり、直線部はまばらになります —
+  リボンが点々に見える場合は `points` を増やしてください。
+- 点ごとにフレームごとに1文です。`/ribbonsin` は少しずつ描く
+  （`reveal`）ため、総数は 40 × 16 の約半分になります。1つの演出で
+  1ティックあたり 1000 粒、または展開される文が 5000 を超えると、
+  builder がビルド時に警告します。
+- `three` はあなたのプロジェクトの devDependency で、曲線クラスだけです。
+  レンダラーを import すると、ビルドにはない DOM が必要になります
+  （下記の落とし穴を参照）。
 
 ## その他の候補
 

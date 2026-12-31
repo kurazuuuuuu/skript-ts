@@ -25,8 +25,8 @@ final class WorldFeature extends Feature {
         on.statement("teleport", (stmt, ctx, cont) -> {
             Object target = evalExpr(node(stmt.get("target")), ctx);
             Object loc = evalExpr(node(stmt.get("location")), ctx);
-            if (target instanceof Player p && loc instanceof Location l) {
-                p.teleport(l);
+            if (target instanceof Entity e && loc instanceof Location l) {
+                e.teleport(l);
             }
             cont.run();
         });

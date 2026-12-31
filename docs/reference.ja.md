@@ -32,12 +32,15 @@
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
+- [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
+  アイテムの模型、その動き
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
-- [パーティクルと花火](reference/particles.md)（英語）
+- [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
+  演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）

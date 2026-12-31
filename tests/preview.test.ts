@@ -560,6 +560,9 @@ describe("what a preview cannot show", () => {
       t.send(t.player(), t.str("done")),
     ]);
     expect(result.skipped).toMatchObject([{ what: "spawnParticle", count: 3 }]);
+    expect(run([t.spawnBlockDisplay(at(0, 64, 0), "stone")]).skipped).toMatchObject([
+      { what: "display entity", why: "entities are not drawn" },
+    ]);
   });
 
   it("lists loops of unknown length instead of guessing one", () => {
