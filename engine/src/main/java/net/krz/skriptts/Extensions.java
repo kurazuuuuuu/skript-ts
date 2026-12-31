@@ -85,15 +85,13 @@ final class Extensions implements SkriptTsApi {
 
     /** Run every registration's onScriptsLoaded listeners (after each load, on the main thread). */
     void scriptsLoaded() {
-        List<Runnable> listeners = new java.util.ArrayList<>();
+        List<Registration> registrations;
         synchronized (this) {
-            for (Registration reg : byNamespace.values()) listeners.addAll(reg.loadListeners);
+            registrations = List.copyOf(byNamespace.values());
         }
-        for (Runnable listener : listeners) {
-            try {
-                listener.run();
-            } catch (RuntimeException e) {
-                logger.warning("skript-ts: an extension's scripts-loaded listener failed: " + e);
+        for (Registration reg : registrations) {
+            for (Runnable listener : reg.loadListeners) {
+                Engine.attempt(logger, reg.namespace + ".onScriptsLoaded", listener);
             }
         }
     }

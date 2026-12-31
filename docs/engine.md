@@ -139,11 +139,11 @@ renames `Skript.jar` aside — the sandbox boots with **only** the
 engine. The load check runs `skript-ts reload` and requires the
 engine's summary line to report exactly the deployed script count
 with no load failures. A step of the engine that fails while the engine
-goes on (logged as `<name> failed`) also fails the stage or suite it
-happens in, or the next one if it comes late. The log of a server that a
-suite starts itself is not searched. Running a plain `verify` afterwards restores
-`Skript.jar` and removes the engine jar, so the two modes never leak
-into each other.
+goes on (logged as `<name> failed`), or variables that it could not save,
+also fail the stage or suite they happen in, or the next one if they
+come late. The log of a server that a suite starts itself is not
+searched. Running a plain `verify` afterwards restores `Skript.jar` and
+removes the engine jar, so the two modes never leak into each other.
 
 ## Extension plugins
 

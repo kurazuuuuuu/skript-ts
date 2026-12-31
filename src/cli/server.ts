@@ -267,27 +267,33 @@ export class SandboxServer {
     });
   }
 
-  /** Stop the server: console `stop` first, then SIGTERM, then SIGKILL. */
-  async stop(timeoutMs = 120_000): Promise<void> {
-    await this.end(timeoutMs);
+  /**
+   * Stop the server: console `stop` first, then SIGTERM, then SIGKILL.
+   * Throws after a SIGKILL: the server had no chance to save.
+   */
+  async stop(timeoutMs = 120_000, termMs = 15_000): Promise<void> {
+    const killed = await this.end(timeoutMs, termMs);
     // The last output can come after the exit (see start); callers judge
     // the log. A process that outlives the server may hold it open.
     for (let i = 0; i < 40 && this.proc !== null && !this.closed; i++) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    if (killed) throw this.exitedError("the server did not stop and was killed");
   }
 
-  private async end(timeoutMs: number): Promise<void> {
-    if (this.proc === null || this.exitInfo !== null) return;
+  /** Whether it took a SIGKILL. */
+  private async end(timeoutMs: number, termMs: number): Promise<boolean> {
+    if (this.proc === null || this.exitInfo !== null) return false;
     try {
       this.sendCommand("stop");
     } catch {
       // stdin already closed; fall through to signals.
     }
-    if (await this.waitExit(timeoutMs)) return;
+    if (await this.waitExit(timeoutMs)) return false;
     this.proc.kill("SIGTERM");
-    if (await this.waitExit(15_000)) return;
+    if (await this.waitExit(termMs)) return false;
     this.proc.kill("SIGKILL");
     await this.waitExit(10_000);
+    return true;
   }
 }
