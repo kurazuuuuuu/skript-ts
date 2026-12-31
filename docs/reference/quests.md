@@ -87,7 +87,9 @@ those left over are dropped at the player's feet.
 - These items are worked out before the rest of `reward` runs. An item
   from a variable that `reward` sets first is an error; build it in
   place instead, as in
-  `giveItem(p, withName(item("diamond sword"), str("Oath")))`.
+  `giveItem(p, withName(item("diamond sword"), str("Oath")))`. A
+  variable set by a function that `reward` calls is not noticed: the
+  item is the one from before the call, or none.
 - Items for somebody else, and items inside another statement such as
   `when`, are not checked. What does not fit is destroyed, except by
   `giveItem` under the engine, which drops it.
