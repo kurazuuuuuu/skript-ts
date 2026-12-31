@@ -1,0 +1,72 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "46ee5dad7460519bda9312705aebfc2b215486dec742896a912aefe188b516d1",
+  "summary": "ワールドボーダーの4構文を、TypeScript の API、`.sk` の出力、エンジン `WorldBorders.java`、golden、振る舞いテスト、文書で照らしました。Crit に当たるものは確認できませんでした。IR の id と引数名は変わらず、`over` は省ける引数の追加だけです。限度、秒未満の切り捨て、値がないときの扱いは、文書と実装が一致しています。`.sk` の構文は本文に verify 合格の記載があり、実行はこちらでは確かめていません。指摘は、古いままになった「`.sk` の形がない」という記述と、約3年を超える時間の扱いの差が文書にないことの2件です。範囲外の `README.md` は内蔵機能としてワールドボーダーを挙げたままなので、両モードで動くことを書き足す余地があります。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "「内蔵構文に .sk の形がない」という記述が古いまま",
+      "detail": "`docs/engine.md` の「Engine builtins」は、いまも「Builtin constructs have **no `.sk` form**」と書いています。`docs/engine.ja.md` 37 行目の「内蔵構文には `.sk` の形がありません」も同じです。この PR で、`skript-ts` 名前空間の内蔵構文 `setBorderSize`・`setBorderCenter`・`borderSize`・`borderCenter` は `.sk` の形を持ちました。`examples/mundosk.ts` の 24〜27 行目のコメントも「websocket and world-border features ... so there is no .sk form」のままです。このファイルがエンジン専用なのは、いまは WebSocket だけが理由です。",
+      "failureScenario": "文書やサンプルを読んだ人やエージェントが、ワールドボーダーを使うスクリプトはエンジン専用だと判断し、Skript モードで使うのを避けます。",
+      "file": "docs/engine.md",
+      "line": 168
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "約3年を超える時間の扱いの差が文書にない",
+      "detail": "PR の本文によると、約3年より長い時間は Skript ではエラーになり、エンジン（`WorldBorders.wholeSeconds`）は約3年に切り詰めます。`eternal` の時間もエンジンでは同じ扱いです。この差は `docs/reference/world-border.md` にも `.ja.md` にも書かれていません。本文では、切り詰めの実行も未確認です。",
+      "failureScenario": "極端に長い時間を `setBorderSize` の第3引数に渡すと、Skript ではエラーになり、エンジンではボーダーが非常にゆっくり動き始めます。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldBorders.java",
+      "line": 50
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 382082,
+    "outputTokens": 6721,
+    "durationMs": 46511
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "src",
+          "engine",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 645,
+        "files": [
+          "examples/behavior/mundosk-border.behavior.ts",
+          "examples/behavior/worldborder.behavior.ts",
+          "examples/worldborder.ts",
+          "docs/changelog/world-border.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/world-border.ja.md",
+          "docs/reference/world-border.md",
+          "tests/fixtures/worldborder.sk",
+          "tests/golden/world-border.test.ts",
+          "src/api.ts",
+          "src/features/websockets/api.ts",
+          "src/features/world-border/api.ts",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/WorldBorders.java",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
