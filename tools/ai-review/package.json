@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.332"
+    "@anthropic-ai/claude-code": "2.1.358"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
