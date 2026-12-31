@@ -25,19 +25,31 @@ afterEach(() => {
 
 describe("containerByDefault", () => {
   it("is off unless SKRIPT_TS_CONTAINER is 1", () => {
-    expect(containerByDefault({}, ["--json"])).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" }, ["--json"])).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" }, ["--json"])).toBe(false);
-    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, ["--json"])).toBe(true);
-    expect(() => containerByDefault({ SKRIPT_TS_CONTAINER: "yes" }, ["--json"])).toThrow(
-      /use 1 or 0/,
+    expect(containerByDefault({}, ["--json"], packageRootDir())).toBe(false);
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "" }, ["--json"], packageRootDir())).toBe(
+      false,
     );
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "0" }, ["--json"], packageRootDir())).toBe(
+      false,
+    );
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, ["--json"], packageRootDir())).toBe(
+      true,
+    );
+    expect(() =>
+      containerByDefault({ SKRIPT_TS_CONTAINER: "yes" }, ["--json"], packageRootDir()),
+    ).toThrow(/use 1 or 0/);
+  });
+
+  it("leaves a project that only uses skript-ts alone", () => {
+    expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [], dir)).toBe(false);
   });
 
   // .githooks/gate.sh prepares a server and passes these.
   it("gives way to options that name things on this machine", () => {
     for (const option of ["--server-dir", "--java", "--out", "--no-fresh"]) {
-      expect(containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [option, "x"])).toBe(false);
+      expect(
+        containerByDefault({ SKRIPT_TS_CONTAINER: "1" }, [option, "x"], packageRootDir()),
+      ).toBe(false);
     }
   });
 });

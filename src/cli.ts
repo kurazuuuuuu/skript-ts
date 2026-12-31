@@ -889,7 +889,7 @@ async function main(): Promise<number> {
   const verifyArgs = process.argv.slice(3);
   if (
     opts.command === "verify" &&
-    (opts.container ?? containerByDefault(process.env, verifyArgs))
+    (opts.container ?? containerByDefault(process.env, verifyArgs, rootDir))
   ) {
     return verifyInContainer({
       rootDir,

@@ -32,13 +32,26 @@ const HOST_ONLY = ["--server-dir", "--java", "--out", "--no-fresh"];
 /**
  * Whether `verify` uses a container when neither flag is given. A default
  * must not break callers that prepare a server of their own, like
- * .githooks/gate.sh, so naming one means a run on this machine.
+ * .githooks/gate.sh, so naming one means a run on this machine. So does
+ * a project that only uses skript-ts, where containers do not work.
  */
-export function containerByDefault(env: NodeJS.ProcessEnv, args: readonly string[]): boolean {
+export function containerByDefault(
+  env: NodeJS.ProcessEnv,
+  args: readonly string[],
+  rootDir: string,
+): boolean {
   const value = env["SKRIPT_TS_CONTAINER"] ?? "";
   if (value === "" || value === "0") return false;
   if (value !== "1") throw new Error(`invalid SKRIPT_TS_CONTAINER: ${value} (use 1 or 0)`);
-  return !args.some((arg) => HOST_ONLY.includes(arg));
+  return isCheckout(rootDir) && !args.some((arg) => HOST_ONLY.includes(arg));
+}
+
+/** Whether this is a checkout of skript-ts itself, not a project using it. */
+function isCheckout(rootDir: string): boolean {
+  return (
+    realpathSync(rootDir) === realpathSync(packageRootDir()) &&
+    existsSync(join(rootDir, VERIFY_DOCKERFILE))
+  );
 }
 
 /** The arguments for `verify` inside the container. */
@@ -264,7 +277,7 @@ export async function verifyInContainer(opts: ContainerVerifyOptions): Promise<n
     throw new Error("--container is not supported on Windows itself; run it inside WSL");
   }
   const rootDir = realpathSync(opts.rootDir);
-  if (rootDir !== realpathSync(packageRootDir()) || !existsSync(join(rootDir, VERIFY_DOCKERFILE))) {
+  if (!isCheckout(rootDir)) {
     throw new Error(
       "--container only works in a checkout of the skript-ts repository, started from its root",
     );
