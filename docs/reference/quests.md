@@ -1,0 +1,113 @@
+# Quests
+
+Part of the [supported subset](../reference.md).
+
+`defineQuest(id, options)` describes a quest: stages a player goes
+through once, in order, and a reward at the end. Both runtimes run it,
+because everything it creates is made of ordinary functions and
+variables. Which stage exists, and which one counts, is checked by the
+types.
+
+```ts
+import { asPlayer, attacker, defineQuest, fmt, give, onDeath, script, send } from "skript-ts";
+
+const trial = defineQuest("smith_trial", {
+  title: "The Smith's Trial",
+  first: "hunt",
+  stages: {
+    hunt: { goal: "Kill zombies", count: 3, next: "report" },
+    report: { goal: "Report to the smith", next: "done" },
+  },
+  onStage: (p, goal) => [send(p, fmt("&6Next: &f", goal))],
+  reward: (p) => [give(p, "diamond", 3), send(p, "&aWell done!")],
+  noRoom: (p) => [send(p, "&cMake some room first")],
+});
+
+export default script(
+  ...trial.definitions,
+  onDeath([trial.progress(asPlayer(attacker()), "hunt")], { victim: "zombie" }),
+);
+```
+
+`examples/quest.ts` is the whole program, with commands to accept and
+report.
+
+## Options
+
+| Option                          | Meaning                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `title`                         | The name players see; also `quest.title`.                                    |
+| `first`                         | The stage `start` enters.                                                    |
+| `stages`                        | Every stage by name: `{ goal, count?, next }`. The last `next` is `"done"`.  |
+| `reward: (p) => Stmt[]`         | Runs once, when the quest is finished.                                       |
+| `noRoom?: (p) => Stmt[]`        | Runs instead of `reward` while its items do not fit.                         |
+| `onStage?: (p, goal) => Stmt[]` | Runs for every stage that is entered, the first one included, not at `done`. |
+| `renamed?`                      | Old stage names and the stage each one is now, as in `{ slay: "hunt" }`.     |
+
+- The quest id and the stage names consist of lower-case letters,
+  digits and `_`, and start with a letter. `done` is not a stage name.
+- Every stage has to be reached from `first`, and the stages have to
+  end at `"done"`. A quest that does not is an error when the script is
+  built, as are misspelled stages the types cannot see, for example
+  from a file.
+- The callbacks must use the player they are given. They run in
+  functions, where there is no event, so `player()` and `eventPlayer()`
+  are errors.
+
+## Statements and conditions
+
+`definitions` belongs in exactly one script, spread at the top level.
+Everything else can be used in any script.
+
+| Method                       | What it does                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `start(p)`                   | Starts the quest. Nothing happens when `p` started it before, finished or not.            |
+| `advance(p, from)`           | Leaves the stage `from`, whatever its count. Nothing happens in any other stage.          |
+| `progress(p, stage, by = 1)` | Counts, and leaves the stage when the count is reached. Nothing happens in another stage. |
+| `reset(p)`                   | Forgets everything about `p`, who can then start again.                                   |
+| `is(p, stage)`               | Condition: `p` is in this stage; `"done"` for finished.                                   |
+| `notStarted(p)`              | Condition: `p` never started the quest.                                                   |
+| `goal(p)`                    | The goal as text, with the count: `Kill zombies (1/3)`. No value outside a stage.         |
+
+- `progress` accepts only stages with a `count`.
+- The new stage is saved before anything else happens. Repeating a
+  step, or taking it late, never moves a player back and never pays a
+  reward twice.
+- Without a player nothing happens: `asPlayer(attacker())` has no value
+  when a zombie was killed by a fall or by a skeleton.
+
+## Reward and room
+
+`give` and `giveItem` written directly in `reward` are checked before
+the quest is finished. If one of them does not fit, the player stays in
+the last stage and `noRoom` runs; the next `advance` or `progress`
+tries again. Items that fit one by one but not together are paid, and
+those left over are dropped at the player's feet. Items inside another
+statement, such as `when`, are not checked, and Skript destroys what
+does not fit.
+
+## What is saved
+
+The stage is in `{quest_<id>::<uuid>}` and the count in
+`{questcount_<id>::<uuid>}`, by UUID in both runtimes. Progress
+survives reloading the scripts and restarting the server.
+
+- The stage names are saved. After renaming a stage in a quest that is
+  in use, list the old name in `renamed`; otherwise the players in that
+  stage are in none. An unknown name is kept, not deleted, so adding
+  `renamed` later still helps them.
+- Goals, counts and rewards are not saved: a change applies to
+  everyone at once. If a count becomes smaller than what a player has,
+  the next `progress` ends the stage.
+
+A server that is killed is different (probed on Skript 2.17.1 and
+Paper 1.21.11). `/reload confirm` and a normal stop lose nothing.
+
+- The engine saves a change within a tick. A player who was just
+  rewarded is still finished after the server is killed, but the server
+  itself had not saved their inventory yet, so the items are gone.
+- Skript writes its variables when the server stops. A single change
+  was still not on disk after ten minutes, and killing the server put
+  the quest back to where it was at the last start. If the server had
+  saved the inventory in the meantime, the player keeps the items and
+  can earn the reward again.
