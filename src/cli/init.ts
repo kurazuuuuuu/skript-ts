@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
 /**
@@ -107,6 +107,39 @@ export interface ScaffoldResult {
   created: string[];
   /** Relative paths left untouched because they already existed. */
   skipped: string[];
+  /**
+   * When an existing package.json was left in place: the entries
+   * this scaffold needs that it does not have (dependency or
+   * script keys), so the next-step guidance can name them instead
+   * of sending the user into a missing-script failure.
+   */
+  missing: string[];
+}
+
+/** The package.json entries the scaffold relies on, as "section.key" labels. */
+export function missingPackageJsonEntries(contents: string): string[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(contents);
+  } catch {
+    return ["package.json (could not be parsed as JSON)"];
+  }
+  const root = (typeof parsed === "object" && parsed !== null ? parsed : {}) as Record<
+    string,
+    unknown
+  >;
+  const section = (name: string): Record<string, unknown> => {
+    const value = root[name];
+    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  };
+  const missing: string[] = [];
+  if (section("dependencies")["skript-ts"] === undefined) missing.push("dependencies.skript-ts");
+  if (section("devDependencies")["typescript"] === undefined)
+    missing.push("devDependencies.typescript");
+  for (const script of ["build", "watch", "typecheck"]) {
+    if (section("scripts")[script] === undefined) missing.push(`scripts.${script}`);
+  }
+  return missing;
 }
 
 /**
@@ -119,11 +152,19 @@ export function scaffoldProject(dir: string): ScaffoldResult {
   mkdirSync(absDir, { recursive: true });
   const created: string[] = [];
   const skipped: string[] = [];
+  let missing: string[] = [];
   try {
     for (const file of scaffoldFiles(absDir)) {
       const target = join(absDir, file.rel);
       if (existsSync(target)) {
         skipped.push(file.rel);
+        if (file.rel === "package.json") {
+          try {
+            missing = missingPackageJsonEntries(readFileSync(target, "utf8"));
+          } catch {
+            missing = ["package.json (could not be read)"];
+          }
+        }
         continue;
       }
       mkdirSync(join(absDir, file.rel, ".."), { recursive: true });
@@ -136,5 +177,5 @@ export function scaffoldProject(dir: string): ScaffoldResult {
     const note = created.length > 0 ? ` (already created: ${created.join(", ")})` : "";
     throw new Error(`${err instanceof Error ? err.message : String(err)}${note}`, { cause: err });
   }
-  return { dir: absDir, created, skipped };
+  return { dir: absDir, created, skipped, missing };
 }
