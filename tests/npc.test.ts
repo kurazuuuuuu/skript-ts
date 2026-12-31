@@ -73,6 +73,13 @@ describe("defineNpc", () => {
     expect(own).not.toContain('"&6Smith&r: "');
     expect(own).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 20/);
     expect(own).not.toContain('"kind": "distanceBetween"');
+    // Even then the first thing a choice does is to see whether the NPC is there.
+    const { body } = JSON.parse(own) as { body: { id?: string; body: unknown[] }[] };
+    const handler = body.find(({ id }) => id === "skript-ts:choice");
+    expect(handler?.body[0]).toMatchObject({
+      kind: "if",
+      cond: { kind: "not", cond: { kind: "isSet", target: { id: "skript-ts:actor" } } },
+    });
     for (const range of [0, -1, Number.NaN]) expect(() => ir({ range })).toThrow("range");
     // Also while there is nothing to choose.
     expect(() => loose({ bye: { say: ["Bye"] } }, ["bye"], { secondsToChoose: 0 })).toThrow(

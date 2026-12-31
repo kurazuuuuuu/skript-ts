@@ -59,7 +59,7 @@ export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
   secondsPerLine?: number;
   /** How long the choices can be clicked (default 60). */
   secondsToChoose?: number;
-  /** How near the player has to be when they click a choice, in blocks (default 8); `Infinity` for any distance. */
+  /** How near the player has to be when they click a choice, in blocks (default 8); `Infinity` for anywhere while the NPC is there. */
   range?: number;
 }
 
@@ -211,11 +211,11 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     return [ifElse(condition, [chosen], otherwise.length > 0 ? otherwise : undefined)];
   }, []);
 
-  /** Without a value, as in another world or without a body, no comparison holds. */
-  const stopIfFar =
+  /** Whatever a choice does, the NPC has to be there. A distance has no value to compare in another world or without a body. */
+  const isWithinReach =
     range === Infinity
-      ? []
-      : [stopIf(not(lessOrEqual(distanceBetween(player(), actor(own)), range)))];
+      ? isSet(actor(own))
+      : lessOrEqual(distanceBetween(player(), actor(own)), range);
 
   const was = localVar("npc_was");
   const answers = Object.entries(dialog).flatMap(([node, { choices }]) =>
@@ -251,7 +251,9 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     ),
   ];
   if (answers.length > 0)
-    definitions.push(onChoice(own, [...stopIfFar, set(was, offered), ...answers, ...goOn]));
+    definitions.push(
+      onChoice(own, [stopIf(not(isWithinReach)), set(was, offered), ...answers, ...goOn]),
+    );
 
   return { id, definitions, entity: () => actor(own) };
 }

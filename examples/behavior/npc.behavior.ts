@@ -93,7 +93,11 @@ export default defineBehavior(async (t) => {
       await click(ann);
     });
 
-    // "Yes" runs its statements once, and opens another node from now on.
+    // A choice waits for a body that comes back. ("Yes" runs its
+    // statements once, and opens another node from now on.)
+    await t.console("kill @e[type=mannequin,name=Baker]");
+    while (ann.countEntities("mannequin") > 0) await t.sleep(25);
+    while (ann.countEntities("mannequin") === 0) await t.sleep(25);
     const yes = choice(ann, "[Yes, please]");
     await expect("a yes", ann, HERE, () => {
       ann.pressChatButton(yes);
