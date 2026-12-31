@@ -1,0 +1,44 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "daa529f3f8ac83f1054a22dd09d245dd784ab81323feadc6fe8c3f4386c4420b",
+  "summary": "エンジンの `formatNumber` が 1e15 以上の整数を指数表記でなく全桁で書く変更を、呼び出し元 (表示・座標・変数の添字) と合わせて確認しました。`BigDecimal(Double.toString(d)).toPlainString()` は、負の値や非常に大きい値でも余分な小数部の無い整数表記になります。添字の名前が変わる影響は変更点の文書に書かれ、本家の probe と両モードの verify の結果も本文にあります。Crit・Major・Minor に当たる問題は無く、古くなったコメントの nit が 1 件だけです。既存の問題として、範囲外の `src/preview/values.ts` の `formatNumber` は `String(n)` を使うため、1e21 以上では指数表記になりエンジンと一致しません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "整数型の表示のコメントが古い挙動のまま",
+      "detail": "`stringify` の整数型の分岐のコメント (312〜317 行) は「formatNumber は 1e15 で Double.toString (指数表記) に切り替わる」と説明していますが、この PR で `formatNumber` は全桁を書くようになりました。今この分岐が必要な理由は、long の正確な桁 (例: 9223372036854775807) が double を経由すると 9223372036854776000 になることだけです。コメントをその内容に直すのがよいです。",
+      "failureScenario": "後で直す人がコメントを読み、formatNumber が今も指数表記を返すと誤解します。",
+      "file": "engine/src/main/java/net/krz/skriptts/Texts.java",
+      "line": 313
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 68169,
+    "outputTokens": 3282,
+    "durationMs": 24146
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 15,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "docs/changelog/large-numbers.md",
+          "examples/behavior/parsenumber.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
