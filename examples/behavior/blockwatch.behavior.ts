@@ -157,6 +157,54 @@ export default defineBehavior(async (t) => {
       );
       await holds(`block ${x + 1} -60 787 ${head}`, `${head} is before the piston at ${x}`);
     }
+    // The outside piston (833) retracting with nothing to pull: its
+    // head's own cell changes, so the retract is announced too (issue #304).
+    await hear(
+      "the plain piston retracts empty",
+      ["piston: piston head by <none>", "piston from piston"],
+      () => t.console("setblock 833 -60 788 air"),
+    );
+    await holds("block 834 -60 787 air", "the head is gone");
+    await clean();
+
+    // A sticky piston outside the plot retracting with nothing to pull
+    // fires no retract event at all (measured): the head goes back
+    // unannounced. The plain piston above is the empty retract that
+    // does announce.
+    await run("setblock 835 -60 787 sticky_piston[facing=east]");
+    await hear(
+      "the sticky piston extends empty",
+      ["piston: air by <none>", "piston from sticky piston"],
+      () => t.console("setblock 835 -60 788 redstone_block"),
+    );
+    const stickyMark = bot.messages.length;
+    await t.console("setblock 835 -60 788 air");
+    await t.sleep(800);
+    if (bot.messages.slice(stickyMark).some((m) => m.startsWith("piston"))) {
+      throw new Error("an empty sticky retract announced itself");
+    }
+    await holds("block 836 -60 787 air", "the sticky head is gone");
+    await clean();
+
+    // Cancelling that empty retract stops it whole: a piston at the
+    // plot edge, already extended with its head in the plot, powered
+    // and then unpowered, keeps its head.
+    await run(
+      "setblock 819 -60 787 piston[facing=east,extended=true]",
+      "setblock 820 -60 787 piston_head[facing=east]",
+      "setblock 819 -60 788 redstone_block",
+    );
+    await t.sleep(400);
+    await holds("block 820 -60 787 piston_head", "the head is in the plot");
+    await hear(
+      "the cancelled empty retract",
+      ["piston: piston head by <none>", "piston from piston"],
+      () => t.console("setblock 819 -60 788 air"),
+    );
+    await holds(
+      "block 820 -60 787 piston_head",
+      "the cancelled retract keeps the head in the plot",
+    );
     await clean();
 
     // A sticky piston retracting: it tries to pull a block of the plot
@@ -197,6 +245,26 @@ export default defineBehavior(async (t) => {
     await holds("block 818 -60 787 dirt", "the dirt was pulled back beside the piston");
     await clean();
 
+    // A sticky piston just outside the plot, its back to the plot edge
+    // (829): it pulls a block back beside itself, and only that — the
+    // cell behind it is not part of the retract, so the pull goes
+    // through even though that cell is in the plot (issue #304).
+    await run("setblock 830 -60 787 sticky_piston[facing=east]");
+    await hear(
+      "the edge sticky piston extends",
+      ["piston: air by <none>", "piston from sticky piston"],
+      () => t.console("setblock 830 -60 788 redstone_block"),
+    );
+    await t.console("setblock 832 -60 787 dirt");
+    await hear(
+      "the edge sticky piston retracts",
+      ["piston: dirt by <none>", "piston from moving piston"],
+      () => t.console("setblock 830 -60 788 air"),
+      { others: ["piston: air by <none>"] },
+    );
+    await holds("block 831 -60 787 dirt", "the dirt was pulled back beside the piston");
+    await clean();
+
     // An explosion across the border: only the plot stays.
     await run(
       "fill 810 -61 778 842 -61 792 bedrock",
@@ -208,6 +276,23 @@ export default defineBehavior(async (t) => {
     );
     await holds("block 829 -60 786 dirt", "the dirt in the plot is still there");
     await holds("block 831 -60 786 air", "the sand beside it is gone");
+    await clean();
+
+    // A block explosion across the border (BlockExplodeEvent): a respawn
+    // anchor used in the overworld explodes, as a bed does outside its
+    // own dimension (the sandbox has the one world, so the anchor is the
+    // way to fire the same event here). The plot's dirt stays, the
+    // anchor beside it goes.
+    await run("setblock 829 -60 786 dirt", "setblock 830 -60 786 respawn_anchor[charges=4]");
+    await stand(829, "glowstone", 786.5);
+    await hear(
+      "a block explosion",
+      ["<none> explosion: dirt by <none>", "<none> explosion: stone by <none>"],
+      () => bot.rightClick({ x: 830, y: -60, z: 786 }, ["main"]),
+      { others: ["fire: air by <none>"] },
+    );
+    await holds("block 829 -60 786 dirt", "the dirt in the plot is still there");
+    await holds("block 830 -60 786 air", "the anchor beside it is gone");
     await clean();
 
     // Water at the border stays out.

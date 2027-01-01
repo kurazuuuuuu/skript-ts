@@ -12,7 +12,7 @@ Standard Skript 2.17.1 syntax on Paper 1.21.11, counted 2027-01-01, against skri
 - `emitted`: written, with golden-test evidence (the class occurs in a sample's emitted `.sk` and that sample has a golden fixture, or a judgement records golden evidence), but no behavior suite runs it.
 - `partial`: only some forms can be written; the note says which cannot.
 - `missing`: no written evidence found that it can be written as `.sk` (no builder in a sample, corpus entry, or golden fixture). This is a conservative lower bound: generic escape hatches such as `call(name, ...)` for function names, or `defineExtension()` raw text, may still emit some of these; they do not count as writable here. (A few constructs also exist only as engine-only builders — marked engine-only in the reference docs — and intentionally have no `.sk` form; engine-only builders still count as missing here.)
-- Maintenance: if a behavior suite is renamed or removed, re-run `tools/coverage/extract.sh` (a manual server run) and regenerate; do not hand-edit the JSON or tables, or the evidence will drift from what was measured.
+- Maintenance: if a behavior suite is renamed or removed, re-run `tools/coverage/extract.sh` (a manual server run) and regenerate; do not hand-edit the JSON or tables, or the evidence will drift from what was measured. The evidence snippets are matched against the suites as a failure only there, when the data is rebuilt; `pnpm test` matches them too but only warns, so editing a suite's wording never blocks unrelated work.
 - Writable = verified + executed + emitted. Partial is never counted as writable.
 - Engine: there is no per-entry engine column. The same behavior suites also run under the engine in `verify`, so a verified/executed entry's suites are sample-level engine evidence, not a per-construct engine guarantee.
 - Policy: new features are added to the engine only; covering every Skript syntax in `.sk` is not a goal. This table only records what is evidenced writable today and what is not. See [where a feature goes](extensions.md#where-a-feature-goes).
@@ -671,7 +671,7 @@ Standard Skript 2.17.1 syntax on Paper 1.21.11, counted 2027-01-01, against skri
 | ender-chest | ch.njol.skript.expressions.ExprEnderChest | 2 | verified | enderChestOf | enderchest, handletexts | enderchest.behavior.ts:`"diamonds in the chest: 10 \| in it: 5 diamond \| in it: 1 coal \| in it:` |  |
 | entities | ch.njol.skript.expressions.ExprEntities | 6 | partial | loopPlayers/displaysTagged |  |  | radius, world and type selections cannot be written (all players and tagged entities only) |
 | entity | ch.njol.skript.expressions.ExprEntity | 1 | verified | player | blockchanges, boolcond, bossbar, chatlog, clicks, commands, comparisons, consolecmd, consolehold, conversions, cooldown, customitems, display, displays, enderchest, entity, events2, events3, events4, facing, fishing, fishing2, fontui, functions, gameplay, giveoverflow, gui, gui2, handletexts, interactions, inventory, isset, itemedges, kit, lists, loadorder1, logic, math, memoryvar, mobcontrol, move, music, numbercompare, online, onload, orelse, parsenumber, quest, random, sorted, stale, state, table, terrain, text, textedges, texttags, time, timespan, uuidof, varhandles, varindex, varrestart, welcome, whilelogic, world, worldborder | welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);` |  |
-| entity-attribute | ch.njol.skript.expressions.ExprEntityAttribute | 2 | verified | attributeOf | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| entity-attribute | ch.njol.skript.expressions.ExprEntityAttribute | 2 | verified | attributeOf | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | entity-item-use-time | ch.njol.skript.expressions.ExprEntityItemUseTime | 2 | missing |  |  |  |  |
 | entity-owner | ch.njol.skript.expressions.ExprEntityOwner | 2 | missing |  |  |  |  |
 | entity-size | ch.njol.skript.expressions.ExprEntitySize | 2 | missing |  |  |  |  |
@@ -1133,7 +1133,7 @@ Standard Skript 2.17.1 syntax on Paper 1.21.11, counted 2027-01-01, against skri
 
 | Name | Class | Patterns | Status | Builder | Suites | Evidence | Note |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
-| attributetype | org.bukkit.attribute.Attribute | 0 | verified | attributeOf | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| attributetype | org.bukkit.attribute.Attribute | 0 | verified | attributeOf | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | audience | net.kyori.adventure.audience.Audience | 0 | executed |  | conversions, stale, varrestart |  |  |
 | bannerpattern | org.bukkit.block.banner.Pattern | 0 | missing |  |  |  |  |
 | bannerpatterntype | org.bukkit.block.banner.PatternType | 0 | missing |  |  |  |  |
@@ -1176,7 +1176,7 @@ Standard Skript 2.17.1 syntax on Paper 1.21.11, counted 2027-01-01, against skri
 | entitysnapshot | org.bukkit.entity.EntitySnapshot | 0 | missing |  |  |  |  |
 | entitytype | org.skriptlang.skript.bukkit.entity.EntityType | 0 | verified | typeOf | comparisons, conversions, displays, entity, entitytypes, facing, interactions, mobcontrol, stale, state, varrestart | entitytypes.behavior.ts:`await expectSaid("ettypes", [` |  |
 | environment | org.bukkit.World$Environment | 0 | missing |  |  |  |  |
-| equipmentslot | org.bukkit.inventory.EquipmentSlot | 0 | verified | setEquipment | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| equipmentslot | org.bukkit.inventory.EquipmentSlot | 0 | verified | setEquipment | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | equippablecomponent | org.skriptlang.skript.bukkit.itemcomponents.equippable.EquippableWrapper | 0 | missing |  |  |  |  |
 | executable | org.skriptlang.skript.util.Executable | 0 | missing |  |  |  |  |
 | experience | ch.njol.skript.util.Experience | 0 | missing |  |  |  |  |

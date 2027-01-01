@@ -205,9 +205,91 @@ function cleanRegistration(rawId: string | undefined, cls: string): string {
 
 const EVIDENCE_RE = /^([\w-]+)\.behavior\.ts:`(.*)`$/s;
 
-/** Syntactic shapes an asserting suite line (or its call context) can take. */
+/**
+ * Syntactic shapes an asserting suite line (or its call context) can
+ * take. Local helper names are not in here: whether one asserts is
+ * its definition's business, not its name's, so a snippet on such a
+ * call alone never vouches for a construct.
+ */
 export const ASSERTING_LINE =
-  /waitFor|waitNew|expect|ask\(|waitMsg|expectBlock|expectHealth|waitHurt|expectGap|expectSequence|throw|waitForTitle|waitForBossBar|waitForActionBar|waitForSound|expectInventory|expectNo|until\(|say\(|await run\(/;
+  /waitFor|waitNew|expect|ask\(|waitMsg|expectBlock|expectHealth|waitHurt|expectGap|expectSequence|throw|waitForTitle|waitForBossBar|waitForActionBar|waitForSound|expectInventory|expectNo|until\(/;
+
+/**
+ * Whether text calls a local helper of the suite whose definition
+ * throws — an asserting helper, whatever it is called. A helper that
+ * only inputs (chats, runs a command) never throws, so its call
+ * vouches for nothing. The definition looked at ends at its closing
+ * brace, or at its semicolon for a one-line expression body.
+ */
+function callsAssertingHelper(text: string, suiteText: string): boolean {
+  for (const call of text.matchAll(/\b([A-Za-z_$][\w$]*)\(/g)) {
+    const name = call[1] as string;
+    let at = suiteText.indexOf(`const ${name} =`);
+    if (at < 0) at = suiteText.indexOf(`function ${name}(`);
+    if (at < 0) continue;
+    const rest = suiteText.slice(at);
+    // The definition ends at its closing brace, or — for a one-line
+    // expression body — at its semicolon, whichever the definition
+    // has. Code after it is not part of the definition.
+    let end = Math.min(1500, rest.length);
+    const brace = rest.indexOf("{");
+    const semi = rest.indexOf(";");
+    if (semi > 0 && (brace < 0 || semi < brace)) {
+      end = Math.min(end, semi + 1);
+    } else if (brace >= 0) {
+      // Count braces outside strings and comments: an apostrophe in a
+      // comment must not start a "string" that swallows the close.
+      let depth = 0;
+      let quote = "";
+      let lineComment = false;
+      let blockComment = false;
+      for (let i = brace; i < rest.length; i++) {
+        const ch = rest[i] as string;
+        const next = rest[i + 1] ?? "";
+        if (quote) {
+          if (ch === "\\") i++;
+          else if (ch === quote) quote = "";
+          continue;
+        }
+        if (blockComment) {
+          if (ch === "*" && next === "/") {
+            blockComment = false;
+            i++;
+          }
+          continue;
+        }
+        if (lineComment) {
+          if (ch === "\n") lineComment = false;
+          continue;
+        }
+        if (ch === "/" && next === "/") {
+          lineComment = true;
+          i++;
+        } else if (ch === "/" && next === "*") {
+          blockComment = true;
+          i++;
+        } else if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+        else if (ch === "{") depth++;
+        else if (ch === "}" && --depth === 0) {
+          end = Math.min(end, i + 1);
+          break;
+        }
+      }
+    }
+    // Comments are not code: a "throw" mentioned in one is not a throw.
+    if (
+      /\bthrow\b/.test(
+        rest
+          .slice(0, end)
+          .replace(/\/\/[^\n]*/g, "")
+          .replace(/\/\*[\s\S]*?\*\//g, ""),
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Whether an evidence reference ("suite.behavior.ts:`<snippet>`") names a
@@ -226,9 +308,8 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
   if (at < 0) return false;
   // The asserting token must belong to the same statement: walk up from
   // the snippet line to the statement start (the previous line ending
-  // with ";"), so nearby unrelated assertions do not vouch for it. A
-  // quoted expected-value line (an entry of an asserted table) counts on
-  // its own: the statement check above cannot see the consuming call.
+  // with ";" or "}"), so nearby unrelated assertions — or one across a
+  // block boundary — do not vouch for it.
   let start = at;
   while (start > 0) {
     const prev = lines[start - 1] as string;
@@ -236,12 +317,37 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
       start--;
       continue;
     }
-    if (prev.trimEnd().endsWith(";")) break;
+    if (prev.trimEnd().endsWith(";") || prev.trimEnd().endsWith("}")) break;
     start--;
   }
-  if ((lines[at] as string).trimStart().startsWith('"')) return true;
   const end = (lines[at] as string).trimEnd().endsWith(";") ? at + 1 : at + 2;
-  return ASSERTING_LINE.test(lines.slice(start, end).join("\n"));
+  const windowText = lines.slice(start, end).join("\n");
+  if (ASSERTING_LINE.test(windowText) || callsAssertingHelper(windowText, suiteText)) return true;
+  // A quoted expected-value line (an entry of an asserted table) counts
+  // only through its table: the named table it sits in must be used at
+  // an asserting call somewhere in the suite. A quoted line in a table
+  // nobody asserts on (an input-command list, say) proves nothing.
+  if (!(lines[at] as string).trimStart().startsWith('"')) return false;
+  let name: string | undefined;
+  let declAt = -1;
+  for (let i = at; i >= 0 && i >= at - 60; i--) {
+    const decl = /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b[^=]*=\s*\[/.exec(lines[i] as string);
+    if (decl) {
+      name = decl[1];
+      declAt = i;
+      break;
+    }
+    if ((lines[i] as string).trimEnd().endsWith(";")) break;
+  }
+  if (name === undefined) return false;
+  const word = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  return lines.some((line, i) => {
+    // A use is a later line naming the table; the declaration line
+    // itself (and whatever assertion happens to precede it) is not.
+    if (i <= declAt || i === at || !word.test(line)) return false;
+    const near = lines.slice(Math.max(0, i - 1), i + 4).join("\n");
+    return ASSERTING_LINE.test(near) || callsAssertingHelper(near, suiteText);
+  });
 }
 
 interface Internal extends CoverageEntry {
@@ -414,9 +520,7 @@ export function buildCoverage(): CoverageData {
               !/^[\d(]/.test(name.trim())
             );
           });
-    if (external.length > 0) {
-      for (const name of external) entry.requiredExternal.add(name);
-    }
+    for (const name of external) entry.requiredExternal.add(name);
   }
 
   // An effect class that is also registered as a section counts once.

@@ -487,7 +487,7 @@
   "ch.njol.skript.expressions.ExprEntityAttribute": {
     "status": "verified",
     "builder": "attributeOf",
-    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+    "evidence": "entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20`"
   },
   "ch.njol.skript.expressions.ExprVelocity": {
     "status": "verified",
@@ -862,12 +862,12 @@
   "org.bukkit.attribute.Attribute": {
     "status": "verified",
     "builder": "attributeOf",
-    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+    "evidence": "entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20`"
   },
   "org.bukkit.inventory.EquipmentSlot": {
     "status": "verified",
     "builder": "setEquipment",
-    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+    "evidence": "entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20`"
   },
   "org.bukkit.boss.KeyedBossBar": {
     "status": "verified",

@@ -12,7 +12,7 @@ Paper 1.21.11 上の Skript 2.17.1 標準構文に対する skript-ts の対応�
 - `emitted`: 書けて、golden テストの根拠がある物（見本の出力 `.sk` に現れ、その見本に golden フィクスチャがあるか、判定で golden の根拠を記録した物）。振る舞いスイートでの実行はありません。
 - `partial`: 一部の形だけ書ける物。書けない形を備考に一言で書きます。
 - `missing`: `.sk` で書ける根拠が見つからなかった物（見本のビルダー・corpus・golden フィクスチャのいずれも無し）。保守的な下限です。`call(name, ...)` のような汎用の逃げ道や `defineExtension()` の生テキストで出せる物もありますが、ここでは書けると数えません。（エンジン専用ビルダーだけがある構文もあり、reference ドキュメントで engine-only と明記されています。それらは .sk の形を持たない前提ですが、ここでも missing に数えます。）
-- 維持: 振る舞いスイートが改名・削除されたら、`tools/coverage/extract.sh`（手動のサーバー実行）を流して再生成してください。JSON や表の手編集はしないでください（根拠が実測からずれます）。
+- 維持: 振る舞いスイートが改名・削除されたら、`tools/coverage/extract.sh`（手動のサーバー実行）を流して再生成してください。JSON や表の手編集はしないでください（根拠が実測からずれます）。根拠の断片とスイートの照合が失敗になるのは、データを再生成するときだけです。`pnpm test` でも照合しますが、失敗にはせず警告だけ出すので、スイートの文言を変えても無関係な作業は止まりません。
 - 「書ける」= verified + executed + emitted。partial は書けると数えません。
 - エンジン: 行ごとの列はありません。同じスイートは `verify` でエンジンでも動くため、verified / executed の行のスイート名が、見本単位でのエンジン側の根拠になります。構文ごとの保証ではありません。
 - 方針: 新しい機能はエンジンだけに足します。Skript の全構文を `.sk` に出せるようにすることは目標ではありません。この表は、いま書けると根拠がある物と、見つからなかった物を記録するためのものです。（方針は [docs/extensions.md](extensions.md#where-a-feature-goes) を参照）
@@ -671,7 +671,7 @@ Paper 1.21.11 上の Skript 2.17.1 標準構文に対する skript-ts の対応�
 | ender-chest | ch.njol.skript.expressions.ExprEnderChest | 2 | verified | enderChestOf | enderchest, handletexts | enderchest.behavior.ts:`"diamonds in the chest: 10 \| in it: 5 diamond \| in it: 1 coal \| in it:` |  |
 | entities | ch.njol.skript.expressions.ExprEntities | 6 | partial | loopPlayers/displaysTagged |  |  | 半径・ワールド・種別の選択は書けない（全プレイヤーとタグ付きエンティティだけ） |
 | entity | ch.njol.skript.expressions.ExprEntity | 1 | verified | player | blockchanges, boolcond, bossbar, chatlog, clicks, commands, comparisons, consolecmd, consolehold, conversions, cooldown, customitems, display, displays, enderchest, entity, events2, events3, events4, facing, fishing, fishing2, fontui, functions, gameplay, giveoverflow, gui, gui2, handletexts, interactions, inventory, isset, itemedges, kit, lists, loadorder1, logic, math, memoryvar, mobcontrol, move, music, numbercompare, online, onload, orelse, parsenumber, quest, random, sorted, stale, state, table, terrain, text, textedges, texttags, time, timespan, uuidof, varhandles, varindex, varrestart, welcome, whilelogic, world, worldborder | welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);` |  |
-| entity-attribute | ch.njol.skript.expressions.ExprEntityAttribute | 2 | verified | attributeOf | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| entity-attribute | ch.njol.skript.expressions.ExprEntityAttribute | 2 | verified | attributeOf | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | entity-item-use-time | ch.njol.skript.expressions.ExprEntityItemUseTime | 2 | missing |  |  |  |  |
 | entity-owner | ch.njol.skript.expressions.ExprEntityOwner | 2 | missing |  |  |  |  |
 | entity-size | ch.njol.skript.expressions.ExprEntitySize | 2 | missing |  |  |  |  |
@@ -1133,7 +1133,7 @@ Paper 1.21.11 上の Skript 2.17.1 標準構文に対する skript-ts の対応�
 
 | Name | Class | Patterns | Status | Builder | Suites | Evidence | Note |
 | --- | --- | ---: | --- | --- | --- | --- | --- |
-| attributetype | org.bukkit.attribute.Attribute | 0 | verified | attributeOf | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| attributetype | org.bukkit.attribute.Attribute | 0 | verified | attributeOf | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | audience | net.kyori.adventure.audience.Audience | 0 | executed |  | conversions, stale, varrestart |  |  |
 | bannerpattern | org.bukkit.block.banner.Pattern | 0 | missing |  |  |  |  |
 | bannerpatterntype | org.bukkit.block.banner.PatternType | 0 | missing |  |  |  |  |
@@ -1176,7 +1176,7 @@ Paper 1.21.11 上の Skript 2.17.1 標準構文に対する skript-ts の対応�
 | entitysnapshot | org.bukkit.entity.EntitySnapshot | 0 | missing |  |  |  |  |
 | entitytype | org.skriptlang.skript.bukkit.entity.EntityType | 0 | verified | typeOf | comparisons, conversions, displays, entity, entitytypes, facing, interactions, mobcontrol, stale, state, varrestart | entitytypes.behavior.ts:`await expectSaid("ettypes", [` |  |
 | environment | org.bukkit.World$Environment | 0 | missing |  |  |  |  |
-| equipmentslot | org.bukkit.inventory.EquipmentSlot | 0 | verified | setEquipment | entity | entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na` |  |
+| equipmentslot | org.bukkit.inventory.EquipmentSlot | 0 | verified | setEquipment | entity | entity.behavior.ts:`entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=0 airs boots=0 airs name=Boss Zombie dmg=5 armor=2 maxhp=20` |  |
 | equippablecomponent | org.skriptlang.skript.bukkit.itemcomponents.equippable.EquippableWrapper | 0 | missing |  |  |  |  |
 | executable | org.skriptlang.skript.util.Executable | 0 | missing |  |  |  |  |
 | experience | ch.njol.skript.util.Experience | 0 | missing |  |  |  |  |

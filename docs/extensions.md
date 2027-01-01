@@ -34,6 +34,12 @@ declaration in TypeScript.
   apart from the core. That mechanism is also open to projects of
   your own: a new addon that needs Java uses it, rather than
   reaching into the core.
+- World is the exception to both halves. Its addon
+  (`skript-ts/addons/world`, `defineWorld` and `WorldCanvas`) is
+  TypeScript only and has no extension namespace: the CLI runs it
+  to make the migrations. The Java that applies them
+  (`WorldMigrations`) is in the core, held by the plugin directly,
+  instead of registering as an addon the way the seven above do.
 - Some basic building blocks are engine-only, such as areas and item tags.
   They are in the core all the same: addons and games are built from them.
 - Quests are an addon that also works as `.sk`, because they only use

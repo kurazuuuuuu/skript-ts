@@ -63,6 +63,9 @@ location; a victim is an entity.
   destination. If there is no way, it goes as near as it can.
 - An entity as the destination means the place where it is now; the mob
   does not follow it. `moveTo(mob, mob)` stops a mob.
+- A destination with no world — a location whose world has no value, from
+  an unset variable or a name with no such world — does nothing: the mob
+  does not move.
 - A walk is a wish: strolling and attacking replace it. Where a mob has to
   arrive, repeat the call until it is there, as `/mcgo` in the example does.
 - Without AI a mob does not walk. Slimes, bats and players do not obey.

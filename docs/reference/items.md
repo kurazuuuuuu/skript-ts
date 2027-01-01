@@ -243,9 +243,12 @@ clicking through a live GUI; see the development log):
   as the inventory means their own inventory, and a
   valueless item clears the slot. An item with no item form
   (`wall torch`, `potted allium`) clears it too, as in
-  Skript (probed): it is a value in Skript, but writing it
-  to a slot, the equipment or the cursor leaves air there,
-  and giving one hands over nothing. The same goes for an
+  Skript (probed for slots and equipment): it is a value in
+  Skript, but writing it to a slot or the equipment leaves
+  air there, and giving one hands over nothing. The cursor
+  is engine-only — Skript has no cursor syntax to probe —
+  and writing one there clears it too (measured on the
+  engine, covered by `gui2cursor`). The same goes for an
   unset value — there is no warning either way, so a slot
   you mean to keep is only written with a real item. `openInventory(player,
   inv)` shows an inventory value; `openGui(player,
