@@ -27,6 +27,8 @@ import type { Script } from "../src/index.js";
 //
 //   /g2copen     open a 1-row GUI titled "G2C" ("opened")
 //   /g2cgive     put 7 emeralds on the player's cursor ("gave")
+//   /g2cbad      put an item with no item form (a wall torch) there:
+//                the cursor goes empty ("bad set")
 //   /g2cmode     clicks replace the cursor with 3 diamonds
 //   /g2cmodeoff  stop replacing the cursor
 //
@@ -37,6 +39,10 @@ export const gui2CursorScript: Script = script(
   command("g2cgive", null, [
     setCursorItem(player(), withAmount(item("emerald"), num(7))),
     send(player(), str("gave")),
+  ]),
+  command("g2cbad", null, [
+    setCursorItem(player(), item("wall torch")),
+    send(player(), str("bad set")),
   ]),
   command("g2cmode", null, [
     set(variable("g2cmode"), str("swap")),

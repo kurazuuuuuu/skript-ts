@@ -205,9 +205,14 @@ function cleanRegistration(rawId: string | undefined, cls: string): string {
 
 const EVIDENCE_RE = /^([\w-]+)\.behavior\.ts:`(.*)`$/s;
 
-/** Syntactic shapes an asserting suite line (or its call context) can take. */
+/**
+ * Syntactic shapes an asserting suite line (or its call context) can
+ * take. Local helper names are not in here: whether one asserts is
+ * its definition's business, not its name's, so a snippet on such a
+ * call alone never vouches for a construct.
+ */
 export const ASSERTING_LINE =
-  /waitFor|waitNew|expect|ask\(|waitMsg|expectBlock|expectHealth|waitHurt|expectGap|expectSequence|throw|waitForTitle|waitForBossBar|waitForActionBar|waitForSound|expectInventory|expectNo|until\(|say\(|await run\(/;
+  /waitFor|waitNew|expect|ask\(|waitMsg|expectBlock|expectHealth|waitHurt|expectGap|expectSequence|throw|waitForTitle|waitForBossBar|waitForActionBar|waitForSound|expectInventory|expectNo|until\(/;
 
 /**
  * Whether an evidence reference ("suite.behavior.ts:`<snippet>`") names a
@@ -226,9 +231,8 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
   if (at < 0) return false;
   // The asserting token must belong to the same statement: walk up from
   // the snippet line to the statement start (the previous line ending
-  // with ";"), so nearby unrelated assertions do not vouch for it. A
-  // quoted expected-value line (an entry of an asserted table) counts on
-  // its own: the statement check above cannot see the consuming call.
+  // with ";" or "}"), so nearby unrelated assertions — or one across a
+  // block boundary — do not vouch for it.
   let start = at;
   while (start > 0) {
     const prev = lines[start - 1] as string;
@@ -236,12 +240,33 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
       start--;
       continue;
     }
-    if (prev.trimEnd().endsWith(";")) break;
+    if (prev.trimEnd().endsWith(";") || prev.trimEnd().endsWith("}")) break;
     start--;
   }
-  if ((lines[at] as string).trimStart().startsWith('"')) return true;
   const end = (lines[at] as string).trimEnd().endsWith(";") ? at + 1 : at + 2;
-  return ASSERTING_LINE.test(lines.slice(start, end).join("\n"));
+  if (ASSERTING_LINE.test(lines.slice(start, end).join("\n"))) return true;
+  // A quoted expected-value line (an entry of an asserted table) counts
+  // only through its table: the named table it sits in must be used at
+  // an asserting call somewhere in the suite. A quoted line in a table
+  // nobody asserts on (an input-command list, say) proves nothing.
+  if (!(lines[at] as string).trimStart().startsWith('"')) return false;
+  let name: string | undefined;
+  for (let i = at; i >= 0 && i >= at - 60; i--) {
+    const decl = /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b[^=]*=\s*\[/.exec(lines[i] as string);
+    if (decl) {
+      name = decl[1];
+      break;
+    }
+    if ((lines[i] as string).trimEnd().endsWith(";")) break;
+  }
+  if (name === undefined) return false;
+  const word = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
+  return lines.some(
+    (line, i) =>
+      i !== at &&
+      word.test(line) &&
+      ASSERTING_LINE.test(lines.slice(Math.max(0, i - 1), i + 4).join("\n")),
+  );
 }
 
 interface Internal extends CoverageEntry {
@@ -414,9 +439,7 @@ export function buildCoverage(): CoverageData {
               !/^[\d(]/.test(name.trim())
             );
           });
-    if (external.length > 0) {
-      for (const name of external) entry.requiredExternal.add(name);
-    }
+    for (const name of external) entry.requiredExternal.add(name);
   }
 
   // An effect class that is also registered as a section counts once.

@@ -70,7 +70,9 @@ no-op or a skipped option in the engine.
 - **Trails**: a `"TRAIL"` particle glides in a straight line to
   `trail.target` and is gone after `trail.ticks`. It glows, so
   its `color` is as bright at night as by day. With the target
-  at the same place it stays there for that time. `trail` is
+  at the same place it stays there for that time. A target with
+  no world — a location whose world has no value — shows
+  nothing. `trail` is
   required for `"TRAIL"` and a `RangeError` for any other
   particle; `spawnParticles` (and the shape builders built
   on it) reject `"TRAIL"` with a `RangeError`, because each

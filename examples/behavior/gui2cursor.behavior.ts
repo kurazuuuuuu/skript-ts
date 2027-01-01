@@ -68,6 +68,8 @@ async function waitCursor(
 //
 //   /g2cgive puts 7 emeralds on the cursor outside any event
 //     (read back off the open window's cursor);
+//   /g2cbad puts an item with no item form (a wall torch) there:
+//     the cursor goes empty, as a slot write of one does;
 //   clicking slot 0 reports the PRE-click cursor
 //     ("cursor=7 emeralds") and the vanilla click places the
 //     stack into the slot;
@@ -97,6 +99,13 @@ export default defineBehavior(async (t) => {
     let mark = bot.messages.length;
     await cmd("/g2cgive");
     await waitNew(bot, mark, "gave");
+    await waitCursor(bot, { name: "emerald", count: 7 });
+
+    mark = bot.messages.length;
+    await cmd("/g2cbad");
+    await waitNew(bot, mark, "bad set");
+    await waitCursor(bot, null);
+    await cmd("/g2cgive");
     await waitCursor(bot, { name: "emerald", count: 7 });
 
     mark = bot.messages.length;

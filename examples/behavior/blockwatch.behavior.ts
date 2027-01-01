@@ -157,6 +157,14 @@ export default defineBehavior(async (t) => {
       );
       await holds(`block ${x + 1} -60 787 ${head}`, `${head} is before the piston at ${x}`);
     }
+    // The outside piston (833) retracting with nothing to pull: its
+    // head's own cell changes, so the retract is announced too (issue #304).
+    await hear(
+      "the plain piston retracts empty",
+      ["piston: piston head by <none>", "piston from piston"],
+      () => t.console("setblock 833 -60 788 air"),
+    );
+    await holds("block 834 -60 787 air", "the head is gone");
     await clean();
 
     // A sticky piston retracting: it tries to pull a block of the plot
@@ -208,6 +216,23 @@ export default defineBehavior(async (t) => {
     );
     await holds("block 829 -60 786 dirt", "the dirt in the plot is still there");
     await holds("block 831 -60 786 air", "the sand beside it is gone");
+    await clean();
+
+    // A block explosion across the border (BlockExplodeEvent): a respawn
+    // anchor used in the overworld explodes, as a bed does outside its
+    // own dimension (the sandbox has the one world, so the anchor is the
+    // way to fire the same event here). The plot's dirt stays, the
+    // anchor beside it goes.
+    await run("setblock 829 -60 786 dirt", "setblock 830 -60 786 respawn_anchor[charges=4]");
+    await stand(829, "glowstone", 786.5);
+    await hear(
+      "a block explosion",
+      ["<none> explosion: dirt by <none>", "<none> explosion: stone by <none>"],
+      () => bot.rightClick({ x: 830, y: -60, z: 786 }, ["main"]),
+      { others: ["fire: air by <none>"] },
+    );
+    await holds("block 829 -60 786 dirt", "the dirt in the plot is still there");
+    await holds("block 830 -60 786 air", "the anchor beside it is gone");
     await clean();
 
     // Water at the border stays out.

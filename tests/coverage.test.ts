@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { evidenceFound } from "../tools/coverage/build-data.js";
 import type { CoverageData } from "../tools/coverage/build-data.js";
 import {
   countsOf,
@@ -46,7 +45,11 @@ describe("coverage data", () => {
     }
   });
 
-  it("every verified entry names a real suite and an asserting snippet in it", () => {
+  // The evidence snippet itself is checked only when the data is
+  // rebuilt (tools/coverage/build-data.ts, from a manual extraction):
+  // a suite's wording changing must not fail this test for unrelated
+  // work. Here the reference only has to name a real suite (issue #293).
+  it("every verified entry names a real suite in its evidence", () => {
     for (const entry of data.entries) {
       if (entry.status !== "verified") continue;
       const match = /^([\w-]+)\.behavior\.ts:`(.*)`$/s.exec(entry.evidence ?? "");
@@ -54,10 +57,6 @@ describe("coverage data", () => {
       const suite = (match as unknown as [string, string, string])[1] as string;
       expect(entry.suites, entry.class).toContain(suite);
       expect(existsSync(suitePath(suite)), `${entry.class} -> ${suite}`).toBe(true);
-      expect(
-        evidenceFound(entry.evidence as string, readFileSync(suitePath(suite), "utf8")),
-        `${entry.class} evidence ${entry.evidence} is not an asserting snippet in ${suite} (if the suite changed, re-run tools/coverage/extract.sh and regenerate)`,
-      ).toBe(true);
     }
   });
 
