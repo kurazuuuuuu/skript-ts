@@ -1411,7 +1411,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
       const entity = Object.values(this.bot.entities).find((e) => e.name === entityName);
       if (entity !== undefined) {
         await this.bot.lookAt(entity.position.offset(0, 1, 0));
-        this.bot.activateEntity(entity);
+        // As a client: where it was hit, then that it was. A newer
+        // server behind ViaVersion answers the first of the two only.
+        await this.bot.activateEntityAt(entity, entity.position.offset(0, 1, 0));
+        if (entityName !== "armor_stand") await this.bot.activateEntity(entity);
         return;
       }
       if (Date.now() >= deadline) {
@@ -1976,9 +1979,11 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
         const deadline = Date.now() + 15_000;
         for (;;) {
           for (const line of logLines().slice(from)) {
-            const passed = /\]: Test passed(?:\. Count: (\d+))?$/.exec(line);
-            if (passed !== null) return Number(passed[1] ?? 1);
-            if (line.endsWith("]: Test failed")) return 0;
+            // A newer server puts "System chat: " in front of its answers.
+            const answer = /\]: (?:System chat: )?Test (?:failed|passed(?:\. Count: (\d+))?)$/.exec(
+              line,
+            );
+            if (answer !== null) return line.endsWith("failed") ? 0 : Number(answer[1] ?? 1);
             if (line.endsWith("<--[HERE]")) throw new Error(`bad selector ${selector}: ${line}`);
           }
           if (Date.now() >= deadline) throw new Error(`the server did not answer "${command}"`);

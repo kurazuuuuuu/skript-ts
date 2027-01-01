@@ -1,17 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { createServer } from "node:net";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineBehavior } from "../../src/behavior.js";
 import { SandboxServer } from "../../src/cli/server.js";
+import { freePort, shareServerSoftware } from "./own-server.js";
 import { makeWorldVersion, readWorldState, requestWorld, worldUp } from "../../src/cli/world.js";
 import { cuboid, defineWorld, item, location, mixFill } from "../../src/index.js";
 import { WorldCanvas } from "../../src/world/canvas.js";
@@ -44,26 +36,12 @@ const definition = defineWorld({
   },
 });
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
-
 export default defineBehavior(async (t) => {
   if (t.mode !== "engine") return; // engine-only features; see header comment
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-crash-"));
   const serverDir = join(dir, "server");
   mkdirSync(join(serverDir, "plugins"), { recursive: true });
-  for (const name of ["paper.jar", "libraries", "cache", "versions"]) {
-    const source = join(t.serverDir, name);
-    if (existsSync(source)) symlinkSync(source, join(serverDir, name));
-  }
+  shareServerSoftware(t.serverDir, serverDir);
   copyFileSync(
     join(t.serverDir, "plugins", "skript-ts.jar"),
     join(serverDir, "plugins", "skript-ts.jar"),

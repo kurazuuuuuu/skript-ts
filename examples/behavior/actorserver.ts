@@ -1,17 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { createServer } from "node:net";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BehaviorContext, createBehaviorContext } from "../../src/behavior.js";
 import { SandboxServer } from "../../src/cli/server.js";
+import { freePort, shareServerSoftware } from "./own-server.js";
 
 // For the suites of examples/actors.ts and examples/actormobs.ts. They restart and kill the
 // server, so each boots one of its own next to the sandbox: same jars, a
@@ -25,25 +17,11 @@ export function expect(what: string, got: unknown, want: unknown): void {
   if (got !== want) throw new Error(`${what}: expected ${String(want)}, got ${String(got)}`);
 }
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
-
 export async function actorServer(t: BehaviorContext, sample = "actors", at = 6008) {
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-actors-"));
   const scripts = join("plugins", "skript-ts", "scripts");
   mkdirSync(join(dir, scripts), { recursive: true });
-  for (const name of ["paper.jar", "libraries", "cache", "versions"]) {
-    const source = join(t.serverDir, name);
-    if (existsSync(source)) symlinkSync(source, join(dir, name));
-  }
+  shareServerSoftware(t.serverDir, dir);
   const engineJar = join("plugins", "skript-ts.jar");
   const installEngine = (): void =>
     copyFileSync(join(t.serverDir, engineJar), join(dir, engineJar));
@@ -57,6 +35,7 @@ export async function actorServer(t: BehaviorContext, sample = "actors", at = 60
     join(dir, "server.properties"),
     [
       "online-mode=false",
+      "white-list=false",
       "server-ip=127.0.0.1",
       `server-port=${port}`,
       "level-type=minecraft\\:flat",
