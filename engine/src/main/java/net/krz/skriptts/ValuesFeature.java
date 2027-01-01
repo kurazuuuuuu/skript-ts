@@ -30,7 +30,7 @@ final class ValuesFeature extends Feature {
         });
         on.expression("number", (expr, ctx) -> num(expr.get("value")));
         on.expression("boolean", (expr, ctx) -> Boolean.TRUE.equals(expr.get("value")));
-        on.expression("item", (expr, ctx) -> str(expr.get("name")));
+        on.expression("item", (expr, ctx) -> writtenItemName(str(expr.get("name"))));
         on.expression("format", (expr, ctx) -> engine.renderParts(list(expr.get("parts")), ctx));
         // orElse (feedback #9): the value when it has one, the
         // fallback when it has none — the value node evaluates

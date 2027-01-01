@@ -45,6 +45,11 @@ final class Values {
         else out.add(value);
     }
 
+    /** A float as the number that is written the same way: 12.3f is 12.3, which a script can compare with. */
+    static double exact(float value) {
+        return Double.parseDouble(Float.toString(value));
+    }
+
     /**
      * Skript's compare equality, as verified against the real
      * Skript 2.17.1: a missing value (null) is never equal to
@@ -191,9 +196,18 @@ final class Values {
      * equals both (probed), while a trader llama's is only "llama".
      */
     static String writtenTypeName(String name) {
+        // An item's name as well, so it stays "pufferfish" until it is compared with a type.
+        return name.trim().equalsIgnoreCase("pufferfish") ? "puffer fish" : writtenItemName(name);
+    }
+
+    /**
+     * The value of a name written with item(): of the kinds that may be
+     * written in two ways it is the type, whose name is the same for
+     * both, also when it is kept in a variable (probed).
+     */
+    static String writtenItemName(String name) {
         return switch (name.trim().toLowerCase(Locale.ROOT)) {
             case "eye of ender" -> "ender eye";
-            case "pufferfish" -> "puffer fish";
             case "zombie horse" -> "undead horse";
             case "zombified piglin", "zombie pigman" -> "zombie pigmans";
             default -> name;

@@ -1,18 +1,20 @@
 import type { Script, TopLevel } from "../../ast.js";
-import { isFnHandle } from "../../builder.js";
+import { isFnHandle, isTableHandle } from "../../builder.js";
 import type { FnHandle } from "../functions/api.js";
+import type { TableHandle } from "../tables/api.js";
 
 /**
  * Construct a script from top-level declarations. Typed function
- * handles (from defineFn) are accepted directly wherever their
- * definition belongs: each handle is unwrapped to its
- * .definition, which is also where the unwrapping happens for
- * everything downstream (emit / IR read the Script body only).
+ * handles (from defineFn) and table handles (from table()) are
+ * accepted directly wherever their definition belongs: each
+ * handle is unwrapped to its .definition, which is also where
+ * the unwrapping happens for everything downstream (emit / IR
+ * read the Script body only).
  */
-export function script(...body: (TopLevel | FnHandle<any, any>)[]): Script {
+export function script(...body: (TopLevel | FnHandle<any, any> | TableHandle<any>)[]): Script {
   return {
     kind: "script",
-    body: body.map((item) => (isFnHandle(item) ? item.definition : item)),
+    body: body.map((item) => (isFnHandle(item) || isTableHandle(item) ? item.definition : item)),
   };
 }
 

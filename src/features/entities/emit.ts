@@ -5,6 +5,7 @@ import type { Nodes } from "./ast.js";
 export const emitters: Emitters<Nodes> = {
   expr: {
     lastSpawnedEntity: () => "last spawned entity",
+    fallDistanceOf: (e) => `fall distance of ${emitValue(e.target)}`,
     equipmentOf: (e) => {
       // Armor slots use the original's armor forms; the
       // hands use its tool forms (both defined over living
@@ -102,6 +103,13 @@ export const emitters: Emitters<Nodes> = {
     setVelocity: (s, prefix, path) => [
       own(
         `${prefix}set velocity of ${emitValue(s.target)} to vector(${emitValue(s.x)}, ${emitValue(s.y)}, ${emitValue(s.z)})`,
+        path,
+        s.loc,
+      ),
+    ],
+    setFallDistance: (s, prefix, path) => [
+      own(
+        `${prefix}set fall distance of ${emitValue(s.target)} to ${emitValue(s.value)}`,
         path,
         s.loc,
       ),

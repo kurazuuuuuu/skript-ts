@@ -1,6 +1,7 @@
 # Quests
 
-Part of the [supported subset](../reference.md).
+Part of the [supported subset](../reference.md). To join a quest to an
+NPC and a boss, see [Combining](combining.md).
 
 `defineQuest(id, options)` describes a quest: stages a player goes
 through once, in order, and a reward at the end. Both runtimes run it,

@@ -30,7 +30,8 @@ export default defineBehavior(async (t) => {
     };
 
     await t.console("gamerule advance_time true");
-    await t.console("gamerule maxEntityCramming 24");
+    await t.console("gamerule max_entity_cramming 24");
+    await t.sleep(800);
 
     await expectRun(
       "grshow",
@@ -49,12 +50,21 @@ export default defineBehavior(async (t) => {
       "maxEntityCramming: 7",
     );
 
+    await expectRun(
+      "grlegacy",
+      "doDaylightCycle: true",
+      "advance_time: true",
+      "doDaylightCycle: false",
+      "advance_time: false",
+      "maxEntityCramming: 7",
+    );
+
     await expectRun("grwrite", "maxEntityCramming: 24", "advance_time: false", "unknown: <none>");
   } finally {
     // Back to the shared sandbox baseline (test-world sets advance_time
     // false once at start; doDaylightCycle is the same rule).
     await t.console("gamerule advance_time false");
-    await t.console("gamerule maxEntityCramming 24");
+    await t.console("gamerule max_entity_cramming 24");
     bot.disconnect();
   }
 });

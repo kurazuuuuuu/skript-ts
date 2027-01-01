@@ -171,21 +171,22 @@ export function math(fn: MathFn, args: readonly Value[]): Value {
   }
   const x = args[0];
   if (typeof x !== "number") return null;
+  // Rounding never leaves a negative zero; + 0 takes its sign away.
   switch (fn) {
     case "floor":
-      return Math.floor(x);
+      return Math.floor(x) + 0;
     case "ceil":
-      return Math.ceil(x);
+      return Math.ceil(x) + 0;
     case "abs":
       return Math.abs(x);
     case "sqrt":
       return Math.sqrt(x);
     case "round": {
       const places = typeof args[1] === "number" ? Math.trunc(args[1]) : 0;
-      if (places === 0) return javaRound(x);
-      if (places > 0) return Number.isFinite(x) && places <= 400 ? roundDecimals(x, places) : x;
+      if (places === 0) return javaRound(x) + 0;
+      if (places > 0) return Number.isFinite(x) && places <= 400 ? roundDecimals(x, places) + 0 : x;
       const scale = 10 ** -places;
-      return javaRound(javaRound(x) / scale) * scale;
+      return javaRound(javaRound(x) / scale) * scale + 0;
     }
   }
 }

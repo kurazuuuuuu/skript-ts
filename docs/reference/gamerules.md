@@ -34,5 +34,6 @@ set(localVar("cramming"), gameRuleOf("maxEntityCramming")),
   as does an unknown rule or a world with no value. Numbers are written
   as whole numbers (truncated); a non-finite number, or one outside the
   range of a 32-bit integer, leaves the rule unchanged too. A number
-  outside the rule's own range is the server's to reject or clamp.
+  outside the rule's own range is rejected by the server and likewise
+  leaves the rule unchanged, without stopping the trigger.
 - Rules are per world: writing one world leaves the others alone.

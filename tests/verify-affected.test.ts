@@ -559,8 +559,29 @@ describe("engine changes", () => {
     expectKinds(["WorldFeature", "l.getX()", "l.getY()"], ["xOf", "yOf", "zOf"], "world");
     expectKinds(
       ["PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0"],
-      // Every handler of the class that goes through the helper, healthOf among them.
-      expect.arrayContaining(["healthOf", "setHealth"]),
+      // The helper is outside the handlers, so these are all kinds of the class.
+      [
+        "addToExpr",
+        "applyPotion",
+        "experienceOf",
+        "foodLevelOf",
+        "gameModeOf",
+        "gameModeType",
+        "heal",
+        "healthOf",
+        "levelOf",
+        "maxHealthOf",
+        "removeFromExpr",
+        "removePotion",
+        "saturationOf",
+        "setExperience",
+        "setFoodLevel",
+        "setGameMode",
+        "setHealth",
+        "setLevel",
+        "setMaxHealth",
+        "setSaturation",
+      ],
       "state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
