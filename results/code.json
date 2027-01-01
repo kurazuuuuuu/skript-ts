@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "34b4d61dd8349c3508804a12b7c92a68e161192066302af988b1cc3b5c3a82c2",
+  "summary": "`src/addons/npc/define.ts` の差分を、エンジンの `ActorsFeature`・`uuidOf`、NPC の文書、単体テスト、振る舞いテストと照らし、指摘はありません。体が現れるたびにエンジンは新しいエンティティを作るため、UUID の比較は以前の出現回数の比較と同じ場面で会話を止めます。体がいないときは `uuidOf` が値を持たず、控えた UUID と一致しないので、外した `isSet` の役目も保たれます。`npc_body` のメモリ変数を参照する箇所はほかに残っていません。出現ハンドラは名前の設定か表示の取り付けが入るため、空にもなりません。NPC はエンジン専用なので `.sk` の出力への影響はなく、kill と reload で会話が止まることは `examples/behavior/npc.behavior.ts` が確かめています（実サーバーでの結果は CI 待ちです）。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 92419,
+    "outputTokens": 2902,
+    "durationMs": 21455
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 12,
+        "files": [
+          "src/addons/npc/define.ts"
+        ]
+      }
+    ]
+  }
+}
