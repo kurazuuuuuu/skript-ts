@@ -5,6 +5,7 @@ import {
   asNum,
   cmdArg,
   command,
+  contains,
   equals,
   fmt,
   greaterOrEqual,
@@ -12,14 +13,18 @@ import {
   lessOrEqual,
   lessThan,
   listAdd,
+  listRemove,
   localList,
   localVar,
   loopTimes,
+  notEquals,
   parseNumber,
   player,
+  plus,
   script,
   send,
   set,
+  sortedList,
   times,
   when,
 } from "../src/index.js";
@@ -30,6 +35,9 @@ import {
 const a = localVar("a");
 const b = localVar("b");
 const relations = localList("relations");
+const sums = localList("sums");
+const zero = localVar("zero");
+const seen = localList("seen");
 
 export const numberCompareScript: Script = script(
   command(
@@ -52,5 +60,26 @@ export const numberCompareScript: Script = script(
     loopTimes(10, [add(a, 0.1)]),
     when(greaterOrEqual(a, 1), send(player(), fmt("dimes: enough with ", a))),
     when(lessThan(a, 1), send(player(), "dimes: not enough")),
+  ]),
+  // The same in lists. As an index, the negative zero is one of its own.
+  command("sums", null, [
+    set(a, plus(0.1, 0.2)),
+    set(b, times(0, -1.5)),
+    when(notEquals(a, 0.3), send(player(), "sums: not equal")),
+    listAdd(sums, 0.3),
+    listAdd(sums, 1),
+    when(contains(sums, a), send(player(), "sums: among them")),
+    listRemove(sums, a),
+    send(player(), fmt("sums: left ", sums)),
+    listAdd(sums, b),
+    listAdd(sums, 0),
+    listAdd(sums, b),
+    listAdd(sums, -1),
+    send(player(), fmt("sums: sorted ", sortedList(sums))),
+    set(zero, 0),
+    set(localVar("seen", zero), "zero"),
+    set(localVar("seen", b), "negative"),
+    send(player(), fmt("sums: seen ", localVar("seen", zero), ", ", seen)),
+    send(player(), "sums: done"),
   ]),
 );

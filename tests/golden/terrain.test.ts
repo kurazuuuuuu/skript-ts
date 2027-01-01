@@ -41,6 +41,26 @@ describe("terrain", () => {
     );
   });
 
+  it("ignoring leaves is engine-only and leaves the plain form portable", () => {
+    expect(surfaceY(1, 2, { ignoreLeaves: true })).toMatchObject({
+      kind: "surfaceYNoLeaves",
+      x: { kind: "number", value: 1 },
+      z: { kind: "number", value: 2 },
+    });
+    expect(surfaceY(1, 2, { ignoreLeaves: true, world: world("mine") })).toMatchObject({
+      kind: "surfaceYNoLeaves",
+      world: { kind: "world", name: "mine" },
+    });
+    // The default and the explicit false stay the portable node.
+    expect(surfaceY(1, 2, { ignoreLeaves: false })).toMatchObject({ kind: "surfaceY" });
+    expect(surfaceY(1, 2, {})).toMatchObject({ kind: "surfaceY" });
+    const bare = surfaceY(1, 2, { ignoreLeaves: true });
+    expect(isEngineOnlyScript(script(onJoin([set(localVar("v"), bare)])))).toBe(true);
+    expect(() =>
+      emit(script(onJoin([set(localVar("v"), surfaceY(1, 2, { ignoreLeaves: true }))]))),
+    ).toThrow(/engine-only/);
+  });
+
   it("stays one value inside a larger expression", () => {
     expect(emitted(plus(surfaceY(1, 2), 3))).toMatch(/^\(?\(.* else \{_skript-ts-nothing\}\) \+ 3/);
   });

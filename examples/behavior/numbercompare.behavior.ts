@@ -39,6 +39,17 @@ export default defineBehavior(async (t) => {
     }
     const dimes = await ask("/dimes", "dimes: ");
     if (dimes !== "dimes: enough with 1") wrong.push(dimes);
+    const mark = bot.messages.length;
+    await ask("/sums", "sums: done");
+    const sums = bot.messages.slice(mark).filter((m) => m.startsWith("sums: "));
+    const expected = [
+      "sums: among them",
+      "sums: left 1",
+      "sums: sorted -1, -0, 0, -0 and 1",
+      "sums: seen zero, negative and zero",
+      "sums: done",
+    ];
+    if (sums.join("; ") !== expected.join("; ")) wrong.push(sums.join("; "));
     if (wrong.length > 0) throw new Error(wrong.join(" | "));
   } finally {
     bot.disconnect();

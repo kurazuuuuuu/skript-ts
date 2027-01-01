@@ -506,7 +506,7 @@ pickup fires the bare form _and_ this one, with
 `eventEntity()` = the player), while entity drop never
 fires for a player (a player's toss is only the bare form —
 the two are different Bukkit events underneath). In an
-entity drop, `droppedItemEntity()` is the dropped item as
+entity drop, and in `onDrop`, `droppedItemEntity()` is the dropped item as
 an entity and `itemOfEntity(entity)` reads the stack it
 carries (`item of event-dropped item`); the stack is also
 `eventItem()`. Cancelling works in both forms.

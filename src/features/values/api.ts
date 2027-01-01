@@ -7,6 +7,8 @@ import type {
   SourceLoc,
   TextExpr,
 } from "../../ast.js";
+import type { Value } from "../../builder.js";
+import { toExpr } from "../../builder.js";
 import type { ItemName } from "../../item-names.js";
 import { captureLoc } from "../../loc.js";
 
@@ -40,6 +42,50 @@ export function num(value: number): NumExpr {
 /** Construct a boolean expression. */
 export function bool(value: boolean): BoolExpr {
   return { kind: "boolean", value } as BoolExpr;
+}
+
+/**
+ * The result type of orElse(): decided by the fallback, as the
+ * fallback is what stands in when the value has none — a plain
+ * number / string / boolean literal gives the matching literal
+ * expression type, an expression fallback gives its own type.
+ */
+export type OrElseResult<F> = F extends Expr
+  ? F
+  : F extends number
+    ? NumExpr
+    : F extends string
+      ? TextExpr
+      : F extends boolean
+        ? BoolExpr
+        : Expr;
+
+/**
+ * Construct the value-or-default expression (feedback #9):
+ * `value` when it has a value, `fallback` when it has none —
+ * `orElse(variable("coin", player()), 0)`. This is Skript's own
+ * `x otherwise y` (probed on the real Skript 2.17.1 in both
+ * positions): the value expression is evaluated exactly once
+ * whether it stands or not, and only the absence of a value
+ * falls back — a set-but-empty text "", 0 or false is a value
+ * and stands. The emitted form is always parenthesized,
+ * `(x otherwise y)`, because `otherwise` binds looser than
+ * Skript's arithmetic (probed: `{v} otherwise 2 * 3` with {v}
+ * set reads as `{v} otherwise (2 * 3)`), so an unparenthesized
+ * operand would change meaning inside a larger expression.
+ * The engine evaluates the value node once and only evaluates
+ * the fallback when the value has none (an empty multi-value
+ * counts as none, as for isSet).
+ */
+export function orElse<F extends string | number | boolean | Expr>(
+  value: Expr,
+  fallback: F,
+): OrElseResult<F> {
+  return {
+    kind: "otherwise",
+    value,
+    fallback: toExpr(fallback as Value),
+  } as unknown as OrElseResult<F>;
 }
 
 /**

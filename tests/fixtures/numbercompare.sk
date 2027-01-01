@@ -23,3 +23,26 @@ command /dimes:
             send "dimes: enough with %{_a}%" to player
         if {_a} is less than 1:
             send "dimes: not enough" to player
+
+command /sums:
+    trigger:
+        set {_a} to (0.1 + 0.2)
+        set {_b} to (0 * -1.5)
+        if {_a} is not 0.3:
+            send "sums: not equal" to player
+        add 0.3 to {_sums::*}
+        add 1 to {_sums::*}
+        if {_sums::*} contains {_a}:
+            send "sums: among them" to player
+        remove {_a} from {_sums::*}
+        send "sums: left %{_sums::*}%" to player
+        add {_b} to {_sums::*}
+        add 0 to {_sums::*}
+        add {_b} to {_sums::*}
+        add -1 to {_sums::*}
+        send "sums: sorted %sorted {_sums::*}%" to player
+        set {_zero} to 0
+        set {_seen::%{_zero}%} to "zero"
+        set {_seen::%{_b}%} to "negative"
+        send "sums: seen %{_seen::%{_zero}%}%, %{_seen::*}%" to player
+        send "sums: done" to player
