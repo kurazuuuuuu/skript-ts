@@ -11,7 +11,8 @@ import org.bukkit.inventory.ItemStack;
  * One evaluation of an extension construct. Expression arguments are
  * evaluated when read; literal arguments are returned as written.
  * Every accessor returns null when the argument is absent, has no
- * value, or is of another type.
+ * value, or is of another type — except {@link #item(String)},
+ * which also stacks a text naming a material.
  */
 public interface Call {
 
@@ -38,6 +39,12 @@ public interface Call {
     /** Also an entity's position, the center of a block, or where an offline player left. */
     Location location(String arg);
 
+    /**
+     * The argument as a stack: a stack passes through, and a text
+     * naming a material — a bare item name, or any text value
+     * naming one — becomes a stack of one (a bare {@code air} as
+     * the empty stack). Null for anything else.
+     */
     ItemStack item(String arg);
 
     World world(String arg);

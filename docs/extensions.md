@@ -241,7 +241,10 @@ A handler receives a `Call`: `call.player("target")`,
 `call.number("amount")`, `call.text(...)`, `call.value(...)` and
 the other accessors evaluate an expression slot (or return a
 literal slot as written) and return null when the slot is absent,
-has no value, or holds another type. `call.template(...)` returns
+has no value, or holds another type. `call.item(...)` is the one
+exception: a text naming a material, literal included, becomes a
+stack of one (a bare `air` as the empty stack), as a bare item
+name does. `call.template(...)` returns
 the literal text joined around a hole of your choosing
 (`join("?")`) and the values in order (`values()`). `parameters()`
 has the values as a prepared statement takes them: what is not a

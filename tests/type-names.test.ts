@@ -275,6 +275,13 @@ describe("item() names (completion type + runtime)", () => {
     expect(nameOf(item("stone bricks"))).toBe("stone bricks");
   });
 
+  it("rejects a non-text name at build time instead of the engine", () => {
+    const expr = { kind: "item", name: "stone" };
+    expect(() => item(expr as never)).toThrow(TypeError);
+    expect(() => item(expr as never)).toThrow("item() needs the name as text");
+    expect(() => item(3 as never)).toThrow(TypeError);
+  });
+
   it("captures the call site on the node (IR still strips it)", () => {
     const expr = item("stnoe") as unknown as { loc?: { file: string; line: number } };
     expect(expr.loc?.file).toContain("type-names.test");

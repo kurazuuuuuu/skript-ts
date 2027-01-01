@@ -5,7 +5,6 @@ import { defineBehavior, type SoundPacket } from "../../src/behavior.js";
 // break and without hearing anything twice, and that a boundary, a reload
 // and leaving the server do it no harm. A measure is 1.6 seconds.
 
-const MEASURE = 1600;
 const NOTE = "block.note_block.";
 /** Semitones from F#, the base of all of them, as the scenes repeat them. */
 const TUNE = {
@@ -68,11 +67,19 @@ export default defineBehavior(async (t) => {
       await t.sleep(20);
     }
   };
+  /**
+   * Let `n` measures pass: the music counts ticks, so sprint them
+   * instead of waiting in real time, then let the packets arrive.
+   */
+  const bars = async (n: number): Promise<void> => {
+    await t.passTicks(n * 32);
+    await t.sleep(250);
+  };
   /** Only these voices, once the change is over. */
   const only = async (what: string, ...voices: Voice[]): Promise<void> => {
-    await t.sleep(MEASURE);
+    await bars(1);
     const from = mark();
-    await t.sleep(MEASURE);
+    await bars(1);
     const got = [...new Set(heard(from).map(voiceOf))].sort().join();
     check(`${what}: only ${voices.join()}`, got === [...voices].sort().join(), from);
   };
@@ -131,9 +138,9 @@ export default defineBehavior(async (t) => {
     m = mark();
     for (let i = 0; i < 8; i++) {
       await go(i % 2 === 0 ? "shrine" : "cave");
-      await t.sleep(700);
+      await t.passTicks(14);
     }
-    await t.sleep(MEASURE);
+    await bars(1);
     check(
       "wavering at a boundary",
       heard(m).every((p) => p.volume > 0.699),
@@ -143,7 +150,7 @@ export default defineBehavior(async (t) => {
 
     // -- Silence, and music again. --
     await go("shrine");
-    await t.sleep(MEASURE);
+    await bars(1);
     await only("the shrine");
     m = mark();
     await go("town");
@@ -197,7 +204,7 @@ export default defineBehavior(async (t) => {
     // -- A reload in the middle of a change. --
     m = mark();
     await go("town");
-    await t.sleep(700);
+    await t.passTicks(14);
     await t.console("skript-ts reload");
     await waitFor(m, "harp", 1);
     await only("after the reload", "bass", "harp");
@@ -206,17 +213,17 @@ export default defineBehavior(async (t) => {
     // -- Stopping: it stays away only for a player who is in no place. --
     await t.console("tp BgmBot 1210.5 -60 1010.5");
     bot.chat("/bgmstop");
-    await t.sleep(MEASURE);
+    await bars(1);
     await only("outside, stopped");
     m = mark();
     await go("town");
     await waitFor(m, "harp", 2);
     await t.console("tp BgmBot 1210.5 -60 1010.5");
-    await t.sleep(1200);
+    await t.passTicks(24);
     bot.chat("/bgmcut");
     await t.sleep(300);
     m = mark();
-    await t.sleep(MEASURE);
+    await bars(1);
     check("cut", heard(m).length === 0, m);
 
     // -- A variation that has to wait out a far scene just left (bgm3,
@@ -269,21 +276,21 @@ export default defineBehavior(async (t) => {
     bot.chat("/bgm2go town");
     await waitFor(m, "harp", 2);
     bot.chat("/bgm2go nowhere");
-    await t.sleep(MEASURE * 2);
+    await bars(2);
     told = bot.waitForMessage(/^Scene <none>$/);
     bot.chat("/bgm2scene");
     await told;
     const hushed = bot.soundStops().length;
-    await t.sleep(MEASURE);
+    await bars(1);
     check(
       "the internal silence hushes the game's own music",
       bot.soundStops().length > hushed,
       mark(),
     );
     bot.chat("/bgm2stop");
-    await t.sleep(MEASURE * 3);
+    await bars(3);
     const unhushed = bot.soundStops().length;
-    await t.sleep(MEASURE);
+    await bars(1);
     check("stop ends the internal silence", bot.soundStops().length === unhushed, mark());
 
     // -- Leaving forgets everything; coming back plays it once. --
