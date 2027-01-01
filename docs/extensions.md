@@ -10,6 +10,29 @@ typed builders and an optional `.sk` form, and the Java handlers
 that a separate Paper plugin registers with the engine
 ([Engine handlers](#engine-handlers)).
 
+## Where a feature goes
+
+| Where     | What belongs there                                                                              | Examples                                               |
+| --------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Core**  | what Skript has as standard, and the basic building blocks that scripts of any kind are made of | variables, events, items, damage, entities, areas      |
+| **Addon** | what is not a standard feature of Skript and not meant to be converted to `.sk`                 | Cloudflare, databases, NPCs, quests, bosses            |
+| **Game**  | the content and the rules of one project                                                        | its maps, texts and item values, in its own repository |
+
+- Addons are kept in this repository. The core never depends on one, and a
+  project chooses those it uses.
+- An addon is written with the public API. If that lacks something, the core
+  gets a general building block for it; the addon does not reach into the
+  library.
+- Most addons are TypeScript only. One that needs Java uses the mechanism on
+  this page, which is also open to projects of your own.
+- Some basic building blocks are engine-only, such as areas and item tags.
+  They are in the core all the same: addons and games are built from them.
+
+This is how new features are placed. The existing addons are not separated
+yet: quests, NPCs and bosses (`src/quest/`, `src/npc/`, `src/boss/`),
+Cloudflare and others are still exported by the main package, and their Java
+is in the engine jar. Do not make the core depend on them.
+
 ## Defining an extension
 
 ```ts

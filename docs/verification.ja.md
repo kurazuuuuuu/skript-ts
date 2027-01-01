@@ -8,14 +8,17 @@ README から移設しました。
 2段構えで、両方必須です。
 
 1. **ゴールデンテスト** — `pnpm typecheck` と `pnpm test`（vitest）。
-   全構文要素と全サンプルプログラムを [`tests/fixtures/`](../tests/fixtures/) の
-   期待 `.sk` 出力と照合します。新しい機能は、`src/features/` と同じ機能名の
+   構文要素とサンプルプログラムを [`tests/fixtures/`](../tests/fixtures/) の
+   期待出力と照合します。期待出力は `.sk` で、[エンジン専用](reference.ja.md#sk-への変換)の
+   ものは IR です。新しい機能は、`src/features/` と同じ機能名の
    `tests/golden/<機能>.test.ts` とフィクスチャを足します。
    `tests/sidebar.test.ts` のように、`tests/` の直下にテストがある
    既存の機能もあります。
-2. **実サーバー検証** — 出力したサンプル `.sk` を、Skript プラグインを入れた
-   実際の Paper サーバーに読み込ませ、コンソールログに Skript のエラーが
-   出ないことを合格条件とします。検証環境は `server/`（gitignore 済み）:
+2. **実サーバー検証** — 実際の Paper サーバーにサンプルを読み込ませ、
+   [振る舞いテスト](#振る舞いテスト)で動かします。エンジンで確かめ
+   （`verify --engine`）、`.sk` の形があるものは Skript プラグインでも
+   確かめます（`verify`）。このときはコンソールログに Skript のエラーが
+   出ないことも合格条件です。検証環境は `server/`（gitignore 済み）:
    Paper 1.21.11、Skript 2.17.1、Temurin JDK 21。
    `pnpm exec tsx examples/to-sk-files.ts` で、中核サンプル5本
    （welcome、kit、chatlog、death、spawn）の `.sk` を手動実行用に

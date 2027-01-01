@@ -6,12 +6,14 @@ file first; it is the entry point. Human readers should start with
 
 ## What this project is
 
-skript-ts lets you write Minecraft (Paper) server scripts in typed
-TypeScript instead of Skript's English-like DSL. A builder API in
-`src/api.ts` constructs an AST; the emitter produces `.sk` files for
-Skript 2.17.1 on Paper 1.21.11, and a clean-room engine jar
-(`engine/`) executes the same programs directly on Paper with no
-Skript plugin. Both runtimes must satisfy the same behavior tests.
+skript-ts lets you write Minecraft (Paper) server scripts and games
+in typed TypeScript. It began as Skript in TypeScript instead of
+Skript's English-like DSL. A builder API in `src/api.ts` constructs an
+AST, and a clean-room engine jar (`engine/`) executes it directly on
+Paper, with no Skript plugin. For programs that use only constructs
+Skript has, the emitter also produces `.sk` files for Skript 2.17.1.
+Whatever has a `.sk` form must pass the same behavior tests in both
+runtimes; everything else exists in the engine only.
 
 ## Set up before you change anything
 
@@ -30,11 +32,17 @@ There is also a copy-paste prompt template in that document
   builders and their semantics is [docs/reference.md](docs/reference.md),
   the index of `docs/reference/`.
   Anything not listed there is unsupported. Adding support for a new
-  construct is a library change (API + emitter + engine + tests),
-  never a script-level shortcut. It gets files of its own in
-  `docs/reference/` and `docs/changelog/`. A construct that belongs to one
-  project rather than to Skript itself goes in an extension
-  ([docs/extensions.md](docs/extensions.md)) instead.
+  construct is a library change (API + engine + tests), never a
+  script-level shortcut. It gets files of its own in `docs/reference/`
+  and `docs/changelog/`.
+- **First decide where a feature goes.** What is not a standard feature
+  of Skript and not meant to be converted to `.sk` is an addon: kept in
+  this repository, but never something the core depends on. Basic
+  building blocks stay in the core, and the content of one game in its
+  project. See the table in
+  [docs/extensions.md](docs/extensions.md#where-a-feature-goes).
+- **New features are engine-only.** See
+  [below](#new-features-are-engine-only).
 - **One TypeScript file per emitted `.sk` file**, same relative path
   and name, so source maps stay meaningful.
 - **Statement bodies are arrays.** Event builders, command bodies,
@@ -54,6 +62,25 @@ There is also a copy-paste prompt template in that document
   [`skills/`](skills/) (writing guide, semantics summary,
   verification procedure).
 
+## New features are engine-only
+
+The owner decided on 2027-01-01 to keep the `.sk` output as it is and to
+build new features for the engine only.
+
+- **Mark it.** A new node kind is `"engine-only"` in its `emit.ts`; a
+  builtin has no `sk` function. An engine-only option of an existing
+  construct gets a node kind of its own, like `surfaceYNoLeaves`; one that
+  filters an event is listed in `ENGINE_ONLY_FILTER_SLOTS`. Then the build
+  writes no `.sk` for the script, and `emit()` throws. The reference and
+  the doc comment say "engine-only".
+- **Test it on the engine.** It needs a golden test of its IR and a
+  behavior suite under `verify --engine`, but no `.sk` fixture and no run
+  under Skript.
+- **The `.sk` output is fixed.** `tests/fixtures/sk-output.json` lists the
+  constructs that have a `.sk` form, and a test fails when one is added or
+  lost. Change the list only when the owner has agreed to it.
+- **Bugs are still fixed in both runtimes** for everything on that list.
+
 ## Contributing
 
 ### Development flow and gates
@@ -64,15 +91,17 @@ Every change must pass, in order:
    the exact command CI's Check job runs; a tree that fails it
    is red on GitHub no matter how green the local gates below look.
 2. `pnpm typecheck` — the type checker is the first guardrail.
-3. `pnpm test` — golden tests compare every construct and sample
-   program against the expected `.sk` output in `tests/fixtures/`.
-4. `bin/skript-ts.mjs verify` — boots a real Paper server, checks
-   that the emitted scripts load under Skript 2.17.1 with no
-   errors, and runs the mineflayer behavior suites in
-   `examples/behavior/`. Engine-side changes also need
-   `bin/skript-ts.mjs verify --engine`. `main` is known good, so the
-   suites your change can affect are enough: `--suites kit,gui` runs
-   only those, and the hook below picks them for you.
+3. `pnpm test` — golden tests compare the constructs and sample
+   programs against the expected output in `tests/fixtures/`: the
+   `.sk` text, or the IR of engine-only ones.
+4. `bin/skript-ts.mjs verify --engine` — boots a real Paper server
+   with the engine and runs the mineflayer behavior suites in
+   `examples/behavior/`. A change to what has a `.sk` form also needs
+   `bin/skript-ts.mjs verify`, which checks that the emitted scripts
+   load under Skript 2.17.1 with no errors and runs the suites there.
+   `main` is known good, so the suites your change can affect are
+   enough: `--suites kit,gui` runs only those, and the hook below
+   picks them for you.
 
 Load checks only prove a script parses; behavior tests are what
 catch semantic bugs. A change that is green on 1–3 but untested on
@@ -154,6 +183,8 @@ empirically: write a small probe script, run it against the real
 Skript on the sandbox server (the resident `probe` commands exist
 for exactly this), and record the result in the reference. Do not
 encode a guessed behavior into the API, the emitter, or the engine.
+For an engine-only feature there is no Skript to ask: measure what
+Paper does on the sandbox server instead.
 
 ### Versioning and license
 

@@ -7,13 +7,14 @@ specified in [reference.md](reference.md).
 
 ## Engine jar (no Skript plugin)
 
-The long-term target is a Skript you write in TypeScript — not just a
-transpiler feeding the original plugin. `engine/` is a Paper plugin
-(`skript-ts.jar`) that executes skript-ts programs by itself:
+skript-ts is more than a transpiler that feeds the original plugin.
+`engine/` is a Paper plugin (`skript-ts.jar`) that executes skript-ts
+programs by itself, and new features are added to it only
+([the `.sk` output](reference.md#the-sk-output) stays as it is):
 
-- The TypeScript build emits an **IR** file next to every `.sk` file
-  (`<name>.ir.json`): the script AST as JSON, with TypeScript
-  call-site info stripped.
+- The TypeScript build emits an **IR** file for every script
+  (`<name>.ir.json`), next to its `.sk` file if it has one: the script
+  AST as JSON, with TypeScript call-site info stripped.
 - The engine loads IR files from `plugins/skript-ts/scripts/`,
   registers the script commands on the server command map, listens
   for the subset's events, and interprets effects, expressions, and
@@ -45,11 +46,10 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
 The engine is a **clean-room reimplementation**: Skript is GPL, so no
 Skript code is used — only the behavior contract of the supported subset,
 which is specified by the [SPEC](reference.md) and locked in by the
-same mineflayer behavior tests that validate the transpiled `.sk`
-files. The 27 behavior suites in
-[`examples/behavior/`](../examples/behavior/) are the specification
-both runtimes must satisfy; engine builtins (below) add their own
-engine-only tests.
+mineflayer behavior suites in
+[`examples/behavior/`](../examples/behavior/). Whatever has a `.sk` form
+must pass them in both runtimes; engine-only features are tested on
+the engine alone.
 Documented interpretation choices where the subset leaves
 room: a first join fires both `on first join` and `on join` handlers
 (as under Skript); player-keyed variables use the player's UUID (see
@@ -162,10 +162,10 @@ script whose extensions are not all served. See
 
 ## Engine builtins (addon features inside the engine)
 
-Major addons are not separate plugins here: their features are being
-reimplemented natively inside the engine, one addon at a time, from
-documented behavior only (clean-room, same rule as the engine
-itself). Builtin constructs have **no `.sk` form**, but for the
+Some features of major addons are part of the engine. They were
+reimplemented from documented behavior only (clean-room, same rule as
+the engine itself). New features of this kind are
+[addons](extensions.md#where-a-feature-goes) of skript-ts. Builtin constructs have **no `.sk` form**, but for the
 [world borders](reference/world-border.md): a script using any other is _engine-only_ — the build writes its IR but no `.sk`,
 Skript-mode deployment skips it, and calling `emit()` on it throws.
 Behavior tests for builtins run only under `verify --engine` (the

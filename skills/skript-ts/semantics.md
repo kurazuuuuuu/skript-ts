@@ -163,8 +163,10 @@ questions is the same: probe, don't guess (see
 
 ## Engine-only boundary
 
-Constructs reimplemented from addons (WebSocket, timers, SQL,
-files, PlaceholderAPI, HTTP, `env()`) exist only in the engine:
-they have no `.sk` form, the emitter throws on them, and the
-build writes IR only. Details per builtin are in the
+Many constructs exist only in the engine: those reimplemented from
+addons (WebSocket, timers, SQL, files, PlaceholderAPI, HTTP,
+`env()`), and among others actors, NPCs, bosses, areas, particles
+and `paint`. They have no `.sk` form, the emitter throws on them, and
+the build writes IR only. New features are always engine-only. The
+reference marks each one; details per addon builtin are in the
 repository's `docs/engine.md`.

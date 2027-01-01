@@ -1,13 +1,25 @@
 # Supported subset (SPEC)
 
-The full specification of the supported subset: every builder in
-`src/api.ts` and `src/audio-api.ts`, the `.sk` form it emits, and the semantics verified
-against the real Skript 2.17.1. Anything not listed here is outside
-the supported subset. Moved out of the README; see the
-[engine documentation](engine.md) for the standalone runtime and
-[verification](verification.md) for how all of this is tested.
+The full specification of what skript-ts supports: every builder in
+`src/api.ts` and `src/audio-api.ts`, its semantics, and the `.sk` form it
+emits if it has one. The semantics of constructs with a `.sk` form were
+verified against the real Skript 2.17.1. Anything not listed here is
+outside the supported subset. See the [engine documentation](engine.md) for
+the engine and [verification](verification.md) for how all of this is
+tested.
 
-Anything not listed here is outside the supported subset.
+## The `.sk` output
+
+The engine runs everything in this reference. What is marked _engine-only_
+has no `.sk` form: the build writes only the IR for a script that uses it,
+and `emit()` throws.
+
+Which constructs have a `.sk` form is fixed. New features are engine-only,
+and bugs in the others are fixed in both runtimes.
+[`sk-output.json`](../tests/fixtures/sk-output.json) lists them by the name of
+their node in the AST, and a test compares the list with the emitter.
+
+## Contents
 
 Each file below covers one area. A new feature gets a file of its own
 in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.

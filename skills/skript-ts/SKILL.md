@@ -1,18 +1,18 @@
 ---
 name: skript-ts
-description: Develop Minecraft Paper server scripts with skript-ts — typed TypeScript that transpiles to Skript (.sk) or runs on the skript-ts engine jar. Use when writing, reviewing, or debugging skript-ts programs, or when extending the skript-ts library itself. Covers the builder API, verified Skript semantics, and the real-server verification workflow.
+description: Develop Minecraft Paper server scripts with skript-ts — typed TypeScript that runs on the skript-ts engine jar or, where Skript has the constructs, transpiles to .sk. Use when writing, reviewing, or debugging skript-ts programs, or when extending the skript-ts library itself. Covers the builder API, verified Skript semantics, and the real-server verification workflow.
 ---
 
 # skript-ts
 
-Write Minecraft (Paper) server behavior as typed TypeScript
-instead of Skript's English-like DSL. A program is an ordinary
+Write Minecraft (Paper) server scripts and games as typed TypeScript. A program is an ordinary
 TypeScript module that builds an AST with builder functions from
 the project's `src/api.ts` and emits it with `emit()` from
 `src/index.ts` (in this repository the import path is
-`"skript-ts"`). Two runtimes execute the same program: the
-transpiled `.sk` under Skript 2.17.1 on Paper 1.21.11, and the
-clean-room engine jar with no Skript plugin.
+`"skript-ts"`). The clean-room engine jar runs it, with no Skript
+plugin. A program that uses only constructs with a `.sk` form also
+runs under Skript 2.17.1. That form exists for a fixed set of
+constructs; the reference marks all others as engine-only.
 
 ## Read in this order
 
@@ -35,13 +35,13 @@ clean-room engine jar with no Skript plugin.
 
 1. Write the program as builders — never hand-write `.sk` text.
 2. `pnpm typecheck` and `pnpm test` (golden tests against
-   `tests/fixtures/`).
+   `tests/fixtures/`: the `.sk` text, or the IR of engine-only ones).
    For a script that places blocks, `bin/skript-ts.mjs preview
    <script>` draws the build in seconds; look at it first.
-3. `bin/skript-ts.mjs verify` boots a real Paper server, loads
-   the emitted scripts under Skript, and runs the mineflayer
-   behavior suites. Engine-affecting work also needs
-   `bin/skript-ts.mjs verify --engine`.
+3. `bin/skript-ts.mjs verify --engine` boots a real Paper server
+   with the engine and runs the mineflayer behavior suites. Work on
+   scripts that are to run under Skript also needs
+   `bin/skript-ts.mjs verify`.
 4. If a semantic question comes up that the reference does not
    answer, probe it against the real Skript (see
    verification.md) — never guess semantics.
@@ -56,10 +56,13 @@ clean-room engine jar with no Skript plugin.
 - **Use `victim()` in death events** — `player()` there is a
   load error under Skript.
 - **Stay inside the subset.** A construct outside
-  `docs/reference.md` is a library change (API + emitter +
-  engine + tests), not a script trick.
+  `docs/reference.md` is a library change (API + engine + tests),
+  not a script trick. New ones are engine-only. Whether a feature
+  belongs in the library at all is decided by the table in
+  `docs/extensions.md`.
 - **Variables are dynamic by design.** Values from the variable
   store are loose-typed on purpose (Skript compatibility).
-- **Engine builtins have no `.sk` form.** A program using one is
-  engine-only: the build writes IR only, and it runs under
-  `verify --engine`.
+- **Engine-only constructs have no `.sk` form.** A program using one
+  is engine-only as a whole: the build writes IR only, and it runs
+  under `verify --engine`. Look for the mark in the reference before
+  you use a construct in a script for a server with Skript.
