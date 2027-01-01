@@ -72,13 +72,16 @@ import {
   onRightClick,
   onSwapHand,
   onToggleSneak,
+  onToggleSprint,
   player,
   resourcePackStatus,
   script,
   send,
+  sprintStarts,
   str,
   toIr,
   victim,
+  when,
 } from "../src/index.js";
 import type { Stmt, TopLevel } from "../src/index.js";
 import {
@@ -381,6 +384,12 @@ describe("typed event contexts: callback form ≡ array form", () => {
     "onToggleSneak",
     onToggleSneak([broadcast(fmt("sneak ", player()))]),
     onToggleSneak((ctx) => [broadcast(fmt("sneak ", ctx.player()))]),
+  );
+  pair(
+    "onToggleSprint (engine-only)",
+    onToggleSprint([when(sprintStarts(), broadcast(fmt("sprint ", player())))]),
+    onToggleSprint((ctx) => [when(ctx.sprintStarts(), broadcast(fmt("sprint ", ctx.player())))]),
+    true,
   );
   pair(
     "onSwapHand (engine-only)",

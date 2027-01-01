@@ -59,6 +59,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Player state and effects](reference/player-state.md)
 - [Block changes without digging or building](reference/block-changes.md) —
   buckets, pistons, explosions, liquids, fire, feet, brewing, item frames
+- [Health and stamina of your own](reference/vitals.md) (engine-only) — what
+  a hit really takes, sprinting, temporary modifiers, the experience bar
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
 - [Facing and falling](reference/facing.md) — yaw and pitch, the fall

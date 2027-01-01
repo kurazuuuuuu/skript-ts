@@ -154,6 +154,26 @@ final class PlayerStateFeature extends Feature {
             Object t = evalExpr(node(expr.get("target")), ctx);
             return t instanceof Player p ? (double) p.getLevel() : null;
         });
+        on.condition("isSprinting", (cond, ctx) ->
+                evalExpr(node(cond.get("target")), ctx) instanceof Player p && p.isSprinting());
+        // Only what the client shows; the server sends the real
+        // experience whenever that changes.
+        on.statement("showExperience", (stmt, ctx, cont) -> {
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Player p
+                    && evalExpr(node(stmt.get("progress")), ctx) instanceof Number progress
+                    && evalExpr(node(stmt.get("level")), ctx) instanceof Number level
+                    && !Double.isNaN(progress.doubleValue())) {
+                p.sendExperienceChange((float) Math.clamp(progress.doubleValue(), 0.0, 1.0),
+                        Math.max(0, level.intValue()));
+            }
+            cont.run();
+        });
+        on.statement("showRealExperience", (stmt, ctx, cont) -> {
+            if (evalExpr(node(stmt.get("target")), ctx) instanceof Player p) {
+                p.sendExperienceChange(p.getExp(), p.getLevel());
+            }
+            cont.run();
+        });
     }
 
     // ------------------------------------------------------------------

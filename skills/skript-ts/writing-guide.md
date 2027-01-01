@@ -229,6 +229,7 @@ a complete program that doubles as a golden-test fixture:
 | The height of the ground, biomes               | `examples/terrain.ts`                                                        |
 | Leaves decaying, and keeping them              | `examples/leavesdecay.ts`                                                    |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
+| Health and stamina of your own (engine)        | `examples/vitals.ts`                                                         |
 | Is the player still online (after a wait)      | `examples/online.ts`                                                         |
 | World borders, also moving over a time         | `examples/worldborder.ts`                                                    |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |

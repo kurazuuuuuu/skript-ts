@@ -23,6 +23,7 @@ Part of the [supported subset](../reference.md).
 | `onCraft`         | `on craft:`          |
 | `onProjectileHit` | `on projectile hit:` |
 | `onToggleSneak`   | `on toggle sneak:`   |
+| `onToggleSprint`  | — (engine-only)      |
 | `onSwapHand`      | — (engine-only)      |
 | `onSmelt`         | `on smelt:`          |
 | `onMove`          | `on player move:`    |
@@ -170,7 +171,9 @@ scripts and the behavior test):
 - `damageAmount()` and `setDamage()` are in **hearts**, like
   `healthOf()`: `/damage <player> 5` reads `2.5`, and
   `setDamage(3)` takes six health points (probed). It is the
-  amount before armor, effects and absorption.
+  amount before armor, effects and absorption; the amount after
+  them is [`finalDamage()`](vitals.md#the-damage-that-counts)
+  (engine-only).
 - `damageAmount()` is the event's _current_ amount: it reflects
   `setDamage()` writes made earlier in the same handler. The
   amount itself is the server's computation (a fist hit is `0.5`
@@ -446,6 +449,8 @@ Bukkit listeners.
   (Bukkit `PlayerToggleSneakEvent`); fires on both
   transitions. `player()` only. **Cancellable**:
   cancelling keeps the previous sneak state.
+- `onToggleSprint` — the same for sprinting, **engine-only**:
+  see [Health and stamina of your own](vitals.md#sprinting).
 - `onSwapHand` — a player swaps their main-hand and
   off-hand items (Bukkit `PlayerSwapHandItemsEvent`).
   `player()`, and `eventItem()` is the item moving

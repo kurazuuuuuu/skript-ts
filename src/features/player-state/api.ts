@@ -1,4 +1,12 @@
-import type { EntityExprInput, Expr, NumArg, NumExpr, PlayerExprInput, Stmt } from "../../ast.js";
+import type {
+  Cond,
+  EntityExprInput,
+  Expr,
+  NumArg,
+  NumExpr,
+  PlayerExprInput,
+  Stmt,
+} from "../../ast.js";
 import { toNumExpr, withLoc } from "../../builder.js";
 import type { GameModeName } from "./ast.js";
 
@@ -252,4 +260,29 @@ export function applyPotion(
 /** Construct a remove-potion statement (`remove <type> from <target>`): removes one effect type. The original has no remove-all form. */
 export function removePotion(target: EntityExprInput, potion: string): Stmt {
   return withLoc({ kind: "removePotion", target, potion: requirePotionType(potion) });
+}
+
+/** Test whether a player is sprinting. ENGINE-ONLY. */
+export function isSprinting(target: PlayerExprInput): Cond {
+  return { kind: "isSprinting", target };
+}
+
+/**
+ * Construct a show-experience statement: the player's experience bar shows
+ * this progress (0 to 1) and this level, for a stamina bar, say. Their real
+ * experience stays as it is, and the bar shows it again as soon as it
+ * changes: show yours again then. ENGINE-ONLY.
+ */
+export function showExperience(target: PlayerExprInput, progress: NumArg, level: NumArg): Stmt {
+  return withLoc({
+    kind: "showExperience",
+    target,
+    progress: toNumExpr(progress),
+    level: toNumExpr(level),
+  });
+}
+
+/** Construct a show-real-experience statement: the experience bar shows the player's real experience again. ENGINE-ONLY. */
+export function showRealExperience(target: PlayerExprInput): Stmt {
+  return withLoc({ kind: "showRealExperience", target });
 }

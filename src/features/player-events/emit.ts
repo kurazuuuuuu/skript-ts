@@ -5,6 +5,9 @@ export const emitters: Emitters<Nodes> = {
   expr: {
     chatMessage: () => "message",
   },
+  cond: {
+    sprintStarts: "engine-only",
+  },
   event: {
     join: () => "on join",
     firstJoin: () => "on first join",
@@ -16,6 +19,7 @@ export const emitters: Emitters<Nodes> = {
     consume: () => "on consume",
     craft: () => "on craft",
     toggleSneak: () => "on toggle sneak",
+    toggleSprint: "engine-only",
     // Feedback batch D: Skript has no swap-hand event under any
     // spelling, so the event exists only in the engine.
     swapHand: "engine-only",
