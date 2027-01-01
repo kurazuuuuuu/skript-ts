@@ -99,9 +99,14 @@ export function orElse<F extends string | number | boolean | Expr>(
  * location and a did-you-mean suggestion; any other unknown name
  * only warns, because Skript may still resolve it. In the engine
  * a name that resolves to no material is a warned no-op in paint
- * fills, the paint replace option and setBlockAt.
+ * fills, the paint replace option and setBlockAt. A name read
+ * from an expression goes to `withAmount(typeOf(...), n)` and
+ * the like as it is; `item()` itself takes text only.
  */
 export function item(name: ItemName | (string & {})): ItemExpr {
+  if (typeof name !== "string") {
+    throw new TypeError(`item() needs the name as text, got ${typeof name}`);
+  }
   const expr = { kind: "item", name } as ItemExpr;
   const loc: SourceLoc | undefined = captureLoc();
   if (loc !== undefined) (expr as { loc?: SourceLoc }).loc = loc;
