@@ -51,7 +51,7 @@ export default script(...baker.definitions);
 - `open` と `to` の節の名前を間違えると、型エラーになります。型でわからない会話では `RangeError` になります。どこからも行けない節も `RangeError` です。
 - id、節、選択肢の名前に使えるのは、小文字の英字、数字、`_` で、先頭は英字です。
 
-`baker.definitions` は、必ず 1 つのスクリプトにだけ入れます。`baker.entity()` は NPC の体で、チャンクが読み込まれていない間は値がありません。中身は `npc_<id>` という配置エンティティなので、`removeActor("npc_baker")` と `summonActor("npc_baker")` も使えます。
+`baker.definitions` は、必ず 1 つのスクリプトにだけ入れます。どこにも入っていなければ、ビルドが警告します。`baker.entity()` は NPC の体で、チャンクが読み込まれていない間は値がありません。中身は `npc_<id>` という配置エンティティなので、`removeActor("npc_baker")` と `summonActor("npc_baker")` も使えます。
 
 ## 会話
 

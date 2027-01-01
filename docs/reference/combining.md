@@ -51,5 +51,5 @@ Then put the `definitions` of all three into `script(...)`.
   would say that even if the reward has to wait for room.
 - **A boss of the type that is hunted counts as a kill**, too. Take another
   type, or put `when(not(beast.is(victim())), ...)` around `progress`.
-- **Forgotten `definitions`:** the build warns when those of a quest or a boss
-  are in no script. An NPC without them is just not there.
+- **Forgotten `definitions`:** the build warns when those of a quest, a boss or
+  an NPC are in no script.

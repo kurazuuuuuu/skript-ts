@@ -5,12 +5,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { SourceLoc } from "../ast.js";
 import { emitIr, emitWithMap, isEngineOnlyScript, type Script } from "../index.js";
@@ -19,6 +20,7 @@ import {
   emitCapabilityManifest,
   type CapabilityManifest,
 } from "../capabilities.js";
+import { createdNpcs } from "../npc/created.js";
 import { generatePack, type PackManifest } from "../packgen.js";
 import { checkPack } from "../packcheck.js";
 import {
@@ -34,7 +36,12 @@ import {
   type FontCharRequest,
 } from "../packregistry.js";
 import { parseResourceId, type PackDef } from "../resourcepack.js";
-import { findMissingDefinitions, formatMissingDefinition } from "./missing-definitions.js";
+import {
+  findForgottenNpcs,
+  findMissingDefinitions,
+  formatForgottenNpc,
+  formatMissingDefinition,
+} from "./missing-definitions.js";
 import { typescriptBinPath } from "./toolchain.js";
 import { findItemNameIssues, formatItemNameIssue } from "./type-names.js";
 import {
@@ -130,6 +137,16 @@ function toPosix(p: string): string {
   return p.split(sep).join("/");
 }
 
+/** Whether a file is in the folder, which a symbolic link may lead to, and not in an installed package. */
+function isInside(dir: string, file: string): boolean {
+  return [resolve(dir), realpathSync(dir)].some((folder) => {
+    const path = toPosix(relative(folder, resolve(file)));
+    return (
+      !path.startsWith("../") && !isAbsolute(path) && !path.split("/").includes("node_modules")
+    );
+  });
+}
+
 /**
  * Relativize an issue's captured call site against the project
  * root for readable warnings (the same rule the source-map
@@ -167,6 +184,7 @@ export async function buildProject(opts: {
   // RP-2 `customItem` references resolve against it (and against
   // the persisted CustomModelData registry) during emission.
   const loaded: { absFile: string; relSource: string; prog: Script | null }[] = [];
+  const npcsBefore = createdNpcs.length; // `watch` builds again and again in one process
   for (const absFile of listTsFiles(srcDir)) {
     if (opts.ignore.includes(basename(absFile))) continue;
     const relSource = toPosix(relative(rootDir, absFile));
@@ -220,6 +238,14 @@ export async function buildProject(opts: {
   );
   for (const missing of findMissingDefinitions(programs)) {
     warnings.push(formatMissingDefinition(relativizeIssueLoc(missing, rootDir)));
+  }
+  // Only those the project itself makes: a package may offer more than one uses.
+  const own = createdNpcs.slice(npcsBefore).filter(({ loc }) => loc && isInside(srcDir, loc.file));
+  for (const npc of findForgottenNpcs(
+    programs.map(({ prog }) => prog),
+    own,
+  )) {
+    warnings.push(formatForgottenNpc(relativizeIssueLoc(npc, rootDir)));
   }
 
   // RP-2: allocate CustomModelData numbers for the pack's items
