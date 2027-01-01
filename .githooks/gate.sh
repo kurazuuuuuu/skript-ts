@@ -108,7 +108,12 @@ enter() {
         ahead=()
         for place in $(places "$queue"); do
             [ "$place" != "$mine" ] || break
-            if alive "${place#*.}"; then ahead+=("${place#*.}"); else rm -f "$queue/$place"; fi
+            if alive "${place#*.}"; then
+                ahead+=("${place#*.}")
+            else
+                clear_up "${place#*.}"
+                rm -f "$queue/$place"
+            fi
         done
         [ "${#ahead[@]}" -ge "$2" ] || break
         if [ "$said" != "${#ahead[@]}" ]; then
@@ -160,6 +165,13 @@ end_all() {
     done
     for pid in $running; do kill -9 "$pid" 2>/dev/null || true; done
 }
+# What a run that was killed left behind: its checkout, and what still
+# runs in there. Another run may be at it, too.
+clear_up() {
+    # shellcheck disable=SC2046 # one word per pid
+    end_all $(pgrep -f -- "$cache/runs/$1/" || true)
+    rm -rf "$cache/runs/$1" || true
+}
 gate_ref=""
 git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # Leave no server behind, and only then let the next run have the ports.
@@ -176,6 +188,11 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
+# A run that was killed may have had this pid. Do not wait for it.
+leave_server
+leave tests
+leave run
+clear_up $$
 
 # --- the merge commit GitHub would test ---------------------------------
 # A pass holds for this commit on this main.
@@ -202,9 +219,8 @@ enter run 4
 # main may have moved while this waited.
 if [ "$waited" -gt 0 ] && nothing_to_test; then exit 0; fi
 
-# What runs that were killed left behind. Another run may be at it, too.
 for old in "$cache/runs"/*; do
-    if [ "$old" = "$run" ] || ! alive "${old##*/}"; then rm -rf "$old" || true; fi
+    if [ -e "$old" ] && ! alive "${old##*/}"; then clear_up "${old##*/}"; fi
 done
 git worktree prune || true
 mkdir -p "$run"
@@ -345,8 +361,9 @@ if planned engine || $engine_planned || $skript_planned; then
     [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
 fi
 
+# Another push of this commit may pass while this one waits for its turn.
+if ! passed gate; then enter tests 1; fi
 if ! passed gate; then
-    enter tests 1
     done_list="check"
     start check pnpm check
     if planned test; then
@@ -362,9 +379,9 @@ if ! passed gate; then
         done_list+=", engine"
     fi
     finish || exit 1
-    leave tests
     echo "$done_list" >"$pass.gate"
 fi
+leave tests
 # For the server, unless the checks just built it in this new checkout.
 if $engine_planned && [ ! -f engine/build/skript-ts.jar ]; then
     enter tests 1
@@ -411,13 +428,13 @@ if ! passed ai-review; then
     review_pid=$!
 fi
 
+if $skript_planned || $engine_planned; then enter_server; fi
 if ! $verify_here; then
     log "server verification is left to CI: too many suites for a push. To run it here:"
     log "  bin/skript-ts.mjs verify, and with --engine (docs/verification.md)"
 elif ! passed verify; then
     # One after the other: two servers at once take too much memory.
     done_list=""
-    if $skript_planned || $engine_planned; then enter_server; fi
     if $skript_planned; then
         start verify-skript run_verify skript 28571 "$skript"
         finish || exit 1
@@ -428,9 +445,9 @@ elif ! passed verify; then
         finish || exit 1
         done_list+="engine [${engine:-load}]"
     fi
-    leave_server
     echo "${done_list:-no suite affected}" >"$pass.verify"
 fi
+leave_server
 
 if [ -n "$review_pid" ]; then wait "$review_pid" || exit 1; fi
 

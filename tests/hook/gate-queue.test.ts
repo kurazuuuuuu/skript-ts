@@ -35,12 +35,16 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       : [];
 
   beforeEach(() => {
+    // Like the real ones, they name the checkout in their command line.
     // `check` and `verify` note their start, wait for a file, and note
     // their end. The review goes on when a `verify` runs.
     const step = (name: string): string =>
       `echo "${name} $NAME" >>"${fx.temp}/events"; until [ -e "${fx.temp}/go-${name}" ]; do sleep 0.05; done
        echo "/${name} $NAME" >>"${fx.temp}/events"`;
-    fx.script(join(fx.temp, "bin/pnpm"), `[ "$1" != check ] || { ${step("check")}; }`);
+    fx.script(
+      join(fx.temp, "bin/pnpm"),
+      `[ -n "$2" ] || exec "$0" "$1" "$PWD/"; [ "$1" != check ] || { ${step("check")}; }`,
+    );
     fx.script(
       join(fx.temp, "bin/node"),
       `case "$1 $2" in
@@ -89,13 +93,44 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     await until(() => events().length === 1);
     killed.child.kill("SIGKILL");
     await until(() => killed.child.signalCode !== null);
+    const { status, stderr } = push("HEAD");
+    await until(() => events().length === 2);
     put(join(fx.temp, "go-check"));
     put(join(fx.temp, "go-verify"));
-    const { status, stderr } = push("HEAD");
     expect(await status).toBe(0);
+    // The check of the killed run did not go on.
+    expect(events().filter((event) => event.startsWith("/check"))).toHaveLength(1);
     expect(stderr()).toContain("recorded local/verify");
     expect(stderr()).not.toContain("waiting (");
     expect(readdirSync(cache("runs"))).toEqual([]);
+  });
+
+  it("does not wait for a killed run that had its own pid", async () => {
+    change("one");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    const places = ["run", "tests", "server"].map((queue) => cache(`queue/${queue}`));
+    const reborn = run([
+      "-c",
+      `for queue in run tests server; do mkdir -p "${cache("queue")}/$queue"; done
+       for place in 1 2 3 4; do for queue in ${places.join(" ")}; do touch "$queue/$place.$$"; done; done
+       ln -s $$ "${cache("lock.pid")}"; exec bash "${gateScript}" HEAD`,
+    ]);
+    running.push(reborn);
+    expect(await reborn.status).toBe(0);
+    expect(reborn.stderr()).not.toContain("waiting (");
+  });
+
+  it("checks a commit once when it is pushed twice", async () => {
+    change("one");
+    const pushes = [push("HEAD"), push("HEAD")];
+    await until(
+      () => existsSync(cache("queue/tests")) && readdirSync(cache("queue/tests")).length === 2,
+    );
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    expect(await Promise.all(pushes.map(({ status }) => status))).toEqual([0, 0]);
+    expect(events()).toEqual(["check HEAD", "/check HEAD", "verify HEAD", "/verify HEAD"]);
   });
 
   it("reviews while the server verification runs", async () => {
