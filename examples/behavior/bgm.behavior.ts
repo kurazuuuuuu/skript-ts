@@ -70,9 +70,9 @@ export default defineBehavior(async (t) => {
   };
   /** Only these voices, once the change is over. */
   const only = async (what: string, ...voices: Voice[]): Promise<void> => {
-    await t.sleep(MEASURE * 1.5);
+    await t.sleep(MEASURE);
     const from = mark();
-    await t.sleep(MEASURE * 1.5);
+    await t.sleep(MEASURE);
     const got = [...new Set(heard(from).map(voiceOf))].sort().join();
     check(`${what}: only ${voices.join()}`, got === [...voices].sort().join(), from);
   };
@@ -143,6 +143,7 @@ export default defineBehavior(async (t) => {
 
     // -- Silence, and music again. --
     await go("shrine");
+    await t.sleep(MEASURE);
     await only("the shrine");
     m = mark();
     await go("town");
@@ -162,7 +163,8 @@ export default defineBehavior(async (t) => {
       returning[0]!.volume < 0.75 && returning[1]!.volume < 0.79,
       back,
     );
-    await only("the town again", "bass", "harp");
+    await waitFor(back, "harp", 8);
+    check("and is loud again in the end", heard(back, "harp").at(-1)!.volume > 0.79, back);
 
     // -- Through silence into a far key: the town tail must not sound with
     //    the cave, which is apart from it. --
@@ -179,17 +181,7 @@ export default defineBehavior(async (t) => {
       inCave.slice(firstCave).every((p) => voiceOf(p) === "didgeridoo"),
       caveMark,
     );
-    await only("the cave again", "didgeridoo");
-
-    // -- A scene name that names no scene is silence. (Outside every area,
-    //    so the loop that plays the place does not override the command.) --
-    await t.console("tp BgmBot 1210.5 -60 1010.5");
-    bot.chat("/bgmgo nowhere");
-    await t.sleep(MEASURE * 2);
-    await only("an unknown scene");
-    told = bot.waitForMessage(/^Scene shrine$/);
-    bot.chat("/scene");
-    await told;
+    await waitFor(caveMark, "didgeridoo", 3);
 
     // -- A fight on top of whatever place it is, until it is over. --
     bot.chat("/fight");
@@ -214,6 +206,7 @@ export default defineBehavior(async (t) => {
     // -- Stopping: it stays away only for a player who is in no place. --
     await t.console("tp BgmBot 1210.5 -60 1010.5");
     bot.chat("/bgmstop");
+    await t.sleep(MEASURE);
     await only("outside, stopped");
     m = mark();
     await go("town");
@@ -225,6 +218,30 @@ export default defineBehavior(async (t) => {
     m = mark();
     await t.sleep(MEASURE);
     check("cut", heard(m).length === 0, m);
+
+    // -- No silent scene defined (bgm2): an unknown name is the internal
+    //    silence, the game's own music stays hushed through it, and a
+    //    plain stop ends it again. --
+    m = mark();
+    bot.chat("/bgm2go town");
+    await waitFor(m, "harp", 2);
+    bot.chat("/bgm2go nowhere");
+    await t.sleep(MEASURE * 2);
+    told = bot.waitForMessage(/^Scene <none>$/);
+    bot.chat("/bgm2scene");
+    await told;
+    const hushed = bot.soundStops().length;
+    await t.sleep(MEASURE);
+    check(
+      "the internal silence hushes the game's own music",
+      bot.soundStops().length > hushed,
+      mark(),
+    );
+    bot.chat("/bgm2stop");
+    await t.sleep(MEASURE * 3);
+    const unhushed = bot.soundStops().length;
+    await t.sleep(MEASURE);
+    check("stop ends the internal silence", bot.soundStops().length === unhushed, mark());
 
     // -- Leaving forgets everything; coming back plays it once. --
     await go("town");

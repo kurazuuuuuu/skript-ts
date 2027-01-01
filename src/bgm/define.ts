@@ -221,7 +221,9 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
   // The scene an unknown name stands for: a silent one the definition has,
   // or an internal one made here, so that the game's own music stays
   // stopped through the silence either way.
-  const internalSilent = names.find(isSilent) === undefined ? `${name}_silent` : undefined;
+  // (A user scene id is `<name>_<scene>` with no underscore in the scene
+  // name, so this can never be one of them.)
+  const internalSilent = names.find(isSilent) === undefined ? `${name}__silent` : undefined;
   if (internalSilent !== undefined) {
     scores[internalSilent] = defineScore(internalSilent, {
       bpm: options.bpm,
@@ -257,7 +259,8 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     (who: Expr): VariableExpr =>
       memoryVar(`${base}_${key}`, who);
   const place = of("place"); // the scene of play()
-  const heard = of("heard"); // the scene that is playing
+  const heard = of("heard"); // the scene that is playing, for naming it
+  const sounding = of("sounding"); // the scene the deck is sounding, the internal silence included
   const waiting = of("waiting"); // the scene that has to settle first ...
   const ticket = of("ticket"); // ... and the number of that wait: another one has replaced it when it differs
   const on = (scene: string, who: Expr): VariableExpr => memoryVar(`${base}_on_${scene}`, who);
@@ -290,9 +293,14 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     [
       set(id, uuidOf(p)),
       ...forgetWait,
-      ...read("from", heard(id)),
-      ifElse(equals(to, str("")), [deleteVar(heard(id))], [set(heard(id), to)]),
-      // The internal silence is no scene to name: what is heard is nothing.
+      ...read("from", sounding(id)),
+      ifElse(
+        equals(to, str("")),
+        [deleteVar(heard(id)), deleteVar(sounding(id))],
+        [set(sounding(id), to), set(heard(id), to)],
+      ),
+      // The internal silence sounds, so that it can end again, but it is
+      // no scene to name: what is heard is nothing.
       ...(internalSilent === undefined
         ? []
         : [when(equals(to, internalSilent), deleteVar(heard(id)))]),
@@ -319,6 +327,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
             when(
               and(
                 equals(to, scene),
+                not(equals(from, other)),
                 isSet(left(other, id)),
                 lessOrEqual(minus(unix(), left(other, id)), stillFading),
               ),
@@ -359,6 +368,8 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
             fadeIn: asNum(localVar("in")),
             delay: asNum(localVar("delay")),
           }),
+          // Back here, it is no longer a scene that was left.
+          deleteVar(left(scene, id)),
         ),
       ),
       ...allNames.map((scene) =>
@@ -377,7 +388,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     set(id, uuidOf(p)),
     ...read("to", place(id)),
     ...overlays.map((scene) => when(isSet(on(scene, id)), set(to, scene))),
-    ...read("from", heard(id)),
+    ...read("from", sounding(id)),
     when(equals(to, from), ...forgetWait, stopTrigger()),
     // At the beginning, at the end and around an overlay there is no boundary to waver at.
     when(
@@ -433,6 +444,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     ...forget(id),
     ...forgetWait,
     deleteVar(heard(id)),
+    deleteVar(sounding(id)),
     ...allNames.map((scene) => score(scene).stop(p, { now: true })),
   ]);
   const stop = defineFunction(`${base}_stop`, [param("p", "player")], null, [
@@ -462,8 +474,8 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
         loopPlayers([
           set(id, uuidOf(loopPlayer())),
           ...forgetWait,
-          ...read("heard", heard(id)),
-          ...names.map((scene) =>
+          ...read("heard", sounding(id)),
+          ...allNames.map((scene) =>
             when(equals(localVar("heard"), scene), score(scene).play(loopPlayer())),
           ),
           callStmt(`${base}_check`, loopPlayer()),
@@ -474,7 +486,8 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
         ...forget(id),
         ...forgetWait,
         deleteVar(heard(id)),
-        ...names.flatMap((scene) => [deleteVar(reached(scene, id)), deleteVar(left(scene, id))]),
+        deleteVar(sounding(id)),
+        ...allNames.flatMap((scene) => [deleteVar(reached(scene, id)), deleteVar(left(scene, id))]),
       ]),
     ],
     scores: scores as Record<SceneName<S>, Score>,

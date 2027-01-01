@@ -83,6 +83,33 @@ export const bgm = defineBgm("bgm", {
   },
 });
 
+// A second background music with no silent scene at all: a name that is no
+// scene still has to end in silence, and stop has to end that silence.
+export const bgm2 = defineBgm("bgm2", {
+  bpm: 150,
+  fade: 1,
+  phrase: 2,
+  scenes: {
+    town: {
+      key: "C",
+      tracks: [
+        bass,
+        {
+          instrument: noteBlock("harp"),
+          volume: 0.8,
+          part: sequence(["C4", "E4", "G4", "B3"], "2n"),
+        },
+      ],
+    },
+    cave: {
+      key: "F#",
+      tracks: [
+        { instrument: noteBlock("didgeridoo"), volume: 0.7, part: sequence(["F#2", "C#2"], "1m") },
+      ],
+    },
+  },
+});
+
 const WEST = 1000;
 const at = (x: number, y: number, z: number) => location(x, y, z, world("world"));
 /** Places side by side, 20 blocks wide each. */
@@ -93,6 +120,10 @@ const areas = PLACES.map((scene, i) =>
 
 export const bgmScript: Script = script(
   ...bgm.definitions,
+  ...bgm2.definitions,
+  command("bgm2go", [cmdArg("text")], [bgm2.play(player(), argument(1))]),
+  command("bgm2stop", null, [bgm2.stop(player())]),
+  command("bgm2scene", null, [send(player(), fmt("Scene ", bgm2.scene(player())))]),
   ...areas,
   // Nothing happens while the place is the same.
   every(10, "ticks", [
@@ -106,8 +137,6 @@ export const bgmScript: Script = script(
   command("fightover", null, [bgm.endOverlay(player(), "fight")]),
   command("bgmstop", null, [bgm.stop(player())]),
   command("bgmcut", null, [bgm.stop(player(), { now: true })]),
-  // Play a scene by a name given at run time (here: also a wrong one).
-  command("bgmgo", [cmdArg("text")], [bgm.play(player(), argument(1))]),
   command("scene", null, [
     when(bgm.isPlaying(player(), "cave"), send(player(), str("It is dark here"))),
     send(player(), fmt("Scene ", bgm.scene(player()))),
