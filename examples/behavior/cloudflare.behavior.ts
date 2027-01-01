@@ -27,7 +27,8 @@ import { defineBehavior } from "../../src/behavior.js";
 const CF_PORT = 8794;
 
 /** A minimal D1 stub: one in-memory table behind the query endpoint. */
-function startCfStub(): Promise<{ server: Server; sockets: Set<Socket> }> {
+function startCfStub(): Promise<{ server: Server; sockets: Set<Socket>; kinds: unknown[] }> {
+  const kinds: unknown[] = [];
   const rows: Array<{ id: number; body: unknown }> = [];
   const sockets = new Set<Socket>();
   const server = createServer((req, res) => {
@@ -90,6 +91,11 @@ function startCfStub(): Promise<{ server: Server; sockets: Set<Socket> }> {
         sendOk({ results: [], success: true, meta: { changes: 1, rows_read: 0, rows_written: 1 } });
         return;
       }
+      if (sql.startsWith("insert into kinds")) {
+        kinds.push(...(params as unknown[]));
+        sendOk({ results: [], success: true, meta: { changes: 5, rows_read: 0, rows_written: 5 } });
+        return;
+      }
       if (sql.startsWith("select id, body from notes")) {
         sendOk({
           results: rows,
@@ -115,7 +121,7 @@ function startCfStub(): Promise<{ server: Server; sockets: Set<Socket> }> {
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(CF_PORT, "127.0.0.1", () => resolve({ server, sockets }));
+    server.listen(CF_PORT, "127.0.0.1", () => resolve({ server, sockets, kinds }));
   });
 }
 
@@ -137,6 +143,15 @@ export default defineBehavior(async (t) => {
     await step("/cfadd", "cf[add] ok added 1");
     await step("/cfread", "cf[read] rows 1 first it's bound");
     await step("/cfcount", "cf[count] total 1");
+    // A value that is not a text, number or boolean is sent as the
+    // text that the script shows for it.
+    await step("/cfkinds", "cf[kinds] ok");
+    const kinds = JSON.stringify(stub.kinds);
+    const shown = stub.kinds.filter((_, i) => i % 2 === 1);
+    const expected = [...shown.slice(0, 4).flatMap((text) => [text, text]), 3, true];
+    if (shown[0] !== "CfBot" || kinds !== JSON.stringify(expected)) {
+      throw new Error(`each value must be sent as its shown text: ${kinds}`);
+    }
     await step("/cfbadsql", "cf[badsql] error api");
     await step("/cfbadhandle", "cf[badhandle] error policy");
     await step("/cfauth", "cf[auth] error auth");

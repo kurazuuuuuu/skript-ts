@@ -1,13 +1,21 @@
 import {
+  bool,
   broadcast,
   command,
   equals,
   fmt,
   ifElse,
+  item,
+  locationOf,
   num,
+  player,
   script,
+  set,
   str,
   variable,
+  when,
+  withAmount,
+  worldOf,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 import { cfD1Query, cfError, cfId, cfOk, onCfResponse } from "../src/addons/cloudflare/index.js";
@@ -39,6 +47,9 @@ import { cfD1Query, cfError, cfId, cfOk, onCfResponse } from "../src/addons/clou
 //   /cfread       read all rows into {rows}, report the count and
 //                 the first row's body
 //   /cfcount      report the row count via a count(*) query
+//   /cfkinds      insert a player, a world, a location and an item,
+//                 each next to the text that a script shows for
+//                 it, and a number and a boolean
 //   /cfbadsql     run malformed SQL, report the error kind (api)
 //   /cfbadhandle  query through an unconfigured handle, report
 //                 the error kind (policy)
@@ -67,9 +78,32 @@ export const cloudflareScript: Script = script(
   command("cfcount", null, [
     cfD1Query("count", "default", str("select count(*) as total from notes"), variable("c")),
   ]),
+  command("cfkinds", null, [
+    set(variable("shown::player"), fmt(player())),
+    set(variable("shown::world"), fmt(worldOf(player()))),
+    set(variable("shown::location"), fmt(locationOf(player()))),
+    set(variable("shown::item"), fmt(withAmount(item("diamond"), 3))),
+    cfD1Query(
+      "kinds",
+      "default",
+      fmt(
+        ...["insert into kinds (value, shown) values (", player(), ", ", variable("shown::player")],
+        ...["), (", worldOf(player()), ", ", variable("shown::world")],
+        ...["), (", locationOf(player()), ", ", variable("shown::location")],
+        ...["), (", withAmount(item("diamond"), 3), ", ", variable("shown::item")],
+        ...["), (", num(3), ", ", bool(true), ")"],
+      ),
+    ),
+  ]),
   command("cfbadsql", null, [cfD1Query("badsql", "default", str("selec from where"))]),
   command("cfbadhandle", null, [cfD1Query("badhandle", "bogus", str("select 1"))]),
   command("cfauth", null, [cfD1Query("auth", "badauth", str("select 1"))]),
+  onCfResponse([
+    when(
+      equals(cfId(), str("kinds")),
+      ifElse(cfOk(), [broadcast(str("cf[kinds] ok"))], [broadcast(fmt("cf[kinds] ", cfError()))]),
+    ),
+  ]),
   onCfResponse([
     ifElse(
       equals(cfId(), str("create")),

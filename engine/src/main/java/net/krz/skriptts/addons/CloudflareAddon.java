@@ -1,6 +1,5 @@
 package net.krz.skriptts.addons;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,7 +42,7 @@ final class CloudflareAddon extends Addon {
                     Template sql = call.template("sql");
                     VariableRef store = call.variable("store");
                     cloudflare.d1Query(literal(call, "id"), literal(call, "handle"), sql.join("?"),
-                            new ArrayList<>(sql.values()), store,
+                            sql.parameters(), store,
                             timeoutOf(call), originOf(call));
                 })
                 .statement("cfR2Put", call -> cloudflare.r2Put(literal(call, "id"), literal(call, "handle"),

@@ -38,7 +38,8 @@ const cfResponseCtx: CfResponseCtx = {
 // completes with error kind "policy". The SQL is a text expression
 // whose literal parts are the author's SQL and whose expression
 // parts become bound ? parameters, never inlined (the dbExecute
-// rule). The optional store variable receives the result rows as
+// rule): text, numbers and booleans as they are, anything else as
+// the text that a script shows for it. The optional store variable receives the result rows as
 // <var>::<column>::<row> entries with the variable itself set to
 // the row count, or the affected-row count for statements without
 // a result set (the dbExecute mapping). Completion arrives as a
