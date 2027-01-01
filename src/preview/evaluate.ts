@@ -636,11 +636,12 @@ class Evaluator {
         return { value: this.expr(stmt.value, ctx) };
       case "wait":
       case "waitFor":
+      case "loadChunk":
         this.runNested(stmt, ctx);
         if (ctx.depth === 0) this.releaseHeld();
         else if (this.placing) {
           this.notes.add(
-            "wait",
+            stmt.kind === "loadChunk" ? "loadChunk" : "wait",
             "on a server the caller goes on while the function waits; here the rest of it runs first",
             stmt.loc,
           );

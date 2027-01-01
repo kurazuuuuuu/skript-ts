@@ -38,8 +38,8 @@ export type ParticlesStmt =
   // (one entry per point). This is what particleShape and
   // animateParticles emit — one statement per frame instead of
   // one per particle, which keeps multi-thousand-particle
-  // effects' IR small (measured: ~157 bytes per point against
-  // ~720 for a spawnParticle statement each).
+  // effects' IR small (measured: ~19 bytes per point for a
+  // sampled circle).
   | {
       kind: "spawnParticles";
       particle: string;

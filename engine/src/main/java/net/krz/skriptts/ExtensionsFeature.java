@@ -4,7 +4,6 @@ import net.krz.skriptts.Engine.Ctx;
 import net.krz.skriptts.Engine.EventResults;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -141,11 +140,7 @@ final class ExtensionsFeature extends Feature {
 
         @Override
         public Location location(String arg) {
-            Object v = value(arg);
-            if (v instanceof Location l) return l;
-            if (v instanceof Block b) return b.getLocation();
-            if (v instanceof Entity e) return e.getLocation();
-            return null;
+            return asLocation(value(arg));
         }
 
         @Override

@@ -277,11 +277,11 @@ final class InventoriesFeature extends Feature implements Listener {
         // storage capacity with the pattern's amount. Both
         // mirror the probed Skript 2.17.1 semantics.
         on.condition("hasItem", (cond, ctx) -> {
-            Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
+            ItemStack[] stacks = stacksIn(evalExpr(node(cond.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
-            return inv != null
+            return stacks != null
                     && pattern != null
-                    && countMatching(inv, pattern) >= Math.max(0, pattern.getAmount());
+                    && countMatching(stacks, pattern) >= Math.max(0, pattern.getAmount());
         });
         on.condition("canHoldItem", (cond, ctx) -> {
             Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
@@ -316,9 +316,9 @@ final class InventoriesFeature extends Feature implements Listener {
         // expression for it). The count is 0 when the target
         // has no inventory or either has no value (probed).
         on.expression("itemCountIn", (expr, ctx) -> {
-            Inventory inv = asInventory(evalExpr(node(expr.get("target")), ctx));
+            ItemStack[] stacks = stacksIn(evalExpr(node(expr.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(expr.get("item")), ctx));
-            return inv == null || pattern == null ? 0.0 : (double) countMatching(inv, pattern);
+            return stacks == null || pattern == null ? 0.0 : (double) countMatching(stacks, pattern);
         });
         on.expression("freeSpaceFor", (expr, ctx) -> {
             Inventory inv = asInventory(evalExpr(node(expr.get("target")), ctx));
@@ -353,6 +353,15 @@ final class InventoriesFeature extends Feature implements Listener {
         });
     }
 
+    /** The stacks to count in: of an inventory, or inside an item (contentsOf). */
+    private static ItemStack[] stacksIn(Object value) {
+        if (value instanceof List<?> items) {
+            return items.stream().filter(ItemStack.class::isInstance).toArray(ItemStack[]::new);
+        }
+        Inventory inv = asInventory(value);
+        return inv == null ? null : inv.getContents();
+    }
+
     /**
      * Count the items in an inventory matching a pattern under
      * the original's directional item match (probed against the
@@ -362,9 +371,9 @@ final class InventoriesFeature extends Feature implements Listener {
      * include armor and the offhand, as the original's count
      * does.
      */
-    private static int countMatching(Inventory inv, ItemStack pattern) {
+    private static int countMatching(ItemStack[] stacks, ItemStack pattern) {
         int total = 0;
-        for (ItemStack stack : inv.getContents()) {
+        for (ItemStack stack : stacks) {
             if (stack == null || stack.getType().isAir()) continue;
             if (stack.getType() == pattern.getType() && metaCompatible(stack, pattern)) {
                 total += stack.getAmount();
