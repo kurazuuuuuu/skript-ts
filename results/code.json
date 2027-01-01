@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "cf3bca359a17845a40fe4317a6e8eeccd2de7906c9cc792bd08a2bb4a58515d8",
+  "summary": "`passTicks` と `waitForLoaded` の実装、単体テスト、文書の英日版、20スイートの置き換えを見ましたが、指摘はありません。期待値の緩和やシナリオの削除は差分に無く、実時間で測る箇所 (`lists` の `wait` の間隔、`world` のハートビート、`expectAbsent`) は早回しと重ならない形のままでした。`gameplay` の設置と掘る動作は知らせを直接待つ形になっていて、その後のブロックの状態の確認も残っています。差分は `src`・`examples`・`tests`・`docs`・`skills` に収まり、生成する `.sk` やエンジンの挙動は変えていません。スイートの全文は一部だけを読み (`lists`・`text`・`commands` と、`gameplay`・`events3`・`world` の主な部分)、残りは差分と検索で確かめました。実サーバーでは何も実行していないため、PR 本文にある最後に足した読み込み待ちの2行は、`Verify (Skript + engine)` の結果に任せています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 340681,
+    "outputTokens": 9464,
+    "durationMs": 66865
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "tests",
+          "docs",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 570,
+        "files": [
+          "examples/behavior/actormobs.behavior.ts",
+          "examples/behavior/actors.behavior.ts",
+          "examples/behavior/actorserver.ts",
+          "examples/behavior/clickhands.behavior.ts",
+          "examples/behavior/commands.behavior.ts",
+          "examples/behavior/display.behavior.ts",
+          "examples/behavior/events3.behavior.ts",
+          "examples/behavior/fillblocks.behavior.ts",
+          "examples/behavior/fishing.behavior.ts",
+          "examples/behavior/fishing2.behavior.ts",
+          "examples/behavior/functions.behavior.ts",
+          "examples/behavior/gameplay.behavior.ts",
+          "examples/behavior/gui2.behavior.ts",
+          "examples/behavior/lists.behavior.ts",
+          "examples/behavior/music.behavior.ts",
+          "examples/behavior/state.behavior.ts",
+          "examples/behavior/terrain.behavior.ts",
+          "examples/behavior/text.behavior.ts",
+          "examples/behavior/varindex.behavior.ts",
+          "examples/behavior/world.behavior.ts",
+          "src/behavior.ts",
+          "tests/behavior-tools.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "skills/skript-ts/verification.md"
+        ]
+      }
+    ]
+  }
+}
