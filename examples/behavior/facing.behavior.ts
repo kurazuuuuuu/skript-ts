@@ -12,13 +12,9 @@ export default defineBehavior(async (t) => {
     bot.chat(`/${command}`);
     for (let i = 0; i < 80 && !fresh().includes(done); i++) await t.sleep(100);
     if (!fresh().includes(done)) throw new Error(`no answer to /${command}`);
-    return (
-      fresh()
-        .filter((m) => /^(facing|fall)\b/.test(m) && m !== done)
-        // Skript writes the level pitch of a block that faces somewhere as -0.
-        .map((m) => m.replace(/ -0$/, " 0"))
-        .join(" | ")
-    );
+    return fresh()
+      .filter((m) => /^(facing|fall)\b/.test(m) && m !== done)
+      .join(" | ");
   };
   const expect = async (command: string, want: string): Promise<void> => {
     const got = await ask(command);
@@ -50,7 +46,7 @@ export default defineBehavior(async (t) => {
     await look(12.3, 30.5);
     await expect(
       "facing",
-      "facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing block: 180, 0 | facing: 12.3",
+      "facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing block: 180, -0 | facing: 12.3",
     );
     await ahead("piston[facing=up]");
     // The game keeps -90; a script reads 270.

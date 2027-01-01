@@ -22,7 +22,8 @@ the real Skript 2.17.1: both runtimes give the same numbers.
   straight down.
 - Both take an entity, a player or a location. A location made with
   `location()` reads 0. A block that faces somewhere, like a chest or a piston,
-  reads that direction, and any other block 0. For anything else there is no value.
+  reads that direction, and any other block 0 (the pitch of a block that faces
+  sideways is written `-0`, and is equal to 0). For anything else there is no value.
 
 ## Fall distance
 
@@ -32,9 +33,7 @@ somebody who is moved to the ground while falling still takes the damage of the
 way so far. Set it to 0 after the teleport:
 
 ```ts
-onDamage([teleport(victim(), camp), setFallDistance(victim(), 0), cancelEvent()], {
-  victim: "player",
-}),
+command("camp", null, [teleport(player(), camp), setFallDistance(player(), 0)]),
 ```
 
 It works for every entity, dropped items as well. `examples/facing.ts` is a
