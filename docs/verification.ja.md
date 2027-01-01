@@ -219,6 +219,41 @@ docker volume prune --all --filter label=dev.skript-ts.verify
 状態、表示、タイムスパン、ボスバー、コマンド定義、HTTP）と
 エンジン内蔵機能をカバーします。
 
+決まった時間を待つのではなく、起きるはずのことを待ち、操作のあとに
+届いたものだけを見てください。`waitForMessage` は前に届いたメッセージも
+見つけるので、同じ文を2回目に待つと、何が起きても通ります。
+
+```ts
+const bot = await t.connect("QuestBot");
+// 送ってから、そのあとに届く返事をそれぞれ待つ
+const from = await bot.run("/quest talk", "Guide: Hello!", /^Quest: /);
+await bot.clickChat(from, "[Accept]"); // run_command を実行する
+await bot.waitNew(from, "Quest accepted");
+await bot.expectNone(from, /^Error/); // ここまでにこの種の文は無い
+await t.console('summon iron_golem 5 -60 5 {Tags:["boss"]}');
+await t.waitForEntity("@e[tag=boss]"); // サーバーに尋ねる
+await t.waitUntil(
+  "the boss in sight",
+  () => bot.visibleEntities(), // 種類・名前・位置
+  (seen) => seen.some((entity) => entity.type === "iron_golem"),
+);
+```
+
+- 文字列はメッセージ全体と一致する必要があります。一部だけを見るときは
+  RegExp を使います。
+- `expectNone` は目印を送り、それより前に届いたものをすべて調べます。
+  決まった待ち時間は要りませんが、あとから起きることは見えません。
+  スクリプトが待つときや、モブやタイマーが動くときは、先にその時間を
+  待ってください。コマンドではない普通のチャットを送ったあとは、
+  スクリプトがそれに対して起こすことを先に待ちます。チャットは別に
+  処理されるので、目印が追い越すことがあるためです。待たずに
+  `expectNone` を呼ぶとエラーになります。
+- `waitForEntity` と `waitForNoEntity` が数えるのは、読み込まれている
+  チャンクのエンティティだけです。距離はワールドのスポーン地点から測ります。
+- 期限が切れたときは、最後に見た状態をエラーに出します。ボットが
+  キックされるか切断されると、そのボットの待ちと、実行中の
+  `waitUntil` は理由を付けてすぐ失敗します。理由は `bot.lost()` でも読めます。
+
 スイートは1つのサーバーを共有するので、`verify` はワールドを固定します
 （`src/cli/test-world.ts`）。モブは自然に湧かず、時刻と天気は進まず、
 ランダムティックもありません（作物などは育ちません）。さらに各スイートの
