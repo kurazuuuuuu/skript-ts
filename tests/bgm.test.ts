@@ -79,6 +79,25 @@ describe("defineBgm (engine-only)", () => {
     ]);
   });
 
+  it("the variation pair play carries the delay (issue #268)", () => {
+    const ir = JSON.parse(emitIr(script(...bgm.definitions))) as unknown;
+    const pairPlays: Record<string, unknown>[] = [];
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (v !== null && typeof v === "object") {
+        const node = v as Record<string, unknown>;
+        if (node.kind === "extStmt" && node.id === "skript-ts:playScore") {
+          const args = node.args as Record<string, unknown> | undefined;
+          if (args?.follow !== undefined) pairPlays.push(args);
+        }
+        Object.values(node).forEach(walk);
+      }
+    };
+    walk(ir);
+    expect(pairPlays.length).toBeGreaterThan(0);
+    for (const play of pairPlays) expect(play.delay).toBeDefined();
+  });
+
   it("refuses what cannot work", () => {
     expect(make({ a: { tracks } }, {}, "A")).toThrow(/invalid name/);
     expect(make({})).toThrow(/at least one scene/);
