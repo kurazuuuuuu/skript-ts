@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "552b5acebfbec26e08ae350ec24f890462513bc277616fedc5a46a607a94af70",
+  "summary": "`src/capabilities.ts` の追加 (`cfR2Put` の `files.read`、ほかのスクリプトの接続を使う `wsSend`・`dbExecute` の `null`) を、AST・addon の builder・エンジンの WebSocket と変数の実装と照らしました。IR と `.sk` の出力を変える差分は無く、Crit に当たるものは見つかりませんでした。`tests/capabilities.test.ts` から消したテストは、`tests/addon-capabilities.test.ts` がより厳しい `toEqual` で引き継いでいるため、関所は弱くなっていません。指摘は、手順書が求める verify の結果が本文に無いことと、`databases` の説明がリストの丸ごと上書きでは成り立たないことの 2 件です。テストと verify は実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "engine/ を変えたが verify --engine の結果が無い",
+      "detail": "`engine/src/main/java/net/krz/skriptts/Texts.java` の `said()` の戻り値を変えていますが、`## 確認したこと` には「`verify` は手元で流していません」とあります。手順書の「検証の抜け」に当たります。変更は匿名クラスの `RuntimeValue` が名前を答えられないときの文字列だけで、必須チェックの CI がスイートを回すため、実害の可能性は低いです。",
+      "failureScenario": "エンジンの変更が実サーバーで別の挙動を起こしても、この判定の時点では確かめられた記録がありません。",
+      "file": "engine/src/main/java/net/krz/skriptts/Texts.java",
+      "line": 372
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "リストを丸ごと上書きすると databases の null が出ない",
+      "detail": "`src/capabilities.ts` は `setVar` の対象を完全に一致するキーで比べます。そのため、`listVar(\"dbs\")` を丸ごと別のリストで `set` しても、要素 `dbs::1` の記録には影響しません。一方 `docs/capabilities.md` の表は「このスクリプト由来でない、または常にそうとは限らないデータソースには `null`」と書いています。本文はこの限界を認めていますが、文書の限界の段落にはほかのスクリプトによる上書きしか書かれていません。追わないのであれば、文書に書き足してください。",
+      "failureScenario": "`variable(\"dbs\", \"1\")` に `dataSource` を入れたあと、`listVar(\"dbs\")` を共有のリストで上書きして `dbExecute` すると、`databases` には元の接続先だけが出て `null` が出ません。公開前の確認で、別の行き先がありうることに気付けません。",
+      "file": "src/capabilities.ts",
+      "line": 310
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 295544,
+    "outputTokens": 6473,
+    "durationMs": 50269
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "src",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 370,
+        "files": [
+          "tests/addon-capabilities.test.ts",
+          "tests/addon-definitions.ts",
+          "tests/addons-java.test.ts",
+          "tests/capabilities.test.ts",
+          "docs/capabilities.md",
+          "docs/changelog/capabilities-addons.md",
+          "docs/extensions.md",
+          "src/capabilities.ts",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/api/VariableRef.java",
+          "engine/tests/VariablesSaveTest.java"
+        ]
+      }
+    ]
+  }
+}
