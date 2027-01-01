@@ -170,9 +170,8 @@ past 1000 — on the sandbox, 5000 spawn calls in one tick took
 ~20–35 ms of server time (1000 took ~15 ms), and every nearby
 client renders each particle; and **total baked points** past
 10000 — each point is an `[x, y, z]` triple in the emitted file
-(measured ~157 bytes of IR per point, against ~720 for a
-statement per particle; a 4840-particle effect measured
-3.49 MB before this bundling and 0.76 MB after), so the total
+(measured ~19 bytes of IR per point for a sampled circle; a
+4840-point shape measured 0.09 MB), so the total
 is a file-size/load budget, not a tick one. An ordinary
 40-point, 50-frame animation (40 per tick, 2000 points) warns
 on neither.
