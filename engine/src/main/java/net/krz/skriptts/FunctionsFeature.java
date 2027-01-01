@@ -32,7 +32,7 @@ final class FunctionsFeature extends Feature {
             // and loop unwinds. The value is type-checked by
             // the invoker against the declared return type.
             ctx.frame.returnValue = evalExpr(node(stmt.get("value")), ctx);
-            ctx.frame.returnKind = kind(node(stmt.get("value")));
+            ctx.frame.returnKind = argKind(node(stmt.get("value")));
             ctx.frame.returned = true;
         });
         on.statement("callStmt", (stmt, ctx, cont) -> {
@@ -98,9 +98,18 @@ final class FunctionsFeature extends Feature {
         List<String> kinds = new ArrayList<>();
         for (Object arg : argNodes) {
             values.add(evalExpr(node(arg), ctx));
-            kinds.add(kind(node(arg)));
+            kinds.add(argKind(node(arg)));
         }
         return new Args(values, kinds);
+    }
+
+    /** An argument node's kind for the item/text checks: an `otherwise` wrapper keeps its value's kind. */
+    private static String argKind(Map<String, Object> argNode) {
+        String k = kind(argNode);
+        if ("otherwise".equals(k) && argNode.get("value") instanceof Map<?, ?> v) {
+            return kind(node(v));
+        }
+        return k;
     }
 
     /**
@@ -156,7 +165,7 @@ final class FunctionsFeature extends Feature {
                 bindParameter(locals, pname, ptype, argValues.get(i), args.kinds().get(i));
             } else if (defaults.containsKey(str(p.get("name")))) {
                 bindParameter(locals, pname, ptype, defaults.get(str(p.get("name"))),
-                        p.get("default") instanceof Map<?, ?> d ? kind(node(d)) : null);
+                        p.get("default") instanceof Map<?, ?> d ? argKind(node(d)) : null);
             }
             // Otherwise the parameter stays unset.
         }
@@ -277,15 +286,14 @@ final class FunctionsFeature extends Feature {
         // A bare item name scores for `item` and against `text`, a
         // text literal the other way (probed overload dispatch).
         // A material name from any other expression (a variable, a
-        // text argument, a text local) scores for both shapes but
-        // below an exact text: where Skript knows the type
-        // statically it picks the text overload, and a variable
-        // call is ambiguous there, so the text overload wins the
-        // tie the runtime shape cannot settle.
+        // text argument, a text local) is only shape, not type: it
+        // scores below `object` and `text`, both of which Skript
+        // picks for a statically-textual argument, and a variable
+        // call is ambiguous there anyway.
         if ("item".equals(ptype)) {
             if (value instanceof ItemStack) return 3;
             if (value instanceof String && asItemValue(value, kind) != null) {
-                return "item".equals(kind) ? 3 : 2;
+                return "item".equals(kind) ? 3 : 0;
             }
             return -10;
         }

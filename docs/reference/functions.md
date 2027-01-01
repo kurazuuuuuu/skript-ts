@@ -168,7 +168,8 @@ scripts, in value and string positions alike):
   variable binds as an item under both, but the engine keeps no
   item/text tag on a string, so a text variable holding a material
   name also binds to an `item` parameter there (Skript leaves it
-  unset).
+  unset); between overloads such a string still loses to `text`
+  and `object`.
 - **Defaults** apply only to omitted trailing arguments. They
   are arbitrary expressions, evaluated at call time _before_ any
   parameter is bound: they can read globals, but they cannot see

@@ -1,19 +1,25 @@
 import {
   argument,
+  call,
   cmdArg,
   command,
   defineExtension,
+  defineFunction,
   definePluginApi,
   extExpression,
   fmt,
   give,
   ifElse,
   item,
+  localVar,
   num,
+  param,
   player,
+  returnValue,
   script,
   send,
   stopTrigger,
+  str,
   unless,
   withAmount,
 } from "../src/index.js";
@@ -83,6 +89,15 @@ const missing = definePluginApi({
 });
 
 export const vaultScript: Script = script(
+  // Engine-only overload probe: a text-valued call between the
+  // item and object overloads picks object (Skript cannot resolve
+  // this call at all, so it lives only here).
+  defineFunction("vov", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  defineFunction("vov", [param("a", "object")], "text", [
+    returnValue(fmt("object:", localVar("a"))),
+  ]),
+  defineFunction("vtextStone", [], "text", [returnValue(str("stone"))]),
+  command("vaultov", null, [send(player(), fmt("vov=", call("vov", call("vtextStone"))))]),
   command("vaultcheck", null, [
     ifElse(
       economy.available(),
