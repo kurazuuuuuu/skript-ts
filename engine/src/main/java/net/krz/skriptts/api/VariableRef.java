@@ -20,8 +20,9 @@ public interface VariableRef {
     /**
      * Set the value and replace the variable's entries: with the key
      * {@code name::1} the entry {@code scores::name::1} of the variable
-     * {@code scores}. Every other entry is deleted. Names of variables
-     * have no case: {@code Name::1} is the same key.
+     * {@code scores}. Every other entry is deleted. The parts between
+     * {@code ::} are indices as in a script, so they have no case, and a
+     * number has one form: {@code Name::01} is the same key.
      */
     void setWithEntries(Object value, Map<String, Object> entries);
 }

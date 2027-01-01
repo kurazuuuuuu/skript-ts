@@ -4,6 +4,8 @@ package net.krz.skriptts.api;
  * A value of an extension's own that scripts pass on: what one of its
  * expressions yields and its other constructs take, like a connection.
  * A variable keeps it until the server stops; it is never saved.
+ * When one of these methods fails or gives null, the name of the class
+ * is used.
  */
 public interface RuntimeValue {
 

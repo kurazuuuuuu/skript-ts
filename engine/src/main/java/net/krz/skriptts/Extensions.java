@@ -188,7 +188,8 @@ final class Extensions implements SkriptTsApi {
             String want = String.valueOf(entry.getValue());
             Registration reg = byNamespace.get(ns);
             if (reserved(ns) && (reg == null || !compatible(reg.version, want))) {
-                return VERSIONS_DIFFER + (reg == null ? "the jar has no addon '" + ns + "'"
+                return VERSIONS_DIFFER + (reg == null ? "the jar has no addon '" + ns + "' (names that begin with '"
+                        + ADDON_PREFIX + "' are reserved for the addons of skript-ts; an extension of a plugin needs another name)"
                         : "the jar has the addon '" + ns + "' " + reg.version + ", not " + want);
             }
             if (reg == null) {

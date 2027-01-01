@@ -132,7 +132,7 @@ public final class PluginLifecycleTest {
             default -> unexpected(method);
         });
         PluginManager plugins = fake(PluginManager.class, (method, args) -> switch (method) {
-            case "getPlugin" -> args[0].equals("PlaceholderAPI") ? plugin : unexpected("getPlugin " + args[0]);
+            case "getPlugin" -> args[0].equals("PlaceholderAPI") ? plugin : null;
             case "registerEvents" -> {
                 // The order of the features is that of Features.java.
                 if (!(args[0] instanceof Feature)) done.add("listen: " + args[0].getClass().getSimpleName());
@@ -193,16 +193,20 @@ public final class PluginLifecycleTest {
     /** Paper creates a plugin through a class loader of this kind only. */
     private static final class Loader extends URLClassLoader implements ConfiguredPluginClassLoader {
         private final Path dataFolder;
+        private final String missing;
 
-        Loader(URL[] classes, Path dataFolder) {
+        /** @param missing the name of a class that is not there */
+        Loader(URL[] classes, Path dataFolder, String missing) {
             super(classes, PluginLifecycleTest.class.getClassLoader());
             this.dataFolder = dataFolder;
+            this.missing = missing;
         }
 
         /** The engine's classes and this test anew, everything else from the parent. */
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
             if (!name.startsWith("net.krz.skriptts.")) return super.loadClass(name, resolve);
+            if (name.equals(missing)) throw new ClassNotFoundException(name);
             synchronized (getClassLoadingLock(name)) {
                 Class<?> loaded = findLoadedClass(name);
                 return loaded != null ? loaded : findClass(name);
@@ -314,14 +318,19 @@ public final class PluginLifecycleTest {
     }
 
     private static void writeScript(Path dataFolder, Object... tops) throws IOException {
-        Path file = dataFolder.resolve("scripts/all.ir.json");
+        writeScript(dataFolder, "all", Map.of(), tops);
+    }
+
+    private static void writeScript(Path dataFolder, String name, Map<String, Object> pluginApis, Object... tops)
+            throws IOException {
+        Path file = dataFolder.resolve("scripts/" + name + ".ir.json");
         Files.createDirectories(file.getParent());
         String body = Json.write(List.of(tops));
         Map<String, String> extensions = new TreeMap<>();
         Matcher id = Pattern.compile("\"id\":\"([a-z-]+):").matcher(body);
         while (id.find()) extensions.put(id.group(1), "1.0.0");
         Files.writeString(file, "{\"kind\":\"script\",\"body\":" + body
-                + ",\"extensions\":" + Json.write(extensions) + "}");
+                + ",\"extensions\":" + Json.write(extensions) + ",\"pluginApis\":" + Json.write(pluginApis) + "}");
     }
 
     /** What was done since the last call. */
@@ -377,6 +386,7 @@ public final class PluginLifecycleTest {
             entries.put("Name::1", "first");
             entries.put("count::1", 7);
             entries.put("nothing::1", null);
+            entries.put("007::1.0", "seven");
             call.variable("into").setWithEntries(1, entries);
         });
         check("a plugin registers", doneNow(), List.of("log: skript-ts: extension 'probe' 1.0.0 registered by Probe"));
@@ -394,8 +404,9 @@ public final class PluginLifecycleTest {
         check("a template gives its values apart from its text", probed,
                 List.of("a = ? and b = ?", 2.0, "mysql://host/db?user=u&password=****", "data source"));
         check("a variable gets a value", variable("rows"), 1.0);
-        check("and entries in the place of those before", variables().keysWithPrefix("rows::").stream().sorted()
-                .map(name -> name + "=" + variable(name)).toList(), List.of("rows::count::1=7.0", "rows::name::1=first"));
+        check("and entries in the place of those before, under the names that scripts use",
+                variables().keysWithPrefix("rows::").stream().sorted().map(name -> name + "=" + variable(name)).toList(),
+                List.of("rows::7::1=seven", "rows::count::1=7.0", "rows::name::1=first"));
         tickUntil("http");
         check("HTTP answers", variable("http"), "policy");
         tickUntil("cloudflare");
@@ -439,17 +450,53 @@ public final class PluginLifecycleTest {
         check("the variables are saved", Files.exists(saved) && Files.readString(saved).contains("hello"), true);
     }
 
+    /** A class of an addon is gone, as when the jar is replaced while the server runs. */
+    private static void checkMissingClass(Path dataFolder) throws Exception {
+        writeScript(dataFolder, "a", shop("number"),
+                onLoad(List.of(statement("http", "httpFetch", Map.of("id", "h", "url", text("ftp://x"))))));
+        writeScript(dataFolder, "b", shop("text"), onLoad(List.of(note("b", "runs"))));
+        plugin = new SkriptTsPlugin();
+        plugin.onEnable();
+        doneNow();
+        Files.writeString(dataFolder.resolve("reload.request"), "{\"buildId\":\"7\"}");
+        tick("SkriptTsPlugin");
+        List<String> failed = doneNow().stream().filter(line -> line.startsWith("log: Failed")).toList();
+        check("an addon that cannot start costs only the script that uses it", variable("b"), "runs");
+        check("the log says why", failed.isEmpty() ? null : failed.getLast(),
+                "log: Failed to load a.ir.json: java.lang.NoClassDefFoundError: net/krz/skriptts/addons/Urls");
+        Path status = dataFolder.resolve("reload.status");
+        check("the reload is answered",
+                Files.exists(status) ? Files.readString(status).replaceAll(",\"completedAt\":\\d+", "") : null,
+                "{\"buildId\":\"7\",\"ok\":false,\"scripts\":1,\"structures\":1,\"failed\":[\"a.ir.json\"],\"failedHooks\":[]}");
+        plugin.onDisable();
+    }
+
+    /** A plugin API that two scripts can only share when they declare the same. */
+    private static Map<String, Object> shop(String returns) {
+        return Map.of("shop", Map.of("plugin", "Shop", "expressions", Map.of("value",
+                Map.of("args", Map.of(), "returns", returns, "call", List.of(Map.of("method", "value", "args", List.of()))))));
+    }
+
     public static void main(String[] args) throws Exception {
+        int failures = run("") + run("net.krz.skriptts.addons.Urls");
+        if (failures > 0) {
+            System.out.println(failures + " check(s) failed");
+            System.exit(1);
+        }
+        System.out.println("all plugin lifecycle checks passed");
+    }
+
+    private static int run(String missing) throws Exception {
         Path dataFolder = Files.createTempDirectory("skript-ts-lifecycle");
         try {
             Field server = Bukkit.class.getDeclaredField("server");
             server.setAccessible(true);
             URL[] classes = {PluginLifecycleTest.class.getProtectionDomain().getCodeSource().getLocation()};
-            try (Loader loader = new Loader(classes, dataFolder)) {
+            try (Loader loader = new Loader(classes, dataFolder, missing)) {
                 Class<?> inside = loader.loadClass(PluginLifecycleTest.class.getName());
-                var start = inside.getDeclaredMethod("start", Field.class, Path.class);
+                var start = inside.getDeclaredMethod("start", Field.class, Path.class, boolean.class);
                 start.setAccessible(true);
-                start.invoke(null, server, dataFolder);
+                return (int) start.invoke(null, server, dataFolder, missing.isEmpty());
             }
         } finally {
             try (Stream<Path> files = Files.walk(dataFolder)) {
@@ -458,7 +505,8 @@ public final class PluginLifecycleTest {
         }
     }
 
-    private static void start(Field server, Path dataFolder) throws Exception {
+    /** How many checks failed. */
+    private static int start(Field server, Path dataFolder, boolean complete) throws Exception {
         server.set(null, server());
         logger.setUseParentHandlers(false);
         logger.addHandler(new Handler() {
@@ -470,11 +518,8 @@ public final class PluginLifecycleTest {
             @Override public void flush() { }
             @Override public void close() { }
         });
-        checkAll(dataFolder);
-        if (failures > 0) {
-            System.out.println(failures + " check(s) failed");
-            System.exit(1);
-        }
-        System.out.println("all plugin lifecycle checks passed");
+        if (complete) checkAll(dataFolder);
+        else checkMissingClass(dataFolder);
+        return failures;
     }
 }

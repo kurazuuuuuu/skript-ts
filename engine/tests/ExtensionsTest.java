@@ -166,7 +166,8 @@ public final class ExtensionsTest {
         check((buildAgain + "the jar has the addon 'skript-ts-timers' 1.1.0, not 1.2.0").equals(newerAddon),
                 "a script for a newer addon is refused: " + newerAddon);
         String noAddon = ext.checkScript(script(Map.of("skript-ts-mail", "1.0.0")));
-        check((buildAgain + "the jar has no addon 'skript-ts-mail'").equals(noAddon),
+        check((buildAgain + "the jar has no addon 'skript-ts-mail' (names that begin with 'skript-ts-' are reserved for"
+                + " the addons of skript-ts; an extension of a plugin needs another name)").equals(noAddon),
                 "a script for an addon the jar lacks is refused: " + noAddon);
         String noConstruct = ext.checkScript(script(Map.of("skript-ts-timers", "1.0.0"),
                 Map.of("kind", "event", "event", "join", "body", List.of(stmt("skript-ts-timers:nope")))));

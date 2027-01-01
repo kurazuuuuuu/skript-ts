@@ -270,7 +270,10 @@ data, so this design needs no equivalent of skript-db's `unsafe`
 opt-out. With a store variable, a result set is mapped to entries
 `<var>::<column>::<row>` (rows are 1-based, previous entries under
 the variable are cleared first) and the variable itself is set to
-the row count; for a statement without a result set the variable
+the row count. Like every index, a column name has no case: the column
+`Name` is read as `variable("rows", str("name"), num(1))` or in any
+other case, and a loop over `listVar("rows::name")` has its
+rows. For a statement without a result set the variable
 receives the number of affected rows. Execution is synchronous on
 the calling thread, with one connection per execution. Failures do
 not throw: they are reported through `dbLastError()`. JDBC drivers

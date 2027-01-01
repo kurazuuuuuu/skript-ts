@@ -19,4 +19,4 @@ See [Scripts and a jar of different versions](/docs/extensions.md#scripts-and-a-
 
 ### Fixed: SQL columns with capital letters
 
-After `dbExecute`, a script can read the values of a column whose name has capital letters, such as `Name`: `variable("rows", str("name"), num(1))`, in any case. Before, they were stored under a name that no script could reach.
+After `dbExecute`, a script can read the values of a column whose name has capital letters, such as `Name`: `variable("rows", str("name"), num(1))`, in any case, or a loop over `listVar("rows::name")`. Before, they were stored under a name that no script and no loop could reach.

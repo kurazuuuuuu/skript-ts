@@ -313,22 +313,30 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     // plugin is refused as a whole, instead of
                     // running with statements that do nothing.
                     PluginApis.Checkpoint checkpoint = pluginApis.begin();
-                    String refusal = pluginApis.declare(root, checkpoint);
-                    if (refusal == null) refusal = extensions.checkScript(root);
-                    if (refusal != null) {
+                    try {
+                        String refusal = pluginApis.declare(root, checkpoint);
+                        if (refusal == null) refusal = extensions.checkScript(root);
+                        if (refusal != null) throw new IllegalArgumentException(refusal);
+                        if (root.get("extensions") instanceof Map<?, ?> used) addons.start(used.keySet());
+                    } catch (RuntimeException | LinkageError e) {
                         // The refused script's plugin APIs go too, so
                         // they cannot refuse a later script for
                         // contradicting one that never loaded.
                         pluginApis.rollback(checkpoint);
-                        throw new IllegalArgumentException(refusal);
+                        throw e;
                     }
-                    if (root.get("extensions") instanceof Map<?, ?> used) addons.start(used.keySet());
                     Object order = root.get("loadOrder");
                     double loadOrder = order instanceof Number num ? num.doubleValue() : 0;
                     parsedScripts.add(new ParsedScript(name, loadOrder, bodyList));
                     scripts++;
                 } catch (Exception e) {
                     getLogger().severe("Failed to load " + name + ": " + e.getMessage());
+                    failedFiles.add(name);
+                } catch (LinkageError e) {
+                    // An addon whose classes are gone: the jar was
+                    // replaced while the server runs. The message of
+                    // such an error is only the name of the class.
+                    getLogger().severe("Failed to load " + name + ": " + e);
                     failedFiles.add(name);
                 }
             }

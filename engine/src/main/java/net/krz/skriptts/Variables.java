@@ -684,7 +684,7 @@ final class Variables {
         if (value instanceof Entity) return "entity";
         if (value instanceof Inventory) return "inventory";
         if (value instanceof BossBar) return "boss bar";
-        if (value instanceof RuntimeValue runtime) return runtime.typeName();
+        if (value instanceof RuntimeValue runtime) return Texts.said(runtime, RuntimeValue::typeName);
         if (value instanceof Paint.Shape) return "shape";
         if (value instanceof Paint.Fill) return "fill";
         return value.getClass().getSimpleName();

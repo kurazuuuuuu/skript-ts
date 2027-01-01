@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -19,6 +20,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.function.Supplier;
+import net.krz.skriptts.api.RuntimeValue;
 
 /**
  * Unit checks for the coalesced variables.json save, run by
@@ -225,8 +228,7 @@ public final class VariablesSaveTest {
         thread.shutdown();
     }
 
-    private static void logsFailures(Path dir) throws Exception {
-        List<String> warnings = new ArrayList<>();
+    private static Logger loggerTo(List<String> warnings) {
         Logger logger = Logger.getAnonymousLogger();
         logger.setUseParentHandlers(false);
         logger.addHandler(new Handler() {
@@ -234,6 +236,49 @@ public final class VariablesSaveTest {
             @Override public void flush() { }
             @Override public void close() { }
         });
+        return logger;
+    }
+
+    /** A value of a plugin whose own methods do not work. */
+    private record Broken(Supplier<String> answer) implements RuntimeValue {
+        @Override public String display() { return answer.get(); }
+        @Override public String typeName() { return answer.get(); }
+    }
+
+    private static void savesBesideBrokenValues(Path dir) throws Exception {
+        Map<String, Supplier<String>> answers = Map.of(
+                "exception", () -> { throw new IllegalStateException("closed"); },
+                "error", () -> { throw new NoSuchMethodError("gone"); },
+                "nothing", () -> null);
+        for (String kind : answers.keySet()) {
+            Broken broken = new Broken(answers.get(kind));
+            List<String> warnings = new ArrayList<>();
+            List<Runnable> ticks = new ArrayList<>();
+            Path file = dir.resolve("broken-" + kind + ".json");
+            Variables vars = new Variables(file, loggerTo(warnings), ticks::add, Runnable::run);
+            vars.set("value", broken);
+            vars.set("other", 1.0);
+            try {
+                tick(ticks);
+            } catch (RuntimeException | Error e) {
+                check(false, "a value cannot stop the save: " + e);
+            }
+            check(read(file).equals("{\"other\":1}\n"), kind + ": the other variables are saved");
+            check(warnings.size() == 1 && warnings.get(0).contains("{value} holds a value that cannot be saved (Broken)"),
+                    kind + ": the class stands for the type: " + warnings);
+            String shown;
+            try {
+                shown = Texts.stringify(broken);
+            } catch (RuntimeException | Error e) {
+                shown = e.toString();
+            }
+            check("Broken".equals(shown), kind + ": and for the text: " + shown);
+        }
+    }
+
+    private static void logsFailures(Path dir) throws Exception {
+        List<String> warnings = new ArrayList<>();
+        Logger logger = loggerTo(warnings);
         // The folder of the file is a file itself, so nothing can be written.
         Path blocked = Files.writeString(dir.resolve("blocked"), "");
         Path file = blocked.resolve("variables.json");
@@ -325,6 +370,7 @@ public final class VariablesSaveTest {
         writesWhatHasChanged(dir);
         waitsForTheWriter(dir);
         logsFailures(dir);
+        savesBesideBrokenValues(dir);
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

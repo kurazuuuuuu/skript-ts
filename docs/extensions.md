@@ -239,6 +239,8 @@ text, number or boolean is the text a script shows for it.
 name, with `get()` and `set(value)` (null deletes it).
 `setWithEntries(value, entries)` also replaces its entries: for
 the variable `rows`, the key `name::1` is the entry `rows::name::1`.
+The parts of a key are indices as in a script: `Name::01` is the same
+key.
 `call.textList(...)` returns a `textListLiteral` slot.
 `call.eventPlayer()` is the
 running trigger's player, and `call.eventValue(key)` reads a value
@@ -276,8 +278,9 @@ Return values of expression handlers: any `Number` (stored as a
 Double), String, Boolean, a Bukkit object, or null for no value. An
 object of your own that scripts only pass on, like a connection,
 implements `RuntimeValue`: `display()` is its text, and
-`typeName()` its name in messages. A variable keeps it until the
-server stops, but it is not saved.
+`typeName()` its name in messages (the name of the class, if one of
+them fails). A variable keeps it until the server stops, but it is not
+saved.
 An exception from a handler is logged; a statement then does
 nothing, an expression has no value, a condition is false.
 

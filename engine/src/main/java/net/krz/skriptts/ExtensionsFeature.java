@@ -251,7 +251,11 @@ final class ExtensionsFeature extends Feature {
                 @Override
                 public void setWithEntries(Object value, Map<String, Object> entries) {
                     Map<String, Object> cells = new java.util.LinkedHashMap<>();
-                    entries.forEach((name, entry) -> cells.put(key + "::" + name.toLowerCase(java.util.Locale.ROOT), stored(entry)));
+                    entries.forEach((name, entry) -> {
+                        StringBuilder cell = new StringBuilder(key);
+                        for (String index : name.split("::", -1)) cell.append("::").append(engine.indexSegment(index));
+                        cells.put(cell.toString(), stored(entry));
+                    });
                     engine.variables.removePrefix(key + "::");
                     engine.variables.setAll(cells);
                     set(value);

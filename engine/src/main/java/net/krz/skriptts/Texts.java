@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -356,11 +357,26 @@ final class Texts {
         return value == null ? "<none>" : stringify(value);
     }
 
+    /**
+     * What a value says of itself, or the name of its class when it
+     * cannot: a plugin's mistake must not stop the script, or the save
+     * of every other variable.
+     */
+    static String said(RuntimeValue value, Function<RuntimeValue, String> question) {
+        try {
+            String answer = question.apply(value);
+            if (answer != null) return answer;
+        } catch (RuntimeException | Error e) {
+            // The class name tells the author whose value it is.
+        }
+        return value.getClass().getSimpleName();
+    }
+
     /** String form of a value inside messages and variable indices. */
     static String stringify(Object value) {
         if (value == null) return "";
         if (value instanceof List<?> list) return joinList(list);
-        if (value instanceof RuntimeValue runtime) return runtime.display();
+        if (value instanceof RuntimeValue runtime) return said(runtime, RuntimeValue::display);
         if (value instanceof Player p) return p.getName();
         // A player the server has never seen has no name, only a UUID.
         if (value instanceof OfflinePlayer op) {
