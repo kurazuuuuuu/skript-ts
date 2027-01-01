@@ -1,0 +1,63 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "df132d47a6a6f8198171ff5b022d5e5c0390f7bd7d738608c2c5622ecdd5ca6b",
+  "summary": "粒の `to` と `TRAIL` について、builder・AST・エンジン・文書・テストを確認し、Crit に当たる問題は見つかりませんでした。両方の文はもともとエンジン専用なので `.sk` の出力は変わりません。`to` を省略したときの spawn 呼び出しは、従来の Bukkit の既定値と同じ引数になっています。`playersOf` の `Values` への移動は呼び出し元と整合し、テストの変更も例の追加に合わせた件数の更新で、関所は緩んでいません。指摘は、実サーバー検証の結果が本文に無いことと、`to` を省略したときの届く範囲の文書の誤りの 2 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "engine/ を変えたのに verify --engine の結果が無い",
+      "detail": "手順書の「検証の抜け」に当たります。`ParticlesFeature.java` の spawn 経路をすべて `show()` にまとめ、`Particle.Trail` と受信者指定の呼び出しを足しています。一方、PR の `## 確認したこと` は単体テストと `engine/build.sh`・`engine/test.sh` までで、「実サーバーの検証を含む残りは GitHub の CI に任せた」とあります。必須チェック `Verify (Skript + engine)` の結果は、この判定の時点では確認できません。",
+      "failureScenario": "実サーバーでだけ現れる不具合（TRAIL のデータや受信者指定の呼び出しがパケットに反映されない等）が、作成者の手元で確かめられないまま CI 頼みになります。",
+      "file": "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java",
+      "line": 211
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "`to` 省略時も 512 ブロック届くと読める文書の誤り",
+      "detail": "`docs/reference/particles.md` の形状オプション表は「absent: everyone near; the 512-block same-world range above applies」、`particles.ja.md` も「なければ近く全員。上の512ブロック以内・同じワールドの範囲が効きます」としています。しかし `to` が無い経路の `show()` は force を指定しない `World.spawnParticle` を呼ぶため、届くのは Bukkit の通常の範囲（約 32 ブロック）です。512 ブロックは `to` を指定して force=true にした場合だけです。force=true はクライアントの粒の表示設定による間引きも外しますが、この違いは利用者向けの文書に書かれていません。",
+      "failureScenario": "文書を読んだ利用者が `to` なしで 100 ブロック先に形状を出すと、周りのプレイヤーに見えると期待したのに誰にも見えません。",
+      "file": "docs/reference/particles.md",
+      "line": 171
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 127101,
+    "outputTokens": 4171,
+    "durationMs": 29881
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "src",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 397,
+        "files": [
+          "examples/behavior/particles.behavior.ts",
+          "examples/particles.ts",
+          "engine/src/main/java/net/krz/skriptts/AudioFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "src/features/particles/api.ts",
+          "src/features/particles/ast.ts",
+          "docs/changelog/particles-to.md",
+          "docs/reference/particles.ja.md",
+          "docs/reference/particles.md",
+          "tests/particles.test.ts"
+        ]
+      }
+    ]
+  }
+}
