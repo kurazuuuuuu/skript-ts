@@ -33,7 +33,7 @@ Two of them come with a condition around them in the `.sk` file:
 - `setTargetOf`: `if ... is not a player:`. To Skript, the target of a player
   is the entity they look at, and clearing it deletes that entity.
 
-Skript therefore works out the entity twice. Put a random pick into a
+Skript therefore works out the entity twice, and for `lookAt` its target, too. Put a random pick into a
 variable first.
 
 A target, a destination and both ends of a distance are an entity or a

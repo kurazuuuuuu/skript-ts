@@ -12,7 +12,11 @@ export type ValuesExpr =
   // the IR and ignored by the emitter, but the build uses it to
   // point unknown-name warnings at the TypeScript source.
   | { kind: "item"; name: string; loc?: SourceLoc }
-  | { kind: "format"; parts: readonly (string | Expr)[] };
+  | { kind: "format"; parts: readonly (string | Expr)[] }
+  // The value when it has one, the fallback when it has none
+  // (feedback #9): Skript's own `x otherwise y`, probed on
+  // 2.17.1 — the value expression is evaluated once either way.
+  | { kind: "otherwise"; value: Expr; fallback: Expr };
 
 /** What this feature adds to the AST (registered in ../nodes.ts). */
 export interface Nodes {
