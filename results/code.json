@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ccea5964d4838bba05483bc9bcce053946af4ca86d1257212492e61f6575acab",
+  "summary": "`connect.ts` の変更と追加テストを、`canvas.ts`・`migration.ts` の差分計算・`cli/world.ts` の呼び出し側と照らして確認しました。変更は `world make` の差分計算に閉じていて、`.sk` の出力、IR の形、エンジンの読み込みには及びません。golden や既存テストを緩める変更もなく、Crit に当たる問題は見つかりませんでした。指摘は、`base` が柵や壁のような接続ブロックのときに、やめたマスがつながらないまま残る端のケースと、`base` の例外をすべて握りつぶす点の2件です。テストとサーバーでの挙動は実行して確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "base が柵・壁だと、やめたマスが孤立した形で残る",
+      "detail": "`outsideCells` の `look` は、前の Ver. で base と違うブロックを描いたマスを候補から外します (`src/addons/world/connect.ts` 379-380 行)。そのマスは差分で素の base ブロック (状態なし) になります。一方、隣の描画マスや外のブロックは `undrawn` が返す base を見て、そのマスへ向けて接続します。base が接続する種類 (例: `cobblestone_wall`) だと接続が片側だけになり、`connect` の目的と合いません。差分の組を「前のブロック → つないだ base」にすれば両立できます。追加テスト (`tests/world-connect.test.ts` 99 行) は outside に入らないことだけを見ていて、差分の後のブロックは確かめていません。",
+      "failureScenario": "`base: \"cobblestone_wall\"` のワールドで、前の Ver. で描いた壁のマスを今回描かずに `make` すると、そのマスは接続のない柱になり、周りの壁だけがそこへ腕を伸ばします。",
+      "file": "src/addons/world/connect.ts",
+      "line": 380
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "base の例外をすべて air にするため誤りが隠れる",
+      "detail": "`baseOf` は範囲外の例外だけでなく、`base` 関数の不具合や無効なブロック名による `RangeError` もすべて air にします。描いた範囲の外でしか通らない分岐に誤りがあると、`make` は何も知らせずに air として接続を計算します。文書どおりの挙動ですが、握りつぶしたことを警告に出すと気づけます。",
+      "failureScenario": "`base` 関数が描画の外側の座標でだけ綴りを誤ったブロック名を返すと、エラーも警告もないまま、その隣の柵や壁がつながらない Ver. ができます。",
+      "file": "src/addons/world/connect.ts",
+      "line": 330
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 67916,
+    "outputTokens": 3759,
+    "durationMs": 29126
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 62,
+        "files": [
+          "tests/world-connect.test.ts",
+          "src/addons/world/connect.ts",
+          "docs/changelog/world-connect.md",
+          "docs/reference/world-migrations.ja.md",
+          "docs/reference/world-migrations.md"
+        ]
+      }
+    ]
+  }
+}
