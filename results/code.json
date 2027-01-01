@@ -1,0 +1,41 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e2f91c4a7da7e4d16897728eab64ed67ba1c6b0f6e601c168c9614f6ecc0f9e6",
+  "summary": "日次の検証を新しい Paper でも流すためのワークフロー、スクリプト、テスト、英日の文書の変更を確認し、指摘はありません。PR の検証では `inputs.paper` が空なので、従来どおり Paper 1.21.11・Java 21 で両モードが走り、必須チェック `Verify (Skript + engine)` の判定式も変わっていません。日次の判定、Issue の題名、ジョブ名、所要時間の取得は Paper ごとに分かれていて、追加した jar は SHA-256 で固定され、検証ジョブの権限は読み取りのままです。既存のテストの検査項目は保たれたまま、新しい経路のテストが足されています。GitHub Actions 上での実行は PR の本文にあるとおり未確認で、この判定でもコードを読んで確かめただけです。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 119107,
+    "outputTokens": 4656,
+    "durationMs": 33117
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          ".github",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 349,
+        "files": [
+          "tests/verify-sandbox.test.ts",
+          "tests/verify-split.test.ts",
+          ".github/scripts/verify-plan.ts",
+          ".github/scripts/verify-report.sh",
+          ".github/scripts/verify-sandbox.sh",
+          ".github/scripts/verify-split.ts",
+          ".github/workflows/verify-newer.yml",
+          ".github/workflows/verify.yml",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
