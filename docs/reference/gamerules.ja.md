@@ -36,3 +36,10 @@ set(localVar("cramming"), gameRuleOf("maxEntityCramming")),
   ルールは変わらず、トリガーも止まりません。
 - ルールはワールドごとです。あるワールドに書いても、ほかのワールドには
   効きません。
+- **旧名は旧来の意味のままです。** Paper 1.21.11 ではほとんどのルールの
+  名前が変わりましたが、旧コマンド名もここでは使えます。測ったところ:
+  `disableRaids` は正規のルール `raids` と逆向きで(`disableRaids: true` は
+  `raids: false` と読みます)、`doFireTick` は整数ルール
+  `fire_spread_radius_around_player` の上にある真偽値の見方です
+  (`true` と書くとそのルールを 128 にし、数では何も起きません)。
+  正規の名前は `/gamerule` コマンド自身のものです。

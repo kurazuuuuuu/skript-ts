@@ -13,6 +13,7 @@ import {
   str,
   variable,
   wait,
+  when,
 } from "../src/index.js";
 
 // Whether a player is still on the server: the check to make after a
@@ -48,6 +49,10 @@ export const onlineScript: Script = script(
       [broadcast(str("online console: here"))],
       [broadcast(str("online console: gone"))],
     ),
+    // Without an else, not() keeps Skript's native negated form
+    // (`is not online`), so the suite executes that form in both modes.
+    when(not(isOnline(variable("onlineguest"))), broadcast(str("online guest not: gone"))),
+    when(not(isOnline(player())), broadcast(str("online console not: gone"))),
   ]),
   command("onwaitback", null, [
     wait(3, "seconds"),
