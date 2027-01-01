@@ -244,6 +244,28 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(fx.git(fx.clone, "ls-remote", "origin", "refs/gates/*")).toBe("");
   });
 
+  it("pushes nothing for a killed run whose ref cannot be read", async () => {
+    change("one");
+    fx.git(fx.clone, "push", "-q", "--no-verify", "origin", "HEAD:refs/heads/shared");
+    fx.git(fx.clone, "branch", "-f", "shared", "HEAD");
+    change("two");
+    fx.git(fx.clone, "branch", "-f", "shared", "HEAD");
+    const before = fx.git(fx.clone, "ls-remote", "origin", "refs/heads/*");
+    const dead = spawnSync("bash", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+    // Gone when it is read, as when another run cleans up as well.
+    put(cache(`runs/${dead}/ref`), "x");
+    put(cache(`runs/${dead}/started`), "x");
+    fx.script(
+      join(fx.temp, "bin/cat"),
+      `case "$1" in */runs/${dead}/*) rm -f "$1" ;; esac; exec /bin/cat "$@"`,
+    );
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    expect(await push("HEAD").status).toBe(0);
+    expect(fx.git(fx.clone, "ls-remote", "origin", "refs/heads/*")).toBe(before);
+    expect(existsSync(cache(`runs/${dead}`))).toBe(false);
+  });
+
   it("says why it fails when the review cannot be installed", async () => {
     change("one");
     put(join(fx.temp, "go-verify"));

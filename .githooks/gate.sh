@@ -193,17 +193,18 @@ remember() {
     echo "$pid $(born "$pid")" >>"$run/started" && kill -0 $$ || exit 1
 }
 # What a run that was killed left behind: what it started, its checkout
-# and its ref on GitHub. Another run may be at it, too.
+# and its ref on GitHub. Another run may be at it, too, so each file can
+# be gone at any moment: read it once, then look at what came.
 clear_up() {
-    local old="$cache/runs/$1" pid since left=()
+    local old="$cache/runs/$1" pid since ref left=()
     [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
-    if [ -f "$old/started" ]; then
-        while read -r pid since; do
-            if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
-        done <"$old/started"
-    fi
+    while read -r pid since; do
+        if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
+    done <<<"$(cat "$old/started" 2>/dev/null || true)"
     if [ "${#left[@]}" -gt 0 ]; then end_all "${left[@]}"; fi
-    if [ -s "$old/ref" ]; then git push -q "$remote" ":$(cat "$old/ref")" 2>/dev/null || true; fi
+    ref="$(cat "$old/ref" 2>/dev/null || true)"
+    # Nothing but those: an empty name would push every branch.
+    if [[ "$ref" == refs/gates/?* ]]; then git push -q "$remote" ":$ref" 2>/dev/null || true; fi
     rm -rf "$old" || true
 }
 gate_ref=""
