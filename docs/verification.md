@@ -352,9 +352,12 @@ Several pushes are checked at once, up to four, each in a checkout of its
 own. For two things they queue, first come first served: `pnpm check`,
 the unit tests and the engine build, which use every core, and the
 servers, whose ports and directories exist once. The AI review runs
-beside the server verification. The hook says how many pushes are ahead, a push that is
-killed keeps nobody waiting, and a commit that already passed on this
-`main` does not queue at all. Each run has a folder of its own under
+beside the server verification. Everything runs at a low priority
+(`nice`), and while the load is above twice the number of cores, the
+tests of one push do not run beside the servers of another. The hook
+says how many pushes are ahead, a push that is killed keeps nobody
+waiting, and a commit that already passed on this `main` does not queue
+at all. Each run has a folder of its own under
 `~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long
 it took and how much of that was waiting.
 

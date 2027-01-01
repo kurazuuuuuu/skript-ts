@@ -35,6 +35,9 @@
 #            of them share the machine
 #   server   one: the servers share ports and directories
 #
+# While the machine is busy, a push keeps its turn for the tests until its
+# server verification is over, so that only one of the two runs.
+#
 # A push that is killed keeps nobody waiting: see enter().
 #
 # Exit code: 0 passed (or nothing to do), 1 failed.
@@ -44,6 +47,9 @@ set -euo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 # No git command here runs a hook, least of all one of the commit.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
+
+# Whoever works on this machine goes first; what this starts inherits it.
+renice -n 10 -p $$ >/dev/null 2>&1 || true
 
 scripts="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -389,12 +395,19 @@ if ! passed gate; then
     finish || exit 1
     echo "$done_list" >"$pass.gate"
 fi
+# Is there more to do than twice the cores can take?
+busy() {
+    local load
+    load="$(LC_ALL=C uptime | sed 's/.*load average[s]*: *//; s/[, ].*//')"
+    awk -v load="$load" -v cores="$(getconf _NPROCESSORS_ONLN)" 'BEGIN { exit !(load > 2 * cores) }'
+}
 # For the server, unless the checks just built it in this new checkout.
 if $engine_planned && [ ! -f engine/build/skript-ts.jar ]; then
     start engine-jar run_engine_jar
     finish || exit 1
 fi
-leave tests
+# Who holds the server never waits for the tests, so this cannot lock up.
+if ! busy; then leave tests; fi
 
 # The review waits for an answer most of the time, so the server
 # verification runs beside it. Fails only when there is a Crit.
@@ -455,6 +468,7 @@ elif ! passed verify; then
     echo "${done_list:-no suite affected}" >"$pass.verify"
 fi
 leave_server
+leave tests
 
 if [ -n "$review_pid" ]; then wait "$review_pid" || exit 1; fi
 

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gateScript, setupGateFixture } from "./gate-fixture.js";
@@ -135,6 +135,42 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
     const main = fx.git(fx.clone, "rev-parse", "main");
     expect(readFileSync(join(fx.temp, "gh.log"), "utf8")).toContain(`base ${main} `);
+  });
+
+  it("runs the tests beside the server of another push, unless the machine is busy", async () => {
+    for (const [name, load] of [
+      ["idle", "0.50, 0.50, 0.50"],
+      ["busy", "9999.00, 1.00, 1.00"],
+    ] as const) {
+      fx.script(join(fx.temp, "bin/uptime"), `echo "1:00  up 1 day,  load average: ${load}"`);
+      for (const file of ["events", "go-check", "go-verify"]) {
+        rmSync(join(fx.temp, file), { force: true });
+      }
+      change(`${name}-1`);
+      const first = push(fx.git(fx.clone, "rev-parse", "HEAD"));
+      put(join(fx.temp, "go-check"));
+      await until(() => events().some((event) => event.startsWith("verify")));
+      change(`${name}-2`);
+      const second = push(fx.git(fx.clone, "rev-parse", "HEAD"));
+      if (name === "idle") {
+        await until(() => events().filter((event) => event.startsWith("/check")).length === 2);
+      } else {
+        await until(() => second.stderr().includes("waiting (tests): 1 ahead"));
+      }
+      put(join(fx.temp, "go-verify"));
+      expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
+    }
+  });
+
+  it("gives way to other programs", async () => {
+    change("one");
+    fx.script(
+      join(fx.temp, "bin/pnpm"),
+      `[ "$1" != check ] || ps -o nice= -p $$ >"${fx.temp}/nice"`,
+    );
+    put(join(fx.temp, "go-verify"));
+    expect(await push("HEAD").status).toBe(0);
+    expect(Number(readFileSync(join(fx.temp, "nice"), "utf8"))).toBeGreaterThanOrEqual(10);
   });
 
   it("checks a commit once when it is pushed twice", async () => {

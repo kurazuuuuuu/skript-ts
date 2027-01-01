@@ -40,6 +40,7 @@ export function setupGateFixture() {
       join(fx.temp, "bin/gh"),
       `echo "$@" >>"${fx.temp}/gh.log"; [ "$1" != repo ] || echo owner/repo; [ "$1" != pr ] || echo '{}'`,
     );
+    fx.script(join(fx.temp, "bin/uptime"), 'echo "1:00  up 1 day, load averages: 0.50 0.50 0.50"');
     // The checks before `verify` may build something, too.
     fx.script(join(fx.temp, "bin/pnpm"), "mkdir -p build && touch build/example.zip");
     // Plans one suite, and lists what is there when `verify` starts.
