@@ -36,7 +36,7 @@ describe("defineNpc", () => {
 
   it("can be hurt by nobody and says its name before each line", () => {
     const ir = emitIr(script(...loose({ hello: { say: ["Hi"] } }).definitions));
-    expect(ir).toContain('"invulnerable": true');
+    expect(ir).toContain('"invulnerable":true');
     expect(ir).toContain('"&6Smith&r: "');
     expect(ir).toContain('"npc_smith"');
   });
@@ -51,7 +51,7 @@ describe("defineNpc", () => {
             secondsPerLine === undefined ? {} : { secondsPerLine },
           ).definitions,
         ),
-      ).split('"kind": "wait"').length - 1;
+      ).split('"kind":"wait"').length - 1;
     expect(waits(["a"])).toBe(0);
     expect(waits(["a", "b", "c"])).toBe(2);
     expect(waits(["a", "b", "c"], 0)).toBe(0);
@@ -62,8 +62,8 @@ describe("defineNpc", () => {
     const ir = (options: Parameters<typeof loose>[2]): string =>
       emitIr(script(...loose({ hello }, ["hello"], options).definitions));
     const plain = ir({});
-    expect(plain).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 60/);
-    expect(plain).toContain('"kind": "distanceBetween"');
+    expect(plain).toMatch(/"seconds":\{"kind":"number","value":60/);
+    expect(plain).toContain('"kind":"distanceBetween"');
     const own = ir({
       format: (line) => fmt("<Smith> ", line),
       secondsToChoose: 20,
@@ -71,8 +71,8 @@ describe("defineNpc", () => {
     });
     expect(own).toContain('"<Smith> "');
     expect(own).not.toContain('"&6Smith&r: "');
-    expect(own).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 20/);
-    expect(own).not.toContain('"kind": "distanceBetween"');
+    expect(own).toMatch(/"seconds":\{"kind":"number","value":20/);
+    expect(own).not.toContain('"kind":"distanceBetween"');
     // Even then the first thing a choice does is to see whether the NPC is there.
     const { body } = JSON.parse(own) as { body: { id?: string; body: unknown[] }[] };
     const handler = body.find(({ id }) => id === "skript-ts:choice");
