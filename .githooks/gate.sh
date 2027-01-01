@@ -186,12 +186,16 @@ born() {
 # its parent goes the only trace of a server, should this be cut short or
 # another run look for it meanwhile.
 end_all() {
-    local noted="$1" job pid running list
+    local noted="$1" job pid new list running=""
     shift
-    running="$(for job in "$@"; do tree_of "$job"; done)"
-    [ -n "$running" ] || return 0
-    list="$(for pid in $running; do echo "$pid $(born "$pid")"; done)"
-    echo "$list" 2>/dev/null >>"$noted" || true
+    # Again for what they started meanwhile, until there is nothing new.
+    for _ in 1 2 3 4 5; do
+        new="$(for job in "$@"; do tree_of "$job"; done | grep -Fxv -e "$running" || true)"
+        [ -n "$new" ] || break
+        list="$(for pid in $new; do echo "$pid $(born "$pid")"; done)"
+        echo "$list" 2>/dev/null >>"$noted" || true
+        running="$new${running:+$'\n'$running}"
+    done
     for pid in $running; do kill "$pid" 2>/dev/null || true; done
     for _ in $(seq 20); do
         running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
@@ -333,7 +337,12 @@ start() {
     local name="$1"
     shift
     log "$name ..."
-    (remember; "$@") >"$logs/$name.log" 2>&1 &
+    # In a process group of its own: Ctrl-C in a terminal then reaches only
+    # this script, which ends the rest in order. Otherwise the CLI would be
+    # gone at once, and nothing would lead to its server any more.
+    set -m
+    (remember; "$@") </dev/null >"$logs/$name.log" 2>&1 &
+    set +m
     names+=("$name")
     pids+=($!)
 }

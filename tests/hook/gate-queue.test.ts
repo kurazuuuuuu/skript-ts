@@ -9,8 +9,8 @@ const { fx, cache, put, options, change, machine } = setupGateFixture();
 describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
   const running: ReturnType<typeof run>[] = [];
   /** Start a process, and collect what it prints. */
-  const run = (args: string[], extra: NodeJS.ProcessEnv = {}) => {
-    const child = spawn("bash", args, options(extra));
+  const run = (args: string[], extra: NodeJS.ProcessEnv = {}, how: { detached?: boolean } = {}) => {
+    const child = spawn("bash", args, { ...options(extra), ...how });
     let stderr = "";
     child.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
     const status = new Promise<number | null>((resolve) => child.on("close", resolve));
@@ -118,11 +118,8 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
   describe("with a server that does not stop when it is told to", () => {
     const beside = (): string[] => events().filter((event) => event === "beside");
 
-    beforeEach(() => {
-      change("one");
-      put(join(fx.temp, "go-check"));
-      // The first `verify` starts the server; the others look whether it is
-      // still there.
+    /** The first `verify` does this; the others look whether its server is still there. */
+    const firstVerify = (script: string): void =>
       fx.script(
         join(fx.temp, "bin/node"),
         `case "$1 $2" in
@@ -132,11 +129,18 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
               ! kill -0 "$(cat "${fx.temp}/server")" 2>/dev/null || echo beside >>"${fx.temp}/events"
               exit 0
             fi
-            trap 'touch "${fx.temp}/told"; exit 1' TERM
-            (trap "" TERM; exec sleep 40) >/dev/null 2>&1 &
-            echo $! >"${fx.temp}/server.new"; mv "${fx.temp}/server.new" "${fx.temp}/server"
-            wait ;;
+            ${script} ;;
         esac`,
+      );
+
+    beforeEach(() => {
+      change("one");
+      put(join(fx.temp, "go-check"));
+      firstVerify(
+        `trap 'touch "${fx.temp}/told"; exit 1' TERM
+         (trap "" TERM; exec sleep 40) >/dev/null 2>&1 &
+         echo $! >"${fx.temp}/server.new"; mv "${fx.temp}/server.new" "${fx.temp}/server"
+         wait`,
       );
     });
 
@@ -171,6 +175,50 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       );
       expect(await push("HEAD").status).toBe(0);
       expect(existsSync(join(fx.temp, "once"))).toBe(true);
+      expect(beside()).toEqual([]);
+    });
+
+    it("stops it after Ctrl-C, which ends its parents at once", async () => {
+      // The server belongs to a real node here: unlike bash, that ends on
+      // SIGINT even when it was started in the background.
+      firstVerify(
+        `(trap "" TERM INT; exec sleep 40) >/dev/null 2>&1 &
+         echo $! >"${fx.temp}/server.new"
+         exec "${process.execPath}" -e 'require("fs").renameSync(process.argv[1], process.argv[2]); setInterval(() => {}, 1000)' \
+         "${fx.temp}/server.new" "${fx.temp}/server"`,
+      );
+      // A terminal sends the signal to the whole process group.
+      const stopped = run([gateScript, "HEAD"], {}, { detached: true });
+      running.push(stopped);
+      await until(() => existsSync(join(fx.temp, "server")));
+      process.kill(-(stopped.child.pid ?? 0), "SIGINT");
+      expect(await stopped.status).toBe(130);
+      expect(await push("HEAD").status).toBe(0);
+      expect(beside()).toEqual([]);
+    });
+
+    it("stops it when it starts while the push counts what to stop", async () => {
+      firstVerify(
+        `touch "${fx.temp}/early"
+         until [ -e "${fx.temp}/counted" ]; do sleep 0.05; done
+         (trap "" TERM; exec sleep 40) >/dev/null 2>&1 &
+         echo $! >"${fx.temp}/server.new"; mv "${fx.temp}/server.new" "${fx.temp}/server"
+         wait`,
+      );
+      const stopped = push("HEAD");
+      await until(() => existsSync(join(fx.temp, "early")));
+      // gate.sh asks when each process started, once it has counted them.
+      fx.script(
+        join(fx.temp, "bin/ps"),
+        `case "$*" in *lstart*)
+           touch "${fx.temp}/counted"
+           until [ -e "${fx.temp}/server" ]; do sleep 0.05; done ;;
+         esac
+         exec /bin/ps "$@"`,
+      );
+      stopped.child.kill("SIGTERM");
+      await stopped.status;
+      expect(await push("HEAD").status).toBe(0);
       expect(beside()).toEqual([]);
     });
 
