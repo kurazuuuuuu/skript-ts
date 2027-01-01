@@ -1,6 +1,13 @@
 ### Changed: the addons have their own namespaces in the engine
 
-**Build all scripts again when you install the new `skript-ts.jar`.** The engine refuses a script that uses HTTP, Cloudflare, WebSockets, SQL, files, PlaceholderAPI or named timers when the script and the jar are from different sides of this change, and the log says what to do. See [Scripts and a jar of different versions](/docs/extensions.md#scripts-and-a-jar-of-different-versions). Other scripts are not affected, and no source has to change.
+**Update the scripts and `skript-ts.jar` together:** build and deploy the scripts again, replace the jar, and then restart the server. This is for scripts that use HTTP, Cloudflare, WebSockets, SQL, files, PlaceholderAPI or named timers; others are not affected, and no source has to change. With only one of the two new, the engine does not load such a script, and the log says:
+
+| New              | In the log, after `Failed to load <script>:`                                                                                                | What to do                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| only the jar     | `the script was built with another version of skript-ts than this skript-ts.jar; build it again, and use the jar of that same version: ...` | build and deploy the scripts again  |
+| only the scripts | `extension 'skript-ts-http' 1.0.0 is not registered by any plugin` (or another `skript-ts-` name)                                           | replace the jar, restart the server |
+
+See [Scripts and a jar of different versions](/docs/extensions.md#scripts-and-a-jar-of-different-versions).
 
 - In the IR, and under `extensions` and `events` in `skript-ts.capabilities.json`, the constructs of an addon are in a namespace such as `skript-ts-http` instead of `skript-ts`.
 - An addon starts when a script that uses it is loaded, not with the server. Warnings about its settings, such as `http.allowPrivateAddresses`, appear then.

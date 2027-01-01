@@ -36,10 +36,9 @@ declaration in TypeScript.
   runtimes; what is added to them may be engine-only.
 
 Addons are imported from `skript-ts/addons/`; see
-[Addons](reference/addons.md), also for how to write one. The Java of those
-that need some, such as Cloudflare, HTTP and databases, is not separated yet:
-it is part of the engine, in the namespace `skript-ts`. Do not make the core
-depend on it.
+[Addons](reference/addons.md), also for how to write one. Some need Java, such
+as Cloudflare, HTTP and databases. It is in the engine jar, but apart from the
+core: see [below](#builtins-on-the-same-mechanism).
 
 ## Defining an extension
 
@@ -311,9 +310,11 @@ register their namespaces.
 
 ### Scripts and a jar of different versions
 
-Build the scripts again whenever you replace `skript-ts.jar`, and take the jar
-of the same version. Otherwise the load-time check refuses the scripts that use
-what the other side does not know:
+Update both together: build and deploy the scripts again, replace
+`skript-ts.jar` by the one of the same version, and then restart the server.
+With only one of them new, the load-time check refuses the scripts that use
+what the other side does not know, and loads the others. The log names the
+script and says:
 
 - `the script was built with another version of skript-ts than this
   skript-ts.jar`: build the script again, and use the jar of that version.
