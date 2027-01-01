@@ -36,6 +36,14 @@ export default defineBehavior(async (t) => {
     await t.console("tp LookBot 6200.5 -60 6190.5");
     await faces(180);
 
+    // Back to how it stood last, not to how it appeared.
+    await t.console("tp @e[tag=look-figure] 6200.5 -60 6200.5 -90 0");
+    await faces(-90);
+    await t.console("tp LookBot 6196.5 -60 6200.5");
+    await faces(90);
+    await t.console("tp LookBot 6200.5 -60 6190.5");
+    await faces(-90);
+
     // The server tells the pitch of a head, but not where it points. So
     // the player stands on a pillar.
     await turned("bug", "x_rotation=-5..5");

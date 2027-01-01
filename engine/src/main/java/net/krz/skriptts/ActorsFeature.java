@@ -60,7 +60,7 @@ final class ActorsFeature extends Feature implements Listener {
         final Map<String, Object> args;
         /** Its last entity, which may be gone. */
         Entity body;
-        /** Where the body was put, and whether it has turned away from there to a player. */
+        /** Whether the body has turned to a player, and how it stood before. */
         Location place;
         boolean turned;
         /** Taken away by the program: not brought back home. */
@@ -292,7 +292,6 @@ final class ActorsFeature extends Feature implements Listener {
         }
         actor.refused = false;
         actor.body = entity;
-        actor.place = entity.getLocation();
         actor.turned = false;
         actor.appearing = true;
         try {
@@ -352,6 +351,8 @@ final class ActorsFeature extends Feature implements Listener {
             distance = d;
         }
         if (nearest == null && !actor.turned) return;
+        // Not at the spawn: a script may have turned the body since.
+        if (!actor.turned) actor.place = body.getLocation();
         actor.turned = nearest != null;
         if (body instanceof Mob mob && mob.hasAI()) {
             // It turns its own head, and looks elsewhere by itself later.
