@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.api.RuntimeValue;
 import net.krz.skriptts.Engine.SlotRef;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
@@ -359,7 +360,7 @@ final class Texts {
     static String stringify(Object value) {
         if (value == null) return "";
         if (value instanceof List<?> list) return joinList(list);
-        if (value instanceof Database.DataSource ds) return ds.display();
+        if (value instanceof RuntimeValue runtime) return runtime.display();
         if (value instanceof Player p) return p.getName();
         // A player the server has never seen has no name, only a UUID.
         if (value instanceof OfflinePlayer op) {

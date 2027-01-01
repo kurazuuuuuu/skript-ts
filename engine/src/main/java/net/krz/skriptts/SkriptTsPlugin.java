@@ -302,7 +302,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
             }
         }
         registerErsatzBuiltins();
-        database = new Database(variables, dataDir, getLogger());
+        database = new Database(dataDir, getLogger());
         registerDatabaseBuiltins();
         files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
         registerFileBuiltins();
@@ -526,15 +526,12 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * entries, and the variable itself holds the key count.
      */
     private void applyCfListStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
         List<String> keys = result.listKeys();
         LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
         for (int i = 0; i < keys.size(); i++) {
-            cells.put(storeKey + "::" + (i + 1), keys.get(i));
+            cells.put(String.valueOf(i + 1), keys.get(i));
         }
-        variables.removePrefix(storeKey + "::");
-        variables.setAll(cells);
-        variables.set(storeKey, (double) keys.size());
+        result.storeVar().setWithEntries((double) keys.size(), cells);
     }
 
     /**
@@ -551,7 +548,6 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
      * read.
      */
     private void applyCfStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
         List<Map<String, Object>> rows = result.rows();
         if (rows != null && !rows.isEmpty()) {
             LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
@@ -560,19 +556,16 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 for (Map.Entry<String, Object> cell : row.entrySet()) {
                     Object value = cfCellValue(cell.getValue());
                     if (value != null) {
-                        cells.put(storeKey + "::" + cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
+                        cells.put(cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
                     }
                 }
                 rowNumber++;
             }
-            variables.removePrefix(storeKey + "::");
-            variables.setAll(cells);
-            variables.set(storeKey, (double) rows.size());
+            result.storeVar().setWithEntries((double) rows.size(), cells);
         } else if (result.changes() > 0) {
-            variables.set(storeKey, result.changes());
+            result.storeVar().set(result.changes());
         } else {
-            variables.removePrefix(storeKey + "::");
-            variables.set(storeKey, 0.0);
+            result.storeVar().setWithEntries(0.0, Map.of());
         }
     }
 
@@ -602,7 +595,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     net.krz.skriptts.api.Template sql = call.template("sql");
                     net.krz.skriptts.api.VariableRef store = call.variable("store");
                     cloudflare.d1Query(literal(call, "id"), literal(call, "handle"), sql.join("?"),
-                            new ArrayList<>(sql.values()), store == null ? null : store.name(),
+                            new ArrayList<>(sql.values()), store,
                             timeoutOf(call), originOf(call));
                 })
                 .statement("cfR2Put", call -> cloudflare.r2Put(literal(call, "id"), literal(call, "handle"),
@@ -617,7 +610,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     net.krz.skriptts.api.VariableRef store = call.variable("store");
                     cloudflare.r2List(literal(call, "id"), literal(call, "handle"), call.text("bucket"),
                             call.has("prefix") ? call.text("prefix") : null,
-                            store == null ? null : store.name(), timeoutOf(call), originOf(call));
+                            store, timeoutOf(call), originOf(call));
                 })
                 .statement("cfR2Presign", call -> {
                     Double ttl = call.number("ttlSeconds");
@@ -743,8 +736,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     }
                     net.krz.skriptts.api.Template query = call.template("query");
                     net.krz.skriptts.api.VariableRef store = call.variable("store");
-                    database.execute(source, query.join("?"), new ArrayList<>(query.values()),
-                            store == null ? null : store.name());
+                    database.execute(source, query.join("?"), query.parameters(), store);
                 })
                 .expression("dataSource", call -> {
                     String url = call.text("url");

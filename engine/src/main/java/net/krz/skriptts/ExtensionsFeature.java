@@ -214,6 +214,17 @@ final class ExtensionsFeature extends Feature {
                 public List<Object> values() {
                     return fixedValues;
                 }
+
+                @Override
+                public List<Object> parameters() {
+                    List<Object> parameters = new ArrayList<>();
+                    for (Object value : fixedValues) {
+                        boolean asItIs = value == null || value instanceof String || value instanceof Number
+                                || value instanceof Boolean;
+                        parameters.add(asItIs ? value : stringify(value));
+                    }
+                    return parameters;
+                }
             };
         }
 
@@ -234,7 +245,21 @@ final class ExtensionsFeature extends Feature {
 
                 @Override
                 public void set(Object value) {
-                    engine.variables.set(key, value instanceof Number n && !(value instanceof Double) ? n.doubleValue() : value);
+                    engine.variables.set(key, stored(value));
+                }
+
+                @Override
+                public void setWithEntries(Object value, Map<String, Object> entries) {
+                    Map<String, Object> cells = new java.util.LinkedHashMap<>();
+                    entries.forEach((name, entry) -> cells.put(key + "::" + name, stored(entry)));
+                    engine.variables.removePrefix(key + "::");
+                    engine.variables.setAll(cells);
+                    set(value);
+                }
+
+                /** Scripts know one kind of number. */
+                private static Object stored(Object value) {
+                    return value instanceof Number n && !(value instanceof Double) ? n.doubleValue() : value;
                 }
             };
         }

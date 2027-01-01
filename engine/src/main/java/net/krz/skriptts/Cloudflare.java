@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.api.VariableRef;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -86,13 +87,13 @@ final class Cloudflare {
      * can apply the store mapping when the completion is handled.
      */
     record Result(String id, boolean ok, String errorKind, String detail,
-                  String storeVar, List<Map<String, Object>> rows,
+                  VariableRef storeVar, List<Map<String, Object>> rows,
                   double changes, double rowsRead, double rowsWritten,
                   String signedUrl, Double r2Size, List<String> listKeys,
                   UUID playerUuid) {
         /** CF-1 (D1) shape: no R2 payload, no originating player. */
         Result(String id, boolean ok, String errorKind, String detail,
-               String storeVar, List<Map<String, Object>> rows,
+               VariableRef storeVar, List<Map<String, Object>> rows,
                double changes, double rowsRead, double rowsWritten) {
             this(id, ok, errorKind, detail, storeVar, rows, changes, rowsRead, rowsWritten,
                     null, null, null, null);
@@ -145,7 +146,7 @@ final class Cloudflare {
                 : "https://api.cloudflare.com/client/v4";
     }
 
-    void d1Query(String id, String handle, String sql, List<Object> params, String storeVar, double timeoutSeconds, UUID playerUuid) {
+    void d1Query(String id, String handle, String sql, List<Object> params, VariableRef storeVar, double timeoutSeconds, UUID playerUuid) {
         Job job = new Job(id, storeVar, playerUuid);
         if (shutdownFlag.get()) {
             return;
@@ -776,7 +777,7 @@ final class Cloudflare {
         });
     }
 
-    void r2List(String id, String handle, String bucket, String prefix, String storeVar,
+    void r2List(String id, String handle, String bucket, String prefix, VariableRef storeVar,
                 double timeoutSeconds, UUID playerUuid) {
         Job job = new Job(id, storeVar, playerUuid);
         r2Submit("list", true, job, handle, resolved -> () -> {
@@ -1158,16 +1159,16 @@ final class Cloudflare {
 
     private static final class Job {
         final String id;
-        final String storeVar;
+        final VariableRef storeVar;
         /** UUID of the player whose context started the operation, so the completion event can restore player(); null outside player contexts. */
         final UUID playerUuid;
         final AtomicBoolean done = new AtomicBoolean(false);
 
-        Job(String id, String storeVar) {
+        Job(String id, VariableRef storeVar) {
             this(id, storeVar, null);
         }
 
-        Job(String id, String storeVar, UUID playerUuid) {
+        Job(String id, VariableRef storeVar, UUID playerUuid) {
             this.id = id;
             this.storeVar = storeVar;
             this.playerUuid = playerUuid;

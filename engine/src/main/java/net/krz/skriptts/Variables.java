@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.api.RuntimeValue;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -683,7 +684,7 @@ final class Variables {
         if (value instanceof Entity) return "entity";
         if (value instanceof Inventory) return "inventory";
         if (value instanceof BossBar) return "boss bar";
-        if (value instanceof Database.DataSource) return "data source";
+        if (value instanceof RuntimeValue runtime) return runtime.typeName();
         if (value instanceof Paint.Shape) return "shape";
         if (value instanceof Paint.Fill) return "fill";
         return value.getClass().getSimpleName();
@@ -697,9 +698,9 @@ final class Variables {
             // are dropped on save like a data source.
             return null;
         }
-        if (value instanceof Database.DataSource) {
-            // Runtime-only value: never written to variables.json, so
-            // credentials inside a data source URL stay out of the file.
+        if (value instanceof RuntimeValue) {
+            // Never written to variables.json, so credentials inside
+            // a data source URL stay out of the file.
             return null;
         }
         if (value instanceof Inventory) {
