@@ -72,7 +72,18 @@ work without it. The engine jar is resolved in this order: an explicit
 then the jar built inside the skript-ts package — so a submodule
 consumer needs no bridge copy of the jar at the project root. The
 engine directory is chosen as a unit: the pinned PlaceholderAPI
-companion comes from the same directory as the jar.
+companion comes from the same directory as the jar. Putting the
+server back into Skript mode removes those companion jars only when
+this tool deployed them into that folder and they are unchanged
+since: the deploy records each jar's SHA-512 in a marker file
+(`plugins/.skript-ts-deployed.json`) in the folder. A `Vault.jar` or
+`PlaceholderAPI.jar` the user placed there herself — whose bytes may
+be the official, pinned ones — has no such record, so it is kept, as
+is every jar when the marker is missing. The marker is removed once
+an uninstall has processed it. Jars deployed before the marker
+existed have no record and stay until an engine-mode deploy records
+them again (or they are removed by hand); the deploy note says when
+a jar was kept.
 
 In a checkout of this repository, `verify --engine` also deploys the
 real Vault and the plugin of `engine/test-plugin/`, which gives it an

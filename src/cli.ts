@@ -1224,14 +1224,15 @@ async function main(): Promise<number> {
       if (build === null) throw new Error("build result missing");
       // Deterministic plugin set: a previous engine run must not leak
       // skript-ts.jar (or a disabled Skript.jar) into Skript mode.
-      uninstallEngine(rootDir, serverDir);
+      const pluginSet = uninstallEngine(rootDir, serverDir);
       const res = deployScripts({
         scripts: build.scripts,
         serverScriptsDir: join(serverDir, "plugins", "Skript", "scripts"),
       });
       const removedNote = res.removed.length > 0 ? `, ${res.removed.length} removed` : "";
+      const pluginNote = pluginSet.note === "" ? "" : `, ${pluginSet.note}`;
       return {
-        note: `${res.deployed.length} file${res.deployed.length === 1 ? "" : "s"}${removedNote}`,
+        note: `${res.deployed.length} file${res.deployed.length === 1 ? "" : "s"}${removedNote}${pluginNote}`,
       };
     });
   }

@@ -391,7 +391,21 @@ final class PluginCall {
         Map<String, Object> given = new HashMap<>();
         for (Map.Entry<String, String> type : types.entrySet()) {
             String name = type.getKey();
-            Object value = "text".equals(type.getValue()) ? call.text(name) : scalarValue(call.value(name));
+            Object value;
+            if ("text".equals(type.getValue())) {
+                // Whether there is a value is told by value(), not
+                // text(): the text of a node with no value is a
+                // rendered "<none>" (or ""), never null, so trusting
+                // text() alone would call the plugin with that.
+                Object raw = call.value(name);
+                if (raw == null) return null;
+                // Not call.text(name): that would evaluate the
+                // argument a second time. The value already read,
+                // as text, is the same rendering.
+                value = raw instanceof String text ? text : Texts.stringify(raw);
+            } else {
+                value = scalarValue(call.value(name));
+            }
             if (value == null) return null;
             given.put(name, value);
         }

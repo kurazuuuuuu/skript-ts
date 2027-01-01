@@ -52,6 +52,7 @@ import {
   type ResolvedCustomItem,
 } from "../resolve.js";
 import type { SourceMapFile } from "../source-map.js";
+import { beginPluginApiBuild } from "../plugin-api.js";
 import { isWorldDefinition } from "../world/define.js";
 
 export interface BuiltScript {
@@ -172,6 +173,10 @@ export async function buildProject(opts: {
   ignore: readonly string[];
   onFile?: (relSource: string) => void;
 }): Promise<BuildResult> {
+  // One build is one round of plugin API declarations: watch
+  // rebuilds in this process, and an edited declaration replaces
+  // its previous round's (see beginPluginApiBuild).
+  beginPluginApiBuild();
   const { rootDir, srcDir, outDir } = opts;
   const scripts: BuiltScript[] = [];
   const skipped: string[] = [];
