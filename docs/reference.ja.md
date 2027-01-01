@@ -85,6 +85,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
   裏で読み込む(エンジン専用)
 - [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
   ブロックを変える(エンジン専用)
+- [ブロックの状態を文字で](reference/block-state.ja.md) —
+  ブロックの状態を読んで書く(エンジン専用)
 - [ワールドボーダー](reference/world-border.ja.md) — 大きさと中心、時間をかけた変更
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
