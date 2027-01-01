@@ -65,7 +65,7 @@ final class ItemsFeature extends Feature {
             // the coordinator's verify subset; see
             // examples/behavior/giveoverflow.behavior.ts).
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
-                ItemStack stack = toItemStack(evalExpr(node(stmt.get("item")), ctx));
+                ItemStack stack = engine.itemOf(evalExpr(node(stmt.get("item")), ctx));
                 if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
                     Map<Integer, ItemStack> leftover = target.getInventory().addItem(stack);
                     if (!leftover.isEmpty()) {
@@ -163,14 +163,14 @@ final class ItemsFeature extends Feature {
             // display name (phase 17). The text is this
             // engine's §-coded string form of Skript's
             // component name, converted at the meta boundary.
-            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            ItemStack stack = engine.itemOf(evalExpr(node(expr.get("base")), ctx));
             Object name = evalShown(node(expr.get("name")), ctx);
             // Without a name to give, the item stays as it is (probed).
             if (stack != null && name instanceof String s) setDisplayName(stack, s);
             return stack;
         });
         on.expression("itemWithLore", (expr, ctx) -> {
-            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            ItemStack stack = engine.itemOf(evalExpr(node(expr.get("base")), ctx));
             if (stack == null) return null;
             List<String> lines = new ArrayList<>();
             for (Object lineNode : list(expr.get("lines"))) {
@@ -181,7 +181,7 @@ final class ItemsFeature extends Feature {
             return stack;
         });
         on.expression("itemWithAmount", (expr, ctx) -> {
-            ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
+            ItemStack stack = engine.itemOf(evalExpr(node(expr.get("base")), ctx));
             Object amount = evalExpr(node(expr.get("amount")), ctx);
             if (stack == null || !(amount instanceof Number n)) return null;
             stack.setAmount(itemAmount(n));
