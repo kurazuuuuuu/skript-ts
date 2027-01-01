@@ -224,10 +224,9 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
   const current = memoryVar("npc_talk", uuidOf(player()));
   /** The node whose choices the player can click, as `<npc>/<node>`. */
   const offered = memoryVar("npc_offer", uuidOf(player()));
-  /** Counts how often the body appeared, which it does on every reload of the scripts. */
-  const bodies = memoryVar("npc_body", str(id));
 
   const talk = localVar("npc_talk");
+  /** The body that began to speak. After a reload of the scripts, for example, there is another one. */
   const body = localVar("npc_body");
   const next = localVar("npc_next");
 
@@ -235,13 +234,11 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
     add(last, 1),
     set(talk, last),
     set(current, talk),
-    set(body, bodies),
+    set(body, uuidOf(actor(own))),
     deleteVar(offered),
   ];
-  // A reload while the chunk is not loaded brings no new body: then there is none.
-  const stopIfOver = stopIf(
-    not(and(equals(current, talk), equals(bodies, body), isSet(actor(own)))),
-  );
+  // Without a body the left side has no value, and equals nothing.
+  const stopIfOver = stopIf(not(and(equals(current, talk), equals(uuidOf(actor(own)), body))));
 
   // --- the nodes --------------------------------------------------------------
 
@@ -320,7 +317,6 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
         displays: { ...(nameplate && { nameplate }), ...displays },
       },
       (self) => [
-        add(bodies, 1),
         // A hidden name would still show up under the crosshair.
         ...(nameplate === undefined
           ? [setCustomName(self, str(name)), setCustomNameVisible(self, true)]
