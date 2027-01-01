@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2b9b0694dee343bbfc88beeac31021c23154fca000b2feffa0122b9203df15c0",
+  "summary": "`tests/npc.test.ts` の差分と、変更後のファイル全体を読みました。IR の文字列を部分一致で探していた箇所が `JSON.parse` してノードを辿る比較に変わっていて、確かめる内容 (invulnerable、発言の接頭辞、wait の数、秒数、distanceBetween の有無、ノード名) は保たれています。テストの削除や skip、期待値の緩和はありません。字下げが無いと常に通っていた「距離の確認が無い」の否定の検査は、ノードの kind を見る形になって再び効くようになり、直前の肯定の検査が対照になっています。テストは実行していないので、成功の件数は PR の本文の記載によるものです。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 27591,
+    "outputTokens": 947,
+    "durationMs": 7831
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 68,
+        "files": [
+          "tests/npc.test.ts"
+        ]
+      }
+    ]
+  }
+}
