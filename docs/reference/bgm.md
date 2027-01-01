@@ -72,8 +72,9 @@ does, and these:
   - Nothing is sounding and the deck is empty — no scene played yet, a
     `stop(p, { now: true })`, or a `stop` whose fade-out has finished: it
     begins at once, in that same tick. One exception: a scene apart from
-    a scene left within the last `fade + 1` measures (plus a second)
-    still waits `fade + 1` measures, deck empty or not. Leaving a scene
+    a scene left within the last `fade + 2` measures (plus a second —
+    how long a fade-out may still be running, the variation wait below
+    included) still waits `fade + 1` measures, deck empty or not. Leaving a scene
     by a change or a fading `stop` records when it was left, so after a
     fading `stop` this exception is the rule for a far-apart scene;
     `stop(p, { now: true })` records nothing, so the scene it cut causes
