@@ -264,7 +264,9 @@ query is a `template` slot and the store a `variable` slot (see
 
 `dbExecute` runs one statement. The query is a text expression: its
 literal parts are the author's own SQL, and every expression part of
-a `fmt(...)` becomes a JDBC parameter, bound by the engine and never
+a `fmt(...)` becomes a JDBC parameter (see
+[the values of a D1 query](reference/cloudflare.md#cloudflare-d1-queries),
+which are the same), bound by the engine and never
 inlined into the SQL text — a value that looks like SQL is stored as
 data, so this design needs no equivalent of skript-db's `unsafe`
 opt-out. With a store variable, a result set is mapped to entries
