@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "3b7f9e18c181719dc4f47435cbaba17d8c7f6602fd00dc4579730f23c1b2cc09",
+  "summary": "`src/behavior.ts` の `loadMineflayer` への切り出し、`src/cli.ts` の事前検査、`engine/test.sh` の JDK 探索、新しいテストを周辺コードと照らして確認し、Crit・Major に当たる問題はありませんでした。事前検査の条件は、`--no-behavior`・空の `--suites`・該当なしの `--fast` を除いており、後段のスイート選択と一致しています。コンテナ経路より後に置かれているので、ホスト側に mineflayer が無くてもコンテナ実行は止まりません。`.sk` の出力、IR、エンジンの解釈には変更がなく、既存テストの緩和もありません。指摘はテストの抜けと端のケースの小さな改善だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "PATH の javac を使うとき java の版を確かめていない",
+      "detail": "PATH の経路では `javac` の版だけを見て `JDK` を決め、コンパイル結果は `$JDK/bin/java` で実行します。`--release` の指定もありません。Linux の alternatives で `/usr/bin/javac` が 21、`/usr/bin/java` が 17 を指すと、`JDK=/usr` になります。`readlink -f` で実体の JDK ディレクトリを解決すると避けられます。",
+      "failureScenario": "`java` と `javac` の既定版が違う Linux で `engine/test.sh` を実行すると、コンパイルは通り、実行時に `UnsupportedClassVersionError` で失敗します。",
+      "file": "engine/test.sh",
+      "line": 39
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "テストの「先に進む」確認が段の実行を保証しない",
+      "detail": "`proceeds when mineflayer is installed` などは、出力に `Type check` と `Server start` という文字列があることだけを見ています。`runStage` は前の段が失敗すると後の段を `skipped` として結果に積むため、型チェックで落ちても段の名前が出力に含まれる可能性があります。`--json` の `stages` で `Server start` が `failed` であることを確かめると、コメントに書かれた意図どおりになります。PR の概要にある「該当なしの `--fast` サンプルでは検査しない」場合のテストもありません。",
+      "failureScenario": "テスト用プロジェクトの型チェックが壊れて `Server start` まで到達しなくなっても、テストが通り続ける可能性があります。",
+      "file": "tests/mineflayer-precheck.test.ts",
+      "line": 162
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 78111,
+    "outputTokens": 3999,
+    "durationMs": 28561
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 316,
+        "files": [
+          "tests/mineflayer-precheck.test.ts",
+          "src/behavior.ts",
+          "src/cli.ts",
+          "engine/test.sh"
+        ]
+      }
+    ]
+  }
+}
