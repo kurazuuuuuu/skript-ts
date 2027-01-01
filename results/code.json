@@ -1,0 +1,77 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "cb9a9693f2c092575e7bb1dc9aa95b1dbe8c540dd5df6564dc0f70c67cf56450",
+  "summary": "`connect.ts`・`migration.ts`・`cli/world.ts`・エンジンの `WorldPatch`/`WorldMigrations` を読み、形式の読み書き、範囲の外のブロックを条件付きで書く処理、Ver. を戻す向きが CLI とエンジンで対応していることを確かめました。Crit に当たる問題は見つかりませんでした。指摘は端のケースの minor 3 件です。`region.ts` とテストは差分で確認し、`connect-table.ts` の表の値と `connect-scenes.txt` の各場面は個別には検証していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "外を直さない差分も STSWLD2 になる",
+      "detail": "`world === undefined ? undefined : result?.outside` は、範囲の外の変更が 0 件でも空配列を渡します。`connect: { outside: false }` の場合も同じです。その結果、ヘッダーに `outside: []` が入り、`encodeMigration` は `STSWLD2` を付けるので、前のエンジンはこのファイルを断ります。PR の本文は「範囲の外まで直す差分を当てるときだけ、新しい jar が要ります」としていて、実装と合いません。以後の `make` に `--server-dir` を必須にする印が必要なら、jar の要否とは分けて持つ方法があります。",
+      "failureScenario": "`outside: false` で `make --server-dir` した Ver. を、範囲の外を 1 マスも書かないのに、更新前のエンジンのサーバーに `up` すると「not a world migration file」で断られます。",
+      "file": "src/cli/world.ts",
+      "line": 117
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "connect 有効時に base が描画外で呼ばれる",
+      "detail": "`undrawn` は、描いたマスの隣と上の位置について `canvas.baseAt` を呼びます。この位置は描いた範囲や `height` の外になることがあります。これまで base は描く対象のマスでしか使われなかったので、範囲内だけを想定した base 関数は例外を投げます。`countApart` はこれを握りつぶしていますが、`connect` が有効な経路にはその扱いがなく、テストも無効の場合だけです。文書にもこの呼ばれ方の説明がありません。",
+      "failureScenario": "`base: (x, y, z) => layers[y]` のように y の範囲を前提にした定義で `connect: true` にすると、塀の上や描いた端の隣を調べるところで `world make` が失敗します。",
+      "file": "src/world/connect.ts",
+      "line": 245
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "base が柱類だと消したブロックが戻らない",
+      "detail": "`outsideCells` は `canvas.get` が null のマスをすべて「範囲の外」として扱います。そのため、前の Ver. で描いて今回描くのをやめたマス (`undrawn` が base を返すマス) も対象になります。base がフェンス・塀・板ガラス・階段で、隣の変化によって状態が変わると、`diffWorlds` は `outsideHere?.get(i) ?? lastId` により「前のブロック → base」の組を、範囲の外の組「base → つながった base」で上書きします。エンジンは今あるブロックが base でないので書かず、`replay` もそのマスを飛ばします。`previous` でそのマスが base と違うものは、範囲の外の候補から除く必要があります。",
+      "failureScenario": "`base: \"cobblestone_wall\"` と `connect: true` の定義で、隣り合う描いた 2 ブロックを消して `make --server-dir` し `up` すると、古いブロックがワールドに残ります。",
+      "file": "src/world/connect.ts",
+      "line": 363
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 374839,
+    "outputTokens": 8679,
+    "durationMs": 63014
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples",
+          "docs",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 1964,
+        "files": [
+          "src/cli/world.ts",
+          "src/index.ts",
+          "src/world/connect-table.ts",
+          "src/world/connect.ts",
+          "src/world/define.ts",
+          "src/world/migration.ts",
+          "src/world/region.ts",
+          "tests/fixtures/connect-scenes.txt",
+          "tests/world-connect.test.ts",
+          "examples/behavior/worldconnect.behavior.ts",
+          "docs/changelog/world-connect.md",
+          "docs/reference/world-migrations.ja.md",
+          "docs/reference/world-migrations.md",
+          "docs/world-migration.md",
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java",
+          "engine/src/main/java/net/krz/skriptts/WorldPatch.java"
+        ]
+      }
+    ]
+  }
+}
