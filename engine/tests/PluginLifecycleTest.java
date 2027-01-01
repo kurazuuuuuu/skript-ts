@@ -374,7 +374,7 @@ public final class PluginLifecycleTest {
             probed.addAll(text.parameters());
             probed.add(((RuntimeValue) text.values().get(1)).typeName());
             Map<String, Object> entries = new HashMap<>();
-            entries.put("name::1", "first");
+            entries.put("Name::1", "first");
             entries.put("count::1", 7);
             entries.put("nothing::1", null);
             call.variable("into").setWithEntries(1, entries);
