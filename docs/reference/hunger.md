@@ -6,6 +6,10 @@ Scripts that keep their own costs for healing and eating: when health comes
 back and why, how the food level is about to change, and how tired a player
 already is. **Engine-only**: a script using any of these has no `.sk` form.
 
+Units: health in hearts; food level and `nutritionOf` in drumsticks
+(1 drumstick = 2 points, full is 10); exhaustion in the server's count
+(0 to 40).
+
 | TypeScript                     | What it does                                                      |
 | ------------------------------ | ----------------------------------------------------------------- |
 | `onRegain(body)`               | a player is about to get health back                              |
@@ -44,8 +48,8 @@ getting hungry, or an effect.
 
 - **`foodChange()`** is the change in drumsticks, negative when it goes
   down. What does not fit into ten drumsticks is not in it: eating bread at
-  17.5 drumsticks fills 2.5, so `foodChange()` reads 2.5 there and 0.5 at
-  19.5 (the level stops at 20, ten drumsticks).
+  7.5 drumsticks fills 2.5, so `foodChange()` reads 2.5 there and 0.5 at
+  9.5 (the level stops at ten drumsticks, 20 points).
 - **`eatingFood()`** is true when eating caused the change, whether from an
   item in hand or from a cake. It is false for hunger and for effects.
 - **`eventItem()`** is the food when an item is eaten; a cake has no item
@@ -82,8 +86,9 @@ when the script is built.
 ## What a player is doing
 
 Conditions for things a script may want to forbid while a player rests.
-Each takes any entity; a non-player or non-living value just reads false.
-All engine-only.
+Each takes any entity. Only a living entity can glide, so `isGliding`
+reads false for anything else; `isInWater` and `isRiding` take any entity
+at all. All engine-only.
 
 | TypeScript          | True when                                             |
 | ------------------- | ----------------------------------------------------- |
