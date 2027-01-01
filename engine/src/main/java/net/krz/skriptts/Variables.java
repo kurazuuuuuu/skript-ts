@@ -142,10 +142,10 @@ final class Variables {
     long saveTimeoutMillis = 30_000L;
     /** The generation of the write that may replace the file; guarded by this. */
     private long activeGeneration;
-    /** The newest generation started so far; guarded by this. */
-    private long nextGeneration;
-    /** Generations up to this one were abandoned by save() and must not replace the file. */
-    private volatile long supersededGeneration;
+    /** The newest generation started so far: only it may replace the file. */
+    private volatile long nextGeneration;
+    /** Generations up to this one were abandoned by save(): later writes use their own temporary file. */
+    private volatile long abandonedGeneration;
     /** Serializes replacing the file (or writing it directly), never writing a temporary file. */
     private final Object replaceLock = new Object();
     /** Whether failing to copy the file's permissions has already been warned about. */
@@ -396,7 +396,13 @@ final class Variables {
             }
             logger.warning("skript-ts: the variables were restored from the complete copy in " + tmp.getFileName() + ".");
             try {
-                if (replaceable) Files.write(file, Files.readAllBytes(tmp));
+                if (replaceable) {
+                    Files.write(file, Files.readAllBytes(tmp));
+                    // The file is whole again: the previous run's
+                    // generation-named copies (this run has written
+                    // none yet) must not outrank a later write's copy.
+                    for (Path stale : finalTemporaries(target)) deleteQuietly(stale);
+                }
             } catch (IOException e) {
                 logger.warning("skript-ts: could not save variables to " + file + ": " + e.getMessage());
             }
@@ -596,10 +602,10 @@ final class Variables {
      * Write everything before returning, after a write that is
      * still running. Both waits are bounded by saveTimeoutMillis:
      * a write that does not finish in time (a file system that has
-     * stopped answering, above all) is abandoned and marked
-     * obsolete, so that when it resumes it cannot replace the file
-     * a newer write has made, and the latest variables are written
-     * instead. That write runs on a daemon thread — itself waited
+     * stopped answering, above all) is abandoned, and the write
+     * made instead starts a newer generation, so the abandoned one
+     * cannot replace the file when it resumes. That write runs on
+     * a daemon thread — itself waited
      * on with a bound — so even it cannot hold the shutdown, or
      * the JVM's exit, forever. The snapshot is still taken here,
      * on this (the server) thread.
@@ -624,15 +630,16 @@ final class Variables {
         saveScheduled = false;
         boolean finalFinished = false;
         boolean finalAbandoned = false;
+        AtomicBoolean finalSucceeded = new AtomicBoolean();
         if (!saveBlocked) {
             List<Entry> snapshot = snapshot();
             long generation = ++nextGeneration;
-            if (abandoned) supersededGeneration = activeGeneration;
+            if (abandoned) abandonedGeneration = activeGeneration;
             activeGeneration = generation;
             writing = true;
             Thread saver = new Thread(() -> {
                 try {
-                    write(snapshot, generation, true);
+                    if (write(snapshot, generation, true)) finalSucceeded.set(true);
                 } finally {
                     writeEnded(generation);
                 }
@@ -643,7 +650,7 @@ final class Variables {
             } catch (Error e) {
                 // No thread for the write: write here, as a writer
                 // that refuses a task leaves it to the caller.
-                write(snapshot, generation, true);
+                if (write(snapshot, generation, true)) finalSucceeded.set(true);
                 writeEnded(generation);
             }
             long finalDeadline = System.nanoTime() + timeoutMillis * 1_000_000L;
@@ -659,10 +666,13 @@ final class Variables {
             if (!writing && activeGeneration == 0) {
                 finalFinished = true;
             } else if (activeGeneration == generation) {
-                // Still this write, still running: abandon it too.
+                // Still this write, still running: stop waiting for
+                // it. It stays the newest write, so if it finishes
+                // after all it writes the latest snapshot then; a
+                // newer write starting later supersedes it.
                 // (Another save() may already have taken its place;
                 // then that save() owns the file and the report.)
-                supersededGeneration = generation;
+                abandonedGeneration = generation;
                 writing = false;
                 activeGeneration = 0;
                 finalAbandoned = true;
@@ -670,13 +680,13 @@ final class Variables {
             }
         }
         if (abandoned || finalAbandoned) {
-            logger.warning(timeoutWarning(timeoutMillis, abandoned, finalFinished, finalAbandoned));
+            logger.warning(timeoutWarning(timeoutMillis, abandoned, finalFinished && finalSucceeded.get(), finalAbandoned));
         }
         if (interrupted) Thread.currentThread().interrupt();
     }
 
     /** What a bounded wait in save() gave up on. Variable values are never named here. */
-    private String timeoutWarning(long timeoutMillis, boolean abandoned, boolean finished, boolean finalAbandoned) {
+    private String timeoutWarning(long timeoutMillis, boolean abandoned, boolean succeeded, boolean finalAbandoned) {
         StringBuilder message = new StringBuilder("skript-ts: saving variables to " + file
                 + " did not finish within " + timeoutMillis + " ms");
         if (abandoned) {
@@ -690,8 +700,11 @@ final class Variables {
         } else if (saveBlocked) {
             message.append("; no further write was attempted because saving to this file is blocked,"
                     + " so changes since the last completed save may be lost");
-        } else if (finished) {
-            message.append("; a further write of the latest variables has finished");
+        } else if (succeeded) {
+            message.append("; a further write of the latest variables has saved them");
+        } else if (abandoned) {
+            message.append("; a further write of the latest variables did not succeed either,"
+                    + " so changes since the last completed save may be lost");
         }
         return message.append('.').toString();
     }
@@ -776,10 +789,11 @@ final class Variables {
     /**
      * Write a snapshot to the file; on the writer thread, or on the
      * daemon thread save() writes the rest on when the server stops.
-     * A generation save() has abandoned writes nothing in the end:
-     * replaceFile checks again right before replacing the file.
+     * A generation a newer write has superseded writes nothing in
+     * the end: replaceFile checks again right before replacing.
+     * Returns whether the file was written.
      */
-    private void write(List<Entry> snapshot, long generation, boolean fromSave) {
+    private boolean write(List<Entry> snapshot, long generation, boolean fromSave) {
         try {
             List<byte[]> content = new ArrayList<>(snapshot.size());
             for (Entry entry : snapshot) {
@@ -794,13 +808,14 @@ final class Variables {
                 }
                 content.add(text);
             }
-            if (isSuperseded(generation)) return;
+            if (isSuperseded(generation)) return false;
             Files.createDirectories(file.getParent());
-            replaceFile(content, generation, fromSave);
+            return replaceFile(content, generation, fromSave);
         } catch (IOException | RuntimeException | Error e) {
             // Whatever it is, the variables are still in memory.
             logger.warning("skript-ts: could not save variables to " + file + ": " + e
                     + ". The next save tries again.");
+            return false;
         }
     }
 
@@ -818,9 +833,15 @@ final class Variables {
         }
     }
 
-    /** Whether save() has abandoned this write: it must not replace the file. */
+    /**
+     * Whether this write may no longer replace the file: a newer
+     * write has started since. The newest write itself may finish
+     * and replace the file whenever it gets there, even after
+     * save() gave up waiting for it — its content is the latest
+     * snapshot there is until another write starts.
+     */
     private boolean isSuperseded(long generation) {
-        return generation <= supersededGeneration;
+        return generation != nextGeneration;
     }
 
     /**
@@ -830,14 +851,15 @@ final class Variables {
      * make each write longer, and only a crash of the whole machine
      * could tell the difference.
      */
-    private void replaceFile(List<byte[]> content, long generation, boolean fromSave) throws IOException {
-        if (isSuperseded(generation)) return;
+    /** Returns whether the file was replaced (or written directly). */
+    private boolean replaceFile(List<byte[]> content, long generation, boolean fromSave) throws IOException {
+        if (isSuperseded(generation)) return false;
         Path target = target();
         // save()'s own writes, and every write after an abandonment,
         // use a copy of their own generation's name: a stuck write
         // that resumes must never write into (or move) the temporary
         // file of the write that replaced it.
-        Path tmp = fromSave || supersededGeneration > 0
+        Path tmp = fromSave || abandonedGeneration > 0
                 ? temporaryFinal(target, generation)
                 : temporary(target);
         try {
@@ -847,8 +869,7 @@ final class Variables {
             // The folder is read-only, the file may not be. (On any
             // other failure, a full disk above all, the old content
             // is worth more than an attempt.)
-            writeDirectly(target, content, generation);
-            return;
+            return writeDirectly(target, content, generation);
         }
         copyPosixPermissions(tmp, target);
         writeEntries(tmp, content);
@@ -867,11 +888,12 @@ final class Variables {
             // Some files cannot be replaced, only written to (a
             // file mounted into a container). The complete copy stays
             // until that is done; load() goes back to it.
-            writeDirectly(target, content, generation);
+            boolean direct = writeDirectly(target, content, generation);
             deleteQuietly(tmp);
-            return;
+            return direct;
         }
         if (superseded) deleteQuietly(tmp);
+        return !superseded;
     }
 
     /**
@@ -881,10 +903,11 @@ final class Variables {
      * abandoned write writes the file neither over nor interleaved
      * with a newer one: whichever write writes it, writes it whole.
      */
-    private void writeDirectly(Path target, List<byte[]> content, long generation) throws IOException {
+    private boolean writeDirectly(Path target, List<byte[]> content, long generation) throws IOException {
         synchronized (replaceLock) {
-            if (isSuperseded(generation)) return;
+            if (isSuperseded(generation)) return false;
             writeEntries(target, content);
+            return true;
         }
     }
 

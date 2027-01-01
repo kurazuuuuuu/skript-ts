@@ -276,8 +276,8 @@ public final class VariablesSaveTest {
         check(read(file).equals("{\"n\":2}\n"),
                 "and the latest variables are in the file: " + read(file).strip());
         check(warnings.size() == 1 && warnings.get(0).contains("did not finish within 300 ms")
-                        && warnings.get(0).contains("has finished"),
-                "and warns once that the running write was abandoned and the further write finished: " + warnings);
+                        && warnings.get(0).contains("has saved them"),
+                "and warns once that the running write was abandoned and the further write saved the latest: " + warnings);
         check(warnings.size() == 1 && !warnings.get(0).contains("\"n\":2"),
                 "without naming any variable or its value");
         releaseWriter.countDown();
@@ -372,6 +372,60 @@ public final class VariablesSaveTest {
         String content = new String(piped[0] == null ? new byte[0] : piped[0], StandardCharsets.UTF_8);
         check(content.equals("{\"n\":1}\n") || content.equals("{\"n\":2}\n"),
                 "the file itself got one whole content, not the two interleaved: " + content.strip());
+    }
+
+    /**
+     * The further write save() makes after abandoning a stuck one
+     * can also fail (here the file is a directory in a read-only
+     * folder, so it cannot be written at all): the timeout warning
+     * must not claim the latest variables were saved.
+     */
+    private static void doesNotClaimSuccessWhenTheFurtherWriteFails(Path dir) throws Exception {
+        Path sub = Files.createDirectory(dir.resolve("final-fails"));
+        if (Files.getFileAttributeView(sub, PosixFileAttributeView.class) == null) {
+            System.out.println("ok - the failing further write cannot be staged without POSIX permissions");
+            return;
+        }
+        Path file = sub.resolve("variables.json");
+        Files.createDirectory(file);
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest failing final writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started (failing further write case)");
+        vars.set("n", 2.0);
+        Files.setPosixFilePermissions(sub,
+                EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        try {
+            vars.save();
+            check(warnings.stream().anyMatch(w -> w.contains("did not succeed either") && w.contains("may be lost")),
+                    "the warning says the further write did not succeed and changes may be lost: " + warnings);
+            check(warnings.stream().noneMatch(w -> w.contains("has saved them")),
+                    "and nowhere claims the latest variables were saved: " + warnings);
+        } finally {
+            releaseWriter.countDown();
+            Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        }
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the abandoned writer thread ends");
     }
 
     private static Logger loggerTo(List<String> warnings) {
@@ -523,6 +577,7 @@ public final class VariablesSaveTest {
         waitsForTheWriter(dir);
         doesNotHangOnAStuckWriter(dir);
         doesNotHangOnAStuckFinalWrite(dir);
+        doesNotClaimSuccessWhenTheFurtherWriteFails(dir);
         logsFailures(dir);
         savesBesideBrokenValues(dir);
 
