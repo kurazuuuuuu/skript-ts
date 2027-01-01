@@ -30,8 +30,9 @@
 # they queue, first come first served, for what this machine has once:
 #
 #   run      four pushes at a time, for the memory of checkouts and reviews
-#   tests    one: check, test and engine use every core, and tests with a
-#            time limit fail when two of them share the machine
+#   tests    one, from the merge to the end of check, test and engine:
+#            they use every core, and tests with a time limit fail when two
+#            of them share the machine
 #   server   one: the servers share ports and directories
 #
 # A push that is killed keeps nobody waiting: see enter().
@@ -216,7 +217,9 @@ nothing_to_test() {
 }
 if nothing_to_test; then exit 0; fi
 enter run 4
-# main may have moved while this waited.
+# Before the merge, so that the wait does not make it out of date: a pass
+# on a main that has moved on counts for nothing.
+enter tests 1
 if [ "$waited" -gt 0 ] && nothing_to_test; then exit 0; fi
 
 for old in "$cache/runs"/*; do
@@ -303,20 +306,27 @@ run_harness() {
     pnpm --dir tools/ai-review test
 }
 run_engine_jar() {
-    # The libraries are downloaded once; fetch-libs.sh verifies them.
-    local sum jar
+    # The libraries are downloaded once, or again when one is not what its
+    # checksum says. fetch-libs.sh verifies them all.
+    local sum jar saved
     for sum in engine/libs/*.jar.sha512; do
         jar="${sum%.sha512}"
-        if [ -f "$cache/libs/${jar##*/}" ]; then cp "$cache/libs/${jar##*/}" "$jar"; fi
+        saved="$cache/libs/${jar##*/}"
+        if [ -f "$saved" ] && [ "$(sha512sum <"$saved" | cut -d ' ' -f 1)" = "$(cat "$sum")" ]; then
+            cp "$saved" "$jar"
+        fi
     done
-    sh engine/fetch-libs.sh
+    # With the full path, clear_up() finds what these start.
+    sh "$tree/engine/fetch-libs.sh"
     for jar in engine/libs/*.jar; do
-        [ ! -f "$cache/libs/${jar##*/}" ] || continue
-        cp "$jar" "$cache/libs/${jar##*/}.$$"
-        mv "$cache/libs/${jar##*/}.$$" "$cache/libs/${jar##*/}"
+        saved="$cache/libs/${jar##*/}"
+        if ! cmp -s "$jar" "$saved"; then
+            cp "$jar" "$saved.$$"
+            mv "$saved.$$" "$saved"
+        fi
     done
-    sh engine/build.sh
-    sh engine/test.sh
+    sh "$tree/engine/build.sh"
+    sh "$tree/engine/test.sh"
 }
 # Each mode has a server directory and a port of its own. Like in CI, the
 # server is new and the output goes to build/, where some suites look for
@@ -361,8 +371,6 @@ if planned engine || $engine_planned || $skript_planned; then
     [ -x "$SKRIPT_TS_JDK/bin/java" ] || { log "set SKRIPT_TS_JDK to a JDK 21" && exit 1; }
 fi
 
-# Another push of this commit may pass while this one waits for its turn.
-if ! passed gate; then enter tests 1; fi
 if ! passed gate; then
     done_list="check"
     start check pnpm check
@@ -381,14 +389,12 @@ if ! passed gate; then
     finish || exit 1
     echo "$done_list" >"$pass.gate"
 fi
-leave tests
 # For the server, unless the checks just built it in this new checkout.
 if $engine_planned && [ ! -f engine/build/skript-ts.jar ]; then
-    enter tests 1
     start engine-jar run_engine_jar
     finish || exit 1
-    leave tests
 fi
+leave tests
 
 # The review waits for an answer most of the time, so the server
 # verification runs beside it. Fails only when there is a Crit.
@@ -428,6 +434,7 @@ if ! passed ai-review; then
     review_pid=$!
 fi
 
+# Another push of this commit may pass while this one waits for its turn.
 if $skript_planned || $engine_planned; then enter_server; fi
 if ! $verify_here; then
     log "server verification is left to CI: too many suites for a push. To run it here:"

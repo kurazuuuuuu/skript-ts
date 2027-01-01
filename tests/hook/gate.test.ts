@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -44,12 +45,19 @@ describe("gate.sh", { timeout: 60_000 }, () => {
     );
     fx.script(join(fx.clone, "engine/build.sh"), "");
     fx.script(join(fx.clone, "engine/test.sh"), "");
+    const sum = createHash("sha512").update("").digest("hex");
+    put(join(fx.clone, "engine/libs/listed.jar.sha512"), `${sum}\n`);
     fx.commit(fx.clone, "engine");
     expect(gate().status).toBe(0);
     put(cache("libs/unlisted.jar"));
     change("two");
     expect(gate().status).toBe(0);
-    expect(readFileSync(join(fx.temp, "libs"), "utf8")).toBe("libs/*.jar\nlibs/listed.jar\n");
+    put(cache("libs/listed.jar"), "broken");
+    change("three");
+    expect(gate().status).toBe(0);
+    expect(readFileSync(cache("libs/listed.jar"), "utf8")).toBe("");
+    const before = readFileSync(join(fx.temp, "libs"), "utf8");
+    expect(before).toBe("libs/*.jar\nlibs/listed.jar\nlibs/*.jar\n");
   });
 
   it("builds the engine once, and not while it has the server", () => {

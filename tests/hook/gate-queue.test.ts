@@ -121,6 +121,22 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(reborn.stderr()).not.toContain("waiting (");
   });
 
+  it("tests on the main of the moment its turn comes", async () => {
+    change("one");
+    const first = push("HEAD");
+    await until(() => events().length === 1);
+    const second = push("HEAD");
+    await until(() => second.stderr().includes("waiting (tests): 1 ahead"));
+    fx.git(fx.clone, "checkout", "-q", "main");
+    change("moved");
+    fx.git(fx.clone, "push", "-q", "origin", "main");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
+    const main = fx.git(fx.clone, "rev-parse", "main");
+    expect(readFileSync(join(fx.temp, "gh.log"), "utf8")).toContain(`base ${main} `);
+  });
+
   it("checks a commit once when it is pushed twice", async () => {
     change("one");
     const pushes = [push("HEAD"), push("HEAD")];
