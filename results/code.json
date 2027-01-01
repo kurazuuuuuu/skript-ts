@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "67465a78c185bc38543617a85736fb6aaffb772b829454f52d527905a567c9ac",
+  "summary": "文書 7 ファイルの説明を、ChunkHolds・LoadChunkFeature・WorldMigrations、capabilities.ts、Addons.java、fontchar-resolve のテスト、project.ts の割り当て順と照らしました。チャンク保持の共有（参照数を数え、最後の release でチケットを外す）、capabilities の限界、テストが固定する範囲の説明は、実装と合っています。Crit に当たる問題はありません。addon の分類に world addon が抜けている点と、load-chunk の「どちらも自分の時間を持つ」という表現の不正確さを指摘します。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "addon の分類の説明から world addon が抜けている",
+      "detail": "docs/extensions.md の新しい説明は、TypeScript だけの addon を boss・npc・quest とし、Java が要る addon として cloudflare・database・files・http・placeholders・timers・websockets の 7 つを挙げています。docs/reference/addons.md の一覧には `skript-ts/addons/world` もあり、どちらにも入っていません。world は Addons.java に登録されておらず、マイグレーションを適用する Java はコアの WorldMigrations.java にあります。そのため「Java が要る addon は拡張の仕組みでコアから分けて登録する」という説明の例外にもなっています。",
+      "failureScenario": "addon を作る人がこの段落を読むと、world addon が TypeScript だけなのか Java が要るのか分からず、Java の部分がコアにある例外にも気づきません。",
+      "file": "docs/extensions.md",
+      "line": 30
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "マイグレーション側は保持の「時間」を持たない",
+      "detail": "「each side keeps its own time」「どちらも自分の時間を持ち」とありますが、WorldMigrations は時間で手放しません。チャンクを書き終えて光の計算が落ち着いたとき（letGo/release）か、終了時（end）に手放します。時間（keepSeconds）を持つのは loadChunk だけです。docs/changelog/load-chunk.md の「each keeps its own time」と load-chunk.ja.md も同じです。",
+      "failureScenario": "読んだ人が、マイグレーションの保持にも秒数の期限があると誤解します。",
+      "file": "docs/reference/load-chunk.md",
+      "line": 44
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 172911,
+    "outputTokens": 4898,
+    "durationMs": 32235
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 45,
+        "files": [
+          "docs/capabilities.md",
+          "docs/changelog/load-chunk.md",
+          "docs/extensions.md",
+          "docs/reference/load-chunk.ja.md",
+          "docs/reference/load-chunk.md",
+          "docs/reference/resource-packs.ja.md",
+          "docs/reference/resource-packs.md"
+        ]
+      }
+    ]
+  }
+}
