@@ -1,0 +1,49 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "17953117fb69d33c70004974b9c5eb7e6c2c490c393982cf29e03552f94e1f87",
+  "summary": "ScoreDeck の追従と再読み込みの換算、ScoresFeature の退出中の扱い、単体テスト、振る舞いテスト、見本、英日の文書を確認した。再読み込みに1件の後退がある。導入部を一度目に演奏している途中で再読み込みすると、スコアを変えていなくても繰り返し部分へ飛ぶ。scores はエンジン専用の機能なので .sk との食い違いには当たらず、Crit は無い。退出後の `play` を拒み、参加時に解除する流れは、`PlayerEventsFeature` の呼び出し順と合っている。テストを緩める変更は無く、英日の文書の内容も対応している。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "導入部の途中で再読み込みすると繰り返し部分へ飛ぶ",
+      "detail": "`replaceScores` は、鳴り始めたパートすべてに `intoRepeat = begun`（`now >= part.start`）を渡している。`followedOffset` は `intoRepeat` かつ `intro < bars` のとき、`intro + floorMod(bar - intro, bars - intro)` を返す。コメントは「導入部を一度通過済み」を前提にしているが、まだ一度目の導入部を鳴らしているパートもこの分岐に入る。\n\n例えば bars=8・intro=4 で小節1を演奏中なら、小節5へ移る。変更前は経過ティックを保っていたので、スコアを変えない再読み込みでは位置が動かなかった。この PR が持ち込んだ後退で、概要の「同じ小節へ付け替える」や、文書の「同じ場所から続ける」とも食い違う。\n\n直すには、導入部を通過したかどうかを区別して `intoRepeat` を決める。`offset` を付け替えると過去の周回の情報が失われるので、パートにフラグを持たせるのがよい。追加されたテストは繰り返しに入った後の再読み込みが中心なので、導入部の途中で再読み込みするテストも足すとよい。",
+      "failureScenario": "導入部が4小節あるスコアの小節1を聴いている間に、運用者がスクリプトを再読み込みする。曲は導入部の残りを飛ばして小節5へ移る。",
+      "file": "engine/src/main/java/net/krz/skriptts/ScoreDeck.java",
+      "line": 198
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 42355,
+    "outputTokens": 3342,
+    "durationMs": 24897
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 157,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/ScoreDeck.java",
+          "engine/src/main/java/net/krz/skriptts/ScoresFeature.java",
+          "engine/tests/ScoreDeckTest.java",
+          "examples/behavior/scores.behavior.ts",
+          "examples/scores.ts",
+          "docs/changelog/scores.md",
+          "docs/reference/scores.ja.md",
+          "docs/reference/scores.md"
+        ]
+      }
+    ]
+  }
+}
