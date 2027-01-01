@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { emit } from "../../src/index.js";
 import { numberCompareScript } from "../../examples/numbercompare.js";
-import { equalValues, formatNumber, arithmetic, numberRelation } from "../../src/preview/values.js";
+import {
+  equalValues,
+  formatNumber,
+  arithmetic,
+  math,
+  numberRelation,
+} from "../../src/preview/values.js";
 import { Store } from "../../src/preview/store.js";
 import { fixture } from "./fixture.js";
 
@@ -21,6 +27,11 @@ describe("comparing numbers", () => {
     expect(formatNumber(-0.001)).toBe("-0");
     expect(formatNumber(arithmetic("*", 0, -1) as number)).toBe("0");
     expect(formatNumber(arithmetic("*", 0, -1.5) as number)).toBe("-0");
+    for (const args of [[-0.4], [-0.001, 2], [-4, -1]]) {
+      expect(Object.is(math("round", args), 0)).toBe(true);
+    }
+    expect(Object.is(math("ceil", [-0.5]), 0)).toBe(true);
+    expect(Object.is(math("floor", [-0]), 0)).toBe(true);
     const list = new Store(false);
     list.set("seen::0", "zero");
     list.set("seen::-0", "negative");

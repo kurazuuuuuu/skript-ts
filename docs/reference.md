@@ -47,6 +47,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Player state and effects](reference/player-state.md)
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
+- [Facing and falling](reference/facing.md) — yaw and pitch, the fall
+  distance
 - [Entity type names](reference/entity-types.md) — what `typeOf` says for
   each kind, and how to compare it
 - [Display entities](reference/displays.md) — floating texts, block and

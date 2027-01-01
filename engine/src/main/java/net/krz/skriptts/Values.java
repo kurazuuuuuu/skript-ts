@@ -45,6 +45,11 @@ final class Values {
         else out.add(value);
     }
 
+    /** A float as the number that is written the same way: 12.3f is 12.3, which a script can compare with. */
+    static double exact(float value) {
+        return Double.parseDouble(Float.toString(value));
+    }
+
     /**
      * Skript's compare equality, as verified against the real
      * Skript 2.17.1: a missing value (null) is never equal to

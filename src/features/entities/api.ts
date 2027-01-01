@@ -19,6 +19,16 @@ export function lastSpawnedEntity(): EntityExpr {
   return { kind: "lastSpawnedEntity" } as EntityExpr;
 }
 
+/** Construct a fall-distance expression: how many blocks an entity has fallen since it last stood on something. */
+export function fallDistanceOf(target: EntityExprInput): NumExpr {
+  return { kind: "fallDistanceOf", target } as NumExpr;
+}
+
+/** Construct a set-fall-distance statement. The damage of a landing depends on the distance, and teleport() leaves it as it is: set it to 0 after moving somebody who falls. */
+export function setFallDistance(target: EntityExprInput, blocks: NumArg): Stmt {
+  return withLoc({ kind: "setFallDistance", target, value: toNumExpr(blocks) });
+}
+
 // ---------------------------------------------------------------------------
 // Entity equipment, custom name, AI, scoreboard tags, general
 // attributes and velocity (ext-entity wave, feedback D).
