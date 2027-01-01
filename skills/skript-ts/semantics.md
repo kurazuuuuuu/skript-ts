@@ -138,9 +138,10 @@ questions is the same: probe, don't guess (see
   case-insensitive by default, and keeps trailing empty parts.
 - `contains` is case-**insensitive**; `startsWith` / `endsWith`
   are case-**sensitive**. That asymmetry is the original's own.
-- Text literals are component-parsed: `&a` in a literal is real
-  formatting, equal to the `§` form. Runtime values keep raw
-  `&` until passed through `colored()` / `formatted()`.
+- A text stays as it is written; `&a` and `<red>` are read when it is
+  shown, also in a text from a player: wrap that in `uncolored()` to keep
+  colors out. `colored()` / `formatted()` give the formatted form, equal to
+  `&a`, `<green>` and `§a` alike.
 
 ## Timespans
 

@@ -53,7 +53,7 @@ final class ResourcePacksFeature extends Feature implements Listener {
                                 .packs(info)
                                 .required(required);
                         if (stmt.get("prompt") != null) {
-                            String prompt = renderText(node(stmt.get("prompt")), ctx);
+                            String prompt = shownText(node(stmt.get("prompt")), ctx);
                             if (prompt != null) {
                                 request.prompt(LEGACY.deserialize(prompt));
                             }
@@ -93,7 +93,7 @@ final class ResourcePacksFeature extends Feature implements Listener {
                 stack.setItemMeta(meta);
                 Object displayNameValue = expr.get("displayName");
                 if (displayNameValue instanceof String displayName) {
-                    setDisplayName(stack, displayName);
+                    setDisplayName(stack, Texts.colorize(Texts.withNewlines(displayName)));
                 }
             }
             return stack;

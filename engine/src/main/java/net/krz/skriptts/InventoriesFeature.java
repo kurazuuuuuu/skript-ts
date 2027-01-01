@@ -240,7 +240,7 @@ final class InventoriesFeature extends Feature implements Listener {
         on.statement("openGui", (stmt, ctx, cont) -> {
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
                 Object rows = evalExpr(node(stmt.get("rows")), ctx);
-                Object title = stmt.get("title") == null ? null : evalExpr(node(stmt.get("title")), ctx);
+                Object title = stmt.get("title") == null ? null : evalShown(node(stmt.get("title")), ctx);
                 Inventory inv = createChestInventory(
                         rows instanceof Number n ? n.doubleValue() : 3,
                         title instanceof String s ? s : null);
@@ -256,7 +256,7 @@ final class InventoriesFeature extends Feature implements Listener {
             // rather than by its spoofable title.
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
                 Object rows = evalExpr(node(stmt.get("rows")), ctx);
-                Object title = stmt.get("title") == null ? null : evalExpr(node(stmt.get("title")), ctx);
+                Object title = stmt.get("title") == null ? null : evalShown(node(stmt.get("title")), ctx);
                 Inventory inv = createChestInventory(
                         rows instanceof Number n ? n.doubleValue() : 3,
                         title instanceof String s ? s : null);
@@ -329,7 +329,7 @@ final class InventoriesFeature extends Feature implements Listener {
         });
         on.expression("chestInventory", (expr, ctx) -> {
             Object rows = evalExpr(node(expr.get("rows")), ctx);
-            Object title = expr.get("title") == null ? null : evalExpr(node(expr.get("title")), ctx);
+            Object title = expr.get("title") == null ? null : evalShown(node(expr.get("title")), ctx);
             return createChestInventory(
                     rows instanceof Number n ? n.doubleValue() : 3,
                     title instanceof String s ? s : null);

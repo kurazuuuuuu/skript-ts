@@ -16,7 +16,7 @@ final class MessagesFeature extends Feature {
     void register(Kinds on) {
         on.statement("send", (stmt, ctx, cont) -> {
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
-                target.sendMessage(renderText(node(stmt.get("message")), ctx));
+                target.sendMessage(LEGACY.deserialize(shownText(node(stmt.get("message")), ctx)));
             }
             cont.run();
         });
@@ -26,7 +26,7 @@ final class MessagesFeature extends Feature {
             // the engine's canonical text form carries §
             // codes (phase 15), and Component.text would
             // ship them to the client literally.
-            Bukkit.getServer().broadcast(LEGACY.deserialize(renderText(node(stmt.get("message")), ctx)));
+            Bukkit.getServer().broadcast(LEGACY.deserialize(shownText(node(stmt.get("message")), ctx)));
             cont.run();
         });
     }

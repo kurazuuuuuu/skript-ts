@@ -46,8 +46,8 @@ final class EntitiesFeature extends Feature {
             // value takes the name away. A player's is their
             // display name, which cannot be taken away.
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Entity e) {
-                String text = textOrNull(node(stmt.get("name")), ctx);
-                Component name = text == null ? null : LEGACY.deserialize(text);
+                Object text = evalShown(node(stmt.get("name")), ctx);
+                Component name = text == null ? null : LEGACY.deserialize(stringify(text));
                 if (!(e instanceof Player p)) nameEntity(e, name);
                 else if (name != null) p.displayName(name);
             }

@@ -91,7 +91,13 @@ final class Values {
         if (a instanceof Number na && b instanceof Number nb) {
             return compareNumbers(na.doubleValue(), nb.doubleValue()) == 0;
         }
-        if (a instanceof String sa && b instanceof String sb) return sa.equalsIgnoreCase(sb);
+        if (a instanceof String sa && b instanceof String sb) {
+            if (sa.equalsIgnoreCase(sb)) return true;
+            // A formatted text equals one that would look the same when
+            // shown; two texts as written do not (probed).
+            return (Texts.isFormatted(sa) || Texts.isFormatted(sb))
+                    && Texts.colorize(sa).equalsIgnoreCase(Texts.colorize(sb));
+        }
         if (a instanceof Player p && b instanceof String s && p.getName().equalsIgnoreCase(s)) return true;
         if (a instanceof String s && b instanceof Player p && p.getName().equalsIgnoreCase(s)) return true;
         if (a instanceof Location l && (b instanceof Entity || b instanceof Block)) return l.equals(asLocation(b));

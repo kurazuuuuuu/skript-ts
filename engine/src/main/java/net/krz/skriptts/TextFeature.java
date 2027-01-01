@@ -114,9 +114,9 @@ final class TextFeature extends Feature {
             return parts.isEmpty() ? null : String.join(delim, parts);
         });
         on.expression(List.of("coloredText", "formattedText"), (expr, ctx) ->
-            mapText(evalExpr(node(expr.get("target")), ctx), Texts::colored));
+            mapText(evalExpr(node(expr.get("target")), ctx), Texts::colorize));
         on.expression(List.of("uncoloredText", "unformattedText"), (expr, ctx) ->
-            mapText(evalExpr(node(expr.get("target")), ctx), Texts::stripColors));
+            mapText(evalExpr(node(expr.get("target")), ctx), Texts::uncolored));
     }
 
     /**
@@ -162,7 +162,13 @@ final class TextFeature extends Feature {
         }
         // A text, unless it is the name of an item (see valuesEqual).
         if (container instanceof String s && !(item instanceof ItemStack || item instanceof Block)) {
-            return item instanceof String p && s.toLowerCase(Locale.ROOT).contains(p.toLowerCase(Locale.ROOT));
+            if (!(item instanceof String p)) return false;
+            // In a formatted text, codes are found however they are written (probed).
+            if (Texts.isFormatted(s) || Texts.isFormatted(p)) {
+                s = Texts.colorizeKeepingEnd(s);
+                p = Texts.colorizeKeepingEnd(p);
+            }
+            return s.toLowerCase(Locale.ROOT).contains(p.toLowerCase(Locale.ROOT));
         }
         ItemStack[] stacks = Items.stacksIn(container);
         return stacks != null ? Items.holds(stacks, Items.toItemStack(item)) : valuesEqual(item, container);
