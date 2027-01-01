@@ -35,12 +35,21 @@ export function setupGateFixture() {
     fx.commit(fx.clone, name);
   };
 
+  /** What gate.sh reads of the machine: 4 cores, and this load. */
+  const machine = (load: string): void => {
+    fx.script(
+      join(fx.temp, "bin/uptime"),
+      `echo "1:00  up 1 day, load averages: ${load} 1.00 1.00"`,
+    );
+    fx.script(join(fx.temp, "bin/getconf"), "echo 4");
+  };
+
   beforeEach(() => {
     fx.script(
       join(fx.temp, "bin/gh"),
       `echo "$@" >>"${fx.temp}/gh.log"; [ "$1" != repo ] || echo owner/repo; [ "$1" != pr ] || echo '{}'`,
     );
-    fx.script(join(fx.temp, "bin/uptime"), 'echo "1:00  up 1 day, load averages: 0.50 0.50 0.50"');
+    machine("0.50");
     // The checks before `verify` may build something, too.
     fx.script(join(fx.temp, "bin/pnpm"), "mkdir -p build && touch build/example.zip");
     // Plans one suite, and lists what is there when `verify` starts.
@@ -60,5 +69,5 @@ export function setupGateFixture() {
     fx.git(fx.clone, "checkout", "-q", "-b", "topic");
   });
 
-  return { fx, cache, put, options, gate, change };
+  return { fx, cache, put, options, gate, change, machine };
 }

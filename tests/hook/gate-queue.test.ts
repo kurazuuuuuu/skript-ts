@@ -1,10 +1,10 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gateScript, setupGateFixture } from "./gate-fixture.js";
 
-const { fx, cache, put, options, change } = setupGateFixture();
+const { fx, cache, put, options, change, machine } = setupGateFixture();
 
 describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
   const running: ReturnType<typeof run>[] = [];
@@ -22,8 +22,8 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     return pushed;
   };
   /** Something that looks like a run to the others. */
-  const stranger = (): number => {
-    const pretend = run(["-c", "read -r _; :", "gate.sh"]);
+  const stranger = (...args: string[]): number => {
+    const pretend = run(["-c", "read -r _; :", "gate.sh", ...args]);
     running.push(pretend);
     return pretend.child.pid ?? 0;
   };
@@ -35,16 +35,12 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       : [];
 
   beforeEach(() => {
-    // Like the real ones, they name the checkout in their command line.
     // `check` and `verify` note their start, wait for a file, and note
     // their end. The review goes on when a `verify` runs.
     const step = (name: string): string =>
       `echo "${name} $NAME" >>"${fx.temp}/events"; until [ -e "${fx.temp}/go-${name}" ]; do sleep 0.05; done
        echo "/${name} $NAME" >>"${fx.temp}/events"`;
-    fx.script(
-      join(fx.temp, "bin/pnpm"),
-      `[ -n "$2" ] || exec "$0" "$1" "$PWD/"; [ "$1" != check ] || { ${step("check")}; }`,
-    );
+    fx.script(join(fx.temp, "bin/pnpm"), `[ "$1" != check ] || { ${step("check")}; }`);
     fx.script(
       join(fx.temp, "bin/node"),
       `case "$1 $2" in
@@ -66,12 +62,14 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       shas.push(fx.git(fx.clone, "rev-parse", "HEAD"));
     }
     const pushes = [];
-    for (const sha of shas) {
-      pushes.push(push(sha));
-      await until(
-        () =>
-          existsSync(cache("queue/tests")) &&
-          readdirSync(cache("queue/tests")).length === pushes.length,
+    for (const [ahead, sha] of shas.entries()) {
+      const pushed = push(sha);
+      pushes.push(pushed);
+      // Not its place in the queue: it counts who is ahead only after that.
+      await until(() =>
+        ahead === 0
+          ? events().length === 1
+          : pushed.stderr().includes(`waiting (tests): ${ahead} ahead`),
       );
     }
     put(join(fx.temp, "go-check"));
@@ -81,7 +79,6 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       const seen = events().filter((event) => event.replace("/", "").startsWith(name));
       expect(seen).toEqual(shas.flatMap((sha) => [`${name} ${sha}`, `/${name} ${sha}`]));
     }
-    expect(pushes[2]?.stderr()).toContain("waiting (tests): 2 ahead");
   });
 
   it("does not wait for runs that were killed", async () => {
@@ -137,40 +134,112 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(readFileSync(join(fx.temp, "gh.log"), "utf8")).toContain(`base ${main} `);
   });
 
-  it("runs the tests beside the server of another push, unless the machine is busy", async () => {
-    for (const [name, load] of [
-      ["idle", "0.50, 0.50, 0.50"],
-      ["busy", "9999.00, 1.00, 1.00"],
-    ] as const) {
-      fx.script(join(fx.temp, "bin/uptime"), `echo "1:00  up 1 day,  load average: ${load}"`);
-      for (const file of ["events", "go-check", "go-verify"]) {
-        rmSync(join(fx.temp, file), { force: true });
-      }
-      change(`${name}-1`);
-      const first = push(fx.git(fx.clone, "rev-parse", "HEAD"));
-      put(join(fx.temp, "go-check"));
-      await until(() => events().some((event) => event.startsWith("verify")));
-      change(`${name}-2`);
-      const second = push(fx.git(fx.clone, "rev-parse", "HEAD"));
-      if (name === "idle") {
-        await until(() => events().filter((event) => event.startsWith("/check")).length === 2);
-      } else {
-        await until(() => second.stderr().includes("waiting (tests): 1 ahead"));
-      }
-      put(join(fx.temp, "go-verify"));
-      expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
+  it.each([
+    ["8.00", false],
+    ["8.01", true],
+    ["unknown", true],
+  ])("with a load of %s on 4 cores, keeps the next tests waiting: %s", async (load, waits) => {
+    machine(load);
+    put(join(fx.temp, "go-check"));
+    change("one");
+    const first = push(fx.git(fx.clone, "rev-parse", "HEAD"));
+    await until(() => events().some((event) => event.startsWith("verify")));
+    change("two");
+    const second = push(fx.git(fx.clone, "rev-parse", "HEAD"));
+    await until(() =>
+      waits
+        ? second.stderr().includes("waiting (tests): 1 ahead")
+        : events().filter((event) => event.startsWith("/check")).length === 2,
+    );
+    put(join(fx.temp, "go-verify"));
+    expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
+    expect(first.stderr() + second.stderr()).not.toContain("awk");
+    // Whatever the load: everything was checked.
+    for (const step of ["/check", "/verify"]) {
+      expect(events().filter((event) => event.startsWith(step))).toHaveLength(2);
     }
   });
 
-  it("gives way to other programs", async () => {
+  it("gives way to other programs, but not more than that", async () => {
     change("one");
     fx.script(
       join(fx.temp, "bin/pnpm"),
       `[ "$1" != check ] || ps -o nice= -p $$ >"${fx.temp}/nice"`,
     );
     put(join(fx.temp, "go-verify"));
+    const pushed = run([
+      "-c",
+      `exec nice -n 10 bash -c 'ps -o nice= -p $$ >"${fx.temp}/before"; exec bash "${gateScript}" HEAD'`,
+    ]);
+    running.push(pushed);
+    expect(await pushed.status).toBe(0);
+    const niceness = (file: string): number => Number(readFileSync(join(fx.temp, file), "utf8"));
+    expect(niceness("nice")).toBe(Math.max(10, niceness("before")));
+  });
+
+  it("removes and stops nothing that is not of a killed run", async () => {
+    change("one");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    const dead = spawnSync("bash", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+    // Names a checkout and a server, like a search in the logs does.
+    const reader = stranger(
+      `${cache(`runs/${dead}`)}/tree`,
+      "--server-dir",
+      cache("server-skript"),
+    );
+    // Has the pid of something the killed run started.
+    put(cache(`runs/${dead}/started`), `${reader} Thu Jan 1 00:00:00 1970\n`);
+    const alive = stranger();
+    put(cache(`runs/${alive}/tree/file`));
+    for (const place of ["0.", "1.", ".5", "x", `1.${dead}`]) put(cache(`queue/tests/${place}`));
+    const { status, stderr } = push("HEAD");
+    expect(await status).toBe(0);
+    expect(stderr()).not.toContain("waiting (");
+    expect(existsSync(cache(`runs/${dead}`))).toBe(false);
+    expect(existsSync(cache(`runs/${alive}/tree/file`))).toBe(true);
+    expect(() => process.kill(reader, 0)).not.toThrow();
+  });
+
+  it("does not take a list it cannot read for an empty queue", async () => {
+    change("one");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    put(cache(`queue/tests/1.${stranger()}`));
+    // Fails once, on the first look after the place was taken.
+    fx.script(
+      join(fx.temp, "bin/ls"),
+      `case "$1" in
+         */queue/tests) echo x >>"${fx.temp}/looks"; [ "$(wc -l <"${fx.temp}/looks")" -ne 3 ] || exit 1 ;;
+       esac
+       exec /bin/ls "$@"`,
+    );
+    const { stderr } = push("HEAD");
+    await until(() => stderr().includes("waiting (tests): 1 ahead"));
+    expect(stderr()).toContain("cannot read");
+    expect(events()).toEqual([]);
+  });
+
+  it("removes the ref a killed run left on GitHub", async () => {
+    change("one");
+    const dead = spawnSync("bash", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+    fx.git(fx.clone, "push", "-q", "--no-verify", "origin", `HEAD:refs/gates/x-${dead}`);
+    put(cache(`runs/${dead}/ref`), `refs/gates/x-${dead}\n`);
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
     expect(await push("HEAD").status).toBe(0);
-    expect(Number(readFileSync(join(fx.temp, "nice"), "utf8"))).toBeGreaterThanOrEqual(10);
+    expect(fx.git(fx.clone, "ls-remote", "origin", "refs/gates/*")).toBe("");
+  });
+
+  it("says why it fails when the review cannot be installed", async () => {
+    change("one");
+    put(join(fx.temp, "go-verify"));
+    fx.script(join(fx.temp, "bin/pnpm"), `case "$*" in *tools/ai-review*) exit 1 ;; esac`);
+    put(join(fx.temp, "body.md"), "body");
+    const { status, stderr } = push("HEAD", { PR_BODY_FILE: join(fx.temp, "body.md") });
+    expect(await status).toBe(1);
+    expect(stderr()).toMatch(/could not install the AI review \(log: .*install-review\.log\)/);
+    expect(readFileSync(join(fx.temp, "gh.log"), "utf8")).not.toContain("statuses");
   });
 
   it("checks a commit once when it is pushed twice", async () => {

@@ -355,13 +355,18 @@ own. For two things they queue, first come first served: `pnpm check`,
 the unit tests and the engine build, which use every core, and the
 servers, whose ports and directories exist once. The AI review runs
 beside the server verification. Everything runs at a low priority
-(`nice`), and while the load is above twice the number of cores, the
-tests of one push do not run beside the servers of another. The hook
-says how many pushes are ahead, a push that is killed keeps nobody
-waiting, and a commit that already passed on this `main` does not queue
-at all. Each run has a folder of its own under
-`~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long
-it took and how much of that was waiting.
+(`nice`). If the load is above twice the number of cores at the moment
+the tests of a push are done, the next push waits with its tests until
+the server verification of that push is over, too. This is decided once,
+so a load that rises later changes nothing. The hook says how many
+pushes are ahead, a push that is killed keeps nobody waiting, and a
+commit that already passed on this `main` does not queue at all. Each run
+has a folder of its own under `~/.cache/skript-ts-gate/logs`, kept for a
+week, and ends with how long it took and how much of that was waiting.
+
+Should a change to the hook on `main` keep everybody from pushing, push
+its revert with `git push --no-verify`: CI then checks it, and every hook
+uses the old scripts again once it is merged.
 
 GitHub ends an SSH connection after 6 silent minutes (measured). The
 checks can take longer, also because they wait for those of another

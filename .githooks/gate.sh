@@ -49,7 +49,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
 
 # Whoever works on this machine goes first; what this starts inherits it.
-renice -n 10 -p $$ >/dev/null 2>&1 || true
+renice 10 -p $$ >/dev/null 2>&1 || true
 
 scripts="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -93,14 +93,15 @@ alive() {
 }
 # The places in a queue, first come first: files named <number>.<pid>.
 places() {
-    # shellcheck disable=SC2012 # nothing but these names in there
-    ls "$1" | sort -t . -k 1,1n -k 2,2n
+    # Only whole names: half a one would stand for the folder of all runs.
+    # shellcheck disable=SC2012 # they have no odd characters
+    ls "$1" | { grep -Ex '[1-9][0-9]*\.[1-9][0-9]*' || true; } | sort -t . -k 1,1n -k 2,2n
 }
 # enter QUEUE SIZE: wait until fewer than SIZE runs are ahead.
 # Nothing is ever locked: who is ahead follows from the files, and those
 # of a run that died do not count.
 enter() {
-    local queue="$cache/queue/$1" last mine place ahead said="" since=$SECONDS
+    local queue="$cache/queue/$1" last mine place listed ahead said="" since=$SECONDS
     mkdir -p "$queue"
     # Take the next number. If another run took a higher one meanwhile, it
     # may not have seen this one, so try again behind it.
@@ -112,8 +113,17 @@ enter() {
         rm -f "$queue/$mine"
     done
     while :; do
+        # A list without this run is no list: nobody ahead in it means nothing.
+        listed="$(places "$queue")" || listed=""
+        if ! grep -Fxq "$mine" <<<"$listed"; then
+            [ -e "$queue/$mine" ] || { log "lost the place $queue/$mine; push again" && exit 1; }
+            [ "$said" = unreadable ] || log "cannot read $queue; trying again"
+            said=unreadable
+            sleep 2
+            continue
+        fi
         ahead=()
-        for place in $(places "$queue"); do
+        for place in $listed; do
             [ "$place" != "$mine" ] || break
             if alive "${place#*.}"; then
                 ahead+=("${place#*.}")
@@ -144,9 +154,6 @@ enter_server() {
         holder="$(readlink "$server_lock" || true)"
         if [ -n "$holder" ] && ! alive "$holder"; then rm -f "$server_lock"; else sleep 2; fi
     done
-    # What a run that was killed left behind would hold the ports.
-    # shellcheck disable=SC2046 # one word per pid
-    end_all $(pgrep -f -- "--server-dir $cache/server-" || true)
 }
 leave_server() {
     if [ "$(readlink "$server_lock" || true)" = $$ ]; then rm -f "$server_lock"; fi
@@ -172,12 +179,27 @@ end_all() {
     done
     for pid in $running; do kill -9 "$pid" 2>/dev/null || true; done
 }
-# What a run that was killed left behind: its checkout, and what still
-# runs in there. Another run may be at it, too.
+# When a process started. A pid alone may belong to another one by now.
+born() {
+    { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" || true; } | xargs
+}
+# Note a process this run started, for clear_up().
+remember() {
+    echo "$1 $(born "$1")" >>"$run/started"
+}
+# What a run that was killed left behind: what it started, its checkout
+# and its ref on GitHub. Another run may be at it, too.
 clear_up() {
-    # shellcheck disable=SC2046 # one word per pid
-    end_all $(pgrep -f -- "$cache/runs/$1/" || true)
-    rm -rf "$cache/runs/$1" || true
+    local old="$cache/runs/$1" pid since left=()
+    [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
+    if [ -f "$old/started" ]; then
+        while read -r pid since; do
+            if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
+        done <"$old/started"
+    fi
+    if [ "${#left[@]}" -gt 0 ]; then end_all "${left[@]}"; fi
+    if [ -s "$old/ref" ]; then git push -q "$remote" ":$(cat "$old/ref")" 2>/dev/null || true; fi
+    rm -rf "$old" || true
 }
 gate_ref=""
 git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
@@ -254,7 +276,7 @@ stop() {
 plan="$run/plan"
 GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash "$scripts/.github/scripts/ci-plan.sh" >"$logs/plan.log" 2>&1 ||
     stop plan "could not plan the checks"
-pnpm install --frozen-lockfile >"$logs/install.log" 2>&1 || { cat "$logs/install.log" >&2 && exit 1; }
+pnpm install --frozen-lockfile >"$logs/install.log" 2>&1 || stop install "could not install the dependencies"
 GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" node "$scripts/.github/scripts/verify-plan.ts" >"$logs/verify-plan.log" 2>&1 ||
     stop verify-plan "could not plan the server verification"
 for job in test engine ai_review; do
@@ -284,6 +306,7 @@ start() {
     ("$@") >"$logs/$name.log" 2>&1 &
     names+=("$name")
     pids+=($!)
+    remember $!
 }
 # Wait for everything started; show the log of what failed.
 finish() {
@@ -385,7 +408,8 @@ if ! passed gate; then
         done_list+=", test"
     fi
     if planned ai_review; then
-        pnpm --dir tools/ai-review install --frozen-lockfile >>"$logs/install.log" 2>&1
+        pnpm --dir tools/ai-review install --frozen-lockfile >"$logs/install-harness.log" 2>&1 ||
+            stop install-harness "could not install the AI review under test"
         start harness run_harness
     fi
     if planned engine; then
@@ -395,11 +419,15 @@ if ! passed gate; then
     finish || exit 1
     echo "$done_list" >"$pass.gate"
 fi
-# Is there more to do than twice the cores can take?
+# Is there more to do than twice the cores can take? Yes, when that cannot
+# be told. This decides only on waiting, never on what is checked.
 busy() {
-    local load
-    load="$(LC_ALL=C uptime | sed 's/.*load average[s]*: *//; s/[, ].*//')"
-    awk -v load="$load" -v cores="$(getconf _NPROCESSORS_ONLN)" 'BEGIN { exit !(load > 2 * cores) }'
+    local now cores number='^[0-9]+([.][0-9]+)?$'
+    now="$(LC_ALL=C uptime | sed 's/.*load average[s]*: *//; s/[, ].*//')" || now=""
+    cores="$(getconf _NPROCESSORS_ONLN)" || cores=""
+    [[ "$now" =~ $number && "$cores" =~ $number ]] || return 0
+    # Not named "load", which gawk refuses.
+    ! awk -v now="$now" -v cores="$cores" 'BEGIN { exit (now > 2 * cores) }'
 }
 # For the server, unless the checks just built it in this new checkout.
 if $engine_planned && [ ! -f engine/build/skript-ts.jar ]; then
@@ -424,7 +452,8 @@ review() {
         log "no pull request body yet; ai-review is left to GitHub (give one with --body-file)"
         return 0
     fi
-    pnpm --dir "$scripts/tools/ai-review" install --frozen-lockfile >"$logs/install-review.log" 2>&1
+    pnpm --dir "$scripts/tools/ai-review" install --frozen-lockfile >"$logs/install-review.log" 2>&1 ||
+        stop install-review "could not install the AI review"
     node "$scripts/tools/ai-review/src/cli.ts" local --base "$base" --body-file "$body" \
         --title "$title" >"$logs/ai-review.log" 2>"$logs/ai-review.err" || code=$?
     cat "$logs/ai-review.err" "$logs/ai-review.log" >&2
@@ -445,6 +474,7 @@ if ! passed ai-review; then
     log "ai-review ..."
     (review) &
     review_pid=$!
+    remember $!
 fi
 
 # Another push of this commit may pass while this one waits for its turn.
@@ -476,6 +506,7 @@ if [ -n "$review_pid" ]; then wait "$review_pid" || exit 1; fi
 # The statuses have to be there before the push starts the workflows, so
 # the commit goes up first under a ref no workflow listens to.
 gate_ref="refs/gates/$sha-$$"
+echo "$gate_ref" >"$run/ref"
 git push -q "$remote" "$sha:$gate_ref"
 for name in gate verify ai-review; do
     passed "$name" || continue
