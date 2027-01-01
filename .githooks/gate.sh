@@ -81,7 +81,7 @@ find "$cache/logs" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/nu
 # Does the run with this pid still live? Its pid may be in use again.
 alive() {
     kill -0 "$1" 2>/dev/null || return 1
-    case "$(ps -o command= -p "$1" || true)" in *gate.sh* | "") return 0 ;; esac
+    case "$(ps -ww -o command= -p "$1" || true)" in *gate.sh* | "") return 0 ;; esac
     return 1
 }
 # The places in a queue, first come first: files named <number>.<pid>.

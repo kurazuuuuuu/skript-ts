@@ -349,10 +349,10 @@ skips the hook and leaves the work to GitHub, as do pull requests from
 Dependabot and forks.
 
 Several pushes are checked at once, up to four, each in a checkout of its
-own. For two things they queue, first come first served: the unit tests
-and the engine build, which use every core, and the servers, whose ports
-and directories exist once. The AI review runs beside the server
-verification. The hook says how many pushes are ahead, a push that is
+own. For two things they queue, first come first served: `pnpm check`,
+the unit tests and the engine build, which use every core, and the
+servers, whose ports and directories exist once. The AI review runs
+beside the server verification. The hook says how many pushes are ahead, a push that is
 killed keeps nobody waiting, and a commit that already passed on this
 `main` does not queue at all. Each run has a folder of its own under
 `~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long

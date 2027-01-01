@@ -77,6 +77,22 @@ describe("gate.sh", { timeout: 60_000 }, () => {
     expect(readFileSync(join(fx.temp, "builds"), "utf8")).toBe("build \nbuild \n");
   });
 
+  it("stops the push and records nothing when the review finds a Crit", () => {
+    fx.script(
+      join(fx.temp, "bin/node"),
+      `case "$1 $2" in
+        *verify-plan.ts*) echo 'plan=[]' >>"$GITHUB_OUTPUT" ;;
+        *cli.ts*) exit 1 ;;
+      esac`,
+    );
+    change("one");
+    put(join(fx.temp, "body.md"), "body");
+    const { status, stderr } = gate({ PR_BODY_FILE: join(fx.temp, "body.md") });
+    expect(stderr).toContain("ai-review: Crit found");
+    expect(status).toBe(1);
+    expect(readFileSync(join(fx.temp, "gh.log"), "utf8")).not.toContain("statuses");
+  });
+
   it("does not sign the merge it tests", () => {
     change("one");
     fx.git(fx.clone, "config", "commit.gpgsign", "true");
