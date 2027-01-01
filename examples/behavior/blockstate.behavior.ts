@@ -81,6 +81,14 @@ export default defineBehavior(async (t) => {
     await run("bsputplain", "minecraft:oak_log[axis=y]");
     await run("bsputwheat", "minecraft:wheat[age=3]");
 
+    // Overwriting a container: what it holds disappears with it.
+    await set(3404, -59, 3400, "chest");
+    await t.console("item replace block 3404 -59 3400 container.0 with diamond 5");
+    await t.console("kill @e[type=item]");
+    await run("bsputlog", "minecraft:oak_log[axis=x]");
+    await expectBlock([3404, -59, 3400], "oak_log");
+    if (bot.countEntities("item") !== 0) throw new Error("the chest dropped its content");
+
     // An unknown block, an unknown state value, and no value at
     // all change nothing, and the script goes on.
     await set(3404, -59, 3400, "stone");

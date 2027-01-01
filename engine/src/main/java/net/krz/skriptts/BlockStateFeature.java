@@ -61,7 +61,7 @@ final class BlockStateFeature extends Feature {
         try {
             return Bukkit.createBlockData(text);
         } catch (IllegalArgumentException e) {
-            warnOnce(text, "'" + text + "' is not a block state this server knows,"
+            warnOnce("text:" + text, "'" + text + "' is not a block state this server knows,"
                     + " so nothing is placed");
             return null;
         }

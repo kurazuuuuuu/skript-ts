@@ -11,8 +11,8 @@ import { toExpr, withLoc } from "../../builder.js";
 export interface SetBlockDataOptions {
   /**
    * Whether the blocks around the change react, as with fillBlocks
-   * (default true). false leaves a torch hanging in the air and a
-   * fence joined exactly as written.
+   * (default true). The written block itself is not checked either
+   * way: a torch over air stays until the block below it changes.
    */
   physics?: boolean;
 }

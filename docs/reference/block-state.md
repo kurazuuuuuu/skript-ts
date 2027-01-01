@@ -33,6 +33,8 @@ setBlockData(there, localVar("was"));
   a block holds is not its state and is not restored: read a
   chest, and the text says only `minecraft:chest[...]` — its
   contents, like a sign's text, do not come back with the write.
+  Overwriting a container makes what it holds disappear with it
+  (the contents do not drop), as with `setBlockAt`.
 
 ## When nothing changes
 
@@ -48,8 +50,9 @@ statements after it still run:
 
 The log line is printed once per text (and once for a missing
 value or place) until the scripts are loaded again, so a write
-that runs every tick cannot fill it. `blockDataOf` at such a
-place simply has no value.
+that runs every tick cannot fill it; up to 256 texts are
+remembered, and past that nothing is printed. `blockDataOf` at
+such a place simply has no value.
 
 ## The blocks around the write
 
@@ -93,9 +96,13 @@ unlike `fillBlocks`, these two do not refuse an unloaded chunk.
 
 ## Speed
 
-One read or one write is about a microsecond (measured on
-Paper 1.21.11, in one tick each: 100,000 reads took about
-0.09 s, 100,000 writes about 0.06 s without updates and about
-0.05 s with — writes that move other blocks afterwards cost
-more then, as ever). Nothing is written to the server's log
-for a successful write, unlike a `setblock` command.
+A read is about a microsecond, and a write a few (measured on
+Paper 1.21.11, in one tick each, on a busy machine: 100,000
+reads took about 0.09 s; writing the same state over and over
+took about 0.06 s without updates and 0.05 s with, but a loop
+that reads a place and writes the other of two blocks there —
+a real change every time — took about 0.23 s per 100,000
+without updates and 0.36 s with). Writes that move other
+blocks afterwards cost more then, as ever. Nothing is written
+to the server's log for a successful write, unlike a
+`setblock` command.
