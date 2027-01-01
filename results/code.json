@@ -1,0 +1,34 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d628a983d3fa41a3f2e6028136661c0080e137e97a43554c38bb923ebb62e482",
+  "summary": "README と docs/verification の日英 4 ファイルに、pnpm 11 以降で esbuild のビルドスクリプトを承認する必要があることを追記しただけの文書変更です。エラー名と `allowBuilds` の書き方は、.github/workflows/release.yml の pnpm smoke のコメントと設定に一致し、日英の内容も対応しています。PR の概要にない変更はなく、生成する .sk・エンジン・テストの関所・クリーンルーム・セキュリティへの影響も見当たりません。pnpm 上の挙動自体はこの判定では実行して確かめておらず、リポジトリ内の記述との照合にとどまります。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 43796,
+    "outputTokens": 1353,
+    "durationMs": 10566
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 21,
+        "files": [
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "README.ja.md",
+          "README.md"
+        ]
+      }
+    ]
+  }
+}
