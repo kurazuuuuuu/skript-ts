@@ -11,8 +11,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildProject } from "../src/cli/project.js";
 import { makeWorldVersion, planSteps, refusalMessage, statusLines } from "../src/cli/world.js";
@@ -384,6 +386,16 @@ describe("migrations", () => {
     expect(JSON.parse(made.stdout)).toMatchObject({ ok: true, version: 1, changed: 1 });
     expect(existsSync(join(src, "town.migrations", "0001-最初の町.stsworld"))).toBe(true);
     expect(cli("status", "--file", "town.ts").stdout).toContain("Ver.1  最初の町  1 blocks");
+    // The source path (tsx already loaded, so no re-exec) is the
+    // launcher's other mode; walk it directly so pinning the dist
+    // path above does not drop its coverage.
+    const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+    const sourceStatus = spawnSync(
+      process.execPath,
+      ["--import", tsxLoader, join(repoRoot, "src/cli.ts"), "world", "status", "--file", "town.ts"],
+      { cwd: src, encoding: "utf8" },
+    );
+    expect(sourceStatus.stdout).toContain("Ver.1  最初の町  1 blocks");
     const up = cli("up", "--file", "town.ts");
     expect(up.status).not.toBe(0);
     expect(up.stderr).toContain("--server-dir");
