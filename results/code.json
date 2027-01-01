@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d7d6a2d708597f330b245d29a6493d6d3f6a3c88e68ac94bdf2bfeb3e3810675",
+  "summary": "`location()` の向きオプションについて、API・AST・エミッタ・エンジン・golden・振る舞いテスト・文書 (英日) を照合しましたが、Crit はありません。指定した角度は両ランタイムで対応しており、向きなしの出力は変わりません。golden は追加だけで関所は緩んでおらず、本文には両ランタイムの verify の結果もあります。指摘は、yaw/pitch に未設定の値を渡した端のケースで両ランタイムが食い違う可能性の 1 件だけで、Skript 側の挙動はこの判定では確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "未設定の yaw/pitch の扱いが未確認",
+      "detail": "エンジンの `locationAt` は、`yaw`/`pitch` の式があって値が数でない場合、位置全体を null にします。一方、Skript の `location()` ではワールド・yaw・pitch は省略可能な引数です。省略可能な引数に未設定の値が来ると、既定値 0 を使って位置を作る可能性があります（この判定では未確認です）。本文の実測と振る舞いテスト（`examples/behavior/facing.behavior.ts`）にも、このケースはありません。プローブで確かめて、エンジンを合わせるか、挙動を文書に書いてください。",
+      "failureScenario": "`teleport(player(), location(x, y, z, { yaw: asNum(localVar(\"unset\")) }))` を実行すると、エンジンではテレポートしません。Skript が既定値 0 を使う場合、`.sk` ではテレポートします。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 220
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 139253,
+    "outputTokens": 4585,
+    "durationMs": 32342
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "examples",
+          "tests",
+          "engine",
+          "tools/parity"
+        ],
+        "mode": "diff",
+        "lines": 217,
+        "files": [
+          "src/features/world/api.ts",
+          "src/features/world/ast.ts",
+          "src/features/world/emit.ts",
+          "docs/changelog/teleport-facing.md",
+          "docs/reference/facing.ja.md",
+          "docs/reference/facing.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "examples/behavior/facing.behavior.ts",
+          "examples/facing.ts",
+          "tests/fixtures/facing.sk",
+          "tests/golden/world.test.ts",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "tools/parity/config.ts"
+        ]
+      }
+    ]
+  }
+}
