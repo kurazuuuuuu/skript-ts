@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e55074d17369d58e771ba261657fedeb098e7a2b9e8e3354f13eb9b24e0233ac",
+  "summary": "ワールドの道具を `src/world/` から `src/addons/world/` へ移し、公開の入口を `skript-ts/addons/world` に変える差分で、この範囲に指摘はありません。新しい入口は、`src/index.ts` から消した名前と同じものを出しています。`package.json` の `./addons/*` の exports で解決でき、Grep した範囲に古いパスや、本体からの `defineWorld` の import は残っていませんでした。テストと振る舞いテストの変更は import 先の追随が中心で、期待値やシナリオは緩めていません。`PATH_RULES` の 1 行は移動先への追随で、英日の文書と変更記録も合っています。移しただけのファイルの中身は読み直していません。既存の問題として、`docs/verification.md` と `.ja.md` のワールドの行は、選ばれるスイートに `worldmap` と `worldcrash` だけを挙げていて、`worldconnect` がありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 77025,
+    "outputTokens": 2132,
+    "durationMs": 15913
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "src",
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 108,
+        "files": [
+          "examples/behavior/worldconnect.behavior.ts",
+          "examples/behavior/worldcrash.behavior.ts",
+          "examples/behavior/worldmap.behavior.ts",
+          "examples/worldmap.ts",
+          "docs/changelog/world-addon.md",
+          "docs/reference/addons.ja.md",
+          "docs/reference/addons.md",
+          "docs/reference/world-migrations.ja.md",
+          "docs/reference/world-migrations.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "tests/world-connect.test.ts",
+          "tests/world.test.ts",
+          "src/addons/world/canvas.ts",
+          "src/addons/world/connect-table.ts",
+          "src/addons/world/connect.ts",
+          "src/addons/world/define.ts",
+          "src/addons/world/index.ts",
+          "src/addons/world/migration.ts",
+          "src/addons/world/pattern.ts",
+          "src/addons/world/region.ts",
+          "src/cli/project.ts",
+          "src/cli/world.ts",
+          "src/index.ts",
+          ".github/scripts/verify-affected.ts"
+        ]
+      }
+    ]
+  }
+}
