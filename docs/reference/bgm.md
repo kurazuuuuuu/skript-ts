@@ -54,12 +54,12 @@ nothing.
 Each scene takes `tracks`, `length`, `intro` and `maxErrorMs` as a score
 does, and these:
 
-| Scene option  | Meaning                                                                                                                                                                                                                                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`         | `"D"`, `"F#"` or `"Bbm"`: decides whether two scenes overlap                                                                                                                                                                                                                                                |
-| `blend`       | `"overlap"` or `"apart"` decides it whatever the keys say. Of two scenes that disagree, `"apart"` wins                                                                                                                                                                                                      |
-| `variationOf` | the other scene this one varies, with as many measures. They change in the same measure, and the notes they share go on evenly. When a far-apart scene left just before makes the variation wait out its fade, the other scene fades over the same measures, so the shared notes go on through the wait too |
-| `priority`    | makes it a scene for `overlay`. The highest one on top is heard                                                                                                                                                                                                                                             |
+| Scene option  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `key`         | `"D"`, `"F#"` or `"Bbm"`: decides whether two scenes overlap                                                                                                                                                                                                                                                                                                                                                             |
+| `blend`       | `"overlap"` or `"apart"` decides it whatever the keys say. Of two scenes that disagree, `"apart"` wins                                                                                                                                                                                                                                                                                                                   |
+| `variationOf` | the other scene this one varies, with as many measures. They change in the same measure, and the notes they share go on evenly. When a far-apart scene left just before makes the variation wait out its fade, the other scene fades over the same measures, so the shared notes go on through the wait too — provided it has begun sounding; replaced before it begins, it is simply taken away, and the wait is silent |
+| `priority`    | makes it a scene for `overlay`. The highest one on top is heard                                                                                                                                                                                                                                                                                                                                                          |
 
 ## How it changes
 
@@ -72,9 +72,12 @@ does, and these:
   - Nothing is sounding and the deck is empty — no scene played yet, a
     `stop(p, { now: true })`, or a `stop` whose fade-out has finished: it
     begins at once, in that same tick. One exception: a scene apart from
-    the one heard last still waits `fade + 1` measures when that one was
-    left within the last `fade + 1` measures (plus a second), deck empty
-    or not.
+    a scene left within the last `fade + 1` measures (plus a second)
+    still waits `fade + 1` measures, deck empty or not. Leaving a scene
+    by a change or a fading `stop` records when it was left, so after a
+    fading `stop` this exception is the rule for a far-apart scene;
+    `stop(p, { now: true })` records nothing, so the scene it cut causes
+    no such wait by itself.
   - A scene is still sounding or fading out — a silent scene (one without
     tracks) included: the new scene begins on the next bar line, plus the
     `delay` measures the rules below add. Right after a `stop` without

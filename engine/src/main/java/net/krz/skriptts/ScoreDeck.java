@@ -205,8 +205,11 @@ final class ScoreDeck {
             // through it is kept in the repeating part (issue #298).
             boolean begun = now >= part.start;
             long played = part.offset + Math.max(0, now - part.start);
-            boolean intoRepeat = part.pastIntro
-                    || (begun && played >= (long) part.score.intro() * part.score.barTicks());
+            // A part that has not begun has played nothing yet, whatever
+            // it begins with: it keeps its measure number in the new
+            // score, introduction included.
+            boolean intoRepeat = begun && (part.pastIntro
+                    || played >= (long) part.score.intro() * part.score.barTicks());
             int there = followedOffset(next, part.tick(now), part.score.barTicks(), intoRepeat);
             part.score = next;
             part.offset = there;

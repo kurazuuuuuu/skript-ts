@@ -118,6 +118,16 @@ public final class ScoreDeckTest {
         deck.replaceScores(Map.of("a", score("a", 10, 8, 4))::get);
         expect("and a second one does too, up to the repeat", run(deck, 20), "5:a4@1.00 15:a5@1.00");
 
+        // A part that has not begun yet (here: waiting out a delayed
+        // start, in a score with no introduction) keeps its measure when
+        // a reload gives the score an introduction: it has played nothing,
+        // so the introduction is not skipped.
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 8, 0), 0, null, 0, 1);
+        run(deck, 5);
+        deck.replaceScores(Map.of("a", score("a", 10, 8, 4))::get);
+        expect("a part that has not begun keeps its introduction", run(deck, 10), "5:a0@1.00");
+
         // Following a score of another measure length: the same measure
         // number, in the new score's own ticks.
         deck = new ScoreDeck();
