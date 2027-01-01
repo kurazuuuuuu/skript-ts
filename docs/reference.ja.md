@@ -71,6 +71,8 @@
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
+- [addon](reference/addons.ja.md) — `skript-ts/addons/...` から import する
+  もの、自分で書くときの決まり
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
   報酬
@@ -89,3 +91,5 @@
 - [リソースパック](reference/resource-packs.md)（英語）
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
+- [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—
+  `definePluginApi` で Vault などの API を呼ぶ

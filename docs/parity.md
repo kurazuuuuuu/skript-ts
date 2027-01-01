@@ -51,8 +51,20 @@ is compared.
   in one probe, and the rest of it was not compared.
 - **Not readable for Skript**: Skript refuses the line while loading, so
   there is nothing to compare. The engine often gives a result there.
+- **Not written by the emitter**, only if there are any: a form that has
+  no `.sk` text.
 - **Not called**: the nodes that need an event, for example, with the
   reason.
+
+## What the types refuse
+
+The tool also calls expressions with values that their types do not
+accept, since a value from a variable can be anything. Most of these have
+no value in both runtimes. **Written straight into** `foodLevelOf`,
+`levelOf`, `experienceOf`, `upperCase`, `lowerCase`, `formattedText` or
+`slotIndexOf`, though, a wrong value gives something odd: Skript takes the
+two for something else, such as `10 of dirt` for the food level of an
+item. The engine has no value there.
 
 ## When it finds something
 

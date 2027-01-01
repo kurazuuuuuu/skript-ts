@@ -1,6 +1,7 @@
 # ボス（エンジン専用）
 
-[対応サブセット](../reference.ja.md)の一部です。クエストや NPC とつなぐ方法は、
+[対応サブセット](../reference.ja.md)の一部で、[addon](addons.ja.md) です。
+`skript-ts/addons/boss` から import します。クエストや NPC とつなぐ方法は、
 [組み合わせて作る](combining.ja.md)にあります。
 
 `defineBoss(id, options)` は、ボス戦を 1 つにまとめて書くためのものです。
@@ -10,7 +11,8 @@
 エンジン専用です。
 
 ```ts
-import { command, defineBoss, fmt, give, script, send, setAttribute } from "skript-ts";
+import { command, fmt, give, script, send, setAttribute } from "skript-ts";
+import { defineBoss } from "skript-ts/addons/boss";
 
 const golem = defineBoss("stone_golem", {
   type: "iron golem",

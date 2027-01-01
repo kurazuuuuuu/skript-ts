@@ -1,4 +1,4 @@
-import type { SourceLoc } from "../ast.js";
+import type { SourceLoc } from "../../index.js";
 
 /** An NPC that defineNpc() made in this process, and where. */
 export interface CreatedNpc {

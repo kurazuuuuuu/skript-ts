@@ -13,6 +13,7 @@
  */
 import type { Expr, Script } from "./ast.js";
 import { isEngineOnlyScript, toIr } from "./ir.js";
+import { callText } from "./plugin-api.js";
 
 /** An outbound target. `url` is the full literal URL, `origin` scheme://host[:port]; each null when not static. */
 export interface NetworkTarget {
@@ -55,6 +56,16 @@ export interface ScriptCapabilities {
   placeholders: { serves: string[]; evaluates: boolean };
   /** Extension namespaces and versions (the IR `extensions` record). */
   extensions: Record<string, string>;
+  /** What is called in other plugins (definePluginApi), by namespace; left out when nothing is. */
+  pluginApis?: Record<string, PluginApiCapability>;
+}
+
+/** What a script calls in one plugin API. */
+export interface PluginApiCapability {
+  plugin: string;
+  /** The service or class it calls; null = the plugin's main class. */
+  type: string | null;
+  calls: string[];
 }
 
 /** What a world definition (defineWorld) can do. */
@@ -264,6 +275,7 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
   walk(ir["body"]);
 
   const extensions = ir["extensions"];
+  const pluginApis = ir["pluginApis"];
   return {
     engineOnly: isEngineOnlyScript(script),
     events: [...events].sort(),
@@ -282,6 +294,28 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       typeof extensions === "object" && extensions !== null
         ? { ...(extensions as Record<string, string>) }
         : {},
+    ...(typeof pluginApis === "object" && pluginApis !== null
+      ? {
+          pluginApis: Object.fromEntries(
+            Object.entries(pluginApis as Record<string, Record<string, unknown>>).map(
+              ([ns, api]) => [ns, pluginApiOf(api)],
+            ),
+          ),
+        }
+      : {}),
+  };
+}
+
+function pluginApiOf(api: Record<string, unknown>): PluginApiCapability {
+  const calls = ["statements", "expressions", "conditions"].flatMap((category) =>
+    Object.values((api[category] ?? {}) as Record<string, { call: unknown[] }>).map((c) =>
+      callText(c.call),
+    ),
+  );
+  return {
+    plugin: String(api["plugin"]),
+    type: (api["service"] ?? api["statics"] ?? null) as string | null,
+    calls: [...new Set(calls)].sort(),
   };
 }
 

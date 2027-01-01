@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { npcScript } from "../examples/npc.js";
 import {
-  defineNpc,
   emitIr,
   equals,
   fmt,
@@ -11,7 +10,12 @@ import {
   send,
   str,
 } from "../src/index.js";
-import type { NpcChoice, NpcNode, NpcOptions } from "../src/index.js";
+import {
+  defineNpc,
+  type NpcChoice,
+  type NpcNode,
+  type NpcOptions,
+} from "../src/addons/npc/index.js";
 
 // The conversation itself runs on the server (examples/behavior/npc.behavior.ts).
 

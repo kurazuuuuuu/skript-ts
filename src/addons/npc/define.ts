@@ -1,23 +1,46 @@
-import type { EntityExpr, PlayerExpr, Stmt, TextExprInput, TopLevel } from "../ast.js";
-import { equals, type CondLike } from "../builder.js";
+import type {
+  ActorDisplay,
+  ActorOptions,
+  CondLike,
+  EntityExpr,
+  PlayerExpr,
+  Stmt,
+  TextExprInput,
+  TopLevel,
+} from "../../index.js";
 import {
   actor,
+  add,
+  and,
+  cancelEvent,
+  choiceKey,
+  clickedEntity,
   defineActor,
+  deleteVar,
+  distanceBetween,
+  equals,
+  fmt,
+  ifElse,
   isActor,
-  type ActorDisplay,
-  type ActorOptions,
-} from "../features/actors/api.js";
-import { clickedEntity, onRightClick } from "../features/block-events/api.js";
-import { cancelEvent } from "../features/event-values/api.js";
-import { choiceKey, onChoice, sendChoices } from "../features/choices/api.js";
-import { and, lessOrEqual, not } from "../features/conditions/api.js";
-import { ifElse, stopIf, wait, when } from "../features/control/api.js";
-import { setCustomName, setCustomNameVisible } from "../features/entities/api.js";
-import { uuidOf } from "../features/items/api.js";
-import { distanceBetween } from "../features/mob-control/api.js";
-import { send } from "../features/messages/api.js";
-import { fmt, player, str } from "../features/values/api.js";
-import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
+  isSet,
+  lessOrEqual,
+  localVar,
+  memoryVar,
+  not,
+  onChoice,
+  onRightClick,
+  player,
+  send,
+  sendChoices,
+  set,
+  setCustomName,
+  setCustomNameVisible,
+  stopIf,
+  str,
+  uuidOf,
+  wait,
+  when,
+} from "../../index.js";
 import { createdNpcs } from "./created.js";
 
 type Key<T> = Extract<keyof T, string>;

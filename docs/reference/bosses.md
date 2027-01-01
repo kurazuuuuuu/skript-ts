@@ -1,6 +1,7 @@
 # Bosses (engine-only)
 
-Part of the [supported subset](../reference.md). To make a boss part of a
+Part of the [supported subset](../reference.md), and an
+[addon](addons.md): import it from `skript-ts/addons/boss`. To make a boss part of a
 quest, see [Combining](combining.md).
 
 `defineBoss(id, options)` describes a boss fight: an
@@ -10,7 +11,8 @@ are known by name, and the types catch a misspelled one. Actors are
 engine-only, so bosses are, too.
 
 ```ts
-import { command, defineBoss, fmt, give, script, send, setAttribute } from "skript-ts";
+import { command, fmt, give, script, send, setAttribute } from "skript-ts";
+import { defineBoss } from "skript-ts/addons/boss";
 
 const golem = defineBoss("stone_golem", {
   type: "iron golem",

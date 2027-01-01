@@ -2,9 +2,6 @@ import {
   and,
   asPlayer,
   attacker,
-  defineBoss,
-  defineNpc,
-  defineQuest,
   fmt,
   give,
   onDeath,
@@ -15,6 +12,9 @@ import {
   setVelocity,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { defineBoss } from "../src/addons/boss/index.js";
+import { defineNpc } from "../src/addons/npc/index.js";
+import { defineQuest } from "../src/addons/quest/index.js";
 
 // A small story made of a quest, a boss and an NPC (engine-only):
 //

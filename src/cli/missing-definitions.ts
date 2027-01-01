@@ -1,5 +1,5 @@
 import type { Script, SourceLoc } from "../ast.js";
-import type { CreatedNpc } from "../npc/created.js";
+import type { CreatedNpc } from "../addons/npc/created.js";
 
 /** A function or an actor that a script uses and no script defines. */
 export interface MissingDefinition {

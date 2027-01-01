@@ -1,0 +1,7 @@
+name: SkriptTsTest
+version: 1.0.0
+main: net.krz.skriptts.testplugin.TestPlugin
+api-version: "1.21"
+description: Stands in for other plugins when verify tests this repository. Never install it on a server you play on.
+softdepend:
+  - Vault

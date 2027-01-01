@@ -99,6 +99,11 @@ reconnect in both runtimes.
   deleting the bare `{name}` variable does not.
 - **`listSize`** of a variable that holds one value is no value, except
   for an item, where it is the amount.
+- **A list where one value belongs** is a mistake that the types cannot
+  see in `localList` and the like. For `canHoldItem`, `chunkLoaded`,
+  `isOnline` and `isOp`, Skript asks for every one of them, and the engine for none: the
+  condition is false. `equipmentOf` a list is empty in Skript and has no
+  value in the engine.
 - **`listRemove`** deletes only the _first_ matching element (in
   iteration order), using the phase-11 equality rules.
 - **`sortedList(list)`** (`sorted <list>`, feedback C5) yields the

@@ -160,6 +160,10 @@ separate Paper plugin registers Java handlers for the constructs a
 script whose extensions are not all served. See
 [extensions.md](extensions.md#engine-handlers).
 
+The API of a plugin that knows nothing of skript-ts, such as Vault, can
+be called from a script without Java:
+[`definePluginApi`](reference/plugin-apis.md).
+
 ## Engine builtins (addon features inside the engine)
 
 Major addons are not separate plugins here: their features are being
