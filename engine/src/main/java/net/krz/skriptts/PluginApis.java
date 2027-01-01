@@ -5,6 +5,7 @@ import net.krz.skriptts.api.Extension;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,20 +77,78 @@ final class PluginApis {
     }
 
     /**
+     * What one script's declaration added, so it can all be taken
+     * back: the namespaces it created, and the constructs it added to
+     * one an earlier script had made. {@link #rollback} is idempotent.
+     */
+    final class Checkpoint {
+        private final Map<String, Api> created = new LinkedHashMap<>();
+        private final List<Added> added = new ArrayList<>();
+        private boolean rolledBack;
+    }
+
+    /** One construct a declaration added to the namespace named. */
+    private record Added(String namespace, String category, String name) {
+    }
+
+    /** Start a declaration; pair it with {@link #declare(Map, Checkpoint)}. */
+    Checkpoint begin() {
+        return new Checkpoint();
+    }
+
+    /**
+     * Take back everything a refused script declared: namespaces it
+     * created are unregistered whole, constructs it added to an
+     * existing namespace are removed, so a later script is not
+     * refused for contradicting a script that never loaded.
+     */
+    void rollback(Checkpoint checkpoint) {
+        if (checkpoint == null || checkpoint.rolledBack) return;
+        checkpoint.rolledBack = true;
+        for (Added added : checkpoint.added) {
+            Api api = byNamespace.get(added.namespace());
+            if (api != null) api.constructs.remove(added.name());
+            extensions.removeConstruct(added.namespace(), added.category(), added.name());
+        }
+        for (Map.Entry<String, Api> entry : checkpoint.created.entrySet()) {
+            Api api = byNamespace.remove(entry.getKey());
+            if (api != null) api.extension.unregister();
+        }
+    }
+
+    /**
      * Look up what a script uses. That a plugin is not installed is a
      * warning; that it is, but does not have what the script calls, is
-     * the reason returned for which the script cannot load.
+     * the reason returned for which the script cannot load. A refusal
+     * here takes back whatever this script declared before it.
      */
     String declare(Map<?, ?> script) {
+        return declare(script, begin());
+    }
+
+    /**
+     * As {@link #declare(Map)}, against a checkpoint the caller keeps:
+     * when the load refuses the script after this returns null (the
+     * extension check), the caller rolls the checkpoint back.
+     */
+    String declare(Map<?, ?> script, Checkpoint checkpoint) {
         if (!(script.get("pluginApis") instanceof Map<?, ?> declared)) return null;
-        for (Map.Entry<?, ?> entry : declared.entrySet()) {
-            String refusal = declare(String.valueOf(entry.getKey()), node(entry.getValue()));
-            if (refusal != null) return refusal;
+        try {
+            for (Map.Entry<?, ?> entry : declared.entrySet()) {
+                String refusal = declare(String.valueOf(entry.getKey()), node(entry.getValue()), checkpoint);
+                if (refusal != null) {
+                    rollback(checkpoint);
+                    return refusal;
+                }
+            }
+        } catch (RuntimeException e) {
+            rollback(checkpoint);
+            throw e;
         }
         return null;
     }
 
-    private String declare(String namespace, Map<String, Object> declared) {
+    private String declare(String namespace, Map<String, Object> declared, Checkpoint checkpoint) {
         Map<String, Object> target = new HashMap<>(declared);
         List<String> categories = List.of("statements", "expressions", "conditions");
         target.keySet().removeAll(categories);
@@ -104,13 +163,14 @@ final class PluginApis {
                 return refusal;
             }
             byNamespace.put(namespace, api);
+            checkpoint.created.put(namespace, api);
         } else if (!api.target.equals(target)) {
             return "another script declares '" + namespace + "' for something else";
         }
         for (String category : categories) {
             if (!(declared.get(category) instanceof Map<?, ?> constructs)) continue;
             for (Map.Entry<?, ?> construct : constructs.entrySet()) {
-                String refusal = add(namespace, api, category, String.valueOf(construct.getKey()), node(construct.getValue()));
+                String refusal = add(namespace, api, category, String.valueOf(construct.getKey()), node(construct.getValue()), checkpoint);
                 if (refusal != null) return refusal;
             }
         }
@@ -146,7 +206,8 @@ final class PluginApis {
         return null;
     }
 
-    private String add(String namespace, Api api, String category, String name, Map<String, Object> construct) {
+    private String add(String namespace, Api api, String category, String name, Map<String, Object> construct,
+            Checkpoint checkpoint) {
         String id = namespace + ":" + name;
         Map<String, Object> described = Map.of("category", category, "construct", construct);
         Object known = api.constructs.get(name);
@@ -171,6 +232,7 @@ final class PluginApis {
             default -> api.extension.condition(name, c -> Boolean.TRUE.equals(run(api, id, call, c)));
         }
         api.constructs.put(name, described);
+        checkpoint.added.add(new Added(namespace, category, name));
         return null;
     }
 

@@ -112,6 +112,25 @@ final class Extensions implements SkriptTsApi {
         byNamespace.values().removeIf(reg -> reg.owner.equals(owner));
     }
 
+    /**
+     * Remove one construct handler of a plugin API namespace: the
+     * rollback of a script PluginApis declared and the load then
+     * refused (PluginApis.rollback). Categories are the plural names
+     * of the IR records.
+     */
+    synchronized void removeConstruct(String namespace, String category, String name) {
+        Registration reg = byNamespace.get(namespace);
+        if (reg == null) return;
+        switch (category) {
+            case "statements" -> reg.statements.remove(name);
+            case "expressions" -> reg.expressions.remove(name);
+            case "conditions" -> reg.conditions.remove(name);
+            default -> {
+                // No other category is registered for a plugin API.
+            }
+        }
+    }
+
     synchronized StatementHandler statement(String id) {
         Registration reg = registrationOf(id);
         return reg == null ? null : reg.statements.get(nameOf(id));

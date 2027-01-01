@@ -13,6 +13,7 @@ import {
   when,
 } from "../src/index.js";
 import type { Cond, NumExpr, Stmt } from "../src/index.js";
+import { beginPluginApiBuild } from "../src/plugin-api.js";
 
 const economy = definePluginApi({
   namespace: "economy",
@@ -37,18 +38,22 @@ const economy = definePluginApi({
 });
 
 /** The parsed call of a statement declared with it. */
+let parsedCount = 0;
 function parsed(call: string, args: Record<string, "number" | "text"> = {}): unknown {
+  // One namespace per declaration: a second, different declaration of
+  // the same namespace is refused (see below).
+  const namespace = `parsed${parsedCount++}`;
   const api = definePluginApi({
-    namespace: "parsed",
+    namespace,
     plugin: "P",
     statements: { act: { args, call } },
   });
   const input = Object.fromEntries(Object.keys(args).map((name) => [name, "1"]));
   const act = api.act as (args?: unknown) => Stmt;
   const ir = toIr(script(onJoin([act(input)]))) as {
-    pluginApis: { parsed: { statements: { act: { call: unknown } } } };
+    pluginApis: Record<string, { statements: { act: { call: unknown } } }>;
   };
-  return ir.pluginApis.parsed.statements.act.call;
+  return ir.pluginApis[namespace]?.statements.act.call;
 }
 
 describe("definePluginApi", () => {
@@ -161,9 +166,7 @@ describe("the call of a plugin API", () => {
     ["give(x)", "expected an argument such as $name, null, true, 1 or 'text', not x"],
     ["give()", "it does not use $x"],
   ])("is refused when it is wrong: %s", (call, problem) => {
-    expect(() => parsed(call, { x: "text" })).toThrow(
-      `definePluginApi: parsed: act: "${call}": ${problem}`,
-    );
+    expect(() => parsed(call, { x: "text" })).toThrow(`act: "${call}": ${problem}`);
   });
 });
 
@@ -187,6 +190,106 @@ describe("the declaration of a plugin API", () => {
     expect(() =>
       define({ statements: { act: { call: "a()" } }, conditions: { act: { call: "a()" } } }),
     ).toThrow("builder name 'act' is already used");
+  });
+
+  it("refuses a second declaration of the same namespace with a different call", () => {
+    const first = definePluginApi({
+      namespace: "twice",
+      plugin: "P",
+      statements: { act: { call: "withdraw()" } },
+    });
+    expect(() =>
+      definePluginApi({
+        namespace: "twice",
+        plugin: "P",
+        statements: { act: { call: "deposit()" } },
+      }),
+    ).toThrow("definePluginApi: twice: 'act' is already declared with a different call");
+    // The first declaration is untouched, and its IR keeps its own call.
+    const ir = toIr(script(onJoin([first.act()]))) as {
+      pluginApis: { twice: { statements: { act: { call: unknown } } } };
+    };
+    expect(ir.pluginApis.twice.statements.act.call).toEqual([{ name: "withdraw", args: [] }]);
+  });
+
+  it("refuses the same namespace for another plugin", () => {
+    definePluginApi({
+      namespace: "twice-target",
+      plugin: "P",
+      statements: { act: { call: "act()" } },
+    });
+    expect(() =>
+      definePluginApi({
+        namespace: "twice-target",
+        plugin: "Q",
+        statements: { act: { call: "act()" } },
+      }),
+    ).toThrow("already declared for another plugin");
+  });
+
+  it("allows the same declaration again, as a re-read does", () => {
+    const declaration = {
+      namespace: "reread",
+      plugin: "P",
+      statements: { act: { call: "act()" } },
+    } as const;
+    const first = definePluginApi(declaration);
+    expect(() => definePluginApi(declaration)).not.toThrow();
+    const second = definePluginApi(declaration);
+    expect(toIr(script(onJoin([first.act(), second.act()])))).toHaveProperty(
+      "pluginApis.reread.statements.act",
+    );
+  });
+
+  it("lets the next build declare the namespace differently (watch)", () => {
+    // buildProject begins a new round at the start of each build, so
+    // editing a declaration between watch rounds is fine; only two
+    // different declarations within one round clash.
+    definePluginApi({
+      namespace: "watchround",
+      plugin: "P",
+      statements: { act: { call: "act()" } },
+    });
+    beginPluginApiBuild();
+    expect(() =>
+      definePluginApi({
+        namespace: "watchround",
+        plugin: "P",
+        statements: { act: { call: "actNow()" } },
+      }),
+    ).not.toThrow();
+  });
+
+  it("keeps a declaration a later round did not re-read", () => {
+    // A declaration in a shared module outside the scripts folder is
+    // not re-evaluated by watch's later rounds; its builders' nodes
+    // must still resolve to its calls.
+    const shared = definePluginApi({
+      namespace: "sharedround",
+      plugin: "P",
+      statements: { act: { call: "act()" } },
+    });
+    beginPluginApiBuild();
+    const ir = toIr(script(onJoin([shared.act()]))) as {
+      pluginApis: { sharedround: { statements: { act: { call: unknown } } } };
+    };
+    expect(ir.pluginApis.sharedround.statements.act.call).toEqual([{ name: "act", args: [] }]);
+  });
+
+  it("refuses a second declaration that only adds constructs", () => {
+    definePluginApi({
+      namespace: "joined",
+      plugin: "P",
+      statements: { act: { call: "act()" } },
+    });
+    expect(() =>
+      definePluginApi({
+        namespace: "joined",
+        plugin: "P",
+        statements: { act: { call: "act()" } },
+        expressions: { level: { returns: "number", call: "level()" } },
+      }),
+    ).toThrow("already declared without 'level'");
   });
 
   it("replaces, and is replaced by, an extension of the same namespace", () => {

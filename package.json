@@ -11,6 +11,7 @@
     "engine",
     "!engine/build",
     "!engine/libs",
+    "!engine/test-plugin",
     "skills",
     "docs",
     "README.md",

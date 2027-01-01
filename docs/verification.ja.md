@@ -74,7 +74,16 @@ jar の解決順序は、明示の `--engine-jar <path>` →
 skript-ts パッケージ内でビルドされた jar、です。サブモジュール
 配置でもプロジェクトルートへの橋渡しコピーは不要です。エンジン
 ディレクトリは一体で選ばれ、ピン留めされた PlaceholderAPI の
-jar も jar と同じディレクトリから取得します。
+jar も jar と同じディレクトリから取得します。Skript モードに戻す
+ときの同梱 jar の削除は、このツールがそのフォルダーへ配備した
+ときだけ行います。配備のときに各 jar の SHA-512 をマーカー
+(`plugins/.skript-ts-deployed.json`)に記録し、記録があり中身が
+配備時から変わっていない jar だけを消します。利用者が自分で置いた
+`Vault.jar` や `PlaceholderAPI.jar`(公式配布と同じ中身でも)は
+記録がないので消えず、マーカーが無いときも同様です。マーカーは
+削除の処理のときに取り除きます。なお、この記録が始まる前に配備
+された同梱 jar には記録がないため残ります。エンジンモードで
+一度配備し直すか、手動で削除してください。
 
 `verify` のステージは、Type check → Transform → Deploy → Server start →
 Load check（初回読み込み＋ `skript reload all`）→ Behavior tests →
