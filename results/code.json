@@ -1,0 +1,78 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9b85e77921fe63fc1dcad02faa249f9b410228ae73a69d030859440285b4385f",
+  "summary": "エンジン専用の onBlockChange、onCrafterCraft、onCampfireCook の追加を、api・AST・エミッタ登録・BlockWatchFeature・Engine のフィルタ・文書・テストで確かめました。新しいノードはすべて engine-only として登録され、causes フィルタも .sk に出ないようになっていて、エンジン側の解釈と対応しています。既存テストの緩和、クリーンルーム違反、セキュリティ上の問題、合意に反する変更は見当たらず、Crit はありません。指摘は、ピストンが縮むときの頭の扱いと、振る舞いテストの抜けの 2 件で、どちらも minor です。examples/behavior/blockwatch.behavior.ts と golden の IR は差分で読み、Paper のサーバー側でイベントが出る条件そのものは確認していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ピストンが縮むとき、頭が消えるマスが通知されない",
+      "detail": "onRetract は moved(event, event.getBlocks()) だけを渡します。onExtend と違い、頭のマス (ピストンの向き 1 マス先) を加えていません。引くブロックの無い通常のピストンが縮むと対象が空になり、ハンドラは一度も動きません。block-watch.md と .ja.md の「Not covered / 対象外」にもこの場合は書かれていません。",
+      "failureScenario": "境界の外のピストンの頭が、保護区画に伸びたままになっているとします (スクリプトを配置する前に伸びていた場合など)。そのピストンを縮めると、区画内のブロックが空気に変わっても onBlockChange は呼ばれません。",
+      "file": "engine/src/main/java/net/krz/skriptts/BlockWatchFeature.java",
+      "line": 176
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ベッドの爆発と延焼の経路にテストが無い",
+      "detail": "blockwatch.behavior.ts の爆発の確認は TNT (EntityExplodeEvent) だけで、火の確認は火打ち石 (BlockIgniteEvent) だけです。BlockExplodeEvent (ベッド、リスポーンアンカー) と BlockBurnEvent のハンドラは一度も通りません。冒頭のコメントは beds も対象に挙げていますが、ベッドの確認は境界をまたぐ設置だけです。",
+      "failureScenario": "onExplode(BlockExplodeEvent) や onBurn を後の変更で壊しても、テストは通り、ベッドの爆発や延焼から区画が守られなくなります。",
+      "file": "examples/behavior/blockwatch.behavior.ts",
+      "line": 232
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 233082,
+    "outputTokens": 9267,
+    "durationMs": 62811
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "examples",
+          "engine",
+          "docs",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1914,
+        "files": [
+          "tests/fixtures/blockwatch.ir.json",
+          "tests/golden/block-watch.test.ts",
+          "examples/behavior/blockwatch.behavior.ts",
+          "examples/blockwatch.ts",
+          "engine/src/main/java/net/krz/skriptts/BlockChange.java",
+          "engine/src/main/java/net/krz/skriptts/BlockWatchFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "docs/changelog/block-watch.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/block-changes.ja.md",
+          "docs/reference/block-changes.md",
+          "docs/reference/block-watch.ja.md",
+          "docs/reference/block-watch.md",
+          "src/api.ts",
+          "src/ast.ts",
+          "src/emit-core.ts",
+          "src/features/block-watch/api.ts",
+          "src/features/block-watch/ast.ts",
+          "src/features/block-watch/emit.ts",
+          "src/features/emitters.ts",
+          "src/features/event-values/api.ts",
+          "src/features/nodes.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
