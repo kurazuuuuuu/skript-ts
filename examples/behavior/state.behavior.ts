@@ -17,7 +17,8 @@ export default defineBehavior(async (t) => {
   try {
     await t.console("difficulty easy");
     await t.console("tp StateBot 400.5 -60 400.5");
-    await t.sleep(500);
+    await t.waitForLoaded(396, 396, 404, 404);
+    await t.passTicks(10);
     await t.console("fill 396 -61 396 404 -61 404 stone");
     await t.console("fill 396 -60 396 404 -56 404 air");
     await t.console("tp StateBot 400.5 -60 400.5");
@@ -26,7 +27,7 @@ export default defineBehavior(async (t) => {
     await t.console("gamemode survival StateBot");
     await t.console("effect clear StateBot");
     await t.console("clear StateBot");
-    await t.sleep(500);
+    await t.passTicks(10);
 
     const waitMsg = async (mark: number, pattern: RegExp, timeoutMs = 15_000): Promise<string> => {
       const deadline = Date.now() + timeoutMs;
@@ -46,7 +47,7 @@ export default defineBehavior(async (t) => {
     };
     const chat = async (text: string): Promise<void> => {
       bot.chat(text);
-      await t.sleep(600); // pace commands (Paper command-spam kick)
+      await t.passTicks(12); // pace commands (Paper command-spam kick)
     };
     const waitFor = async (label: string, fn: () => boolean, timeoutMs = 10_000): Promise<void> => {
       const deadline = Date.now() + timeoutMs;
@@ -129,7 +130,7 @@ export default defineBehavior(async (t) => {
     await chat("/stpoison");
     await waitMsg(mark, /poison applied/);
     const poisonStart = bot.health();
-    await t.sleep(3_500);
+    await t.passTicks(70);
     const poisoned = bot.health();
     if (!(poisoned < poisonStart)) {
       throw new Error(`poison did not reduce health: ${poisonStart} -> ${poisoned}`);
@@ -137,9 +138,9 @@ export default defineBehavior(async (t) => {
     mark = bot.messages.length;
     await chat("/stcure");
     await waitMsg(mark, /poison removed/);
-    await t.sleep(400);
+    await t.passTicks(8);
     const curedAt = bot.health();
-    await t.sleep(3_000);
+    await t.passTicks(60);
     if (bot.health() < curedAt - 1) {
       throw new Error(`health kept dropping after the cure: ${curedAt} -> ${bot.health()}`);
     }
@@ -164,7 +165,7 @@ export default defineBehavior(async (t) => {
     // the platform edge, where a scattered drop could land out
     // of pickup reach.
     await t.console("tp StateBot 400.5 -60 400.5");
-    await t.sleep(500);
+    await t.passTicks(10);
 
     // -- Drop: a diamond lands at the bot's feet and is picked
     // up. The drop scatters: Skript's drop effect is Bukkit's
@@ -181,7 +182,7 @@ export default defineBehavior(async (t) => {
     for (const dx of [-2, 0, 2]) {
       for (const dz of [-2, 0, 2]) {
         await t.console(`tp StateBot ${400.5 + dx} -60 ${400.5 + dz}`);
-        await t.sleep(300);
+        await t.passTicks(6);
       }
     }
     await t.console("tp StateBot 400.5 -60 400.5");

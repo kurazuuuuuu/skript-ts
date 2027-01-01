@@ -271,8 +271,10 @@ final class PluginCall {
                     : takes(to, Entity.class) ? pass(0, to)
                     : Entity.class.isAssignableFrom(to) ? pass(1, to) : null;
             // Copies: what the plugin does with them must not reach the script's own.
+            // A worldless location is no value to a plugin:
+            // most plugin code would NPE on getWorld() (issue #283).
             case "location" -> to == Location.class
-                    ? new Conversion(0, v -> asLocation(v) instanceof Location l ? l.clone() : null) : null;
+                    ? new Conversion(0, v -> asLocation(v) instanceof Location l && l.getWorld() != null ? l.clone() : null) : null;
             case "item" -> to == ItemStack.class ? new Conversion(0, v -> v instanceof ItemStack i ? i.clone() : null) : null;
             case "world" -> to == World.class ? pass(0, to) : null;
             case "block" -> to == Block.class ? pass(0, to) : null;
@@ -363,7 +365,8 @@ final class PluginCall {
             case "player" -> OfflinePlayer.class.isAssignableFrom(from)
                     ? v -> ((OfflinePlayer) v).getPlayer() instanceof Player p ? p : v : null;
             case "entity" -> Entity.class.isAssignableFrom(from) ? v -> v : null;
-            case "location" -> Location.class.isAssignableFrom(from) ? v -> ((Location) v).clone() : null;
+            case "location" -> Location.class.isAssignableFrom(from)
+                    ? v -> ((Location) v).getWorld() == null ? null : ((Location) v).clone() : null;
             case "item" -> ItemStack.class.isAssignableFrom(from) ? v -> ((ItemStack) v).clone() : null;
             case "world" -> World.class.isAssignableFrom(from) ? v -> v : null;
             case "block" -> Block.class.isAssignableFrom(from) ? v -> v : null;

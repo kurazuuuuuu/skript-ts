@@ -57,6 +57,13 @@ CI and the behavior tests run on these versions and on no others. The
 scripts have been seen working on a server with Paper 26.3, but no test
 covers Paper 26 yet.
 
+<!-- coverage:start -->
+
+## Skript coverage
+
+Standard Skript 2.17.1 syntax (Paper 1.21.11), counted 2027-01-01 — verified 170, executed 104, emitted 1, partial 17, missing 917, out of 1209. Writable (verified+executed+emitted): 22.7%; verified: 14.1%. New features are added to the engine only; covering every Skript syntax in .sk is not a goal — this table only records what can and cannot be written today. Details: [docs/coverage.md](docs/coverage.md).
+<!-- coverage:end -->
+
 ## Features
 
 - **Typed builder API** — scripts are ordinary TypeScript; `tsc`

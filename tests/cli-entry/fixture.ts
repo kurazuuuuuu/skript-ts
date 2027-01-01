@@ -44,6 +44,8 @@ interface VerifyResult {
   failed: string[];
   output: string;
   received: string[];
+  /** server.properties as the server found it. */
+  properties: string;
 }
 
 export function setupCliEntryFixture(): CliEntryFixture {
@@ -89,10 +91,12 @@ export function setupCliEntryFixture(): CliEntryFixture {
     put("examples/behavior/one.behavior.ts", suite("say one"));
     put("examples/behavior/two.behavior.ts", suite("say two"));
     put("server/plugins/none", "");
+    put("server/server.properties", "level-seed=1\nspawn-protection=16\nview-distance=4\n");
     put("engine.jar", "");
     put(
       "java",
       `#!/bin/bash
+cp server.properties properties-at-start
 say() { echo "[12:00:00 INFO]: [skript-ts] $1"; }
 if [ -n "$SKRIPT_LOADS" ]; then
   echo "[12:00:00 INFO]: [Skript] All scripts loaded without errors."
@@ -140,7 +144,14 @@ done
     const received = readFileSync(join(dir, "server", "received"), "utf8")
       .trim()
       .split("\n");
-    return { status: res.status, failed: failed.map((x) => x.name), output: res.stdout, received };
+    const properties = readFileSync(join(dir, "server", "properties-at-start"), "utf8");
+    return {
+      status: res.status,
+      failed: failed.map((x) => x.name),
+      output: res.stdout,
+      received,
+      properties,
+    };
   }
 
   // Each stage reads what the engine logged meanwhile (engineFailures).

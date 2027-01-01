@@ -177,6 +177,12 @@ export default defineBehavior(async (t) => {
     await expectBlock(296, -59, 303, "cobblestone");
     await expectBlock(298, -59, 304, null);
     await expectBlock(297, -57, 303, null);
+
+    // -- A cuboid whose far corner has no world paints nothing. --
+    await chat("/paintnowhere");
+    await waitCount("paint nowhere done", 1);
+    await expectBlock(301, -58, 301, null);
+    await expectBlock(302, -56, 302, null);
   } finally {
     bot.disconnect();
   }

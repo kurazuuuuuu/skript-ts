@@ -42,8 +42,8 @@ final class ScoreDeck {
     private static final class Part {
         Score score;
         /** The tick of the clock on which its first note is due, and the tick of the score it begins with. */
-        final long start;
-        final int offset;
+        long start;
+        int offset;
         /** Loudness: {@code base} until {@code rampStart}, then in a straight line to {@code target} at {@code rampEnd}. */
         double base;
         double target;
@@ -119,8 +119,11 @@ final class ScoreDeck {
         }
         long start = (parts.isEmpty() ? now : nextLine()) + (long) delayBars * score.barTicks();
         Part other = follow == null ? null : parts.get(follow);
+        // In step means the same measure, in this score's own ticks: the
+        // other's tick count says nothing here when the measures differ.
         int offset = other != null
-                ? other.score.tickAt(other.offset + Math.max(0, start - other.start))
+                ? followedOffset(score, other.score.tickAt(other.offset + Math.max(0, start - other.start)),
+                        other.score.barTicks(), false)
                 : Math.floorMod(fromBar, score.bars()) * score.barTicks();
         Part part = new Part(score, start, offset);
         part.ramp(fade > 0 ? ENTRY : 1, 1, start, fade);
@@ -130,6 +133,36 @@ final class ScoreDeck {
             line = start;
             barTicks = score.barTicks();
         }
+    }
+
+    /**
+     * Where in {@code score} the place {@code tick} of a score with measures
+     * of {@code otherBarTicks} is: the same measure, and the same tick in
+     * it in proportion. A measure number past the end wraps into the
+     * repeating part, never back into the introduction, which is played
+     * once only. With {@code intoRepeat} (a reload of a part that has
+     * begun) the result is in the repeating part even within the new
+     * introduction's measures.
+     */
+    private static int followedOffset(Score score, int tick, int otherBarTicks, boolean intoRepeat) {
+        int bar = tick / otherBarTicks;
+        int bars = score.bars();
+        int mapped;
+        if (intoRepeat && score.intro() < bars) {
+            // Already past the introduction once: stay in the repeating
+            // part, whatever the new introduction is.
+            mapped = score.intro() + Math.floorMod(bar - score.intro(), bars - score.intro());
+        } else if (bar < bars) {
+            mapped = bar;
+        } else if (score.intro() < bars) {
+            mapped = score.intro() + Math.floorMod(bar - score.intro(), bars - score.intro());
+        } else {
+            mapped = Math.floorMod(bar, bars);
+        }
+        int within = score.barTicks() == otherBarTicks
+                ? tick % otherBarTicks
+                : (tick % otherBarTicks) * score.barTicks() / otherBarTicks;
+        return mapped * score.barTicks() + within;
     }
 
     /** End a score: from the next bar line on over some measures, or right now. */
@@ -158,7 +191,14 @@ final class ScoreDeck {
         parts.values().removeIf(part -> {
             Score next = scores.apply(part.score.id());
             if (next == null || next.barTicks() != part.score.barTicks()) return true;
+            // From the same measure, and tick in it, whatever the measures
+            // and the introduction became: the count of ticks played would
+            // land elsewhere once it wraps the new cycle.
+            boolean begun = now >= part.start;
+            int there = followedOffset(next, part.tick(now), part.score.barTicks(), begun);
             part.score = next;
+            part.offset = there;
+            if (begun) part.start = now;
             return false;
         });
     }

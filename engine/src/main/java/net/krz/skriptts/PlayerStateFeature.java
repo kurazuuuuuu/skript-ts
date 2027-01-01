@@ -6,6 +6,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
@@ -156,6 +157,12 @@ final class PlayerStateFeature extends Feature {
         });
         on.condition("isSprinting", (cond, ctx) ->
                 evalExpr(node(cond.get("target")), ctx) instanceof Player p && p.isSprinting());
+        on.condition("isGliding", (cond, ctx) ->
+                evalExpr(node(cond.get("target")), ctx) instanceof LivingEntity e && e.isGliding());
+        on.condition("isInWater", (cond, ctx) ->
+                evalExpr(node(cond.get("target")), ctx) instanceof Entity e && e.isInWater());
+        on.condition("isRiding", (cond, ctx) ->
+                evalExpr(node(cond.get("target")), ctx) instanceof Entity e && e.isInsideVehicle());
         // Only what the client shows; the server sends the real
         // experience whenever that changes.
         on.statement("showExperience", (stmt, ctx, cont) -> {

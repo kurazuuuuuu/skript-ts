@@ -33,7 +33,7 @@ async function waitNew(
 export default defineBehavior(async (t) => {
   const bot = await t.connect("FuncBot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
 
     // Commands are paced by ~1 s: an unpaced burst gets the bot
     // kicked by the server's command-spam protection (observed
@@ -41,7 +41,7 @@ export default defineBehavior(async (t) => {
     const cmd = async (text: string): Promise<number> => {
       const mark = bot.messages.length;
       bot.chat(text);
-      await t.sleep(1000);
+      await t.passTicks(20);
       return mark;
     };
 

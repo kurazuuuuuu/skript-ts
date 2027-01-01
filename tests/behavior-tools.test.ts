@@ -38,8 +38,9 @@ class FakeBot extends EventEmitter {
 
 let fake: FakeBot;
 vi.mock("mineflayer", () => ({
-  createBot: () => {
+  createBot: ({ username }: { username: string }) => {
     fake = new FakeBot();
+    fake.username = username;
     setTimeout(() => fake.emit("spawn"), 0);
     return fake;
   },
@@ -101,6 +102,82 @@ describe("messages after a mark", () => {
     await bot.expectNone(from, /oops/);
     setTimeout(() => fake.say("oops, late"), 5);
     await expect(bot.expectNone(from, /oops/)).rejects.toThrow("unexpected message: oops, late");
+  });
+});
+
+describe("game time", () => {
+  /** What the console gets, and when the server is done with each sprint. */
+  const server = (finish: (run: number) => void) => {
+    const commands: string[] = [];
+    const context = createBehaviorContext({
+      host: "",
+      port: 0,
+      version: "",
+      console: (command) => finish(commands.push(command)),
+      serverDir: "",
+      javaPath: "",
+      logLines: () => log,
+    });
+    return { commands, context };
+  };
+  const done = "[02:00:01 INFO]: Sprint completed with 3000 ticks per second, or 0.33 ms per tick";
+
+  it("passes when the server has run the ticks, and the bots know", async () => {
+    log.push(done); // an older one does not count
+    const { commands, context } = server(() => {});
+    const own = await context.connect("Bot");
+    fake.sent = [];
+    let passed = false;
+    const pass = context.passTicks(100).then(() => (passed = true));
+    await new Promise((r) => setTimeout(r, 60));
+    // First, the server has received what the bot sent.
+    expect([fake.sent, commands]).toEqual([["ping_request"], ["minecraft:tick sprint 100"]]);
+    expect(passed).toBe(false);
+    log.push("[02:00:01 INFO]: <Bot> Sprint completed with a friend", done);
+    await pass;
+    expect(fake.sent).toEqual(["ping_request", "ping_request"]);
+    own.disconnect();
+  });
+
+  it("knows the end of a sprint as a newer server says it", async () => {
+    const { commands, context } = server(() => log.push(done.replace("]: ", "]: System chat: ")));
+    await context.passTicks(5);
+    expect(commands).toEqual(["minecraft:tick sprint 5"]);
+  });
+
+  it("waits until the server has let go of a bot that disconnected", async () => {
+    const { commands, context } = server(() => log.push(done));
+    (await context.connect("Guest")).disconnect();
+    await context.connect("Bot");
+    const pass = context.passTicks(10);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(commands).toEqual([]);
+    log.push("[02:00:01 INFO]: Guest lost connection: Disconnected");
+    await pass;
+    expect(commands).toEqual(["minecraft:tick sprint 10"]);
+  });
+
+  it("runs one sprint at a time, because a second would cut it short", async () => {
+    let open = 0;
+    let most = 0;
+    const { commands, context } = server(() => {
+      most = Math.max(most, ++open);
+      setTimeout(() => {
+        open--;
+        log.push(done);
+      }, 30);
+    });
+    await Promise.all([context.passTicks(10), context.passTicks(20)]);
+    expect(commands).toEqual(["minecraft:tick sprint 10", "minecraft:tick sprint 20"]);
+    expect(most).toBe(1);
+  });
+
+  it("waits by the clock only when told to", async () => {
+    const { commands, context } = server(() => {});
+    const from = performance.now();
+    await context.sleep(300);
+    expect(performance.now() - from).toBeGreaterThan(290);
+    expect(commands).toEqual([]);
   });
 });
 
@@ -217,6 +294,22 @@ describe("waiting for a state", () => {
     answer = "execute if entity @e[type=nonsense]<--[HERE]";
     await expect(t.entityCount("@e[type=nonsense]")).rejects.toThrow(/bad selector/);
   });
+
+  it("waits until the server has loaded every chunk of an area", async () => {
+    // From chunk -1 to 1 one way, and a single one the other way.
+    const chunks = ["-16 0 32", "0 0 32", "16 0 32"].map((at) => `execute if loaded ${at}`);
+    answer = "an unexpected question";
+    for (const late of chunks) {
+      answers = Object.fromEntries(chunks.map((command) => [command, "Test passed"]));
+      answers[late] = "Test failed";
+      let loaded = false;
+      const wait = t.waitForLoaded(20, 47, -1, 32).then(() => (loaded = true));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(loaded).toBe(false);
+      answers[late] = "Test passed";
+      await wait;
+    }
+  });
 });
 
 describe("questions asked at the same time", () => {
@@ -234,6 +327,18 @@ describe("questions asked at the same time", () => {
 });
 
 describe("console", () => {
+  it("waits until the server has the bot's answer to a teleport", async () => {
+    answers = { "minecraft:seed": "Seed: [1]" };
+    fake._client.emit("position");
+    let done = false;
+    const command = t.console("tp Bot 0 0 0").then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 200));
+    expect([done, fake.sent]).toEqual([false, ["ping_request"]]);
+    fake.emit("forcedMove"); // the answer has left; the next ping follows it
+    await command;
+    expect(fake.sent).toEqual(["ping_request", "ping_request"]);
+  });
+
   it("resolves when two ticks have passed and the bot is up to date", async () => {
     answers = { "minecraft:seed": "Seed: [-42]" };
     answer = "Set the time to 5";

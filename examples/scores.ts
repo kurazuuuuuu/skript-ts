@@ -2,17 +2,23 @@ import type { Script, Stmt } from "../src/index.js";
 import {
   command,
   defineScore,
+  equals,
   fmt,
   ifElse,
   isSet,
   localVar,
+  loopPlayer,
+  loopPlayers,
+  nameOf,
   noteBlock,
+  onQuit,
   player,
   script,
   send,
   sequence,
   set,
   str,
+  when,
 } from "../src/index.js";
 
 // Music that changes without a break (docs/reference/scores.md). The
@@ -86,6 +92,10 @@ export const scoresScript: Script = script(
     null,
     [town, market, forest].map((score): Stmt => score.stop(player(), { now: true })),
   ),
+  // When ScoreBot leaves, everyone who is here is asked for the town.
+  // (Only ScoreBot: the suites share one server, and another suite's bot
+  // leaving must not start music for everybody.)
+  onQuit([when(equals(nameOf(player()), str("ScoreBot")), loopPlayers([town.play(loopPlayer())]))]),
   command("measure", null, [
     set(localVar("bar"), town.bar(player())),
     ifElse(

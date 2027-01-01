@@ -23,8 +23,12 @@ send(player(), fmt(lastFillCount(), " blocks are gone"));
   from the lowest layer up: sand falls, water flows, torches drop.
 - With `physics: false` nothing around it reacts, and it is much faster.
   Water keeps standing and torches hang in the air until something next to
-  them changes.
-- A container that is overwritten disappears with what is in it.
+  them changes. One exception on newer Paper (26.x, measured on 26.4.1):
+  overwriting a container still empties it first, so that its contents do
+  not drop, and a comparator next to it then reads 0 even with
+  `physics: false`. On Paper 1.21.11 nothing reacts at all, this one too.
+- A container that is overwritten disappears with what is in it (a
+  campfire with what is cooking in it, too).
 - Nothing is written to the server's log, unlike with the command `fill`.
 - Corners above or below the build height are cut to it.
 - `lastFillCount()` is one number for the whole server. Read it before a

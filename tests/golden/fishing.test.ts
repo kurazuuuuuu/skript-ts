@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fishingprioScript } from "../../examples/fishingprio.js";
 import {
   emit,
   fishingApproachAngle,
@@ -17,6 +18,25 @@ import {
   variable,
   waitFor,
 } from "../../src/index.js";
+
+describe("fishing priority slots (issue #224)", () => {
+  it("the fishingprio sample", () => {
+    expect(emit(fishingprioScript)).toBe(
+      "on fishing state change with priority normal:\n" +
+        '    if name of player is "FishPrioBot":\n' +
+        '        broadcast "[fishprio] state-normal %event-fishing state%"\n' +
+        "\n" +
+        "on fishing line cast with priority low:\n" +
+        '    if name of player is "FishPrioBot":\n' +
+        '        broadcast "[fishprio] cast-low"\n' +
+        "        cancel event\n" +
+        "\n" +
+        "on fishing state change with priority low:\n" +
+        '    if name of player is "FishPrioBot":\n' +
+        '        broadcast "[fishprio] state-low %event-fishing state%"\n',
+    );
+  });
+});
 
 describe("timespans (phase 23)", () => {
   it("waitFor, the fishing expressions and their setters", () => {

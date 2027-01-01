@@ -1,0 +1,996 @@
+{
+  "ch.njol.skript.events.EvtFirstJoin#first_join": {
+    "status": "verified",
+    "builder": "onFirstJoin",
+    "evidence": "welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);`"
+  },
+  "ch.njol.skript.events.EvtEntity#death": {
+    "status": "verified",
+    "builder": "onDeath",
+    "evidence": "death.behavior.ts:`await bot.waitForMessage(/死亡回数は 1 回です/);`"
+  },
+  "ch.njol.skript.events.EvtBlock#break_mine": {
+    "status": "verified",
+    "builder": "onBlockBreak",
+    "evidence": "gameplay.behavior.ts:`expectBlock(bot, bx, by - 1, bz, null);`"
+  },
+  "ch.njol.skript.events.EvtBlock#place": {
+    "status": "verified",
+    "builder": "onBlockPlace",
+    "evidence": "gameplay.behavior.ts:`expectBlock(bot, cx + 1, cy, cz, \"dirt\");`"
+  },
+  "ch.njol.skript.events.EvtClick#click": {
+    "status": "verified",
+    "builder": "onRightClick/onLeftClick",
+    "evidence": "gameplay.behavior.ts:`await waitNew(bot, m, \"GameBot right clicked grass block with stick\",`"
+  },
+  "ch.njol.skript.events.EvtDamage#damage": {
+    "status": "verified",
+    "builder": "onDamage",
+    "evidence": "gameplay.behavior.ts:`expectHealth(plain, 20 - amt * 2 - 1.5, 20 - amt * 2 + 0.01, \"PlainBot`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.effects.EffBroadcast": {
+    "status": "verified",
+    "builder": "broadcast",
+    "evidence": "welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.effects.EffMessage": {
+    "status": "verified",
+    "builder": "send",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"pong\");`"
+  },
+  "ch.njol.skript.effects.EffChange": {
+    "status": "partial",
+    "builder": "set/give/add",
+    "note": "reset form only via setDisplay glow reset (no generic reset builder)"
+  },
+  "ch.njol.skript.effects.EffCancelEvent": {
+    "status": "verified",
+    "builder": "cancelEvent",
+    "evidence": "clicks.behavior.ts:`await say(mark, \"protected log, item <none>\");`"
+  },
+  "org.skriptlang.skript.bukkit.command.elements.effects.EffCommand": {
+    "status": "partial",
+    "builder": "executeConsoleCommand",
+    "note": "player-execute form cannot be written (console forms only)"
+  },
+  "ch.njol.skript.conditions.CondCompare": {
+    "status": "partial",
+    "builder": "equals",
+    "note": "between form cannot be written (nor past/future tense forms)"
+  },
+  "ch.njol.skript.conditions.CondIsOp": {
+    "status": "verified",
+    "builder": "isOp",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"hi, boss\");`"
+  },
+  "ch.njol.skript.conditions.CondIsSet": {
+    "status": "verified",
+    "builder": "isSet",
+    "evidence": "isset.behavior.ts:`await waitNew(bot, mark, \"isset: local=unset\");`"
+  },
+  "ch.njol.skript.conditions.CondIsOnline": {
+    "status": "verified",
+    "builder": "isOnline",
+    "evidence": "online.behavior.ts:`const answered = back.waitForMessage(\"online after wait: here\");`"
+  },
+  "ch.njol.skript.expressions.ExprEntity": {
+    "status": "verified",
+    "builder": "player",
+    "evidence": "welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);`"
+  },
+  "org.skriptlang.skript.bukkit.entity.player.elements.expressions.ExprChatMessage": {
+    "status": "verified",
+    "builder": "chatMessage",
+    "evidence": "chatlog.behavior.ts:`await bot.waitForMessage(/\\[LOG\\] LogBot: hello-log-check/);`"
+  },
+  "org.skriptlang.skript.bukkit.command.elements.expressions.ExprArgument": {
+    "status": "partial",
+    "builder": "argument",
+    "note": "last-argument and all-arguments forms cannot be written"
+  },
+  "ch.njol.skript.expressions.arithmetic.ExprArithmetic": {
+    "status": "partial",
+    "builder": "plus",
+    "note": "power (^) form cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprSortedList": {
+    "status": "verified",
+    "builder": "sortedList",
+    "evidence": "sorted.behavior.ts:`await waitNew(bot, mark, \"nums=1, 2 and 3\");`"
+  },
+  "ch.njol.skript.expressions.ExprUUID": {
+    "status": "verified",
+    "builder": "uuidOf",
+    "evidence": "uuidof.behavior.ts:`await bot.waitForMessage(myuuid=${uuid}, 15_000);`"
+  },
+  "ch.njol.skript.sections.SecConditional": {
+    "status": "verified",
+    "builder": "ifElse",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"hi, regular player\");`"
+  },
+  "ch.njol.skript.sections.SecLoop": {
+    "status": "verified",
+    "builder": "loopTimes/loopRange/loopList",
+    "evidence": "lists.behavior.ts:`await waitNew(bot, mark, \"sum=10\");`"
+  },
+  "ch.njol.skript.sections.SecWhile": {
+    "status": "verified",
+    "builder": "whileLoop",
+    "evidence": "lists.behavior.ts:`await waitNew(bot, mark, \"whilesum=15\");`"
+  },
+  "ch.njol.skript.effects.Delay": {
+    "status": "verified",
+    "builder": "wait",
+    "evidence": "lists.behavior.ts:`expectGap(done.at - start.at, 1400, \"/delayed wait\");`"
+  },
+  "org.skriptlang.skript.bukkit.command.elements.structures.StructCommand": {
+    "status": "partial",
+    "builder": "command",
+    "note": "argument defaults, permission message and cooldown storage sections cannot be written (defaults and permission message are broken/deprecated in the original)"
+  },
+  "ch.njol.skript.structures.StructFunction": {
+    "status": "verified",
+    "builder": "defineFn",
+    "evidence": "functions.behavior.ts:`await waitNew(bot, m, \"fact=120\", 8000);`"
+  },
+  "java.lang.String": {
+    "status": "verified",
+    "builder": "str",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"pong\");`"
+  },
+  "java.lang.Boolean": {
+    "status": "verified",
+    "builder": "bool",
+    "evidence": "boolcond.behavior.ts:`await waitNew(bot, m, \"boolcond: var-true\");`"
+  },
+  "org.bukkit.entity.Player": {
+    "status": "verified",
+    "builder": "player",
+    "evidence": "welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);`"
+  },
+  "ch.njol.skript.expressions.ExprStringCase": {
+    "status": "partial",
+    "builder": "upperCase/lowerCase",
+    "note": "capitalized, title, camel, pascal, snake and kebab case forms cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprSubstring": {
+    "status": "verified",
+    "builder": "substring",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"first=H last=o mid=el\");`"
+  },
+  "ch.njol.skript.expressions.ExprJoinSplit": {
+    "status": "verified",
+    "builder": "splitText/joinText",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"joined=a | b |  | c\");`"
+  },
+  "ch.njol.skript.expressions.ExprLength": {
+    "status": "verified",
+    "builder": "textLength",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"len: 5\");`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.expressions.ExprColored": {
+    "status": "verified",
+    "builder": "colored",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"paint: OK\");`"
+  },
+  "ch.njol.skript.conditions.CondStartsEndsWith": {
+    "status": "verified",
+    "builder": "startsWith/endsWith",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"starts-he\");`"
+  },
+  "org.skriptlang.skript.common.properties.elements.conditions.PropCondContains": {
+    "status": "verified",
+    "builder": "contains",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"has-ell\");`"
+  },
+  "ch.njol.skript.expressions.ExprNow": {
+    "status": "verified",
+    "builder": "now",
+    "evidence": "time.behavior.ts:`await waitNew(bot, readyMark, \"TIME cd state=ready\", 10_000);`"
+  },
+  "ch.njol.skript.expressions.ExprUnixDate": {
+    "status": "verified",
+    "builder": "unixTimestamp/dateFromUnix",
+    "evidence": "time.behavior.ts:`\"TIME fixedunix=[1700000000]\",`"
+  },
+  "ch.njol.skript.expressions.ExprDifference": {
+    "status": "verified",
+    "builder": "differenceBetween",
+    "evidence": "time.behavior.ts:`\"TIME diffself=[0 seconds]\",`"
+  },
+  "ch.njol.skript.expressions.ExprLoopValue": {
+    "status": "verified",
+    "builder": "loopValue",
+    "evidence": "lists.behavior.ts:`await waitNew(bot, mark, \"item 1: apple\");`"
+  },
+  "ch.njol.skript.expressions.ExprTypeOf": {
+    "status": "verified",
+    "builder": "typeOf",
+    "evidence": "entitytypes.behavior.ts:`await expectSaid(\"ettypes\", [`"
+  },
+  "org.skriptlang.skript.bukkit.block.furnace.elements.events.EvtFurnace#*on_smelt": {
+    "status": "verified",
+    "builder": "onSmelt",
+    "evidence": "smelt.behavior.ts:`await waitNew(bot.messages, mark, \"smelted gold ingot\");`"
+  },
+  "ch.njol.skript.expressions.ExprParse": {
+    "status": "verified",
+    "builder": "parseNumber",
+    "evidence": "parsenumber.behavior.ts:`expect(\"/pnuse 4\", await answers(\"/pnuse 4\", \"pnuse: done\"), [`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#sneak_toggle": {
+    "status": "verified",
+    "builder": "onToggleSneak",
+    "evidence": "events4.behavior.ts:`await waitNew(bot, m, \"sneak toggled\");`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#inventory_drag": {
+    "status": "verified",
+    "builder": "onInventoryDrag",
+    "evidence": "events4.behavior.ts:`await waitNew(bot, m, \"inventory dragged\");`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#respawn": {
+    "status": "verified",
+    "builder": "onRespawn",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"EvBot respawned\", 20_000);`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#bed_enter": {
+    "status": "verified",
+    "builder": "onBedEnter",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"EvBot entered bed\", 10_000);`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#bed_leave": {
+    "status": "verified",
+    "builder": "onBedLeave",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"EvBot left bed\", 10_000);`"
+  },
+  "ch.njol.skript.events.EvtItem#craft": {
+    "status": "verified",
+    "builder": "onCraft",
+    "evidence": "events4.behavior.ts:`await waitNew(bot, m, \"crafted oak planks\");`"
+  },
+  "ch.njol.skript.events.EvtItem#pick_up": {
+    "status": "verified",
+    "builder": "onPickup",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"picked wheat by EvBot\", 10_000);`"
+  },
+  "ch.njol.skript.events.EvtItem#drop": {
+    "status": "verified",
+    "builder": "onDrop",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"dropped stick by EvBot\", 10_000);`"
+  },
+  "java.lang.Number": {
+    "status": "verified",
+    "builder": "num",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "ch.njol.skript.util.Date": {
+    "status": "verified",
+    "builder": "now",
+    "evidence": "time.behavior.ts:`\"TIME fixedunix=[1700000000]\",`"
+  },
+  "ch.njol.skript.util.Timespan": {
+    "status": "verified",
+    "builder": "timespan",
+    "evidence": "time.behavior.ts:`\"TIME tsdiff=[1 minute]\",`"
+  },
+  "ch.njol.skript.events.EvtPeriodical#periodical": {
+    "status": "verified",
+    "builder": "every",
+    "evidence": "world.behavior.ts:`if (gap < 2_000 || gap > 5_500) {`"
+  },
+  "ch.njol.skript.expressions.ExprBiome": {
+    "status": "verified",
+    "builder": "biomeOf",
+    "evidence": "terrain.behavior.ts:`await expectRun(\"trbiome\", \"biome: desert\", \"biome at the block: deser`"
+  },
+  "ch.njol.skript.effects.EffHealth": {
+    "status": "partial",
+    "builder": "heal",
+    "note": "damage and repair forms cannot be written (heal form only)"
+  },
+  "ch.njol.skript.effects.EffDrop": {
+    "status": "verified",
+    "builder": "dropItem",
+    "evidence": "state.behavior.ts:`await bot.expectInventoryItem(\"diamond\");`"
+  },
+  "ch.njol.skript.effects.EffPlaySound": {
+    "status": "verified",
+    "builder": "playSound",
+    "evidence": "state.behavior.ts:`const packet = await bot.waitForSoundNear(pos.x, pos.y, pos.z, 3, 10_0`"
+  },
+  "ch.njol.skript.sections.EffSecSpawn": {
+    "status": "verified",
+    "builder": "spawnEntity",
+    "evidence": "state.behavior.ts:`await waitFor(\"a visible zombie\", () => bot.countEntities(\"zombie\") >=`"
+  },
+  "ch.njol.skript.events.EvtItem#inventory_click": {
+    "status": "verified",
+    "builder": "onInventoryClick",
+    "evidence": "gui.behavior.ts:`await waitNew(bot, mark, \"clicked 13 raw 13 item=diamond named Menu Ge`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#inventory_close": {
+    "status": "verified",
+    "builder": "onInventoryClose",
+    "evidence": "gui.behavior.ts:`await waitNew(bot, mark, \"closed Shop Menu\");`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.effects.EffSendTitle": {
+    "status": "verified",
+    "builder": "sendTitle",
+    "evidence": "display.behavior.ts:`await bot.waitForTitleTimes(10, 100, 20, 10_000, timeMark);`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.effects.EffResetTitle": {
+    "status": "verified",
+    "builder": "clearTitle/resetTitle",
+    "evidence": "display.behavior.ts:`await bot.waitForTitleClear(false, 10_000, clearMark);`"
+  },
+  "org.skriptlang.skript.bukkit.text.elements.effects.EffActionBar": {
+    "status": "verified",
+    "builder": "sendActionBar",
+    "evidence": "display.behavior.ts:`await bot.waitForActionBarText(\"Action Two\", 10_000, barMark);`"
+  },
+  "org.skriptlang.skript.bukkit.bossbar.elements.expressions.ExprSecCreateBossBar": {
+    "status": "verified",
+    "builder": "bossBar",
+    "evidence": "display.behavior.ts:`const added = await bot.waitForBossBarAction(0, 10_000, bossMark);`"
+  },
+  "org.skriptlang.skript.common.properties.elements.expressions.PropExprTitle": {
+    "status": "verified",
+    "builder": "bossBarTitleOf",
+    "evidence": "display.behavior.ts:`await waitMsg(mark, /boss=Display Boss p=1/);`"
+  },
+  "org.skriptlang.skript.common.properties.elements.expressions.PropExprProgress": {
+    "status": "verified",
+    "builder": "bossBarProgressOf",
+    "evidence": "display.behavior.ts:`await waitMsg(mark, /boss=Display Boss p=1/);`"
+  },
+  "org.skriptlang.skript.bukkit.bossbar.elements.effects.EffBossBarFlags": {
+    "status": "verified",
+    "builder": "setBossBarStyle",
+    "evidence": "bossbar.behavior.ts:`\"BB3 style=6 segments\",`"
+  },
+  "org.skriptlang.skript.bukkit.bossbar.elements.expressions.ExprBossBarFromKey": {
+    "status": "verified",
+    "builder": "keyedBossBar",
+    "evidence": "bossbar.behavior.ts:`\"BB1 title=Alpha progress=0.25\",`"
+  },
+  "org.skriptlang.skript.bukkit.bossbar.elements.expressions.ExprKeyOfBossBar": {
+    "status": "verified",
+    "builder": "bossBarKeyOf",
+    "evidence": "bossbar.behavior.ts:`\"BB5 key=sktest:main\",`"
+  },
+  "ch.njol.skript.effects.EffOpenInventory": {
+    "status": "partial",
+    "builder": "openGui/openInventory",
+    "note": "crafting table, anvil, hopper, dropper and dispenser open forms cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprEnderChest": {
+    "status": "verified",
+    "builder": "enderChestOf",
+    "evidence": "enderchest.behavior.ts:`\"diamonds in the chest: 10 | in it: 5 diamond | in it: 1 coal | in it:`"
+  },
+  "org.skriptlang.skript.bukkit.worldborder.elements.expressions.ExprWorldBorderSize": {
+    "status": "verified",
+    "builder": "borderSize",
+    "evidence": "worldborder.behavior.ts:`await expectRun(\"wbsize -5\", \"size: 1\");`"
+  },
+  "org.skriptlang.skript.bukkit.worldborder.elements.expressions.ExprWorldBorderCenter": {
+    "status": "verified",
+    "builder": "borderCenter",
+    "evidence": "worldborder.behavior.ts:`\"center: x: 10.5, y: 0, z: -20, yaw: 0, pitch: 0 in 'world'\",`"
+  },
+  "org.bukkit.inventory.ItemStack": {
+    "status": "verified",
+    "builder": "item",
+    "evidence": "gui.behavior.ts:`await bot.expectInventoryItem(\"diamond_sword\");`"
+  },
+  "org.bukkit.World": {
+    "status": "verified",
+    "builder": "world",
+    "evidence": "world.behavior.ts:`await waitMsg(mark, /time=6:0[0-9]/);`"
+  },
+  "ch.njol.skript.expressions.ExprYawPitch": {
+    "status": "verified",
+    "builder": "yawOf/pitchOf",
+    "evidence": "facing.behavior.ts:`\"facing: yaw 12.3, pitch 30.5 | facing at: 12.3, 0 | facing block: 180, -0 | facing: 12.3\"`"
+  },
+  "ch.njol.skript.expressions.ExprFallDistance": {
+    "status": "verified",
+    "builder": "fallDistanceOf",
+    "evidence": "facing.behavior.ts:`await expect(\"fallset 7.3\", \"fall: as set | fall: 7.3 | fall of a stand: 7.3\");`"
+  },
+  "ch.njol.skript.expressions.ExprChestInventory": {
+    "status": "verified",
+    "builder": "chestInventory",
+    "evidence": "handletexts.behavior.ts:`await expectSaid(\"/htboxes\", [`"
+  },
+  "ch.njol.skript.expressions.ExprCustomModelData": {
+    "status": "partial",
+    "builder": "customModelDataOf",
+    "note": "floats/flags/strings/colors sub-data and complete-data forms cannot be written"
+  },
+  "org.skriptlang.skript.bukkit.entity.elements.effects.EffTeleport": {
+    "status": "verified",
+    "builder": "teleport",
+    "evidence": "terrain.behavior.ts:`if (Math.abs(y - -49) > 0.01) throw new Error(the bot stands at ${y},`"
+  },
+  "org.bukkit.Location": {
+    "status": "verified",
+    "builder": "location",
+    "evidence": "terrain.behavior.ts:`if (Math.abs(y - -49) > 0.01) throw new Error(the bot stands at ${y},`"
+  },
+  "org.bukkit.entity.Entity": {
+    "status": "verified",
+    "builder": "lastSpawnedEntity",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(\"entcheck: tag=boss\");`"
+  },
+  "org.bukkit.boss.BossBar": {
+    "status": "verified",
+    "builder": "bossBar",
+    "evidence": "display.behavior.ts:`const added = await bot.waitForBossBarAction(0, 10_000, bossMark);`"
+  },
+  "org.bukkit.GameMode": {
+    "status": "verified",
+    "builder": "gameModeOf",
+    "evidence": "state.behavior.ts:`await waitFor(\"creative mode\", () => bot.gameMode() === \"creative\");`"
+  },
+  "org.bukkit.block.Biome": {
+    "status": "verified",
+    "builder": "biomeOf",
+    "evidence": "terrain.behavior.ts:`await expectRun(\"trbiome\", \"biome: desert\", \"biome at the block: deser`"
+  },
+  "org.bukkit.block.Block": {
+    "status": "verified",
+    "builder": "blockAt",
+    "evidence": "gameplay.behavior.ts:`expectBlock(bot, bx, by - 1, bz, null);`"
+  },
+  "ch.njol.skript.expressions.ExprSlotIndex": {
+    "status": "verified",
+    "builder": "clickedSlotIndex",
+    "evidence": "gui.behavior.ts:`await waitNew(bot, mark, \"clicked 13 raw 13 item=diamond named Menu Ge`"
+  },
+  "ch.njol.skript.effects.EffPersistent": {
+    "status": "verified",
+    "builder": "spawnTextDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"not saved\", sign.raw(\"Bukkit.persist\"), \"0b\");`"
+  },
+  "ch.njol.skript.effects.EffLook": {
+    "status": "verified",
+    "builder": "lookAt",
+    "evidence": "mobcontrol.behavior.ts:`expect(\"the player looks east\", Math.round((yaw! + 360) % 360), 270);`"
+  },
+  "ch.njol.skript.effects.EffPathfind": {
+    "status": "verified",
+    "builder": "moveTo",
+    "evidence": "mobcontrol.behavior.ts:`if (!(await test(bot, \"entity @e[tag=mc-guard,x=900.5,y=-60,z=908.5,distance=..4]\"))) {`"
+  },
+  "ch.njol.skript.expressions.ExprDistance": {
+    "status": "verified",
+    "builder": "distanceBetween",
+    "evidence": "mobcontrol.behavior.ts:`[\"mcdistance: near\", \"mcdistance: none to nothing\", \"mcdistance: 3 8 7 4\"],`"
+  },
+  "org.skriptlang.skript.bukkit.entity.interactions.elements.effects.EffMakeResponsive": {
+    "status": "verified",
+    "builder": "setInteraction",
+    "evidence": "interactions.behavior.ts:`expect(\"responsive\", box.raw(\"response\"), \"1b\");`"
+  },
+  "org.skriptlang.skript.common.properties.elements.expressions.PropExprCustomName": {
+    "status": "verified",
+    "builder": "setCustomName",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(/entstrip: name=Renamed/);`"
+  },
+  "ch.njol.skript.expressions.ExprScoreboardTags": {
+    "status": "verified",
+    "builder": "addEntityTag",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(\"entcheck: tag=boss\");`"
+  },
+  "ch.njol.skript.expressions.ExprEntityAttribute": {
+    "status": "verified",
+    "builder": "attributeOf",
+    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+  },
+  "ch.njol.skript.expressions.ExprVelocity": {
+    "status": "verified",
+    "builder": "velocityComponentOf",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(/entvel: vx=0 vy=0\\.5 vz=0/);`"
+  },
+  "org.skriptlang.skript.bukkit.enchantments.elements.effects.EffEnchant": {
+    "status": "verified",
+    "builder": "enchantItem",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"lvl=5 list=sharpness 5 fire=\");`"
+  },
+  "ch.njol.skript.conditions.CondCanHold": {
+    "status": "verified",
+    "builder": "canHoldItem",
+    "evidence": "inventory.behavior.ts:`\"invcheck: can2171 yes\",`"
+  },
+  "ch.njol.skript.expressions.ExprAmountOfItems": {
+    "status": "verified",
+    "builder": "itemCountIn",
+    "evidence": "inventory.behavior.ts:`\"invcheck: count=7 gem=2\",`"
+  },
+  "ch.njol.skript.expressions.ExprTool": {
+    "status": "verified",
+    "builder": "toolOf",
+    "evidence": "conversions.behavior.ts:`\"hands iron sword, shield\",`"
+  },
+  "org.skriptlang.skript.bukkit.enchantments.elements.expressions.ExprEnchantments": {
+    "status": "verified",
+    "builder": "enchantmentsOf",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"lvl=5 list=sharpness 5 fire=\");`"
+  },
+  "org.skriptlang.skript.bukkit.enchantments.elements.expressions.ExprEnchantmentLevel": {
+    "status": "verified",
+    "builder": "enchantmentLevelOf",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"lvl=5 list=sharpness 5 fire=\");`"
+  },
+  "ch.njol.skript.expressions.ExprLowestHighestSolidBlock": {
+    "status": "verified",
+    "builder": "surfaceY",
+    "evidence": "terrain.behavior.ts:`await expectRun(\"trheight 1404 1400\", height: ${height}, height above:`"
+  },
+  "ch.njol.skript.conditions.CondIsLoaded": {
+    "status": "partial",
+    "builder": "chunkLoaded",
+    "note": "script and world loaded forms cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprWorld": {
+    "status": "verified",
+    "builder": "worldOf",
+    "evidence": "world.behavior.ts:`await waitMsg(mark, /time=6:0[0-9]/);`"
+  },
+  "org.skriptlang.skript.common.properties.elements.expressions.PropExprAmount": {
+    "status": "verified",
+    "builder": "amountOf",
+    "evidence": "itemedges.behavior.ts:`[\"2.5 is 2\", \"0.9 is 0\", \"-3 is 0\", \"set to 2\", \"an empty list has 0\"]`"
+  },
+  "org.skriptlang.skript.common.properties.elements.expressions.PropExprName": {
+    "status": "verified",
+    "builder": "nameOf",
+    "evidence": "gui.behavior.ts:`\"gem=diamond sword named Gem Blade name=Gem Blade lore=Sharp and brigh`"
+  },
+  "ch.njol.skript.events.EvtScript#script_loadunload": {
+    "status": "partial",
+    "builder": "onLoad",
+    "note": "unload form cannot be written (load form only)"
+  },
+  "org.skriptlang.skript.bukkit.fishing.elements.events.EvtFish#*on_fishing": {
+    "status": "verified",
+    "builder": "onFishCast/onFishCaught",
+    "evidence": "fishing.behavior.ts:`await waitNew(bot, m, \"fish cast (hook: fish hook)\", 10_000);`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#projectile_hit": {
+    "status": "verified",
+    "builder": "onProjectileHit",
+    "evidence": "events4.behavior.ts:`await waitNew(bot, m, \"projectile hit\", 30_000);`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#quit": {
+    "status": "verified",
+    "builder": "onQuit",
+    "evidence": "displays.behavior.ts:`await until(\"the display left with the guest\", async () => (await coun`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#join": {
+    "status": "verified",
+    "builder": "onJoin",
+    "evidence": "varhandles.behavior.ts:`await bot.waitForMessage(\"balance=100\");`"
+  },
+  "org.bukkit.inventory.Inventory": {
+    "status": "verified",
+    "builder": "eventInventory",
+    "evidence": "gui.behavior.ts:`await waitNew(bot, mark, \"clicked 13 raw 13 item=diamond named Menu Ge`"
+  },
+  "ch.njol.skript.aliases.ItemType": {
+    "status": "verified",
+    "builder": "item",
+    "evidence": "inventory.behavior.ts:`\"invcheck: count=7 gem=2\",`"
+  },
+  "org.bukkit.enchantments.Enchantment": {
+    "status": "verified",
+    "builder": "enchantmentsOf",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"lvl=5 list=sharpness 5 fire=\");`"
+  },
+  "org.bukkit.util.Vector": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"scale\", sign.numbers(\"scale\"), [1, 2, 3]);`"
+  },
+  "org.bukkit.OfflinePlayer": {
+    "status": "verified",
+    "builder": "offlinePlayer",
+    "evidence": "commands.behavior.ts:`await waitMsg(a, markA, /^coff p=Ghost$/);`"
+  },
+  "org.skriptlang.skript.bukkit.worldborder.elements.effects.EffWorldBorderExpand": {
+    "status": "partial",
+    "builder": "setBorderSize",
+    "note": "grow/shrink by an amount and radius forms cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprDamageCause": {
+    "status": "verified",
+    "builder": "damageCause",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"player victim (fall)\", 10_000);`"
+  },
+  "ch.njol.skript.expressions.ExprAttacker": {
+    "status": "verified",
+    "builder": "attacker",
+    "evidence": "events3.behavior.ts:`await waitNew(bot, m, \"player died (attacker: <none>)\", 20_000);`"
+  },
+  "ch.njol.skript.expressions.ExprDamage": {
+    "status": "verified",
+    "builder": "damageAmount",
+    "evidence": "gameplay.behavior.ts:`expectHealth(plain, 20 - amt * 2 - 1.5, 20 - amt * 2 + 0.01, \"PlainBot`"
+  },
+  "org.skriptlang.skript.bukkit.block.furnace.elements.expressions.ExprFurnaceEventItems": {
+    "status": "verified",
+    "builder": "smeltedItem",
+    "evidence": "smelt.behavior.ts:`await waitNew(bot.messages, mark, \"smelted gold ingot\");`"
+  },
+  "org.skriptlang.skript.bukkit.entity.interactions.elements.expressions.ExprInteractionDimensions": {
+    "status": "verified",
+    "builder": "setInteraction",
+    "evidence": "interactions.behavior.ts:`expect(\"size\", [...box.numbers(\"width\"), ...box.numbers(\"height\")], [1`"
+  },
+  "ch.njol.skript.conditions.CondHasScoreboardTag": {
+    "status": "verified",
+    "builder": "displayTagged",
+    "evidence": "displays.behavior.ts:`expect(\"it stayed\", await count(bot, beside), 1);`"
+  },
+  "ch.njol.skript.expressions.ExprEntities": {
+    "status": "partial",
+    "builder": "loopPlayers/displaysTagged",
+    "note": "radius, world and type selections cannot be written (all players and tagged entities only)"
+  },
+  "ch.njol.skript.expressions.ExprClicked": {
+    "status": "verified",
+    "builder": "clickedEntity",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"entity click villager / villager by EvBot\", 10_000);`"
+  },
+  "org.skriptlang.skript.bukkit.fishing.elements.expressions.ExprFishingHook": {
+    "status": "verified",
+    "builder": "fishingHook",
+    "evidence": "fishing.behavior.ts:`await waitNew(bot, m, \"fish cast (hook: fish hook)\", 10_000);`"
+  },
+  "org.skriptlang.skript.bukkit.fishing.elements.expressions.ExprFishingHookEntity": {
+    "status": "verified",
+    "builder": "hookedEntity",
+    "evidence": "fishing2.behavior.ts:`await waitNew(bot, h, \"hooked zombie\", 6_000);`"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#*on_chat": {
+    "status": "verified",
+    "builder": "onChat",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"pong\");`"
+  },
+  "ch.njol.skript.effects.EffStopSound": {
+    "status": "verified",
+    "builder": "stopSound",
+    "evidence": "music.behavior.ts:`JSON.stringify(bot.soundStops()) ===`"
+  },
+  "ch.njol.skript.expressions.ExprRandomNumber": {
+    "status": "verified",
+    "builder": "randomNumber/randomInteger",
+    "evidence": "random.behavior.ts:`await bot.waitForMessage(/^roll: [1-6]$/);`"
+  },
+  "ch.njol.skript.conditions.CondChance": {
+    "status": "verified",
+    "builder": "chance",
+    "evidence": "random.behavior.ts:`await bot.waitForMessage(\"chancebounds: never=0 always=50\");`"
+  },
+  "ch.njol.skript.expressions.ExprLastSpawnedEntity": {
+    "status": "verified",
+    "builder": "lastSpawnedEntity",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(\"entcheck: tag=boss\");`"
+  },
+  "ch.njol.skript.expressions.ExprHealth": {
+    "status": "verified",
+    "builder": "healthOf/setHealth",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /hp=6\\/10 food=4 sat=2\\.5 gm=survival xp=0 lv=0/);`"
+  },
+  "ch.njol.skript.expressions.ExprMaxHealth": {
+    "status": "verified",
+    "builder": "maxHealthOf/setMaxHealth",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /hp=6\\/10 food=4 sat=2\\.5 gm=survival xp=0 lv=0/);`"
+  },
+  "ch.njol.skript.expressions.ExprFoodLevel": {
+    "status": "verified",
+    "builder": "foodLevelOf/setFoodLevel",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /hp=6\\/10 food=4 sat=2\\.5 gm=survival xp=0 lv=0/);`"
+  },
+  "ch.njol.skript.expressions.ExprSaturation": {
+    "status": "verified",
+    "builder": "saturationOf/setSaturation",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /hp=6\\/10 food=4 sat=2\\.5 gm=survival xp=0 lv=0/);`"
+  },
+  "org.skriptlang.skript.bukkit.entity.player.elements.expressions.ExprGameMode": {
+    "status": "verified",
+    "builder": "gameModeOf/setGameMode",
+    "evidence": "state.behavior.ts:`await waitFor(\"creative mode\", () => bot.gameMode() === \"creative\");`"
+  },
+  "org.skriptlang.skript.bukkit.potion.elements.effects.EffApplyPotionEffect": {
+    "status": "verified",
+    "builder": "applyPotion",
+    "evidence": "state.behavior.ts:`await waitFor(\"regenerated to >=12 HP\", () => bot.health() >= 12, 12_0`"
+  },
+  "ch.njol.skript.expressions.ExprWeather": {
+    "status": "verified",
+    "builder": "worldWeather",
+    "evidence": "world.behavior.ts:`await waitMsg(mark, /weather=clear/);`"
+  },
+  "ch.njol.skript.conditions.CondCancelled": {
+    "status": "verified",
+    "builder": "eventCancelled",
+    "evidence": "priority.behavior.ts:`await waitForPrio(observer, m, \"[prio] low-2 saw cancelled for GuardBo`"
+  },
+  "ch.njol.skript.conditions.CondPermission": {
+    "status": "verified",
+    "builder": "hasPermission",
+    "evidence": "kit.behavior.ts:`await bot.waitForMessage(/権限がありません/);`"
+  },
+  "ceil": {
+    "status": "verified",
+    "builder": "ceil",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "round": {
+    "status": "verified",
+    "builder": "round",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "abs": {
+    "status": "verified",
+    "builder": "abs",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "sqrt": {
+    "status": "verified",
+    "builder": "sqrt",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "min": {
+    "status": "verified",
+    "builder": "min",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"minmax: min=3, max=10, missmin=7\");`"
+  },
+  "max": {
+    "status": "verified",
+    "builder": "max",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"minmax: min=3, max=10, missmin=7\");`"
+  },
+  "mod": {
+    "status": "verified",
+    "builder": "remainder",
+    "evidence": "logic.behavior.ts:`await bot.waitForMessage(\"calc: double=14, half=3.5, mod3=1\");`"
+  },
+  "floor": {
+    "status": "verified",
+    "builder": "floor",
+    "evidence": "math.behavior.ts:`await bot.waitForMessage(\"math: floor=2, ceil=3, round=3, abs=2.5, sqr`"
+  },
+  "ch.njol.skript.effects.EffReplace": {
+    "status": "verified",
+    "builder": "replaceFirstIn/replaceAllIn",
+    "evidence": "text.behavior.ts:`await waitNew(bot, mark, \"first=bonana\");`"
+  },
+  "ch.njol.skript.expressions.ExprNoDamageTime": {
+    "status": "verified",
+    "builder": "setNoDamageTicks",
+    "evidence": "mobcontrol.behavior.ts:`expect(\"hits\", await ask(bot, \"/mchits\", /^mchits: /), \"mchits: 4.5 4`"
+  },
+  "ch.njol.skript.expressions.ExprTotalExperience": {
+    "status": "verified",
+    "builder": "experienceOf",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /xp=50 lv=4/);`"
+  },
+  "ch.njol.skript.effects.EffReturn": {
+    "status": "emitted",
+    "builder": "returnValue",
+    "note": "golden-tested (tests/golden/functions.test.ts); Skript does not retain return as a trigger item for the corpus walk"
+  },
+  "ch.njol.skript.effects.EffExit": {
+    "status": "partial",
+    "builder": "stopTrigger",
+    "note": "numbered and all-sections exit forms cannot be written (bare stop only)"
+  },
+  "ch.njol.skript.effects.EffCustomName": {
+    "status": "verified",
+    "builder": "setCustomName",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(/entstrip: name=Renamed/);`"
+  },
+  "ch.njol.skript.conditions.CondIsCustomNameVisible": {
+    "status": "verified",
+    "builder": "customNameVisible",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(\"entcheck: vis=on\");`"
+  },
+  "ch.njol.skript.expressions.ExprAI": {
+    "status": "verified",
+    "builder": "hasAi",
+    "evidence": "entity.behavior.ts:`await bot.waitForMessage(\"entcheck: ai=off\");`"
+  },
+  "ch.njol.skript.expressions.ExprLevel": {
+    "status": "verified",
+    "builder": "levelOf",
+    "evidence": "state.behavior.ts:`await waitMsg(mark, /hp=6\\/10 food=4 sat=2\\.5 gm=survival xp=0 lv=0/);`"
+  },
+  "org.skriptlang.skript.bukkit.item.elements.ExprLore": {
+    "status": "partial",
+    "builder": "loreOf",
+    "note": "single lore line forms cannot be written"
+  },
+  "ch.njol.skript.expressions.ExprBlock": {
+    "status": "verified",
+    "builder": "blockAt",
+    "evidence": "conversions.behavior.ts:`\"block glass, above air\",`"
+  },
+  "org.skriptlang.skript.bukkit.bossbar.elements.conditions.CondHasBossBarFlag": {
+    "status": "verified",
+    "builder": "bossBarCreatesFog",
+    "evidence": "bossbar.behavior.ts:`\"BB4 fog=on\",`"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.text.elements.effects.EffTextDisplayDropShadow": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"text shadow\", sign.raw(\"shadow\"), \"1b\");`"
+  },
+  "ch.njol.skript.expressions.ExprInventorySlot": {
+    "status": "verified",
+    "builder": "slotItem",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"s10=5 stones\");`"
+  },
+  "axisAngle": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"rotation\", sign.numbers(\"left_rotation\"), [0, 0.707, 0, 0.707]`"
+  },
+  "rgb": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"background\", sign.numbers(\"background\"), [0x280a141e]);`"
+  },
+  "vector": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"scale\", sign.numbers(\"scale\"), [1, 2, 3]);`"
+  },
+  "concat": {
+    "status": "verified",
+    "builder": "biomeOf",
+    "evidence": "terrain.behavior.ts:`await expectRun(\"trbiome\", \"biome: desert\", \"biome at the block: deser`"
+  },
+  "location": {
+    "status": "verified",
+    "builder": "location",
+    "evidence": "terrain.behavior.ts:`await expectRun(\"trtop\", \"top: -49\");`"
+  },
+  "org.bukkit.attribute.Attribute": {
+    "status": "verified",
+    "builder": "attributeOf",
+    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+  },
+  "org.bukkit.inventory.EquipmentSlot": {
+    "status": "verified",
+    "builder": "setEquipment",
+    "evidence": "entity.behavior.ts:`? /entcheck: helmet=iron helmet chest=iron chestplate hand=iron sword off=air boots=air na`"
+  },
+  "org.bukkit.boss.KeyedBossBar": {
+    "status": "verified",
+    "builder": "keyedBossBar",
+    "evidence": "bossbar.behavior.ts:`await waitNew(bot, mark, line, 20_000);`"
+  },
+  "org.bukkit.boss.BarStyle": {
+    "status": "verified",
+    "builder": "setBossBarStyle",
+    "evidence": "bossbar.behavior.ts:`\"BB3 style=6 segments\",`"
+  },
+  "org.bukkit.event.inventory.ClickType": {
+    "status": "verified",
+    "builder": "clickedClickType",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"ct=left mouse button\");`"
+  },
+  "org.bukkit.event.entity.EntityDamageEvent$DamageCause": {
+    "status": "verified",
+    "builder": "damageCause",
+    "evidence": "events2.behavior.ts:`await waitNew(bot, m, \"player victim (fall)\", 10_000);`"
+  },
+  "org.skriptlang.skript.bukkit.entity.EntityType": {
+    "status": "verified",
+    "builder": "typeOf",
+    "evidence": "entitytypes.behavior.ts:`await expectSaid(\"ettypes\", [`"
+  },
+  "org.bukkit.event.player.PlayerFishEvent$State": {
+    "status": "verified",
+    "builder": "eventFishingState",
+    "evidence": "fishing.behavior.ts:`await waitNew(bot, m, \"fish state fishing line cast\", 10_000);`"
+  },
+  "org.bukkit.entity.ItemDisplay$ItemDisplayTransform": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"item transform\", sword.raw(\"item_display\"), '\"gui\"');`"
+  },
+  "org.bukkit.entity.TextDisplay$TextAlignment": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"alignment\", sign.raw(\"alignment\"), '\"left\"');`"
+  },
+  "org.bukkit.entity.Display$Billboard": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"billboard\", sign.raw(\"billboard\"), '\"center\"');`"
+  },
+  "org.bukkit.SoundCategory": {
+    "status": "verified",
+    "builder": "playSound",
+    "evidence": "music.behavior.ts:`orb.category === \"master\" &&`"
+  },
+  "ch.njol.skript.util.slot.Slot": {
+    "status": "verified",
+    "builder": "slotItem",
+    "evidence": "gui2.behavior.ts:`await waitNew(bot, mark, \"s10=5 stones\");`"
+  },
+  "org.skriptlang.skript.bukkit.misc.elements.expressions.ExprItemOfEntity": {
+    "status": "verified",
+    "builder": "itemOfEntity",
+    "evidence": "events3.behavior.ts:`await waitNew(bot, m, \"entity dropped egg by chicken\", 25_000);`"
+  },
+  "ch.njol.skript.events.EvtBlock#burn": {
+    "builder": "onBlockBurn"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#flow": {
+    "builder": "onBlockFlow"
+  },
+  "ch.njol.skript.lang.util.SimpleEvent#ignition": {
+    "builder": "onBlockIgnite"
+  },
+  "ch.njol.skript.events.EvtPressurePlate#pressure_plate_trip": {
+    "builder": "onPressurePlate"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.text.elements.effects.EffTextDisplaySeeThroughBlocks": {
+    "status": "verified",
+    "builder": "setDisplay",
+    "evidence": "displays.behavior.ts:`expect(\"see through\", sign.raw(\"see_through\"), \"1b\");`"
+  },
+  "ch.njol.skript.events.EvtMove#move_rotate": {
+    "status": "partial",
+    "builder": "onMove",
+    "note": "entity-type and turn-around forms cannot be written (player-move form only)"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayBillboard": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayBrightness": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayGlowOverride": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayInterpolation": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayShadow": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayTeleportDuration": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayTransformationRotation": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayTransformationScaleTranslation": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.elements.expressions.ExprDisplayViewRange": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.item.elements.ExprItemModel": {
+    "builder": "itemModelOf"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.text.elements.expressions.ExprTextDisplayAlignment": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.text.elements.expressions.ExprTextDisplayLineWidth": {
+    "builder": "setDisplay"
+  },
+  "org.skriptlang.skript.bukkit.entity.displays.text.elements.expressions.ExprTextDisplayOpacity": {
+    "builder": "setDisplay"
+  },
+  "ch.njol.skript.expressions.ExprWorldFromName": {
+    "builder": "world"
+  }
+}

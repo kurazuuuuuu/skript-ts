@@ -160,20 +160,11 @@ final class Cloudflare {
             return;
         }
 
-        // Parameter conversion mirrors the JDBC binder's contract:
-        // null, strings, numbers (as doubles) and booleans bind
-        // natively; anything else binds as its string form.
+        // Template.parameters() gives null, text, numbers and booleans.
+        // Every number is sent as a double.
         List<Object> converted = new ArrayList<>();
-        if (params != null) {
-            for (Object value : params) {
-                if (value == null || value instanceof String || value instanceof Boolean) {
-                    converted.add(value);
-                } else if (value instanceof Number number) {
-                    converted.add(number.doubleValue());
-                } else {
-                    converted.add(String.valueOf(value));
-                }
-            }
+        for (Object value : params) {
+            converted.add(value instanceof Number number ? number.doubleValue() : value);
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();

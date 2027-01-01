@@ -19,6 +19,7 @@ describe("SharpSK builtin slice (phase 7, engine-only)", () => {
     expect(kinds).toEqual([
       "command",
       "extEvent:skript-ts-timers:timerTick",
+      "extEvent:skript-ts-timers:timerTick",
       "extEvent:skript-ts-timers:timerComplete",
       "command",
       "command",
@@ -30,7 +31,7 @@ describe("SharpSK builtin slice (phase 7, engine-only)", () => {
       "send",
     ]);
     expect(ir.body[1]?.body.map((s) => s.kind)).toEqual(["broadcast"]);
-    expect(ir.body[6]?.body.map((s) => s.kind)).toEqual(["if"]);
+    expect(ir.body[7]?.body.map((s) => s.kind)).toEqual(["if"]);
     expect(ir.extensions).toEqual({ "skript-ts-timers": "1.0.0" });
   });
 

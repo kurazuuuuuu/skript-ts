@@ -241,8 +241,10 @@ export function connectBlocks(
   const { world, previous } = options;
   const outside = new Map<string, OutsideBlock>();
   // What a cell that is not drawn holds once the Ver. is applied.
+  // A base that only knows the drawn range throws beside it; such
+  // a cell has no base block there, so it reads as air (issue #255).
   const undrawn = (x: number, y: number, z: number): string => {
-    const base = canvas.baseAt(x, y, z);
+    const base = baseOf(canvas, x, y, z);
     const before = previous?.get(x, y, z) ?? base;
     return before === base ? (world?.(x, y, z) ?? base) : base;
   };
@@ -321,6 +323,15 @@ const workedOut = (block: Block): ReadonlyMap<string, string> =>
 
 const NO_STATES: ReadonlyMap<string, string> = new Map();
 
+/** The base block at a position, or air where the base function has no answer there. */
+function baseOf(canvas: WorldCanvas, x: number, y: number, z: number): string {
+  try {
+    return canvas.baseAt(x, y, z);
+  } catch {
+    return "air";
+  }
+}
+
 /** Where something drawn changed, seen from a block outside. */
 interface Changed {
   sides: Side[];
@@ -361,6 +372,12 @@ function outsideCells(
   const found = new Map<string, Cell & { changed: Changed }>();
   const look = (x: number, y: number, z: number, from: Side | "above"): void => {
     if (canvas.get(x, y, z) !== null) return;
+    // A cell the last Ver. drew with something other than its base
+    // is given up by the diff (previous -> base), not joined from
+    // outside; an outside pair there would mask the removal
+    // (issue #255).
+    const before = previous.get(x, y, z);
+    if (before !== null && before !== baseOf(canvas, x, y, z)) return;
     const key = `${x},${y},${z}`;
     let cell = found.get(key);
     if (cell === undefined) {
@@ -385,7 +402,7 @@ function outsideCells(
   // A cell that is no longer drawn becomes its base block, unless it is that already.
   forEachCell(previous, drawn, (x, y, z, id) => {
     if (canvas.get(x, y, z) !== null) return;
-    if (previous.palette[id] !== canvas.baseAt(x, y, z)) visit(x, y, z);
+    if (previous.palette[id] !== baseOf(canvas, x, y, z)) visit(x, y, z);
   });
   return [...found.values()];
 }

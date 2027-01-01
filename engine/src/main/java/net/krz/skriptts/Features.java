@@ -29,6 +29,7 @@ final class Features {
             new FillBlocksFeature(engine),
             new FishingFeature(engine),
             new FunctionsFeature(engine),
+            new HungerFeature(engine),
             new InteractionsFeature(engine),
             new InventoriesFeature(engine),
             new ItemEventsFeature(engine),

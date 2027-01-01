@@ -8,7 +8,15 @@ export default defineConfig({
   fmt: {
     // .ir.json fixtures are the exact compact output of emitIr();
     // formatting them would re-add the indentation the IR drops.
-    ignorePatterns: ["tests/fixtures/*.ir.json"],
+    // Coverage tables are generated from docs/coverage/skript-2.17.1.json
+    // by tools/coverage/generate.ts; formatting them would break the
+    // generated-files-match-data test.
+    ignorePatterns: [
+      "tests/fixtures/*.ir.json",
+      "docs/coverage.md",
+      "docs/coverage.ja.md",
+      "docs/coverage/*.json",
+    ],
   },
   // tools/ai-review is a separate package with its own vitest config
   // and test settings (`pnpm --dir tools/ai-review test`).

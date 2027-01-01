@@ -61,7 +61,7 @@
  * With --json, progress is written to stderr and a single JSON result
  * object is printed to stdout. Exit code is 0 on success, 1 on failure.
  */
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -571,6 +571,19 @@ function wipeSandboxState(serverDir: string): void {
   // preconditions (e.g. a bot opped by an earlier run stays op).
   const ops = join(serverDir, "ops.json");
   if (existsSync(ops)) rmSync(ops);
+}
+
+/**
+ * Turn spawn protection off. While any operator exists, also an offline one
+ * of an earlier suite, it ignores every right click near the spawn by a bot
+ * that is none, and no event tells of it. Paper reads the file as it starts.
+ */
+function disableSpawnProtection(serverDir: string): void {
+  const file = join(serverDir, "server.properties");
+  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const others = text.split(/\r?\n/).filter((line) => !/^\s*spawn-protection\s*[=:]/.test(line));
+  while (others.at(-1) === "") others.pop();
+  writeFileSync(file, [...others, "spawn-protection=0", ""].join("\n"));
 }
 
 function firstLine(err: unknown): string {
@@ -1259,6 +1272,7 @@ async function main(): Promise<number> {
     await runStage("Server start", async (h) => {
       if (build === null) throw new Error("build result missing");
       if (opts.fresh) wipeSandboxState(serverDir);
+      disableSpawnProtection(serverDir);
       server.start();
       serverStarted = true;
       h.update("Waiting for Paper to start");

@@ -86,8 +86,11 @@ limits are in the repository's `docs/preview.md`.
 
 ## Writing a behavior suite
 
-- Wait for what you expect; a fixed `sleep` is either too short on a
-  slow machine or wasted time.
+- Wait for what you expect. To let a script's `wait` go by, use
+  `t.passTicks(n)`: the server runs those ticks as fast as it can. A
+  bot's own movement goes by the clock, and so does `t.sleep(ms)`.
+  Loading chunks does as well: after a far teleport, wait with
+  `t.waitForLoaded(x1, z1, x2, z2)` before you `fill`.
 - Look only at what arrived after the action: `bot.run(command,
   ...replies)`, or `bot.mark()` before it and `bot.waitNew(mark, ...)`
   after. `waitForMessage` accepts messages from before.

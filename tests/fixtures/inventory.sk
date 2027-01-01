@@ -61,6 +61,31 @@ command /invpartial:
         remove 100 of diamond from player
         send "invpartial: count=%amount of diamond in player%" to player
 
+command /invwall:
+    trigger:
+        set slot 0 of player to diamond
+        send "invwall: slot0=%type of slot 0 of player%" to player
+        set slot 0 of player to wall torch
+        if slot 0 of player is set:
+            send "invwall: after-wall slot0 set type=%type of slot 0 of player%" to player
+        else:
+            send "invwall: after-wall slot0 unset" to player
+        set slot 0 of player to diamond
+        set slot 0 of player to {_nothing}
+        if slot 0 of player is set:
+            send "invwall: after-unset slot0 set type=%type of slot 0 of player%" to player
+        else:
+            send "invwall: after-unset slot0 unset" to player
+        set tool of player to diamond
+        set tool of player to wall torch
+        if tool of player is set:
+            send "invwall: after-wall-equip set type=%type of tool of player%" to player
+        else:
+            send "invwall: after-wall-equip unset" to player
+        give wall torch to player
+        send "invwall: give-wall torch-count=%amount of torch in player%" to player
+        send "invwall: done" to player
+
 command /invremoveall:
     trigger:
         remove all diamond from player
