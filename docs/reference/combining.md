@@ -48,8 +48,9 @@ Then put the `definitions` of all three into `script(...)`.
   to defeat it again.
 - **Use `giveItem` in `defeated`.** What does not fit falls to the ground;
   with `give` it is lost.
-- **After an answer that pays, end the talk** with `to: null`. The next node
-  would be said even if the reward has to wait for room.
+- **After an answer that pays, see whether it did:**
+  `to: (p) => [[quest.is(p, "done"), "friend"]]`. With `to: "friend"` the NPC
+  would say that even if the reward has to wait for room.
 - **A boss of the type that is hunted counts as a kill**, too. Take another
   type, or put `when(not(beast.is(victim())), ...)` around `progress`.
 - **Forgotten `definitions`:** the build warns when those of a quest or a boss
