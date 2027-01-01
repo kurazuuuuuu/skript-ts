@@ -224,6 +224,16 @@ describe("preview of the logic around blocks", () => {
     expect(blocks(preview([later, load]))).toEqual(["0,64,0 stone"]);
   });
 
+  it("knows no command of its own in onLoad before a wait", () => {
+    const build = t.command("build", null, [place(0, 64, 0)], { executableBy: "console" });
+    const early = preview([build, t.onLoad([con("build"), place(1, 64, 0)])]);
+    expect(early.skipped.map((s) => s.why)).toEqual([
+      'Skript cannot run /build while the scripts load: put a wait(1, "ticks") before it',
+    ]);
+    const late = preview([build, t.onLoad([t.wait(1, "ticks"), con("build")])]);
+    expect(late.skipped).toEqual([]);
+  });
+
   it("follows loops, variables, arithmetic and text", () => {
     const result = run([
       t.loopTimes(2, [place(0, 0, 0)]),
