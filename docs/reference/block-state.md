@@ -4,11 +4,10 @@ Part of the [supported subset](../reference.md).
 
 A block's state — a log's `axis`, a leaf's `persistent` and
 `waterlogged`, a crop's `age` — read as one text, and the same
-text written back as the block. **Engine-only**: Skript keeps a
-block's type, not its state, so a script using this has no `.sk`
-form (measured against Skript 2.17.1: it has no syntax for a
-block's state). `examples/blockstate.ts` and its behavior suite
-pin what follows, on Paper 1.21.11.
+text written back as the block. **Engine-only**: a script using
+this has no `.sk` form (new features are engine-only, and the
+`.sk` output is fixed). `examples/blockstate.ts` and its
+behavior suite pin what follows, on Paper 1.21.11.
 
 ```ts
 set(localVar("was"), blockDataOf(here));
@@ -33,8 +32,9 @@ setBlockData(there, localVar("was"));
   a block holds is not its state and is not restored: read a
   chest, and the text says only `minecraft:chest[...]` — its
   contents, like a sign's text, do not come back with the write.
-  Overwriting a container makes what it holds disappear with it
-  (the contents do not drop), as with `setBlockAt`.
+  Overwriting a container with a different block makes what it
+  holds disappear with it (the contents do not drop), as with
+  `setBlockAt`.
 
 ## When nothing changes
 

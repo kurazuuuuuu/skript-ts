@@ -4,9 +4,8 @@ import type { Expr, SourceLoc } from "../../ast.js";
 export interface Nodes {
   event: never;
   // The block state at a place, as text such as
-  // "minecraft:oak_log[axis=x]". ENGINE-ONLY: Skript has no syntax
-  // that reads a block's state (the type of a block is all it
-  // keeps), so a script using this has no .sk form.
+  // "minecraft:oak_log[axis=x]". ENGINE-ONLY, like the statement
+  // below: a script using this has no .sk form.
   expr: { kind: "blockDataOf"; location: Expr };
   cond: never;
   // ENGINE-ONLY, like the expression: write a block state given
