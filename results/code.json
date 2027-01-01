@@ -1,0 +1,40 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1e55607406f3d346f9105a015ac532101079ebe8e6169d41e71defdec5a5bae5",
+  "summary": "`cfD1Query` の引数を `sql.values()` から `sql.parameters()` に替える変更を確認し、指摘はありません。`parameters()` の実装 (`ExtensionsFeature.java`) は、文字・数・真偽・null をそのまま渡し、それ以外を `stringify` で表示と同じ文字にします。数を double にする扱いは変更前と同じで、呼び出し元も `CloudflareAddon` の 1 箇所だけです。`cfD1Query` はエンジン専用なので `.sk` の出力には影響せず、保存される値が変わる点は本文の合意どおり変更記録に書かれています。振る舞いテストは `/cfkinds` の追加だけで既存の確認は緩めておらず、期待値の組み立ても SQL の引数の並びと一致します。追加された文書の内容は、確認した範囲 (ハンドルの環境変数、引数の扱い、文書間のアンカー) で実装と食い違いませんでした。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 91712,
+    "outputTokens": 2773,
+    "durationMs": 20171
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "engine",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 113,
+        "files": [
+          "examples/behavior/cloudflare.behavior.ts",
+          "examples/cloudflare.ts",
+          "docs/changelog/d1-parameters.md",
+          "docs/engine.md",
+          "docs/reference/cloudflare.md",
+          "engine/src/main/java/net/krz/skriptts/addons/Cloudflare.java",
+          "engine/src/main/java/net/krz/skriptts/addons/CloudflareAddon.java",
+          "src/addons/cloudflare/index.ts"
+        ]
+      }
+    ]
+  }
+}
