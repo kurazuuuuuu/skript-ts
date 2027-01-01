@@ -69,7 +69,9 @@ export default defineBehavior(async (t) => {
       await s.ask("execute if data block 6105 -60 6100 bees[0]", /Test failed/);
 
       // -- A silverfish still calls others out of the stone. --
-      s.send("setblock 6109 -61 6101 infested_stone");
+      // Over glass: one that comes out between stones hides again at once.
+      s.send("fill 6106 -56 6098 6112 -56 6104 glass");
+      s.send("setblock 6109 -55 6101 infested_stone");
       s.send("damage @e[type=silverfish,limit=1] 1 minecraft:magic");
       await s.until("another silverfish", async () => (await s.count("@e[type=silverfish]")) === 2);
     } finally {
