@@ -4,6 +4,12 @@
 // `main` is known good, so a suite none of whose inputs changed would
 // only repeat a known result. Whatever cannot be told apart runs
 // everything: a missed suite is worse than a slow run.
+//
+// New features are for the engine alone, and the .sk output is kept as
+// it is. So Skript mode only takes what can show there: the emitted .sk
+// files, a suite that changed itself, and what sets up its server, where
+// a few suites do. What drives the bots is the same in both modes, so the engine has to
+// do for it. The daily run takes everything in both.
 
 import type { Mode, Suites } from "./verify-suites.ts";
 
@@ -68,12 +74,12 @@ export const SMOKE_SUITES: readonly string[] = ["ersatz", "fontui", "kit", "pack
 // --- changed paths --------------------------------------------------------
 
 /**
- * Suites by name, or how to find them: what covers the bot library, what
- * drives the world migrations (`skript-ts world` reads the drawing, and
- * the build emits nothing for it), what uses the credentials, and the
- * suite that the file is, with those that import it.
+ * Suites by name, or how to find them: what drives the world migrations
+ * (`skript-ts world` reads the drawing, and the build emits nothing for
+ * it), what uses the credentials, and the suite that the file is, with
+ * those that import it.
  */
-export type SuiteChoice = readonly string[] | "library" | "world" | "credentials" | "file";
+export type SuiteChoice = readonly string[] | "world" | "credentials" | "file";
 
 export type Effect =
   | { kind: "none" }
@@ -85,7 +91,7 @@ export type Effect =
   | { kind: "java"; name: string }
   /** `emit`: judged by what the build emits as well. */
   | { kind: "suites"; suites: SuiteChoice; modes: readonly Mode[]; emit?: true }
-  | { kind: "all"; modes: readonly Mode[] };
+  | { kind: "all"; modes: readonly Mode[]; emit?: true };
 
 export const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
 
@@ -95,7 +101,8 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^[^/]*\.md$|^LICENSE$|^\.gitignore$/, { kind: "none" }],
   [/^engine\/(tests\/|test\.sh$)/, { kind: "none" }],
   [/^engine\//, { kind: "all", modes: ["engine"] }],
-  [/^src\/behavior\.ts$/, { kind: "suites", suites: "library", modes: MODES }],
+  // The bots. Next to every suite goes through most of it.
+  [/^src\/behavior\.ts$/, { kind: "all", modes: ["engine"] }],
   [
     /^(src\/world\/|src\/cli\/(block-states|world)\.ts$|examples\/worldmap\.ts$)/,
     { kind: "suites", suites: "world", modes: ["engine"], emit: true },
@@ -131,13 +138,11 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
 /** `library`: the files that the bot library consists of (see libraryFiles). */
 export function effectOfPath(path: string, library: ReadonlySet<string> = new Set()): Effect {
   const effect = effectByPath(path);
-  if (!library.has(path) || (effect.kind === "suites" && effect.suites === "library")) {
-    return effect;
-  }
+  if (!library.has(path) || effect.kind === "all") return effect;
   // A part of the bot library in a file of its own, which may serve the
   // build as well.
   return effect.kind === "emit"
-    ? { kind: "suites", suites: "library", modes: MODES, emit: true }
+    ? { kind: "all", modes: ["engine"], emit: true }
     : { kind: "all", modes: MODES };
 }
 
@@ -153,26 +158,24 @@ function effectByPath(path: string): Effect {
 }
 
 /**
- * The suites of an effect in one mode, or null for every suite: nothing
- * imports that helper, or not in a way that can be told.
+ * The suites of an effect in one mode, without those that do nothing in
+ * it. null for every suite: nothing is known to import that helper.
  */
 export function chosenSuites(
   path: string,
   choice: SuiteChoice,
   mode: Mode,
   suites: Suites,
-  library: string,
 ): readonly string[] | null {
-  if (typeof choice !== "string") return choice;
-  if (choice === "library") return suites.ofLibrary(library, mode);
-  if (choice === "world") return suites.ofSample("worldmap");
+  if (typeof choice !== "string") return suites.runningIn(mode, choice);
   if (choice === "credentials") return suites.using(CREDENTIALS, mode);
-  return suites.ofFile(path);
+  const chosen = choice === "world" ? suites.ofSample("worldmap") : suites.ofFile(path);
+  return chosen && suites.runningIn(mode, chosen);
 }
 
 /** Does it take both sides, built, to judge the effect? */
 export const needsComparison = (effect: Effect): boolean =>
-  effect.kind === "suites" ? effect.emit === true : !["none", "all"].includes(effect.kind);
+  effect.kind === "suites" || effect.kind === "all" ? effect.emit === true : effect.kind !== "none";
 
 // --- emitted files ----------------------------------------------------------
 
@@ -186,12 +189,14 @@ export function planEmitted(file: string, suites: Suites, plans: Record<Mode, Mo
     return;
   }
   const match = /^([^/]+)(\.sk|\.ir\.json)$/.exec(file);
-  const affected = match === null ? null : suitesOfSample(match[1] as string, suites);
-  if (match === null || affected === null) {
+  if (match === null) {
     for (const mode of MODES) plans[mode].all.push(`${reason}, which no rule knows`);
     return;
   }
-  plans[match[2] === ".sk" ? "skript" : "engine"].addSuites(affected, reason);
+  const mode = match[2] === ".sk" ? "skript" : "engine";
+  const affected = suitesOfSample(match[1] as string, suites);
+  if (affected === null) plans[mode].all.push(`${reason}, which has no suite`);
+  else plans[mode].addSuites(suites.runningIn(mode, affected), reason);
 }
 
 // --- the engine -------------------------------------------------------------
@@ -647,19 +652,23 @@ export function resolvedDependencies(lockfile: string, root: string): string {
 }
 
 /** Add what a difference between two lockfiles affects. */
-export function planDependencies(base: string, head: string, plans: Record<Mode, ModePlan>): void {
+export function planDependencies(
+  base: string,
+  head: string,
+  suites: Suites,
+  plans: Record<Mode, ModePlan>,
+): void {
   const changed = (root: string): boolean =>
     resolvedDependencies(base, root) !== resolvedDependencies(head, root);
   // The bots.
-  if (changed("mineflayer")) {
-    for (const mode of MODES) plans[mode].all.push("mineflayer or its dependencies changed");
-  }
+  if (changed("mineflayer")) plans.engine.all.push("mineflayer or its dependencies changed");
   // They run and check the CLI. What it emits is compared by the unit
   // tests; the comparison here has one set of dependencies only.
   for (const root of ["tsx", "typescript"]) {
     if (!changed(root)) continue;
     for (const mode of MODES) {
-      plans[mode].addSuites(SMOKE_SUITES, `${root} or its dependencies changed`);
+      const names = suites.runningIn(mode, SMOKE_SUITES);
+      plans[mode].addSuites(names, `${root} or its dependencies changed`);
     }
   }
 }

@@ -95,7 +95,7 @@ function compare(
   try {
     if ([...effects.values()].some((effect) => effect.kind === "dependencies")) {
       const lock = (tree: string): string => readFileSync(join(tree, "pnpm-lock.yaml"), "utf8");
-      planDependencies(lock(baseTree), lock("."), plans);
+      planDependencies(lock(baseTree), lock("."), suites, plans);
     }
     // Both sides are built with the dependencies of this checkout.
     symlinkSync(join(process.cwd(), "node_modules"), join(baseTree, "node_modules"));
@@ -136,14 +136,13 @@ function planPullRequest(plans: Plans): void {
   const effects = new Map(paths.map((path) => [path, effectOfPath(path, ofLibrary)]));
   const suites = readSuites();
   const existing = suites.names();
-  const library = readFileSync("src/behavior.ts", "utf8");
   for (const [path, effect] of effects) {
     console.log(`changed: ${path} (${effect.kind})`);
     if (effect.kind === "all") {
       for (const mode of effect.modes) plans[mode].all.push(`${path} changed`);
     } else if (effect.kind === "suites") {
       for (const mode of effect.modes) {
-        const chosen = chosenSuites(path, effect.suites, mode, suites, library);
+        const chosen = chosenSuites(path, effect.suites, mode, suites);
         if (chosen === null) {
           plans[mode].all.push(`${path} changed, which no suite is known to import`);
           continue;

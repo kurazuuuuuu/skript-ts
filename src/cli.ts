@@ -1333,7 +1333,19 @@ async function main(): Promise<number> {
       if (!parser.allLoadedOk)
         throw new Error("Missing 'All scripts loaded without errors' at startup");
       if (!parser.reloadOk) throw new Error("Could not confirm a successful reload");
-      return { note: "0 errors" };
+      // Only the start says how many; it reads the same files as the reload.
+      const loadedCount = parser.loadedScriptCount ?? 0;
+      // It takes no file or folder whose name starts with "-" (probed).
+      const expected = build.scripts.filter(
+        (s) => !s.engineOnly && !/(?:^|[\\/])-/.test(s.rel),
+      ).length;
+      if (loadedCount !== expected) {
+        throw new Error(
+          `Skript loaded ${loadedCount} script${loadedCount === 1 ? "" : "s"} (expected ${expected}; ` +
+            "any other .sk file in plugins/Skript/scripts counts as well)",
+        );
+      }
+      return { note: `Skript: ${loadedCount} script${loadedCount === 1 ? "" : "s"}, 0 errors` };
     });
 
     // 6. Behavior tests
