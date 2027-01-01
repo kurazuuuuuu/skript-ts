@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "7592e5b9e8a1701f3d565d23eaaf8006f0da5546225b9b49ca00b03e2a8a68bf",
+  "summary": "`resetWorld`・`fixWorld` の名前空間付きコマンドと返事の確認、`src/cli.ts` の呼び出し位置、偽サーバーを使うテスト、`quest`・`mobcontrol` の変更、日英の文書を確かめました。Crit・Major に当たる問題は見つかりません。`.sk` の出力とエンジンには触れておらず、テストは足されていて、関所は緩んでいません。`mobcontrol` で消した「ピースフルに戻す」行は、各スイートの前の `resetWorld` が代わりを務めます。指摘は、失敗時の診断と文書の言い回しに関する nit 2 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "verify 後の難易度が peaceful とは限らない",
+      "detail": "skill の文書は、`server/` のワールドに最後の `verify` が設定した「peaceful difficulty」が残ると書いています。実際には、`resetWorld` は各スイートの前にだけ戻します。`gameplay`・`entity`・`state` などはスイート内で `difficulty easy` にするので、最後のスイートが変えた難易度や時刻が残ることがあります。",
+      "failureScenario": "難易度を変えるスイートで `verify` が終わったあと、エージェントが peaceful だと思ってプローブすると、敵モブが残る状態で測ることになります。",
+      "file": "skills/skript-ts/verification.md",
+      "line": 115
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "1回目の kill だけ失敗すると2回目を名指しする",
+      "detail": "`resetWorld` は返事を順に探します。2つの `kill` は同じ正規表現 `KILLED` を使うため、1回目の返事が無く2回目の返事があると、2回目の返事が1回目に割り当てられます。その結果、エラーは `type=minecraft:item` のほうが効かなかったと報告します。スイートは正しく失敗し、サーバーの返事も全部付くので、影響は診断の読み違いだけです。",
+      "failureScenario": "1回目の `kill @e[type=!minecraft:player]` だけが失敗すると、エラー文は2回目の `kill` が効かなかったと表示し、調べる人が別のコマンドを追います。",
+      "file": "src/cli/test-world.ts",
+      "line": 70
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 127007,
+    "outputTokens": 4297,
+    "durationMs": 32190
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs",
+          "skills",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 202,
+        "files": [
+          "tests/cli-entry/fixture.ts",
+          "tests/cli-entry/world-reset.test.ts",
+          "tests/test-world.test.ts",
+          "src/cli/test-world.ts",
+          "docs/changelog/fixed-test-world.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "skills/skript-ts/verification.md",
+          "examples/behavior/mobcontrol.behavior.ts",
+          "examples/behavior/quest.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
