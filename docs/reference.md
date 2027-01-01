@@ -28,6 +28,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   arithmetic, math functions, randomness
 - [Conditions](reference/conditions.md)
 - [Lists, loops, while and wait](reference/lists-and-loops.md)
+- [Logic in while loops](reference/while-logic.md) — `and`, `or` and `not`
+  in the head
 - [Variable handles](reference/variables.md)
 - [Method chains](reference/method-chains.md)
 - [Custom functions](reference/functions.md)

@@ -110,8 +110,7 @@ text "5" are the same entry) and are case-insensitive.
 - `loopList(list, body)`, `loopTimes(n, body)`,
   `loopRange(a, b, body)` — inside, `loopValue()` and (list
   loops only) `loopIndex()`.
-- `whileLoop(cond, body)` — the head must be a **leaf** condition
-  or `not(leaf)`.
+- `whileLoop(cond, body)` — any condition, composite ones too.
 - `wait(1, "seconds")` — continuation semantics: everything
   after it runs after the delay, in order.
 
