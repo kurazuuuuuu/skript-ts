@@ -73,6 +73,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Quests](reference/quests.md) — stages, counts and rewards
 - [Bosses](reference/bosses.md) (engine-only) — phases, skills, a boss bar
   and a reward
+- [Combining a quest, a boss and an NPC](reference/combining.md)
+  (engine-only) — a whole story, and how its parts are joined
 - [Choices in the chat](reference/choices.md) — clickable answers
   (engine-only)
 - [NPCs](reference/npcs.md) — characters with a conversation

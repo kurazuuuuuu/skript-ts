@@ -229,6 +229,7 @@ a complete program that doubles as a golden-test fixture:
 | World borders, also moving over a time         | `examples/worldborder.ts`                                                    |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
 | Bosses: phases, skills, rewards (engine)       | `examples/boss.ts`                                                           |
+| A story: quest, boss and NPC together (engine) | `examples/adventure.ts`, `docs/reference/combining.md`                       |
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
 | Filling and clearing boxes of blocks (engine)  | `examples/fillblocks.ts`                                                     |
 | Conversations, yes / no in the chat (engine)   | `examples/choices.ts`                                                        |

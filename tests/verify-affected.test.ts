@@ -542,9 +542,9 @@ describe("engine changes", () => {
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe(
       "conversions,oddplaces,terrain,world",
     );
-    // Reached through healthOf as well, which only these six use.
+    // Reached through healthOf as well, which only these seven use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "boss,bossrules,conversions,mobcontrol,stale,state",
+      "adventure,boss,bossrules,conversions,mobcontrol,stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.
