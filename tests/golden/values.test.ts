@@ -71,6 +71,15 @@ describe("orElse: the value or its default (feedback #9)", () => {
     expect(emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), "plain")))])))).toBe(
       'on join:\n    broadcast "%({rate} otherwise "plain")%"\n',
     );
+    // The same limit holds in a variable index (probed: the
+    // generated .sk fails to load under Skript either way), so
+    // the refusal is not specific to orElse.
+    expect(() =>
+      emit(script(onJoin([broadcast(fmt(variable("stats", fmt("total::", num(1)))))]))),
+    ).toThrow(/cannot be embedded in a message/);
+    expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("a%b"))))])))).toThrow(
+      /cannot be embedded in a message/,
+    );
   });
   it("the result type comes from the fallback", () => {
     const needsNum = (e: NumExpr): void => void e;
