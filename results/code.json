@@ -1,0 +1,76 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "dc4144f03c04b7d02649ced9fd5ff9c6a29fb6c2925e4c121f5d2f1f87bcb0ec",
+  "summary": "`HungerFeature.java` のろうそくケーキ判定と `PluginCall.java` の末尾コード除去を、周辺の実装・テスト・文書と照らしました。どちらもエンジン専用の機能で、`.sk` の出力には影響せず、Crit に当たるものはありません。ただし、ろうそくケーキの1口目の挙動は文書の説明が誤りと考えられ、追加した振る舞いテストは今回の修正がなくても通ります。text 引数の扱いは、PR の説明に反して拡張の `text()` の規則と一致していません。ろうそくケーキの挙動はリポジトリ内に根拠がなく、バニラと Paper の実装についての知識に基づく判断で、実サーバーでは確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "ろうそくケーキの1口目は満腹度が増える(文書が逆)",
+      "detail": "`docs/reference/hunger.md`・`hunger.ja.md`・`HungerFeature.java` のコメント(85〜87行)は「ろうそくを外すだけの一口では満腹度は増えない」としています。PR の本文も同じ説明です。バニラの `CandleCakeBlock` は、右クリックで `CakeBlock.eat` を呼んで満腹度を2ポイント増やし、1口かじられた `cake` に置き換えてろうそくを落とします。つまり1口目から食べています(リポジトリ外の知識に基づく判断です)。追加テストも1口目の後にブロックが `cake` になるのを待ち、満腹度は `>= 12` としか確かめていないため、この説明を裏付けていません。本文には probe の結果もありません。実機で確かめて、文書(英日)とコメントを直してください。",
+      "failureScenario": "文書を読んだ人が「1口目は数えなくてよい」と考えて食事のコストを組むと、実際には1口目で `foodChange()` が 1、`eatingFood()` が真になり、想定と違う処理が走ります。",
+      "file": "docs/reference/hunger.md",
+      "line": 55
+    },
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "text 引数の末尾コード除去が拡張の規則と食い違う",
+      "detail": "`PluginCall.java` のコメントと本文は「拡張の描画と同じ後処理」としていますが、事実と違います。`ExtensionsFeature.text()` が末尾コードを落とすのは `string`/`format` ノード(`renderForExtension`)だけです。変数などは `stringify(evalExpr(...))` のままで、値の末尾コードは残ります。これは #235 の決定で、`docs/changelog/extension-text-and-empty-lists.md` の「a value's own trailing color code is kept」と `ExtensionsTest.java` 217行にも書かれています。今回の変更で、同じ値が拡張とプラグインで違う文字列になります。また `docs/reference/plugin-apis.md`・`.ja.md` の Values 節には、この新しい規則が書かれていません。意図した違いならコメントを直して参照文書(英日)に明記し、そうでなければ拡張の規則に合わせてください。",
+      "failureScenario": "変数に入った `§c` のような色コードをプラグインの text 引数に渡し、プラグイン側で後ろに文字を続けて色付けする場合、コードが消えて色が付きません。コードだけの値は空文字になります。",
+      "file": "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+      "line": 411
+    },
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "ろうそくケーキのテストが修正なしでも通る",
+      "detail": "1回目の右クリックの後、ブロックが `cake` になってから `from = bot.mark()` を取り、2回目の右クリックの `food: 1 eating` を待っています。2回目は通常の `cake` への操作で、修正前から `eatingFood()` は真です。ろうそくケーキに対する1口目のメッセージは検査していません。そのため `isCake` の追加を戻してもテストは通ります。本文の「ろうそくケーキを食べると `eatingFood()` が真になることを確認」は、このテストでは確認できていません。1回目の右クリックの前に mark を取り、その一口の `food: 1 eating` と満腹度 12 を確かめてください。色付き・無地の両方を見るとなお確実です。",
+      "failureScenario": "今後 `isCake` からろうそくケーキが外れても `hunger` スイートは合格し、#287 の不具合が気付かれずに戻ります。",
+      "file": "examples/behavior/hunger.behavior.ts",
+      "line": 172
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "プラグインAPIの修正が hunger の changelog にある",
+      "detail": "text 引数の末尾コードの修正は hunger の機能と関係がありませんが、`docs/changelog/hunger.md` に書かれています。`docs/changelog/plugin-apis.md` か独立した項目に移すと、辿りやすくなります。",
+      "failureScenario": "プラグインAPIの挙動の変化を changelog で調べる人が、この修正を見落とします。",
+      "file": "docs/changelog/hunger.md",
+      "line": 5
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 139155,
+    "outputTokens": 7075,
+    "durationMs": 45946
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 66,
+        "files": [
+          "examples/behavior/hunger.behavior.ts",
+          "engine/src/main/java/net/krz/skriptts/HungerFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+          "engine/tests/PluginApisTest.java",
+          "engine/tests/pluginapis/Shop.java",
+          "docs/changelog/hunger.md",
+          "docs/reference/hunger.ja.md",
+          "docs/reference/hunger.md"
+        ]
+      }
+    ]
+  }
+}
