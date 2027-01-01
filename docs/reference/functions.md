@@ -200,3 +200,9 @@ factorial, defaults, overloads, a plural-parameter sum over a
 list-returning function, the mismatch and scope demos, the
 detaching wait), and `examples/behavior/functions.behavior.ts`
 asserts the identical expectations under both runtimes.
+
+The build warns about a call to a function that no script of the project
+defines, and says where the call is; likewise about an
+[actor](actors.md) without a definition. The usual reason is a quest or a
+boss whose `definitions` are in no script. The engine skips such a call, and
+Skript does not load the script.

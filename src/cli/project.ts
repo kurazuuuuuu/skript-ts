@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { SourceLoc } from "../ast.js";
 import { emitIr, emitWithMap, isEngineOnlyScript, type Script } from "../index.js";
 import {
   capabilitiesOf,
@@ -33,8 +34,9 @@ import {
   type FontCharRequest,
 } from "../packregistry.js";
 import { parseResourceId, type PackDef } from "../resourcepack.js";
+import { findMissingDefinitions, formatMissingDefinition } from "./missing-definitions.js";
 import { typescriptBinPath } from "./toolchain.js";
-import { findItemNameIssues, formatItemNameIssue, type ItemNameIssue } from "./type-names.js";
+import { findItemNameIssues, formatItemNameIssue } from "./type-names.js";
 import {
   buildCustomItemTable,
   buildFontCharTable,
@@ -133,7 +135,7 @@ function toPosix(p: string): string {
  * root for readable warnings (the same rule the source-map
  * emission applies); locations outside the root keep their path.
  */
-function relativizeIssueLoc(issue: ItemNameIssue, rootDir: string): ItemNameIssue {
+function relativizeIssueLoc<T extends { loc?: SourceLoc }>(issue: T, rootDir: string): T {
   if (issue.loc === undefined) return issue;
   const rel = toPosix(relative(rootDir, resolve(issue.loc.file)));
   if (rel.startsWith("../")) return issue;
@@ -211,6 +213,13 @@ export async function buildProject(opts: {
       if (issue.hard) throw new Error(message);
       warnings.push(message);
     }
+  }
+
+  const programs = loaded.flatMap(({ relSource, prog }) =>
+    prog === null ? [] : [{ relSource, prog }],
+  );
+  for (const missing of findMissingDefinitions(programs)) {
+    warnings.push(formatMissingDefinition(relativizeIssueLoc(missing, rootDir)));
   }
 
   // RP-2: allocate CustomModelData numbers for the pack's items
