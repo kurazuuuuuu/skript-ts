@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1057a48897d1abf31b3db8f2e1e2d73f07d20b76a282d1e4a8b79aee910fc69a",
+  "summary": "`examples/behavior/adventure.behavior.ts` の追加 4 行を、ファイル全体と照らして確認しました。Ben がビーストを倒す直前に Ann をサバイバルにし、インゴットを拾ったことを確かめた後でクリエイティブに戻すだけです。既存の検証 (`holds`・`waitForEntity` など) は削除も緩和もされておらず、本文の原因の説明と直し方にも合っています。途中で失敗しても、次の接続時に `join` がクリエイティブに戻します。指摘はありません。新しい Paper の `ItemEntity.playerTouch` の挙動は、この環境では確かめていません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 23743,
+    "outputTokens": 831,
+    "durationMs": 7216
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 4,
+        "files": [
+          "examples/behavior/adventure.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
