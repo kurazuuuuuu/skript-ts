@@ -318,6 +318,8 @@ final class Engine extends Evaluator {
     /** Once-per-name warnings for item names resolving to no material (paint fills, replace, setBlock). */
     private final MaterialWarnings materialWarnings;
     private List<Map<String, Object>> topLevels = List.of();
+    /** The event handlers among them by event, in the order in which they run. */
+    private Map<String, List<Map<String, Object>>> handlersByEvent = Map.of();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     Map<String, List<Map<String, Object>>> functions = Map.of();
     /**
@@ -535,6 +537,20 @@ final class Engine extends Evaluator {
     /** Replace the running program (flat list of top-level IR nodes, in load order). */
     void setProgram(List<Map<String, Object>> topLevels) {
         this.topLevels = topLevels;
+        // Most events have no handler at all, and some come many times
+        // per tick (movement), so what belongs to each is found once.
+        Map<String, List<Map<String, Object>>> byEvent = new HashMap<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"event".equals(kind(top))) continue;
+            String event = str(top.get("event"));
+            byEvent.computeIfAbsent(event, k -> new ArrayList<>()).add(top);
+            // A first join runs both, interleaved.
+            if ("firstJoin".equals(event)) byEvent.computeIfAbsent("join", k -> new ArrayList<>()).add(top);
+        }
+        for (List<Map<String, Object>> handlers : byEvent.values()) {
+            handlers.sort(Comparator.comparingInt(Engine::priorityRank));
+        }
+        this.handlersByEvent = byEvent;
         // A (re)load forgets command cooldowns, mirroring the
         // original's in-memory cooldowns on a script reload.
         commandCooldownLastUse.clear();
@@ -628,23 +644,23 @@ final class Engine extends Evaluator {
      * handlers. Matching handlers run in handler-priority order —
      * lowest, low, normal (the undeclared default), high, highest,
      * monitor — with declaration order inside one level (the sort
-     * is stable). A level that begins while the event is cancelled
-     * does not run, and neither do the ones after it, monitor
-     * included; inside a level every handler runs, also after one
-     * of them has cancelled the event. These rules are the contract
+     * is stable, see setProgram). A level that begins while the
+     * event is cancelled does not run, and neither do the ones after
+     * it, monitor included; inside a level every handler runs, also
+     * after one of them has cancelled the event. These rules are the contract
      * the transpiled .sk files have under Skript, probed against
      * the real Skript 2.17.1. A click into the air is cancelled from
      * the start and runs all the same, see isCancelled.
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
+        List<Map<String, Object>> loaded = handlersByEvent.get(event);
+        if (loaded == null) return;
         List<Map<String, Object>> handlers = new ArrayList<>();
-        for (Map<String, Object> top : topLevels) {
-            if (!"event".equals(kind(top))) continue;
-            String ev = str(top.get("event"));
-            boolean match = ev.equals(event) || (firstJoin && "join".equals(event) && "firstJoin".equals(ev));
+        for (Map<String, Object> top : loaded) {
+            // Among the handlers of "join" there are those of "firstJoin", too.
+            boolean match = firstJoin || event.equals(str(top.get("event")));
             if (match && filterMatches(top, ctx)) handlers.add(top);
         }
-        handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         int slot = -1;
         for (Map<String, Object> top : handlers) {
             int rank = priorityRank(top);
@@ -746,7 +762,7 @@ final class Engine extends Evaluator {
      * subtlety (r7, real Skript 2.17.1): a handler with NO priority
      * declared dispatches in the HIGH slot (rank 3), not the normal
      * one — only an explicit "normal" lands at rank 2. The stable
-     * sort in fireEvent keeps declaration order within a slot, so
+     * sort in setProgram keeps declaration order within a slot, so
      * undeclared and explicit-high handlers interleave by
      * declaration order exactly as under Skript.
      */
