@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "280ffbb22577f80e7302996af87fb4bcb288c2639aa031a9d24540538600d7cf",
+  "summary": "`examples/behavior/worldmap.behavior.ts` の変更を、`anvil.ts`・`examples/worldmap.ts`・`WorldCanvas.forEach` と照らして読み、指摘すべき問題は見つかりませんでした。下りの確認は1マスから描いた全マスに広がり、草の地面への適用と下りの手順も足されていて、テストの削除や期待値の緩和はありません。`/fill` する範囲はサンプルの描画の外接直方体で、地面の層は `minY` の `must` で前提を確かめています。差分は PR の概要の説明と一致し、`src/`・エミッタ・エンジンには触れていません。実サーバーでの実行結果は自分では確かめておらず、PR の「確認したこと」の記載に依っています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 59564,
+    "outputTokens": 1925,
+    "durationMs": 15564
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 70,
+        "files": [
+          "examples/behavior/worldmap.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
