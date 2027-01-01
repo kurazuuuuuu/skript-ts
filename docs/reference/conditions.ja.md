@@ -2,24 +2,25 @@
 
 [対応サブセット](../reference.ja.md)の一部です。
 
-| TypeScript                                        | Skript                                |
-| ------------------------------------------------- | ------------------------------------- |
-| `hasPermission(target, "node")`                   | `<target> has permission "node"`      |
-| `hasItem(target, item)`                           | `<target> has <item>`                 |
-| `canHoldItem(target, item)`                       | `<target> can hold <item>`            |
-| `isOp(target)`                                    | `<target> is op`                      |
-| `equals(a, b)`                                    | `<a> is <b>`                          |
-| `notEquals(a, b)`                                 | `<a> is not <b>`                      |
-| `greaterThan(a, b)`                               | `<a> is greater than <b>`             |
-| `greaterOrEqual(a, b)`                            | `<a> is greater than or equal to <b>` |
-| `lessThan(a, b)`                                  | `<a> is less than <b>`                |
-| `lessOrEqual(a, b)`                               | `<a> is less than or equal to <b>`    |
-| `contains(a, b)`                                  | `<a> contains <b>`                    |
-| `startsWith(t, prefix)`                           | `<t> starts with <prefix>`            |
-| `endsWith(t, suffix)`                             | `<t> ends with <suffix>`              |
-| `eventCancelled()`                                | `event is cancelled`                  |
-| `chance(p)`                                       | `chance of <p>`                       |
-| `and(c1, c2, ...)` / `or(c1, c2, ...)` / `not(c)` | 入れ子の `if`/`else` へ展開（下記）   |
+| TypeScript                                        | Skript                                        |
+| ------------------------------------------------- | --------------------------------------------- |
+| `hasPermission(target, "node")`                   | `<target> has permission "node"`              |
+| `hasItem(target, item)`                           | `<target> has <item>`                         |
+| `canHoldItem(target, item)`                       | `<target> can hold <item>`                    |
+| `isOp(target)`                                    | `<target> is op`                              |
+| `isOnline(target)`                                | `<target> is online` ([詳しく](online.ja.md)) |
+| `equals(a, b)`                                    | `<a> is <b>`                                  |
+| `notEquals(a, b)`                                 | `<a> is not <b>`                              |
+| `greaterThan(a, b)`                               | `<a> is greater than <b>`                     |
+| `greaterOrEqual(a, b)`                            | `<a> is greater than or equal to <b>`         |
+| `lessThan(a, b)`                                  | `<a> is less than <b>`                        |
+| `lessOrEqual(a, b)`                               | `<a> is less than or equal to <b>`            |
+| `contains(a, b)`                                  | `<a> contains <b>`                            |
+| `startsWith(t, prefix)`                           | `<t> starts with <prefix>`                    |
+| `endsWith(t, suffix)`                             | `<t> ends with <suffix>`                      |
+| `eventCancelled()`                                | `event is cancelled`                          |
+| `chance(p)`                                       | `chance of <p>`                               |
+| `and(c1, c2, ...)` / `or(c1, c2, ...)` / `not(c)` | 入れ子の `if`/`else` へ展開（下記）           |
 
 比較の意味論（推測ではなく本家 Skript 2.17.1 の実挙動で裏取り済み）:
 文字列の等値は **大文字小文字を区別しません**。異なる型の値は決して

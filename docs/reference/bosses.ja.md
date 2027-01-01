@@ -39,6 +39,8 @@ export default script(...golem.definitions, command("golem", null, [golem.summon
 ```
 
 `examples/boss.ts` に戦い全体の見本があり、動作テストがそれを通しで動かします。
+技の出る時期、取り消された攻撃、`minShare: 0` は `examples/bossrules.ts` で
+確かめています。
 
 ## 設定
 
@@ -66,6 +68,9 @@ export default script(...golem.definitions, command("golem", null, [golem.summon
   関数を共有します。
 - 設定の中の関数は、イベントの無いところで動きます。`player()` を使うと
   エラーになるので、`forArena` や `defeated` が渡すプレイヤーを使います。
+- `forArena` の中に `forArena` を書くと、`loopPlayers` と同じく、どちらの
+  プレイヤーも内側の人になります。外側の人について必要なものは、先に変数に
+  取っておきます。
 - 装備、属性、タグは、最初のフェーズの `enter` に書きます。
 
 ## 文と条件
@@ -84,7 +89,7 @@ export default script(...golem.definitions, command("golem", null, [golem.summon
 | `inPhase(phase)` | 条件: 戦いの最中で、このフェーズである。                             |
 | `is(entity)`     | 条件: そのエンティティがこのボスである。`onDeath` の中でも使えます。 |
 | `entity()`       | ボス。戦いが無ければ値がありません。変数に取っておかないでください。 |
-| `healthRatio()`  | 残り体力の割合。1 から 0 へ減ります。                                |
+| `healthRatio()`  | 残り体力の割合。1 から 0 へ減ります。戦いが無いときも 0 です。       |
 
 設定の中の関数が受け取る `boss` には、`summon`、`dismiss`、`is` がありません。
 `defineBoss` が返したものを使います。

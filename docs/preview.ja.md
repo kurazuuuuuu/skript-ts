@@ -78,7 +78,9 @@ NOT SHOWN: 4 statements
   `setblock`・`fill` のあとは隣とつながり、`paint`・`physics: false`・
   `strict` のあとは1本ずつの柱のままです。
 - 変数、リスト、計算、文字列、`if`、すべてのループ、関数、そして
-  `executeConsoleCommand` で実行したスクリプト自身のコマンド。
+  `executeConsoleCommand` で実行したスクリプト自身のコマンド。`onLoad` の中では、
+  `wait` するまで「描かれていないもの」に並べます。エンジンでは動きますが、Skript では
+  まだ実行できないためです（[onLoad](reference/on-load.ja.md) を参照）。
 
 ## 近似するもの・描かないもの
 

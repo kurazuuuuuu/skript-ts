@@ -77,7 +77,9 @@ entry ends with nothing. Use `--run /build`.
   `fillBlocks`, `setblock` and `fill`, and stay lone posts after `paint`,
   `physics: false` and `strict`.
 - Variables, lists, arithmetic, text, `if`, all loops, functions, and the
-  scripts' own commands issued with `executeConsoleCommand`.
+  scripts' own commands issued with `executeConsoleCommand`. In `onLoad`
+  such a command is listed as not shown until the handler has waited: Skript
+  cannot run it yet (see [onLoad](reference/on-load.md)), though the engine can.
 
 ## What it approximates or leaves out
 

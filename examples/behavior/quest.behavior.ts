@@ -58,16 +58,19 @@ export default defineBehavior(async (t) => {
       "試練: 狩りの途中",
       `試練の目標: ${HUNT} (${kills}/3)`,
     ];
-    const reporting = [`試練の目標: ${REPORT}`];
+    const reporting = ["試練: 狩りを終えた", `試練の目標: ${REPORT}`];
     const finished = ["試練: 終えた", "試練の目標: <none>"];
 
+    let checks = 0;
     /** Ask the server until the condition of an `execute` holds; `what` describes it. */
     const until = async (condition: string, what: string): Promise<void> => {
       const mark = bot.messages.length;
       const deadline = Date.now() + 15_000;
-      while (!bot.messages.slice(mark).includes(what)) {
+      // With a number: a late answer must not pass for that of the next check.
+      const answer = `${what} (${++checks})`;
+      while (!bot.messages.slice(mark).includes(answer)) {
         if (Date.now() >= deadline) throw new Error(`timed out waiting until ${what}`);
-        await t.console(`execute ${condition} run tellraw QuestBot "${what}"`);
+        await t.console(`execute ${condition} run tellraw QuestBot "${answer}"`);
         await t.sleep(100);
       }
     };
@@ -90,7 +93,6 @@ export default defineBehavior(async (t) => {
         count === 0
           ? `unless items entity QuestBot container.* minecraft:${item}`
           : `if items entity QuestBot container.* minecraft:${item}[count=${count}]`;
-      // With the numbers: a late answer must not pass for that of the next check.
       await until(
         `${held("diamond", diamonds)} ${held("gold_ingot", gold)}`,
         `the bot holds ${diamonds} diamonds and ${gold} gold ingots`,

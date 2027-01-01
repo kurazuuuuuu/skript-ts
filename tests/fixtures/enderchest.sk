@@ -27,6 +27,15 @@ command /ecedit:
             send "edit: %type of {_before}% to %amount of loop-value% %type of loop-value%" to player
         send "ecedit: done" to player
 
+command /ecloot:
+    trigger:
+        delete {ec_loot::*}
+        add 5 of diamond to {ec_loot::*}
+        send "slot count in a list: %amount of diamond in {ec_loot::*}%" to player
+        if {ec_loot::*} has diamond:
+            send "slot: has a diamond" to player
+        send "ecloot: done" to player
+
 command /ecworn:
     trigger:
         loop items in player:

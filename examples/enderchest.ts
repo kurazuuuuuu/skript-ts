@@ -3,11 +3,15 @@ import {
   addToInventory,
   amountOf,
   command,
+  deleteVar,
   enderChestOf,
   fmt,
+  hasItem,
   item,
   itemCountIn,
   itemsIn,
+  listAdd,
+  listVar,
   loopList,
   loopValue,
   localVar,
@@ -20,6 +24,7 @@ import {
   setSlot,
   slotItem,
   typeOf,
+  when,
   withAmount,
 } from "../src/index.js";
 
@@ -27,6 +32,7 @@ import {
 // it, take from it and open it, without an ender chest nearby.
 const chest = enderChestOf(player());
 const before = localVar("before");
+const loot = listVar("ec_loot");
 
 export const enderChestScript: Script = script(
   command("ecstat", null, [
@@ -58,6 +64,14 @@ export const enderChestScript: Script = script(
       ),
     ]),
     send(player(), "ecedit: done"),
+  ]),
+  // A list variable with items in it is no inventory: there is nothing to count.
+  command("ecloot", null, [
+    deleteVar(loot),
+    listAdd(loot, withAmount(item("diamond"), 5)),
+    send(player(), fmt("slot count in a list: ", itemCountIn(loot, item("diamond")))),
+    when(hasItem(loot, item("diamond")), send(player(), "slot: has a diamond")),
+    send(player(), "ecloot: done"),
   ]),
   // Armor and the off hand are items of a player as well.
   command("ecworn", null, [

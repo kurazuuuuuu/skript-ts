@@ -76,6 +76,15 @@ export interface Quest<S> {
   is(player: PlayerExprInput, stage: Key<S> | "done"): Cond;
   /** The player never started the quest. */
   notStarted(player: PlayerExprInput): Cond;
+  /**
+   * One value for each stage, as pairs of a condition and its value, of
+   * which at most one condition holds. `open` of an NPC takes them. A
+   * stage that is left out is a type error.
+   */
+  byStage<const T>(
+    player: PlayerExprInput,
+    values: Readonly<Record<"notStarted" | Key<S> | "done", T>>,
+  ): readonly (readonly [Cond, T])[];
   /** The goal of the current stage, with the count if it has one; no value outside a stage. */
   goal(player: PlayerExprInput): TextExpr;
   /** Start the quest; nothing happens when it was started before. */
@@ -89,6 +98,8 @@ export interface Quest<S> {
 }
 
 const DONE = "done";
+/** The key of byStage() for players outside the quest. No stage can have this name: see NAME. */
+const NOT_STARTED = "notStarted";
 /** The parameter of every function that holds the player. */
 const PLAYER = "p";
 /** As many slots as a player has, without anything in them. */
@@ -162,8 +173,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   // By UUID in both runtimes, whatever key Skript is set to use for a player.
   const stageOf = (p: PlayerExprInput): VariableExpr => variable(`quest_${id}`, uuidOf(p));
   const countOf = (p: PlayerExprInput): VariableExpr => variable(`questcount_${id}`, uuidOf(p));
-  // With old names, a function translates them: the condition stays one
-  // comparison, as whileLoop() needs it.
+  // With old names, a function translates them.
   const translates = Object.keys(renamed).length > 0;
   const is = (p: PlayerExprInput, stage: string): Cond =>
     equals(translates ? call(name("stage"), p) : stageOf(p), stage);
@@ -303,12 +313,27 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
     );
   };
 
+  const notStarted = (player: PlayerExprInput): Cond => not(isSet(stageOf(player)));
+
   return {
     id,
     title,
     definitions,
     is: (player, stage) => is(player, stage === DONE ? stage : requireStage(stage)),
-    notStarted: (player) => not(isSet(stageOf(player))),
+    notStarted,
+    byStage: <const T>(player: PlayerExprInput, values: Readonly<Record<string, T>>) => {
+      for (const stage of [NOT_STARTED, ...Object.keys(stages), DONE]) {
+        if (!Object.hasOwn(values, stage)) {
+          throw new RangeError(`quest "${id}": byStage has no value for "${stage}"`);
+        }
+      }
+      return Object.entries(values).map(([stage, value]): readonly [Cond, T] => [
+        stage === NOT_STARTED
+          ? notStarted(player)
+          : is(player, stage === DONE ? stage : requireStage(stage)),
+        value,
+      ]);
+    },
     goal: (player) => asText(call(name("goal"), player)),
     start: (player) => callStmt(name("start"), player),
     advance: (player, from) => callStmt(name("advance"), player, requireStage(from)),

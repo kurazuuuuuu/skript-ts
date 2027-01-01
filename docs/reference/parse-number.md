@@ -34,6 +34,10 @@ or say `asNum(parseNumber(text))` where you know that it is one.
 A space around the number is enough for no value. A number that is not in a text
 has no value either. The percent form is easy to miss: `50%` is a half.
 
+Whole numbers are exact up to 9007199254740991. Above that, both runtimes take
+the nearest number they can hold: `9007199254740993` is 9007199254740992. Keep a
+long id as text.
+
 The numbers of a command do not need this: `command("pay", "number", …)` gives a
 number, and tells the player when it is none. `examples/parsenumber.ts` is a
 sample, and the suite of the same name tests every row.
