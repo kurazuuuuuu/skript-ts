@@ -1,0 +1,102 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "bf0e4faf32fc1e3c1061612fb10cc11dcebaabb44a8f7fa9356c2d6f1db816a5",
+  "summary": "表の builder、.sk エミッタ、エンジンの読み込みと参照、preview、golden、振る舞いテスト、文書を確認し、Crit に当たる問題は見つかりませんでした。IR の tableDef と tableGet は両側で対応しており、エンジンは JSON の数値を Double で読むので型の食い違いはありません。golden は新規追加だけで、既存の期待値は緩めていません。PR の本文には .sk とエンジンの両方で verify が通ったとあります。残る指摘はキーの端のケース、読み込み順、文書の抜けで、挙動差はコードから読んだもので実サーバーでは確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "変数から来る数値テキストのキーが両側で食い違いうる",
+      "detail": "項目とリテラルのキーはビルド時に正規形へ直します (canonicalBareKey)。式のキーは .sk では {-name::%式%} のままで、テキストは正規化されずに索引になります。エンジン (TablesFeature) は indexSegment で数値テキストも正規化します。そのため変数から \"05\" や \"5.0\" というテキストが来ると、エンジンは項目 5 に当たりますが、Skript の文字列索引では外れると読めます。docs/reference/tables.md は「数値とその数値テキストは同じキーで、変数から来たキーも項目に届く」と書いていますが、振る舞いテストが確かめているのは数値 5 と \"Apple\" の場合だけです。関連して、JS の Number() と Java の Double.parseDouble では数値と読むテキストが違います。\"0x10\" はビルダーが 16 に直しますが、エンジンは数値と読みません。\"1d\" は逆にエンジンだけが 1 と読みます。実測して文書の範囲を絞るか、両側の扱いをそろえてください。",
+      "failureScenario": "table(\"t\", {\"5\": 50}) を、プレイヤーが入力したテキスト \"05\" を入れた変数で引くと、エンジンでは 50、Skript では値なしになります。表 {\"0x10\": 1} を get(16) で引くと、.sk では 1、エンジンでは値なしになります。",
+      "file": "src/features/tables/emit.ts",
+      "line": 71
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "エンジンは defineArea の角を評価した後で表を作る",
+      "detail": "setProgram は defineArea の角の式を評価した後で tables を組み立てます。角の座標に tableGet を使うと、初回の読み込みでは表が空で、再読み込みでは前の版の表を読みます。表の組み立てを defineArea より前に移せば直ります。",
+      "failureScenario": "defineArea(\"spawn\", location(coords.get(\"x\"), 64, 0), …) のように表の値を角に使うと、エンジンの初回読み込みで値なしになり、エリアが意図どおりに定義されません。",
+      "file": "engine/src/main/java/net/krz/skriptts/Engine.java",
+      "line": 588
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "改行などの制御文字を含むキーが拒否されない",
+      "detail": "requireTableKey は前後の空白と一部の記号だけを見るので、キーの途中の改行やタブは通ります。エミッタはキーをそのまま set {-name::キー} の行に書きます。表の名前は \\s で拒否されていますが、キーには同じ検査がありません。",
+      "failureScenario": "table(\"t\", {\"a\\nb\": 1}) はビルドできますが、生成した .sk の行が途中で割れて Skript が読めません。",
+      "file": "src/features/tables/api.ts",
+      "line": 101
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "str()/fmt() の式キーがキーの検査を通らない",
+      "detail": "get() が requireTableKey を当てるのは素の string だけです。str(\"a:b\") や fmt(\"Bread\") のような式は検査されません。str(\"a:b\") はエミッタで %\"a:b\"% という引用符付き索引になります。PR の実測では、引用符付きのコロンキーはコロンで切れます。部品がすべて文字列の fmt() はメッセージ補間の中でも hasUnembeddableString を通り抜け、壊れると実測された %\"…\"% の形が出ます。",
+      "failureScenario": "broadcast(fmt(\"x=\", price.get(fmt(\"bread\")))) と書くと、ビルドは通りますが、生成した .sk のメッセージ補間が Skript で解釈できません。",
+      "file": "src/features/tables/api.ts",
+      "line": 171
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "文書の拒否文字の一覧に * が無い",
+      "detail": "requireTableKey と requireTableName は * も拒否しますが、docs/reference/tables.md と tables.ja.md の一覧は \"、%、{、}、: だけです。英日の両方に * を足してください。",
+      "failureScenario": "文書を読んだ人が * を含むキーを使えると考え、ビルドエラーになります。",
+      "file": "docs/reference/tables.md",
+      "line": 44
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 568607,
+    "outputTokens": 12735,
+    "durationMs": 85717
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "examples",
+          "engine",
+          "tools/parity"
+        ],
+        "mode": "diff",
+        "lines": 913,
+        "files": [
+          "src/api.ts",
+          "src/builder.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "src/features/script/api.ts",
+          "src/features/tables/api.ts",
+          "src/features/tables/ast.ts",
+          "src/features/tables/emit.ts",
+          "src/preview/evaluate.ts",
+          "tests/fixtures/table.sk",
+          "tests/golden/tables.test.ts",
+          "docs/changelog/tables.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/tables.ja.md",
+          "docs/reference/tables.md",
+          "examples/behavior/table.behavior.ts",
+          "examples/table.ts",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/TablesFeature.java",
+          "tools/parity/config.ts"
+        ]
+      }
+    ]
+  }
+}
