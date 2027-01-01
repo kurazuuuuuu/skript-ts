@@ -92,6 +92,10 @@ joined with `.`.
   item name (`item("stone pickaxe")`) reaches the method as a stack
   of one (a bare `air` as the empty stack); a text value naming a
   material does the same, as no item/text tag is kept on a string.
+- A `text` argument is the value as a text, the same text an extension's
+  `text()` argument would get: a literal or `fmt()` text has the color
+  codes at its very end dropped (they format nothing), while a value's
+  own trailing codes — from a variable, say — stay as they are.
 - Nothing is called, and the log says so, when a method takes a whole
   number and gets 1.5 or one that is too large, or gets NaN or an infinite
   number.

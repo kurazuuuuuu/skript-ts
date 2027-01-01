@@ -16,6 +16,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
+import net.krz.skriptts.pluginapis.Shop;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginLoader;
@@ -217,6 +218,55 @@ public final class ExtensionsTest {
             check(captured.equals(List.of("§c")), "text() keeps a value's own trailing code: " + captured);
             run.accept(Map.of("kind", "string", "value", "&cx"));
             check(captured.equals(List.of("§cx")), "text() of a literal is color-parsed: " + captured);
+
+            // A plugin API's text argument is the same text an
+            // extension's text() gets for the same argument node:
+            // both go through ExtCall.value(), which drops a
+            // literal's or format's trailing codes and keeps a
+            // value's own. Run both handlers over the same nodes
+            // and compare what each was given.
+            vars.set("setvar2", "x§a§b");
+            PluginApis.Host host = new PluginApis.Host() {
+                @Override public Plugin plugin(String name) {
+                    return "Shop".equals(name) ? new NamedPlugin("Shop") : null;
+                }
+                @Override public Object service(Class<?> type) {
+                    return type == Shop.class ? new Shop() : null;
+                }
+            };
+            PluginApis apis = new PluginApis(new NamedPlugin("skript-ts"), ext2, host,
+                    Logger.getLogger("ExtensionsTest.apis"));
+            Map<String, Object> echoStmt = Map.of("args", Map.of("arg", "text"),
+                    "call", List.of(Map.of("name", "echo", "args", List.of(Map.of("arg", "arg")))));
+            String refusal = apis.declare(Map.of("kind", "script", "body", List.of(), "pluginApis",
+                    Map.of("shop", Map.of("plugin", "Shop", "service", Shop.class.getName(),
+                            "statements", Map.of("echoStmt", echoStmt)))));
+            check(refusal == null, "a plugin API over Shop declares: " + refusal);
+            java.util.function.Consumer<Map<String, Object>> runPlugin = arg -> {
+                Shop.lastEcho = null;
+                Map<String, Object> stmtNode = Map.of("kind", "extStmt", "id", "shop:echoStmt",
+                        "args", Map.of("arg", arg));
+                textEngine.setProgram(List.of(Map.of("kind", "event", "event", "join", "body", List.of(stmtNode))));
+                textEngine.fireEvent("join", new Engine.Ctx(), false);
+            };
+            List<Map<String, Object>> sameArgs = List.of(
+                    Map.of("kind", "variable", "name", "setvar"),
+                    Map.of("kind", "variable", "name", "setvar2"),
+                    Map.of("kind", "string", "value", "&cx§a"),
+                    Map.of("kind", "format", "parts", List.of(
+                            Map.of("kind", "string", "value", "&c"),
+                            Map.of("kind", "variable", "name", "setvar"))),
+                    Map.of("kind", "string", "value", "&c"));
+            List<String> expected = List.of("§c", "x§a§b", "§cx", "", "");
+            for (int i = 0; i < sameArgs.size(); i++) {
+                run.accept(sameArgs.get(i));
+                String extensionText = captured.get(0);
+                runPlugin.accept(sameArgs.get(i));
+                check(java.util.Objects.equals(Shop.lastEcho, extensionText)
+                                && java.util.Objects.equals(extensionText, expected.get(i)),
+                        "extension and plugin text() agree on " + sameArgs.get(i)
+                                + ": extension=" + extensionText + " plugin=" + Shop.lastEcho);
+            }
         } catch (Exception e) {
             check(false, "extension text() checks threw: " + e);
         }

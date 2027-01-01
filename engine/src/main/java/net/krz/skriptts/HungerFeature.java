@@ -83,8 +83,9 @@ final class HungerFeature extends Feature implements Listener {
 
     // A cake is eaten from the block: no item and no consume event, but
     // the food change follows the right click in the same tick. A
-    // candle cake (plain or coloured) eats the same way: the first
-    // bite only takes the candle, the next ones give food.
+    // candle cake (plain or coloured) eats the same way, first bite
+    // included (measured on the sandbox: the food level rises by 2
+    // points and the block becomes a cake, the candle drops).
     @EventHandler
     public void onCake(PlayerInteractEvent event) {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
