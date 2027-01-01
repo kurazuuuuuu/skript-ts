@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "78c347113bc2864c298b479355f0edd7cd3365b999bf46e0fc5d440d115f5ad7",
+  "summary": "空白字 (`defineFontSpace`) と負の `ascent` の追加について、`src`・`docs`・`tests` の差分を確認し、`project.ts`・`resourcepack.ts`・`packcheck.ts` などの周辺も読みました。Crit に当たる問題は見つかりませんでした。空白字はビルド時に文字列リテラルへ解決されるため、`.sk` とエンジンには同じ文字が入り、golden の変更やテストの緩和もありません。機能は合意の引用 (「これは要る」) の範囲内で、英語と日本語の文書もそろっています。指摘は、プロジェクトビルド側の割り当て順を固定するテストが無いことの 1 件です。画面上の見た目は PR の本文にあるとおり未確認です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ビルドの「字のあとに空白字」の割り当て順がテストされていない",
+      "detail": "`tests/fontchar-resolve.test.ts` の `allocationsFor` は、`src/cli/project.ts` の `allocatePackFontChars` にある「字、次に空白字」の要求の組み立てをテスト内で書き写したもので、本体の関数は通りません。ほかに `fontSpaces` を使うテストは `resourcepack.test.ts` と `rp5.test.ts` だけです。そのため、`docs/reference/resource-packs.md` (と `.ja.md`) の「`tests/fontchar-resolve.test.ts` が字のあとの割り当て順を固定する」という記述は、本体のビルドについては成り立ちません。空白字を持つプロジェクトを `buildProject` に通し、台帳と出力の文字を確かめるテストが要ります。",
+      "failureScenario": "誰かが `allocatePackFontChars` で空白字を先に並べるか空白字を落としても、テストは通ります。新しい台帳では字の文字がずれるか、空白字を持つパックのビルドが「解決済み文字が無い」で失敗します。",
+      "file": "tests/fontchar-resolve.test.ts",
+      "line": 55
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 282896,
+    "outputTokens": 4707,
+    "durationMs": 32405
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 939,
+        "files": [
+          "tests/fontchar-resolve.test.ts",
+          "tests/resourcepack.test.ts",
+          "tests/rp5.test.ts",
+          "docs/changelog/font-space.md",
+          "docs/reference.ja.md",
+          "docs/reference/resource-packs.ja.md",
+          "docs/reference/resource-packs.md",
+          "src/cli/project.ts",
+          "src/features/resource-packs/api.ts",
+          "src/packcheck.ts",
+          "src/packgen.ts",
+          "src/resolve.ts",
+          "src/resourcepack.ts"
+        ]
+      }
+    ]
+  }
+}
