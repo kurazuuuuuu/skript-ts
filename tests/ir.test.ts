@@ -33,6 +33,12 @@ describe("toIr / emitIr", () => {
     }
   });
 
+  it("writes compact IR with no indentation", () => {
+    const text = emitIr(welcomeScript);
+    expect(text.endsWith("\n")).toBe(true);
+    expect(text.trimEnd().split("\n")).toHaveLength(1);
+  });
+
   it("strips every TypeScript call-site loc field", () => {
     for (const [, prog] of examples) {
       expect(containsKey(toIr(prog), "loc")).toBe(false);

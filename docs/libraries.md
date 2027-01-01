@@ -512,8 +512,9 @@ Limits:
 
 - All 30 sampled points ride in one `spawnParticles` statement, but
   every point is still baked into the file as an `[x, y, z]` triple
-  (~157 bytes of IR per point, measured), so the file grows in
-  proportion to the sample count — past 10000 points the build warns.
+  (~19 bytes of IR per point, measured on a sampled circle), so the
+  file grows in proportion to the sample count — past 10000 points
+  the build warns.
   The run-time cost is one spawn call per point in one tick (the
   builder warns past 1000 particles in a tick). The block frame exists
   precisely because a line is one `paint` per edge instead.
@@ -1030,9 +1031,10 @@ instead of one statement per block.**
 - `paint` is one engine operation for the whole region, so 100 blocks in
   one cuboid cost one statement, not a hundred.
 - Particles are the exception in one way: the engine still makes one
-  spawn call per point, but the script carries one `spawnParticles`
-  statement per frame (centre evaluated once per frame), so cap the
-  sample count (30 in the recipe) for the tick cost, not the file size.
+  spawn call per point, and every point is baked into the IR as an
+  `[x, y, z]` triple, so the file grows in proportion to the sample
+  count. Cap the sample count (30 in the recipe) for both the tick
+  cost and the file size.
 
 Because the script runs at build time, all of this merging happens on
 your machine; the server only ever sees the few resulting statements.
