@@ -215,30 +215,35 @@ export const ASSERTING_LINE =
   /waitFor|waitNew|expect|ask\(|waitMsg|expectBlock|expectHealth|waitHurt|expectGap|expectSequence|throw|waitForTitle|waitForBossBar|waitForActionBar|waitForSound|expectInventory|expectNo|until\(/;
 
 /**
+ * Whether text calls a local helper of the suite whose definition
+ * throws — an asserting helper, whatever it is called. A helper that
+ * only inputs (chats, runs a command) never throws, so its call
+ * vouches for nothing. The definition looked at ends at the next
+ * top-level helper or at its closing brace, whichever comes first.
+ */
+function callsAssertingHelper(text: string, suiteText: string): boolean {
+  for (const call of text.matchAll(/\b([A-Za-z_$][\w$]*)\(/g)) {
+    const name = call[1] as string;
+    let at = suiteText.indexOf(`const ${name} =`);
+    if (at < 0) at = suiteText.indexOf(`function ${name}(`);
+    if (at < 0) continue;
+    const rest = suiteText.slice(at);
+    let end = Math.min(1500, rest.length);
+    for (const marker of ["\n  const ", "\n  let ", "\n  function ", "\n  };", "\n};", "\n  }"]) {
+      const found = rest.indexOf(marker, 1);
+      if (found > 0) end = Math.min(end, found);
+    }
+    if (/\bthrow\b/.test(rest.slice(0, end))) return true;
+  }
+  return false;
+}
+
+/**
  * Whether an evidence reference ("suite.behavior.ts:`<snippet>`") names a
  * suite whose text contains that snippet on (or next to) an asserting line.
  * Snippets rather than line numbers, so adding lines above an assertion in
  * a suite does not silently repoint the evidence at unrelated code.
  */
-/**
- * Whether text calls a local helper of the suite whose definition
- * throws — an asserting helper, whatever it is called. A helper that
- * only inputs (chats, runs a command) never throws, so its call
- * vouches for nothing.
- */
-function callsAssertingHelper(text: string, suiteText: string): boolean {
-  for (const call of text.matchAll(/\b([A-Za-z_$][\w$]*)\(/g)) {
-    const name = call[1] as string;
-    const at = suiteText.indexOf(`const ${name} =`);
-    if (at < 0) continue;
-    const rest = suiteText.slice(at);
-    const next = rest.indexOf("\n  const ", 1);
-    const body = next < 0 ? rest.slice(0, 1500) : rest.slice(0, next);
-    if (/\bthrow\b/.test(body)) return true;
-  }
-  return false;
-}
-
 export function evidenceFound(evidence: string, suiteText: string): boolean {
   const match = EVIDENCE_RE.exec(evidence);
   if (match === null) return false;

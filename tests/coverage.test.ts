@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { evidenceFound } from "../tools/coverage/build-data.js";
 import type { CoverageData } from "../tools/coverage/build-data.js";
 import {
   countsOf,
@@ -106,6 +107,61 @@ describe("coverage data", () => {
     expect(total.verified + total.executed + total.emitted + total.partial + total.missing).toBe(
       total.total,
     );
+  });
+});
+
+describe("evidence matching (synthetic suites)", () => {
+  const ev = (snippet: string) => `x.behavior.ts:\`${snippet}\``;
+
+  it("accepts a snippet on an asserting line", () => {
+    const suite = `await bot.waitForMessage("hello");`;
+    expect(evidenceFound(ev(`await bot.waitForMessage("hello");`), suite)).toBe(true);
+  });
+
+  it("accepts a local helper only when its definition throws", () => {
+    const asserting = [
+      "const say = async (mark: number, expected: string) => {",
+      '  if (!heard) throw new Error("no");',
+      "};",
+      'await say(mark, "protected thing");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await say(mark, "protected thing");`), asserting)).toBe(true);
+    const inputOnly = [
+      "const say = async (text: string) => { await bot.chat(text); };",
+      'await say(mark, "protected thing");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await say(mark, "protected thing");`), inputOnly)).toBe(false);
+  });
+
+  it("accepts a quoted table entry only when the table is asserted on", () => {
+    const asserted = [
+      "const EXPECTED = [",
+      '  "first line",',
+      '  "second line",',
+      "];",
+      "for (const line of EXPECTED) {",
+      "  await bot.waitNew(bot, mark, line);",
+      "}",
+    ].join("\n");
+    expect(evidenceFound(ev(`"first line"`), asserted)).toBe(true);
+    const inputs = [
+      "const COMMANDS = [",
+      '  "give WatchBot stone",',
+      "];",
+      "await bot.chat(COMMANDS[0]);",
+    ].join("\n");
+    expect(evidenceFound(ev(`"give WatchBot stone"`), inputs)).toBe(false);
+  });
+
+  it("does not borrow an assertion across a block boundary", () => {
+    const suite = [
+      "if (ready) {",
+      '  await bot.waitForMessage("earlier");',
+      "}",
+      'const line = "target snippet";',
+      "await bot.chat(line);",
+    ].join("\n");
+    expect(evidenceFound(ev(`target snippet`), suite)).toBe(false);
   });
 });
 
