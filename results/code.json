@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "545c038d87f79e3bc1b3f580a4f5abfac473931b95946acbb0f03e316acde828",
+  "summary": "`examples/behavior/blockchanges.behavior.ts` の変更は、耕地を `farmland[moisture=7]` で置くように変え、理由のコメントを1行足しただけです。期待する知らせと、`holds` で確かめるブロックの状態は変わっておらず、テストは緩んでいません。区画内では耕地が残り、外では土になることを引き続き確かめます。近くに水が無くても、湿り気7の耕地が土に戻るにはランダムティックが8回必要なので、本文の説明と対策は合っています。指摘はありません。`blockchanges` の両モードの実行結果は本文に無く、push 前のフックか CI の検証で確かめる扱いです。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 25786,
+    "outputTokens": 742,
+    "durationMs": 6567
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 3,
+        "files": [
+          "examples/behavior/blockchanges.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
