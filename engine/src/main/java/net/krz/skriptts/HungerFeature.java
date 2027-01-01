@@ -9,6 +9,8 @@ import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.type.Cake;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -25,6 +27,11 @@ import static net.krz.skriptts.Values.*;
 final class HungerFeature extends Feature implements Listener {
     /** The tick on which each player started eating (an item, or a cake). */
     private final Map<Player, Integer> eatingAt = new WeakHashMap<>();
+    /** The cake each player last clicked, and how many bites it had then. */
+    private final Map<Player, CakeBite> cakeBites = new WeakHashMap<>();
+
+    private record CakeBite(Block block, int bites) {
+    }
 
     HungerFeature(Engine engine) {
         super(engine);
@@ -81,14 +88,19 @@ final class HungerFeature extends Feature implements Listener {
         eatingAt.put(event.getPlayer(), org.bukkit.Bukkit.getCurrentTick());
     }
 
-    // A cake is eaten from the block: no item and no consume event, but
-    // the food change follows the right click in the same tick.
+    // A cake is eaten from the block: no item and no consume event.
+    // Remember the bites it had, so the next food change can tell
+    // whether this click actually ate a slice, however many ticks the
+    // server took over it (the same-tick mark stays as a fallback).
     @EventHandler
     public void onCake(PlayerInteractEvent event) {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getClickedBlock().getType() == Material.CAKE
                 && event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
             eatingAt.put(event.getPlayer(), org.bukkit.Bukkit.getCurrentTick());
+            Block clicked = event.getClickedBlock();
+            int bites = clicked.getBlockData() instanceof Cake cake ? cake.getBites() : 0;
+            cakeBites.put(event.getPlayer(), new CakeBite(clicked, bites));
         }
     }
 
@@ -101,7 +113,11 @@ final class HungerFeature extends Feature implements Listener {
         int target = Math.clamp(event.getFoodLevel(), 0, 20);
         ctx.foodChange = (target - player.getFoodLevel()) / 2.0;
         Integer at = eatingAt.remove(player);
-        ctx.eatingFood = (at != null && at == org.bukkit.Bukkit.getCurrentTick()) || event.getItem() != null;
+        CakeBite bite = cakeBites.remove(player);
+        boolean cakeEaten = bite != null && (bite.block().getType() != Material.CAKE
+                || (bite.block().getBlockData() instanceof Cake cake && cake.getBites() > bite.bites()));
+        ctx.eatingFood = cakeEaten
+                || (at != null && at == org.bukkit.Bukkit.getCurrentTick()) || event.getItem() != null;
         ctx.eventItem = normalizeItem(event.getItem());
         ctx.cancellable = event;
         engine.fireEvent("foodChange", ctx, false);

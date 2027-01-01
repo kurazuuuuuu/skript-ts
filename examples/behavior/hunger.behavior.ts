@@ -138,7 +138,12 @@ export default defineBehavior(async (t) => {
       (block) => block === "cake",
     );
     from = bot.mark();
-    await bot.activateBlockAt(...cake);
+    // Click until the food level shows the click landed (a lost click
+    // leaves it at 15); only then check the exact announcement.
+    for (let attempt = 0; attempt < 4 && bot.food() < 17; attempt++) {
+      await bot.activateBlockAt(...cake);
+      await t.sleep(1500);
+    }
     await bot.waitNew(from, "food: 1 eating");
     await food(17);
     from = bot.mark();
@@ -174,7 +179,10 @@ export default defineBehavior(async (t) => {
     await t.sleep(300);
     await doing("swims");
     await t.console(`setblock ${at.join(" ")} air`);
-    await t.sleep(300);
+    // Teleporting makes the server recount the water around the bot;
+    // standing still it can lag a tick behind the block change.
+    await t.console(`tp ${name} ${at[0] + 0.5} ${at[1]} ${at[2] + 0.5}`);
+    await t.sleep(600);
     await doing();
     const pig = `@e[type=pig,name=HungerPig,limit=1]`;
     await t.console(`summon pig ${at.join(" ")} {CustomName:"HungerPig",NoAI:1b}`);
