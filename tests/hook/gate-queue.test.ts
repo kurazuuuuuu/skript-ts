@@ -295,7 +295,7 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       "-c",
       `for queue in run tests server; do mkdir -p "${cache("queue")}/$queue"; done
        for place in 1 2 3 4; do for queue in ${places.join(" ")}; do touch "$queue/$place.$$"; done; done
-       ln -s $$ "${cache("lock.pid")}"; exec bash "${gateScript}" HEAD`,
+       ln -s $$ "${cache("lock.pid")}"; exec /bin/bash "${gateScript}" HEAD`,
     ]);
     running.push(reborn);
     expect(await reborn.status).toBe(0);
@@ -353,7 +353,7 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     put(join(fx.temp, "go-verify"));
     const pushed = run([
       "-c",
-      `exec nice -n 10 bash -c 'ps -o nice= -p $$ >"${fx.temp}/before"; exec bash "${gateScript}" HEAD'`,
+      `exec nice -n 10 bash -c 'ps -o nice= -p $$ >"${fx.temp}/before"; exec /bin/bash "${gateScript}" HEAD'`,
     ]);
     running.push(pushed);
     expect(await pushed.status).toBe(0);

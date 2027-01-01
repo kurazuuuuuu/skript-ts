@@ -243,8 +243,6 @@ gate_ref=""
 git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # Leave no server behind, and only then let the next run have the ports.
 cleanup() {
-    # A terminal that is closed sends SIGHUP more than once. Nothing else
-    # ends the checks, so go through with it; it is over in some seconds.
     trap '' INT TERM HUP
     set +m # should start() have been cut short
     # shellcheck disable=SC2046 # one word per pid
@@ -258,7 +256,9 @@ cleanup() {
     leave run
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+# A terminal that is closed sends SIGHUP more than once. Nothing else ends
+# the checks, so only the first signal counts; cleanup() then runs to its end.
+trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
 # A run that was killed may have had this pid. Do not wait for it.
 leave_server
 leave tests
