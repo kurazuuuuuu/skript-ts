@@ -13,6 +13,7 @@ export default defineBehavior(async (t) => {
     await bot.waitForMessage(
       /bread=5 upper=5 bigmac=12 numkey=50 fromvar=3 miss=<none> def=0 name=Oak Log open=true closed=false/,
     );
+    await bot.waitForMessage(/colormatch=yes/);
   } finally {
     bot.disconnect();
   }

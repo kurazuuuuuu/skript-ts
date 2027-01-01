@@ -612,8 +612,12 @@ final class Engine extends Evaluator {
         Map<String, Map<String, Object>> tableDefs = new LinkedHashMap<>();
         for (Map<String, Object> top : topLevels) {
             if (!"tableDef".equals(kind(top))) continue;
-            String name = str(top.get("name"));
-            if (name == null) continue;
+            String rawName = str(top.get("name"));
+            if (rawName == null) continue;
+            // Table names are storage names, and Skript variable
+            // names are case-insensitive, so "Price" and "price"
+            // are the same table here too.
+            String name = rawName.toLowerCase(java.util.Locale.ROOT);
             if (tableDefs.containsKey(name)) {
                 // Under Skript both definitions' on-load triggers
                 // run in file order and the later fill replaces
@@ -629,6 +633,10 @@ final class Engine extends Evaluator {
                 String key = str(entry.get(0));
                 Object value = entry.get(1);
                 if (key == null || value == null) continue;
+                // Text entries are literals: color codes parse
+                // into formatting at load, exactly as a string
+                // literal node does under both runtimes.
+                if (value instanceof String text) value = Texts.colorize(text);
                 entries.putIfAbsent(indexSegment(key), value);
             }
             tableDefs.put(name, entries);

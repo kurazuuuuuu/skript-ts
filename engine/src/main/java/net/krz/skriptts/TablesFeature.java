@@ -20,7 +20,9 @@ final class TablesFeature extends Feature {
         // value, or the fallback when one is written.
         on.expression("tableGet", (expr, ctx) -> {
             Object key = evalExpr(node(expr.get("key")), ctx);
-            Map<String, Object> table = engine.tables.get(str(expr.get("name")));
+            String tableName = str(expr.get("name"));
+            Map<String, Object> table = tableName == null ? null
+                    : engine.tables.get(tableName.toLowerCase(java.util.Locale.ROOT));
             Object value = table == null ? null : table.get(engine.indexSegment(key));
             if (value != null) return value;
             Object fallback = expr.get("fallback");

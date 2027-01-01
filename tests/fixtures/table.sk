@@ -9,6 +9,7 @@ on load:
     delete {-itemname::*}
     set {-itemname::oak log} to "Oak Log"
     set {-itemname::stone} to "Stone"
+    set {-itemname::flame} to "&cFire Sword"
 
 on load:
     delete {-shopopen::*}
@@ -19,3 +20,5 @@ command /priceshow:
     trigger:
         set {shop_item::%player%} to "Apple"
         broadcast "bread=%{-price::bread}% upper=%{-price::BREAD}% bigmac=%{-price::big mac}% numkey=%{-price::5}% fromvar=%{-price::%{shop_item::%player%}%}% miss=%{-price::nope}% def=%({-price::nope} otherwise 0)% name=%{-itemname::OAK LOG}% open=%{-shopopen::weekdays}% closed=%{-shopopen::holidays}%"
+        if {-itemname::flame} is "&cFire Sword":
+            broadcast "colormatch=yes"

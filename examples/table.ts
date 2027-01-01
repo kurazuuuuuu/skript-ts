@@ -1,4 +1,16 @@
-import { broadcast, command, fmt, player, script, set, table, variable } from "../src/index.js";
+import {
+  broadcast,
+  command,
+  equals,
+  fmt,
+  ifElse,
+  player,
+  script,
+  set,
+  str,
+  table,
+  variable,
+} from "../src/index.js";
 import type { Script } from "../src/index.js";
 
 // A build-time read-only table (feedback #8): the entries are
@@ -16,7 +28,11 @@ import type { Script } from "../src/index.js";
 // /priceshow reads the tables back, including a miss with and
 // without a fallback and a key coming from a variable.
 const price = table("price", { bread: 5, apple: 3, "big mac": 12, "5": 50 });
-const itemName = table("itemname", { "oak log": "Oak Log", stone: "Stone" });
+const itemName = table("itemname", {
+  "oak log": "Oak Log",
+  stone: "Stone",
+  flame: "&cFire Sword",
+});
 const shopOpen = table("shopopen", { weekdays: true, holidays: false });
 
 export const tableScript: Script = script(
@@ -49,5 +65,9 @@ export const tableScript: Script = script(
         shopOpen.get("holidays"),
       ),
     ),
+    // Text entries are literals: their color codes parse at
+    // load in both runtimes, so the stored text equals the
+    // same literal typed out here.
+    ifElse(equals(itemName.get("flame"), str("&cFire Sword")), [broadcast("colormatch=yes")]),
   ]),
 );

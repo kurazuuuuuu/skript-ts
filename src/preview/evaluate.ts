@@ -335,7 +335,7 @@ class Evaluator {
             const segment = indexSegment(key);
             if (!(segment instanceof Unknown)) entries.set(segment, value);
           }
-          this.tables.set(top.name, entries);
+          this.tables.set(top.name.toLowerCase(), entries);
         }
       }
     }
@@ -1400,7 +1400,7 @@ class Evaluator {
         if (key instanceof Unknown) return key;
         const segment = indexSegment(key);
         if (segment instanceof Unknown) return segment;
-        const value = this.tables.get(expr.name)?.get(segment);
+        const value = this.tables.get(expr.name.toLowerCase())?.get(segment);
         if (value !== undefined) return value;
         return expr.fallback === undefined ? null : this.expr(expr.fallback, ctx);
       }

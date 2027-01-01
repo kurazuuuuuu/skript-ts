@@ -28,7 +28,13 @@ the later definition in load order replaces the earlier. However often the table
 stored once — not once per lookup, as a `when` chain in
 front of every read would (measured on an 80-entry table
 with three lookups: 1,706 bytes of IR against 15,805 for the
-when-chain form).
+when-chain form). One ordering note: under Skript the fill
+runs in `on load` order, so an `onLoad` handler that reads a
+table must come after the table's definition in `script()`
+(or in a later-loading file); the engine builds its tables
+before load handlers run, so it reads them in any order.
+Text entries are literals: color codes in them parse at
+load in both runtimes, like any string literal.
 
 Keys match by Skript's variable-index rules, probed on the
 real 2.17.1 and mirrored in the engine: matching is
