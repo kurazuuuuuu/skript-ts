@@ -2,6 +2,8 @@ import { createServer, type Server } from "node:http";
 import type { Socket } from "node:net";
 import { defineBehavior } from "../../src/behavior.js";
 
+// samples: env
+
 // HTTP / env slice of http.ts and env.ts (engine-only, phase 26).
 // Under Skript mode neither script is deployed, so there is
 // nothing to exercise and this test passes without running. Under

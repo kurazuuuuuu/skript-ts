@@ -1,5 +1,7 @@
 import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 
+// samples: events3
+
 // fishing (phase 22), part 2: the two states part 1 cannot
 // reach with mineflayer's auto-reeling fish() — the escape
 // (let the bite window lapse on purpose) and the entity

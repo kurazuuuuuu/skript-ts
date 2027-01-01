@@ -1,5 +1,7 @@
 import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 
+// samples: events3
+
 // fishing (phase 22), part 1: a full catch cycle against the
 // events3 sample's fishing sub-events — cast, approach, bite,
 // caught — plus the early reel-in state. The pond is deep and wide on purpose: in a shallow

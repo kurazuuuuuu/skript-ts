@@ -5,8 +5,10 @@
 // only repeat a known result. Whatever cannot be told apart runs
 // everything: a missed suite is worse than a slow run.
 
-export const MODES = ["skript", "engine"] as const;
-export type Mode = (typeof MODES)[number];
+import type { Mode, Suites } from "./verify-suites.ts";
+
+export type { Mode };
+export const MODES: readonly Mode[] = ["skript", "engine"];
 
 /**
  * What one mode has to run, each suite with the reasons it was chosen.
@@ -36,38 +38,24 @@ export class ModePlan {
 // --- samples and their suites -------------------------------------------
 
 /**
- * Samples whose suites are not simply the one of the same name. A new
- * sample or suite that fits neither fails tests/verify-affected.test.ts.
+ * Samples that only have to load: no suite drives them, and what they do
+ * for other players is limited to chat messages. Any other sample without
+ * a suite runs everything. Which samples a suite drives, it says itself
+ * (see verify-suites.ts).
  */
-export const SUITES_OF_SAMPLE: Readonly<Record<string, readonly string[]>> = {
-  actors: ["actors", "actorsrestart"],
-  env: ["http"], // the http suite drives /envshow
-  events3: ["events3", "fishing", "fishing2"],
-  loadorder2: ["loadorder1"], // one suite for the pair
-  mundosk: ["mundosk", "mundosk-border"],
-  // It sets the damage of every hit, which gameplay measures.
-  eventctx: ["gameplay"],
-  // No suite drives these, and what they do for other players is limited
-  // to chat messages: they only have to load.
-  chain: [],
-  fnhandles: [],
-  literals: [],
-  spawn: [],
-  tagged: [],
-};
+export const LOAD_ONLY: readonly string[] = ["chain", "fnhandles", "literals", "spawn", "tagged"];
 
 /** The suites of a sample, or null when it has no known ones. */
-export function suitesOfSample(sample: string, suites: ReadonlySet<string>): string[] | null {
-  const listed = SUITES_OF_SAMPLE[sample];
-  if (listed !== undefined) return listed.filter((name) => suites.has(name));
-  return suites.has(sample) ? [sample] : null;
+export function suitesOfSample(sample: string, suites: Suites): string[] | null {
+  if (!LOAD_ONLY.includes(sample) && suites.ofSample(sample, false).length === 0) return null;
+  return suites.ofSample(sample);
 }
 
 /** Suites that look into the example resource pack itself. */
-export const PACK_SUITES: Readonly<Record<Mode, readonly string[]>> = {
-  skript: ["fontui"],
-  engine: ["cfjournal", "fontui", "packdist"],
-};
+const PACK = /example\.(zip|resourcepack\.json)/;
+
+/** Suites that .github/scripts/verify-engine.env switches on. */
+const CREDENTIALS = /SKRIPTTS_CF_/;
 
 /**
  * For a change to the part of the CLI that sets up a run. Every suite
@@ -77,40 +65,15 @@ export const PACK_SUITES: Readonly<Record<Mode, readonly string[]>> = {
  */
 export const SMOKE_SUITES: readonly string[] = ["ersatz", "fontui", "kit", "packdist", "welcome"];
 
-/**
- * For a change to the bot library (src/behavior.ts): together these
- * call everything it offers that any suite uses.
- */
-export const BOT_SUITES: readonly string[] = [
-  "bottools",
-  "customitems",
-  "display",
-  "events2",
-  "events3",
-  "events4",
-  "fishing",
-  "fontui",
-  "gameplay",
-  "gui",
-  "gui2",
-  "move",
-  "music",
-  "packdist",
-  "state",
-  "welcome",
-  "worldcrash",
-];
-
-/**
- * World migrations. `skript-ts world` reads the drawing and the build
- * emits nothing for it, so these suites go by path.
- */
-export const WORLD_SUITES: readonly string[] = ["worldcrash", "worldmap"];
-
-/** The suites that .github/scripts/verify-engine.env switches on. */
-export const CREDENTIAL_SUITES: readonly string[] = ["cfjournal", "cloudflare", "packdist"];
-
 // --- changed paths --------------------------------------------------------
+
+/**
+ * Suites by name, or how to find them: what covers the bot library, what
+ * drives the world migrations (`skript-ts world` reads the drawing, and
+ * the build emits nothing for it), what uses the credentials, and the
+ * suite that the file is, with those that import it.
+ */
+export type SuiteChoice = readonly string[] | "library" | "world" | "credentials" | "file";
 
 export type Effect =
   | { kind: "none" }
@@ -121,7 +84,7 @@ export type Effect =
   /** Judged by comparing the Java sources. */
   | { kind: "java"; name: string }
   /** `emit`: judged by what the build emits as well. */
-  | { kind: "suites"; suites: readonly string[]; modes: readonly Mode[]; emit?: true }
+  | { kind: "suites"; suites: SuiteChoice; modes: readonly Mode[]; emit?: true }
   | { kind: "all"; modes: readonly Mode[] };
 
 export const ENGINE_SOURCES = "engine/src/main/java/net/krz/skriptts/";
@@ -132,10 +95,10 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^[^/]*\.md$|^LICENSE$|^\.gitignore$/, { kind: "none" }],
   [/^engine\/(tests\/|test\.sh$)/, { kind: "none" }],
   [/^engine\//, { kind: "all", modes: ["engine"] }],
-  [/^src\/behavior\.ts$/, { kind: "suites", suites: BOT_SUITES, modes: MODES }],
+  [/^src\/behavior\.ts$/, { kind: "suites", suites: "library", modes: MODES }],
   [
     /^(src\/world\/|src\/cli\/(block-states|world)\.ts$|examples\/worldmap\.ts$)/,
-    { kind: "suites", suites: WORLD_SUITES, modes: ["engine"], emit: true },
+    { kind: "suites", suites: "world", modes: ["engine"], emit: true },
   ],
   // `verify` does not pass through these, but the build may.
   [/^src\/cli\/(material-names|probe|probe-host|skills|type-names|watch)\.ts$/, { kind: "emit" }],
@@ -155,25 +118,56 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^\.github\/scripts\/verify-sandbox\.sh$/, { kind: "all", modes: MODES }],
   [
     /^\.github\/scripts\/verify-engine\.env$/,
-    { kind: "suites", suites: CREDENTIAL_SUITES, modes: ["engine"] },
+    { kind: "suites", suites: "credentials", modes: ["engine"] },
   ],
   // Shows that the jobs still start what was planned.
   [
-    /^\.github\/(workflows\/verify\.yml|scripts\/verify-(plan|affected|split|times)\.(ts|sh))$/,
+    /^\.github\/(workflows\/verify\.yml|scripts\/verify-(plan|affected|suites|split|times)\.(ts|sh))$/,
     { kind: "suites", suites: SMOKE_SUITES, modes: MODES },
   ],
   [/^\.github\//, { kind: "none" }],
 ];
 
-export function effectOfPath(path: string): Effect {
-  const suite = /^examples\/behavior\/([^/]+)\.behavior\.ts$/.exec(path)?.[1];
-  if (suite !== undefined) return { kind: "suites", suites: [suite], modes: MODES };
-  // Anything else in there would be a helper that suites share.
-  if (path.startsWith("examples/behavior/")) return { kind: "all", modes: MODES };
+/** `library`: the files that the bot library consists of (see libraryFiles). */
+export function effectOfPath(path: string, library: ReadonlySet<string> = new Set()): Effect {
+  const effect = effectByPath(path);
+  if (!library.has(path) || (effect.kind === "suites" && effect.suites === "library")) {
+    return effect;
+  }
+  // A part of the bot library in a file of its own, which may serve the
+  // build as well.
+  return effect.kind === "emit"
+    ? { kind: "suites", suites: "library", modes: MODES, emit: true }
+    : { kind: "all", modes: MODES };
+}
+
+function effectByPath(path: string): Effect {
+  // A suite or a helper of suites.
+  if (path.startsWith("examples/behavior/")) {
+    return { kind: "suites", suites: "file", modes: MODES };
+  }
   if (path.startsWith(ENGINE_SOURCES) && path.endsWith(".java")) {
     return { kind: "java", name: path.slice(ENGINE_SOURCES.length, -".java".length) };
   }
   return PATH_RULES.find(([pattern]) => pattern.test(path))?.[1] ?? { kind: "all", modes: MODES };
+}
+
+/**
+ * The suites of an effect in one mode, or null for every suite: nothing
+ * imports that helper, or not in a way that can be told.
+ */
+export function chosenSuites(
+  path: string,
+  choice: SuiteChoice,
+  mode: Mode,
+  suites: Suites,
+  library: string,
+): readonly string[] | null {
+  if (typeof choice !== "string") return choice;
+  if (choice === "library") return suites.ofLibrary(library, mode);
+  if (choice === "world") return suites.ofSample("worldmap");
+  if (choice === "credentials") return suites.using(CREDENTIALS, mode);
+  return suites.ofFile(path);
 }
 
 /** Does it take both sides, built, to judge the effect? */
@@ -183,16 +177,12 @@ export const needsComparison = (effect: Effect): boolean =>
 // --- emitted files ----------------------------------------------------------
 
 /** Add what a difference in one file of the build output affects. */
-export function planEmitted(
-  file: string,
-  suites: ReadonlySet<string>,
-  plans: Record<Mode, ModePlan>,
-): void {
+export function planEmitted(file: string, suites: Suites, plans: Record<Mode, ModePlan>): void {
   const reason = `${file} changed`;
   // Only used to report positions, and only read by people.
   if (file.endsWith(".sk.map.json") || file === "skript-ts.capabilities.json") return;
   if (file === "example.zip" || file === "example.resourcepack.json") {
-    for (const mode of MODES) plans[mode].addSuites(PACK_SUITES[mode], reason);
+    for (const mode of MODES) plans[mode].addSuites(suites.using(PACK, mode), reason);
     return;
   }
   const match = /^([^/]+)(\.sk|\.ir\.json)$/.exec(file);
@@ -561,7 +551,7 @@ export function planJava(
   base: EngineSources,
   head: EngineSources,
   programs: ReadonlyMap<string, ReadonlySet<string>>,
-  suites: ReadonlySet<string>,
+  suites: Suites,
   plan: ModePlan,
 ): void {
   const file = `${name}.java`;
