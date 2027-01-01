@@ -75,8 +75,9 @@ import java.util.logging.Logger;
  * bounded time for the writer and then writes the rest itself, on a
  * daemon thread and again with a bounded wait, so that a write stuck
  * on a file system that has stopped answering cannot hold the
- * shutdown: the stuck write is abandoned and marked obsolete, so it
- * cannot replace the newer file when it resumes.
+ * shutdown: the stuck write is abandoned and superseded by the
+ * write that follows it, whose newer generation it must not
+ * displace when it resumes.
  * Without a deferrer (unit tests) every mutation saves immediately.
  *
  * Locations are encoded as tagged objects so they survive restarts.
@@ -637,8 +638,8 @@ final class Variables {
      * still running. Both waits are bounded by saveTimeoutMillis:
      * a write that does not finish in time (a file system that has
      * stopped answering, above all) is abandoned, and the write
-     * made instead starts a newer generation, so the abandoned one
-     * cannot replace the file when it resumes. That write runs on
+     * made instead starts a newer generation, which the abandoned
+     * one must not displace when it resumes. That write runs on
      * a daemon thread — itself waited
      * on with a bound — so even it cannot hold the shutdown, or
      * the JVM's exit, forever. The snapshot is still taken here,
@@ -724,8 +725,7 @@ final class Variables {
         StringBuilder message = new StringBuilder("skript-ts: saving variables to " + file
                 + " did not finish within " + timeoutMillis + " ms");
         if (abandoned) {
-            message.append(": the write that was already running was abandoned and will not replace the file"
-                    + " with older content when it resumes");
+            message.append(": the write that was already running was abandoned and superseded by a further write");
         }
         if (finalAbandoned) {
             message.append(abandoned ? "; the further write of the latest variables also did not finish"
