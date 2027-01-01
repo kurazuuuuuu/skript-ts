@@ -260,13 +260,13 @@ Semantics:
   width-combining helper and no text measurement: combining is
   spelled out in the script, as in the example below.
 - **Negative `ascent`.** A bitmap glyph's `ascent` may now be
-  negative: the client's bitmap provider reads it as an integer
-  (`BitmapFont.Loader` in 1.21.11) with no documented lower bound,
-  and a negative value shifts the glyph down from where it would
-  otherwise sit. Only values the client cannot use are refused —
-  a non-integer or non-finite ascent, or one above the glyph's
-  `height`. The value passes through to the provider JSON as
-  written.
+  negative: the client's bitmap provider reads it as a Java int
+  (`BitmapFont.Loader` in 1.21.11), and a negative value shifts
+  the glyph down from where it would otherwise sit. Only values
+  the client cannot use are refused — a non-integer or
+  non-finite ascent, one outside the int range
+  (-2147483648..2147483647), or one above the glyph's `height`.
+  The value passes through to the provider JSON as written.
 
 Example — the sixteen spaces ±1, 2, 4, 8, 16, 32, 64, 128, combined
 by hand to step by any amount (every width 1–255 is a sum of the
@@ -288,8 +288,9 @@ export const pack = definePack({
   fontSpaces,
 });
 
-// Overlap: step back 128 over the banner, then forward 16, so the
-// label sits 16px into it instead of after it.
+// Overlap (assuming the banner glyph advances 128px): step back
+// 128 over the banner, then forward 16, so the label sits 16px
+// into it instead of after it.
 fmt(
   fontCharOf(bannerChar),
   fontCharOf("ui/back128"),

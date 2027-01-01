@@ -643,15 +643,20 @@ export function defineFontChar(input: FontCharInput): FontCharDef {
   }
   const height = heightRaw;
 
-  // The client's bitmap provider reads ascent as an int with no
-  // documented range (BitmapFont.Loader in 1.21.11): any integer at
-  // most height is usable, and a negative ascent shifts the glyph
-  // down from the baseline. Only a non-integer, a non-finite value,
-  // or an ascent above the height is refused.
+  // The client's bitmap provider reads ascent as a Java int
+  // (BitmapFont.Loader in 1.21.11): any int at most height is
+  // usable, and a negative ascent shifts the glyph down from the
+  // baseline. Only a non-integer, a non-finite value, a value
+  // outside the int range, or an ascent above the height is refused.
   const ascentRaw: unknown = input.ascent;
-  if (typeof ascentRaw !== "number" || !Number.isSafeInteger(ascentRaw) || ascentRaw > height) {
+  if (
+    typeof ascentRaw !== "number" ||
+    !Number.isSafeInteger(ascentRaw) ||
+    ascentRaw < -2147483648 ||
+    ascentRaw > height
+  ) {
     fail(
-      `${where}: ascent is required and must be an integer at most height (${height}) ` +
+      `${where}: ascent is required and must be an integer between -2147483648 and height (${height}) ` +
         `(negative values shift the glyph down), got ${describe(ascentRaw)}`,
     );
   }

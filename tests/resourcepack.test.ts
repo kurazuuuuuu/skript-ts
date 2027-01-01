@@ -252,6 +252,13 @@ describe("defineItem / defineFontChar validation", () => {
     const tex = gemTexture();
     const def = defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -3 });
     expect(def.ascent).toBe(-3);
+    expect(
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -2147483648 })
+        .ascent,
+    ).toBe(-2147483648);
+    expect(() =>
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -2147483649 }),
+    ).toThrow(/ascent/);
     expect(() =>
       defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: 1.5 }),
     ).toThrow(/ascent/);
