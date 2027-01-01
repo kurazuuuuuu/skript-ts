@@ -58,7 +58,7 @@ export default defineBehavior(async (t) => {
       "試練: 狩りの途中",
       `試練の目標: ${HUNT} (${kills}/3)`,
     ];
-    const reporting = [`試練の目標: ${REPORT}`];
+    const reporting = ["試練: 狩りを終えた", `試練の目標: ${REPORT}`];
     const finished = ["試練: 終えた", "試練の目標: <none>"];
 
     /** Ask the server until the condition of an `execute` holds; `what` describes it. */

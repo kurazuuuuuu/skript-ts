@@ -67,6 +67,7 @@ Everything else can be used in any script.
 | `reset(p)`                   | Forgets everything about `p`, who can then start again.                                   |
 | `is(p, stage)`               | Condition: `p` is in this stage; `"done"` for finished.                                   |
 | `notStarted(p)`              | Condition: `p` never started the quest.                                                   |
+| `byStage(p, values)`         | A value for each stage, as `[condition, value]` pairs: see below.                         |
 | `goal(p)`                    | The goal as text, with the count: `Kill zombies (1/3)`. No value outside a stage.         |
 
 - `progress` accepts only stages with a `count`.
@@ -76,6 +77,14 @@ Everything else can be used in any script.
   [What is saved](#what-is-saved).
 - Without a player nothing happens: `asPlayer(attacker())` has no value
   when a zombie was killed by a fall or by a skeleton.
+
+An [NPC](npcs.md) that says something else in each stage gets its `open`
+from `byStage`. It needs a value for `notStarted`, for every stage and for
+`done`: a stage you add later and forget here is a type error.
+
+```ts
+open: (p) => trial.byStage(p, { notStarted: "hello", hunt: "busy", report: "thanks", done: "idle" }),
+```
 
 ## Reward and room
 
