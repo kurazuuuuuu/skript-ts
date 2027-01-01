@@ -1,0 +1,31 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "25cb078f809b3fd166e0b8f7d4d062ab060c27033a80e752d901ced56547c668",
+  "summary": "docs の 2 ファイルは、コマンドが起こしたイベント内でも `consoleCommand` が後回しになることを追記した文書だけの変更で、英語版と日本語版の内容は一致しています。挙動の変更はなく、PR の本文の説明から外れた変更もありません。Crit に当たるものや指摘すべき問題はありませんでした。測定結果そのもの (`/damage`・`/kill`・`/skript-ts reload` の順番、Paper 26.4.1) は本文の記述によるもので、`consolehold.behavior.ts` が固定しているのはコマンド本体の順序だけです (文書にもそう書かれています)。「イベントの中ではその場で実行される」という一般化は、文書に列挙された測定済みのイベントが根拠です。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 45848,
+    "outputTokens": 1998,
+    "durationMs": 14808
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 34,
+        "files": [
+          "docs/reference/effects.ja.md",
+          "docs/reference/effects.md"
+        ]
+      }
+    ]
+  }
+}
