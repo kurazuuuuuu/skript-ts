@@ -255,6 +255,10 @@ public final class VariablesValuesTest {
         }
         server.set(null, working);
         check(Files.readString(file).equals(precious), "a save after a failed load leaves the file alone");
+        // From here on the older store is loaded again, as a
+        // restarted plugin loads its store: it is the file's newest
+        // store again, and may write.
+        loaded.load();
 
         // A location whose world was unloaded and is forgotten.
         boolean[] unloaded = {false};

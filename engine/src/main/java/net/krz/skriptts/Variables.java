@@ -39,9 +39,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -128,6 +130,18 @@ final class Variables {
      * no longer know the world's name.
      */
     private Map<Location, String> savedLocations = new IdentityHashMap<>();
+    /**
+     * The newest store of each file in this JVM. A plugin disabled
+     * and enabled again (in the same JVM) leaves its daemon saver
+     * threads behind; once a newer store for the same file exists
+     * they must never write, however late the file system lets
+     * them resume.
+     */
+    private static final AtomicLong storeSequence = new AtomicLong();
+    private static final ConcurrentHashMap<Path, Long> newestStoreByFile = new ConcurrentHashMap<>();
+
+    private final long storeGeneration = storeSequence.incrementAndGet();
+    private final Path storeKey;
     private final Path file;
     private final Logger logger;
     /** Runs a task on the server thread, later in this tick or in the next; null = save synchronously. */
@@ -169,6 +183,8 @@ final class Variables {
     }
 
     Variables(Path file, Logger logger, Consumer<Runnable> deferrer, Executor writer) {
+        storeKey = file.toAbsolutePath().normalize();
+        newestStoreByFile.put(storeKey, storeGeneration);
         this.file = file;
         this.logger = logger;
         this.deferrer = deferrer;
@@ -250,6 +266,9 @@ final class Variables {
     }
 
     synchronized void load() {
+        // Loading is what a restarted plugin does with its new
+        // store: from here this instance is the file's newest store.
+        newestStoreByFile.put(storeKey, storeGeneration);
         values.clear();
         unread.clear();
         savedLocations.clear();
@@ -835,13 +854,15 @@ final class Variables {
 
     /**
      * Whether this write may no longer replace the file: a newer
-     * write has started since. The newest write itself may finish
+     * write has started since, or a newer store instance has taken
+     * over (the plugin was disabled and enabled again). The newest write itself may finish
      * and replace the file whenever it gets there, even after
      * save() gave up waiting for it — its content is the latest
      * snapshot there is until another write starts.
      */
     private boolean isSuperseded(long generation) {
-        return generation != nextGeneration;
+        Long newest = newestStoreByFile.get(storeKey);
+        return generation != nextGeneration || newest == null || newest.longValue() != storeGeneration;
     }
 
     /**

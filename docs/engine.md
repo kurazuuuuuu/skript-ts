@@ -25,8 +25,10 @@ programs by itself, and new features are added to it only
   a normal shutdown waits for the running write and then writes the
   rest itself, with a bounded wait for each (30 seconds): a write
   stuck on a file system that has stopped answering is abandoned so
-  the shutdown still ends, with a warning that changes since the last
-  completed save may be lost. A hard crash
+  the shutdown still ends, with a warning that says whether the
+  further write saved the latest variables or, if it also did not
+  finish or failed, that changes since the last completed save may
+  be lost. A hard crash
   can lose the changes made since the last complete write began,
   usually those of the last tick. The more variables there are, the
   longer a write takes: with 50,000 variables, one of them changing
