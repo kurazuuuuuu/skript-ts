@@ -1,5 +1,7 @@
 node_modules/
 server/
+server-coverage/
+tools/coverage/raw/
 *.log
 build/
 .verify-container/

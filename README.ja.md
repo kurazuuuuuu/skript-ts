@@ -59,6 +59,13 @@ Skript に対応する書き方がある構文だけを使ったスクリプト�
 CI と振る舞いテストは、この組み合わせだけで動かしています。Paper 26.3 の
 サーバーで動いた例はありますが、Paper 26 のテストはまだありません。
 
+<!-- coverage:start -->
+
+## 対応カバー率
+
+Skript 2.17.1 標準構文（Paper 1.21.11）を 2027-01-01 に数えたものです。verified 170、executed 104、emitted 1、partial 17、missing 917（全体 1209）。書ける（verified+executed+emitted）は 22.7%、verified は 14.1%。新しい機能はエンジンだけに足す方針で、Skript の全構文を .sk に出せるようにすることは目標ではありません。この表は、いま何が書けて何が書けないかを確かめるためのものです。詳しくは [docs/coverage.ja.md](docs/coverage.ja.md) を参照してください。
+<!-- coverage:end -->
+
 ## 特徴
 
 - **型付きビルダー API** — スクリプトは通常の TypeScript で、
