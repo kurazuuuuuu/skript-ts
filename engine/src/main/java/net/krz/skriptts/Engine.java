@@ -318,6 +318,8 @@ final class Engine extends Evaluator {
     }
 
     final Variables variables;
+    /** The chunks that scripts and world migrations keep loaded. */
+    final ChunkHolds chunkHolds = new ChunkHolds();
     /** Once-per-name warnings for item names resolving to no material (paint fills, replace, setBlock). */
     private final MaterialWarnings materialWarnings;
     private List<Map<String, Object>> topLevels = List.of();

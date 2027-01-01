@@ -84,6 +84,8 @@ type DiskBlock =
 interface DiskSection {
   Y: number;
   block_states?: { palette: DiskBlock[]; data?: bigint[] };
+  /** Two cells to a byte; left out where it is dark. */
+  BlockLight?: number[];
 }
 
 function blockText(block: DiskBlock): string {
@@ -102,8 +104,10 @@ export function overworldDir(worldDir: string): string {
   return existsSync(own) ? own : worldDir;
 }
 
-/** A lookup of block texts ("oak_stairs[facing=north,...]") in one world folder; null where no chunk is saved. */
-export function openWorld(worldDir: string): (x: number, y: number, z: number) => string | null {
+/** A lookup of the saved sections of a chunk, by their height; null where no chunk is saved. */
+function openSections(
+  worldDir: string,
+): (cx: number, cz: number) => Map<number, DiskSection> | null {
   const regionDir = join(overworldDir(worldDir), "region");
   const regions = new Map<string, Buffer | null>();
   const chunks = new Map<string, Map<number, DiskSection> | null>();
@@ -118,7 +122,7 @@ export function openWorld(worldDir: string): (x: number, y: number, z: number) =
     }
     return file;
   };
-  const chunk = (cx: number, cz: number): Map<number, DiskSection> | null => {
+  return (cx, cz) => {
     const key = `${cx},${cz}`;
     let sections = chunks.get(key);
     if (sections === undefined) {
@@ -141,7 +145,26 @@ export function openWorld(worldDir: string): (x: number, y: number, z: number) =
     }
     return sections;
   };
+}
 
+const cellOf = (x: number, y: number, z: number): number =>
+  ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+
+/** A lookup of the saved light that blocks give, from 0 to 15; null where no chunk is saved. */
+export function openLight(worldDir: string): (x: number, y: number, z: number) => number | null {
+  const chunk = openSections(worldDir);
+  return (x, y, z) => {
+    const sections = chunk(x >> 4, z >> 4);
+    if (sections === null) return null;
+    const cell = cellOf(x, y, z);
+    const pair = sections.get(y >> 4)?.BlockLight?.[cell >> 1] ?? 0;
+    return (pair >> ((cell & 1) * 4)) & 15;
+  };
+}
+
+/** A lookup of block texts ("oak_stairs[facing=north,...]") in one world folder; null where no chunk is saved. */
+export function openWorld(worldDir: string): (x: number, y: number, z: number) => string | null {
+  const chunk = openSections(worldDir);
   return (x, y, z) => {
     const sections = chunk(x >> 4, z >> 4);
     if (sections === null) return null;
@@ -151,7 +174,7 @@ export function openWorld(worldDir: string): (x: number, y: number, z: number) =
     if (states.data !== undefined) {
       const bits = Math.max(4, Math.ceil(Math.log2(states.palette.length)));
       const perLong = Math.floor(64 / bits);
-      const cell = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+      const cell = cellOf(x, y, z);
       const long = BigInt.asUintN(64, states.data[Math.floor(cell / perLong)] as bigint);
       index = Number((long >> BigInt((cell % perLong) * bits)) & ((1n << BigInt(bits)) - 1n));
     }
