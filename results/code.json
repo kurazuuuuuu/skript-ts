@@ -1,0 +1,67 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1bc2861ee03b35e0acfcf1c55ed340b61c2b31159525cd29d2c858db2eaa2b07",
+  "summary": "actor・NPC の `displays`、`hideDisplay`・`showDisplay`、`role`、#194 の向き直りを、TypeScript の builder とエンジン側 (`ActorDisplays`・`ActorsFeature`・`DisplaysFeature`) で突き合わせて確認しました。新しい構文はエンジン専用の拡張ノードなので `.sk` の出力は変わらず、`role` と `displays` を書かない NPC の IR も従来どおりです。テストの変更は追加と待ち合わせの強化で、関所は緩んでいません。クリーンルーム・セキュリティ・合意への違反は見当たらず、英日の文書も実装と合っています。実サーバーでの挙動と実クライアントでの見た目 (名札の高さなど) はこの判定では確かめていません。指摘は端のケースの nit 1 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "actor の表示を mountDisplay した場合の扱いが未記載",
+      "detail": "`ActorDisplays.follow` は、表示の位置が「体の位置 + offset」とずれると毎 tick `teleport` で戻します。そのため `actorDisplay` を `mountDisplay` でほかのエンティティに乗せても、その状態は保てません。`docs/reference/actor-displays.md` (と `.ja.md`) が効かないと書いているのは `teleport` だけです。`mountDisplay` も使えないことを書き足すとよいです。",
+      "failureScenario": "スクリプトが `mountDisplay(actorDisplay(\"guard\", \"plate\"), player())` を実行しても、プレイヤーには付いていかず、理由が文書から分かりません。",
+      "file": "engine/src/main/java/net/krz/skriptts/ActorDisplays.java",
+      "line": 89
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 326233,
+    "outputTokens": 12300,
+    "durationMs": 86222
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "engine",
+          "src",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 1031,
+        "files": [
+          "examples/actordisplays.ts",
+          "examples/behavior/actordisplays.behavior.ts",
+          "examples/behavior/actorlook.behavior.ts",
+          "examples/behavior/npc.behavior.ts",
+          "docs/changelog/actor-displays.md",
+          "docs/changelog/actors-look.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/actor-displays.ja.md",
+          "docs/reference/actor-displays.md",
+          "docs/reference/actors.ja.md",
+          "docs/reference/actors.md",
+          "docs/reference/displays.ja.md",
+          "docs/reference/displays.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "engine/src/main/java/net/krz/skriptts/ActorDisplays.java",
+          "engine/src/main/java/net/krz/skriptts/ActorsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/DisplaysFeature.java",
+          "src/features/actors/api.ts",
+          "src/features/displays/api.ts",
+          "src/npc/define.ts",
+          "tests/actors.test.ts",
+          "tests/npc.test.ts"
+        ]
+      }
+    ]
+  }
+}
