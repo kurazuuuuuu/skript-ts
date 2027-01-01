@@ -112,6 +112,8 @@ export class Store {
       if (!index.includes("::")) out.push([numeric(index) ?? index, value]);
     }
     return out.sort(([a], [b]) => {
+      // The index -0 is one of its own, before 0.
+      if (a === 0 && b === 0) return Number(Object.is(b, -0)) - Number(Object.is(a, -0));
       if (typeof a === "number" && typeof b === "number") return a - b;
       if (typeof a === "number") return 1;
       if (typeof b === "number") return -1;
