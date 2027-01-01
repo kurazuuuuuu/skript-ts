@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "86e8d07d3a847f4541be784c5e07530cc6b0c4fce748cdbfd7e7694ded3335b0",
+  "summary": "`whileLoop()` の `and`・`or`・`not` 対応を、`emitWhileCond`、エンジンの条件評価、builder、テスト、文書で確認し、指摘すべき問題は見つかりませんでした。否定の内側への移し方、連結の平坦化、`chance` の否定は論理として正しく、エンジン側は `&&`・`||` で短絡するため `.sk` の説明と一致します。消した `leafCondKinds` を参照する箇所は残っていません。「複合条件を拒否する」テストを出力比較に置き換えた理由は本文に書かれていて、関所を緩める変更には当たりません。`whether` を使う構文が Skript 2.17.1 で読めて同じ意味になる点は静的には確かめられないため、本文の probe と `verify`（両モード）の通過報告を根拠にしています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 101172,
+    "outputTokens": 5665,
+    "durationMs": 41310
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests",
+          "docs",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 426,
+        "files": [
+          "examples/behavior/whilelogic.behavior.ts",
+          "examples/whilelogic.ts",
+          "tests/fixtures/whilelogic.sk",
+          "tests/golden/control.test.ts",
+          "tests/golden/math.test.ts",
+          "docs/changelog/while-logic.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/conditions.ja.md",
+          "docs/reference/conditions.md",
+          "docs/reference/effects.ja.md",
+          "docs/reference/effects.md",
+          "docs/reference/lists-and-loops.ja.md",
+          "docs/reference/lists-and-loops.md",
+          "docs/reference/while-logic.ja.md",
+          "docs/reference/while-logic.md",
+          "src/emit-core.ts",
+          "src/emit.ts",
+          "src/features/control/api.ts",
+          "src/features/lists/ast.ts",
+          "skills/skript-ts/semantics.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
