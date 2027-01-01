@@ -148,12 +148,22 @@ leave() {
 # the one that versions of this script without queues take.
 server_lock="$cache/lock.pid"
 enter_server() {
-    local holder
+    local holder since said=""
     enter server 1
+    since=$SECONDS
     until ln -sn $$ "$server_lock" 2>/dev/null; do
         holder="$(readlink "$server_lock" || true)"
-        if [ -n "$holder" ] && ! alive "$holder"; then rm -f "$server_lock"; else sleep 2; fi
+        if [ -n "$holder" ] && ! alive "$holder"; then
+            rm -f "$server_lock"
+            continue
+        fi
+        if [ -n "$holder" ] && [ "$said" != "$holder" ]; then
+            said="$holder"
+            log "waiting (server): a push with an older hook is ahead (pid $holder)"
+        fi
+        sleep 2
     done
+    waited=$((waited + SECONDS - since))
 }
 leave_server() {
     if [ "$(readlink "$server_lock" || true)" = $$ ]; then rm -f "$server_lock"; fi
@@ -166,11 +176,22 @@ tree_of() {
     for child in $(pgrep -P "$1" || true); do tree_of "$child"; done
     echo "$1"
 }
-# End processes and what they started. Paper hangs when it is told to
-# stop while it starts, so what is still there after a while is killed.
+# When a process started. A pid alone may belong to another one by now.
+born() {
+    { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" || true; } | xargs
+}
+# end_all FILE PID...: end processes and what they started. Paper hangs
+# when it is told to stop while it starts, so what is still there after a
+# while is killed. FILE lists them all before the first one is gone: with
+# its parent goes the only trace of a server, should this be cut short or
+# another run look for it meanwhile.
 end_all() {
-    local job pid running
+    local noted="$1" job pid running list
+    shift
     running="$(for job in "$@"; do tree_of "$job"; done)"
+    [ -n "$running" ] || return 0
+    list="$(for pid in $running; do echo "$pid $(born "$pid")"; done)"
+    echo "$list" 2>/dev/null >>"$noted" || true
     for pid in $running; do kill "$pid" 2>/dev/null || true; done
     for _ in $(seq 20); do
         running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
@@ -178,10 +199,6 @@ end_all() {
         sleep 0.5
     done
     for pid in $running; do kill -9 "$pid" 2>/dev/null || true; done
-}
-# When a process started. A pid alone may belong to another one by now.
-born() {
-    { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" || true; } | xargs
 }
 # First thing in what runs in the background: note it for clear_up(). It
 # goes no further when this run is gone, as the note may come too late then.
@@ -196,12 +213,19 @@ remember() {
 # and its ref on GitHub. Another run may be at it, too, so each file can
 # be gone at any moment: read it once, then look at what came.
 clear_up() {
-    local old="$cache/runs/$1" pid since ref left=()
+    local old="$cache/runs/$1" pid since ref noted left
     [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
-    while read -r pid since; do
-        if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
-    done <<<"$(cat "$old/started" 2>/dev/null || true)"
-    if [ "${#left[@]}" -gt 0 ]; then end_all "${left[@]}"; fi
+    # Again when the list grew, by this or by another run: what had lost
+    # its parent by now is found only there. Not for ever, though.
+    for _ in 1 2 3 4 5; do
+        left=()
+        noted="$(cat "$old/started" 2>/dev/null || true)"
+        while read -r pid since; do
+            if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
+        done <<<"$noted"
+        if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
+        [ "$noted" != "$(cat "$old/started" 2>/dev/null || true)" ] || break
+    done
     ref="$(cat "$old/ref" 2>/dev/null || true)"
     # Nothing but those: an empty name would push every branch.
     if [[ "$ref" == refs/gates/?* ]]; then git push -q "$remote" ":$ref" 2>/dev/null || true; fi
@@ -212,7 +236,7 @@ git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # Leave no server behind, and only then let the next run have the ports.
 cleanup() {
     # shellcheck disable=SC2046 # one word per pid
-    end_all $(jobs -p)
+    end_all "$run/started" $(jobs -p)
     leave_server
     leave tests
     if [ -n "$gate_ref" ]; then git push -q "$remote" ":$gate_ref" || true; fi
@@ -350,7 +374,6 @@ run_engine_jar() {
             cp "$saved" "$jar"
         fi
     done
-    # With the full path, clear_up() finds what these start.
     sh "$tree/engine/fetch-libs.sh"
     for jar in engine/libs/*.jar; do
         saved="$cache/libs/${jar##*/}"
