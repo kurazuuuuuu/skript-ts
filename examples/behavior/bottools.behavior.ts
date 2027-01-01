@@ -83,6 +83,18 @@ export default defineBehavior(async (t) => {
     );
     const { position } = seen.find((entity) => entity.name === "Guide")!;
     must(Math.abs(position.x - 603.5) < 0.1, `wrong position: ${JSON.stringify(position)}`);
+    // A second one, nearer, and so behind the first in every other order.
+    await t.console(
+      'summon villager 602.5 -60 600.5 {NoAI:1b,Tags:["tools"],CustomName:{text:"Helper"}}',
+    );
+    must((await t.entityCount(guide)) === 2, "two villagers must count as two");
+    const both = await t.waitUntil(
+      "both villagers in sight",
+      () => bot.visibleEntities().map((entity) => entity.name ?? entity.type),
+      (names) => names.includes("Guide") && names.includes("Helper"),
+    );
+    must(both.indexOf("Helper") < both.indexOf("Guide"), `nearest first: ${both.join(", ")}`);
+    must(!both.includes("ToolBot"), `the bot does not see itself: ${both.join(", ")}`);
     await t.console(`kill ${guide}`);
     await t.waitForNoEntity(guide);
     must(
