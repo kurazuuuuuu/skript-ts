@@ -1,0 +1,72 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9f1d2eb11a707b88bc771dcf386606d457dc62fdf1959e14a192a55c08a729a3",
+  "summary": "範囲内の23ファイルの差分を読み、paint・particles・mob・plugin call・表示・変数の保存と、文書・テストを確認しました。テレポート、actor の召喚、ワールド境界の中心は、差分外の既存コードがワールドなし位置を弾いていることも確認しました。Crit に当たる問題は見つかりません。golden の追記と preview テストの期待値変更はサンプルの追加で説明でき、関所を緩めるものではありません。指摘は文書まわりの軽微な2件です。実サーバーの verify は自分では実行しておらず、本文の記載を参照しただけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "カーソルの挙動が測定・テストなしで断定されている",
+      "detail": "items.md、items.ja.md、changelog は、アイテム形の無い名前をカーソルに書くと両ランタイムで空になると書き、items.md では本家で測定済みとしています。PR の本文が挙げる測定はスロット・装備・give で、追加した /invwall と振る舞いテストにもカーソルの確認はありません。",
+      "failureScenario": "カーソルの扱いが本家とエンジンで違っていても、テストで気づけず、作者は文書を信じてスクリプトを書きます。",
+      "file": "docs/reference/items.md",
+      "line": 247
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "移動先・trail 行き先のワールドなしが参照文書に無い",
+      "detail": "`docs/reference/mob-control.md`: MobControlFeature の moveTo と ParticlesFeature の trail は、ワールドなしの行き先なら何もしないように変わりました。しかしこの決まりは docs/changelog/worldless-locations.md にしか無く、サポートする意味の一覧である docs/reference/mob-control.md と particles.md (および .ja.md) には書かれていません。paint、world、plugin-apis は参照文書も更新されています。",
+      "failureScenario": "未設定のワールド名で作った位置を moveTo や trail に渡した作者が、参照文書を読んでも、モブが動かず粒も出ない理由が分かりません。"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 218196,
+    "outputTokens": 4871,
+    "durationMs": 34359
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 229,
+        "files": [
+          "examples/behavior/inventory.behavior.ts",
+          "examples/behavior/paint.behavior.ts",
+          "examples/inventory.ts",
+          "examples/paint.ts",
+          "engine/src/main/java/net/krz/skriptts/MobControlFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PaintFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ParticlesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesValuesTest.java",
+          "docs/changelog/worldless-locations.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/paint.ja.md",
+          "docs/reference/paint.md",
+          "docs/reference/plugin-apis.ja.md",
+          "docs/reference/plugin-apis.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "tests/fixtures/inventory.sk",
+          "tests/paint.test.ts",
+          "tests/preview.test.ts"
+        ]
+      }
+    ]
+  }
+}
