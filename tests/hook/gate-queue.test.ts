@@ -10,7 +10,7 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
   const running: ReturnType<typeof run>[] = [];
   /** Start a process, and collect what it prints. */
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}, how: { detached?: boolean } = {}) => {
-    const child = spawn("bash", args, { ...options(extra), ...how });
+    const child = spawn("/bin/bash", args, { ...options(extra), ...how });
     let stderr = "";
     child.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
     const status = new Promise<number | null>((resolve) => child.on("close", resolve));
@@ -235,6 +235,52 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
         expect(beside()).toEqual([]);
       },
     );
+  });
+
+  it("ends its checks when the terminal is closed, which sends SIGHUP more than once", async () => {
+    change("one");
+    const check = join(fx.temp, "check");
+    fx.script(
+      join(fx.temp, "bin/pnpm"),
+      `[ "$1" != check ] || { echo $$ >"${check}.new"; mv "${check}.new" "${check}"; exec sleep 40; }`,
+    );
+    const closed = push("HEAD");
+    await until(() => existsSync(check));
+    for (let i = 0; i < 5; i++) {
+      closed.child.kill("SIGHUP");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await closed.status).toBe(130);
+    expect(() => process.kill(Number(readFileSync(check, "utf8")), 0)).toThrow("ESRCH");
+    expect(readdirSync(cache("runs"))).toEqual([]);
+  });
+
+  it("names what a killed run left and it cannot end", async () => {
+    change("one");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    // Nobody asks how this child ended, so its pid stays.
+    const parent = spawn("perl", [
+      "-e",
+      "$| = 1; $p = fork // die; exit if !$p; print $p; sleep 40",
+    ]);
+    try {
+      const pid = await new Promise<string>((resolve) =>
+        parent.stdout.once("data", (data: Buffer) => resolve(data.toString())),
+      );
+      const born = spawnSync("ps", ["-o", "lstart=", "-p", pid], {
+        encoding: "utf8",
+        env: { ...process.env, TZ: "UTC", LC_ALL: "C" },
+      });
+      const dead = spawnSync("bash", ["-c", "echo $$"], { encoding: "utf8" }).stdout.trim();
+      put(cache(`runs/${dead}/started`), `${pid} ${born.stdout.trim().replace(/ +/g, " ")}\n`);
+      fx.script(join(fx.temp, "bin/sleep"), "");
+      const { status, stderr } = push("HEAD");
+      expect(await status).toBe(0);
+      expect(stderr()).toContain(`could not end pid ${pid}, left by the push ${dead}`);
+    } finally {
+      parent.kill();
+    }
   });
 
   it("does not wait for a killed run that had its own pid", async () => {

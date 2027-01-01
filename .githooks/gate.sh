@@ -217,11 +217,11 @@ remember() {
 # and its ref on GitHub. Another run may be at it, too, so each file can
 # be gone at any moment: read it once, then look at what came.
 clear_up() {
-    local old="$cache/runs/$1" pid since ref noted left
+    local old="$cache/runs/$1" round pid since ref noted left
     [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
     # Again when the list grew, by this or by another run: what had lost
     # its parent by now is found only there. Not for ever, though.
-    for _ in 1 2 3 4 5; do
+    for round in 1 2 3 4 5; do
         left=()
         noted="$(cat "$old/started" 2>/dev/null || true)"
         while read -r pid since; do
@@ -229,6 +229,10 @@ clear_up() {
         done <<<"$noted"
         if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
         [ "$noted" != "$(cat "$old/started" 2>/dev/null || true)" ] || break
+        [ "$round" = 5 ] || continue
+        for pid in ${left[@]+"${left[@]}"}; do
+            if kill -0 "$pid" 2>/dev/null; then log "could not end pid $pid, left by the push $1"; fi
+        done
     done
     ref="$(cat "$old/ref" 2>/dev/null || true)"
     # Nothing but those: an empty name would push every branch.
@@ -239,6 +243,10 @@ gate_ref=""
 git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # Leave no server behind, and only then let the next run have the ports.
 cleanup() {
+    # A terminal that is closed sends SIGHUP more than once. Nothing else
+    # ends the checks, so go through with it; it is over in some seconds.
+    trap '' INT TERM HUP
+    set +m # should start() have been cut short
     # shellcheck disable=SC2046 # one word per pid
     end_all "$run/started" $(jobs -p)
     leave_server
