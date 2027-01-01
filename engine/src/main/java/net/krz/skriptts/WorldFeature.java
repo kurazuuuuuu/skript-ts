@@ -152,7 +152,11 @@ final class WorldFeature extends Feature {
             Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
             if (l != null && l.getWorld() != null) {
                 Material mat = engine.materialOf(evalExpr(node(stmt.get("item")), ctx));
-                if (mat != null) l.getBlock().setType(mat);
+                if (mat != null) {
+                    Block block = l.getBlock();
+                    Blocks.emptyBefore(mat, block);
+                    block.setType(mat);
+                }
             }
             cont.run();
         });

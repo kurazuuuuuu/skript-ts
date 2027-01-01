@@ -117,12 +117,16 @@ export default defineBehavior(async (t) => {
       throw new Error("noise floor: a different seed produced the same grid");
     }
 
-    // -- Mix fill: mixed and reproducible. --
+    // -- Mix fill: mixed and reproducible. What a painted-over
+    // container holds disappears with it. --
     await t.console("fill 298 -61 298 302 -61 302 stone");
+    await t.console("setblock 298 -61 298 barrel");
+    await t.console("item replace block 298 -61 298 container.0 with diamond 5");
     await chat("/paintmix");
     await waitCount("paint mix done", 1);
     const mixA = await settledFloorGrid("mix floor");
     expectMixedGrid(mixA, "mix floor");
+    if (bot.visibleEntities().some((e) => e.type === "item")) throw new Error("the barrel dropped");
 
     await t.console("fill 298 -61 298 302 -61 302 stone");
     await chat("/paintmix");

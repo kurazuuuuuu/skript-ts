@@ -103,6 +103,7 @@ final class FillBlocksFeature extends Feature {
                     } else if (air && block.getType().isAir()) {
                         continue;
                     }
+                    Blocks.emptyBefore(material, block);
                     block.setBlockData(wanted, physics);
                     changed++;
                 }

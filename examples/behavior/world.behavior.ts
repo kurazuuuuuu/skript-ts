@@ -147,11 +147,18 @@ export default defineBehavior(async (t) => {
     await waitBlock(302, -60, 300, "stone");
     await waitBlock(302, -59, 300, "gold_block");
 
+    // A container that is overwritten disappears with what is in it.
+    await t.console("setblock 302 -60 300 chest");
+    await t.console("item replace block 302 -60 300 container.0 with diamond 5");
+    await waitBlock(302, -60, 300, "chest");
+
     mark = bot.messages.length;
     await chat("/wraze");
     await waitMsg(mark, /cleared/);
     await waitBlock(302, -60, 300, null);
     await waitBlock(302, -59, 300, null);
+    await t.sleep(300);
+    if (bot.visibleEntities().some((e) => e.type === "item")) throw new Error("the chest dropped");
 
     await t.console("difficulty easy");
   } finally {
