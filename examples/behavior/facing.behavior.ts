@@ -5,7 +5,6 @@ import { defineBehavior } from "../../src/behavior.js";
 export default defineBehavior(async (t) => {
   const bot = await t.connect("FacingBot");
   const ask = async (command: string): Promise<string> => {
-    await t.sleep(600); // pace commands (Paper command-spam kick)
     const mark = bot.messages.length;
     const fresh = (): readonly string[] => bot.messages.slice(mark);
     const done = `${command.split(" ")[0]!}: done`;
@@ -24,7 +23,13 @@ export default defineBehavior(async (t) => {
   const unhurtAfter = async (rescue: string): Promise<boolean> => {
     await t.console("effect give FacingBot instant_health 1 5");
     await t.console("execute in overworld run tp FacingBot 400.5 150 400.5");
-    await t.sleep(300);
+    // Far enough to hurt whatever heals the bot before the look at it, and
+    // well short of the 23 blocks that kill: it would come back unhurt.
+    await t.waitUntil(
+      "a fall of 10 blocks",
+      () => bot.position().y,
+      (y) => y > 120 && y < 140,
+    );
     await ask(rescue);
     await t.sleep(700);
     const mark = bot.messages.length;
