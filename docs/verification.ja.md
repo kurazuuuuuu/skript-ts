@@ -47,6 +47,10 @@ bin/skript-ts.mjs init [フォルダー] [--json]
 （`file:../skript-ts` — 現在の配布形態です。プロジェクトの隣にこの
 リポジトリを clone して一度ビルドしてください）です。オフラインで作業する
 場合はローカルの pack（`npm pack` の tarball）に置き換えてください。
+skript-ts を pnpm 11 以降で入れると、依存のビルドスクリプトが
+承認されるまで `ERR_PNPM_IGNORED_BUILDS` で一度止まります。`pnpm approve-builds` を
+実行して esbuild（tsx が使うもの）を承認するか、あらかじめプロジェクトの
+`pnpm-workspace.yaml` で許可してください（`allowBuilds: { esbuild: true }`）。
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
 skript-ts パッケージ自身から解決します。そのため skript-ts を

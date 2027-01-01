@@ -117,6 +117,10 @@ clone して一度ビルドしてください — `init` の出力にも案内�
 デプロイします。まずそのサーバーを用意してください。`build` はサーバー不要です。
 振る舞いテスト（`verify`）には任意の peer 依存である mineflayer が別途必要です
 （`pnpm add -D mineflayer`）。本番用のインストールでは省略されます。
+pnpm 11 以降では、skript-ts をプロジェクトへ入れると、依存のビルドスクリプトが
+承認されるまで `ERR_PNPM_IGNORED_BUILDS` で止まります。`pnpm approve-builds` を
+実行して esbuild（tsx が使うもの）を承認するか、あらかじめプロジェクトの
+`pnpm-workspace.yaml` で許可してください（`allowBuilds: { esbuild: true }`）。
 
 サンプルプログラムは [`examples/`](examples/) に28本あります。
 参加ウェルカム、キット／スポーン／カスタムコマンド、チャット
