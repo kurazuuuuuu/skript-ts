@@ -1,0 +1,77 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e54992869fea0b1e03306fddc346efa8ffc951138238524f72d9dfd61bc0e3d7",
+  "summary": "エンジン専用の4機能(最終ダメージ、ダッシュ、属性の一時的な修正、経験値バーの表示)について、builder・AST・エミッタ・エンジン側の実装・文書・テストを照らしました。新しいノードはすべて `.sk` 側で engine-only になり、確認した範囲ではエンジン側の解釈も対応しているため、既存の `.sk` 出力は変わらず、合意(新機能はエンジン専用)にも反していません。`tests/verify-affected.test.ts` の書き換えと `blockchanges` の落下高さの変更は理由が本文にあり、関所を緩めるものではないと判断しました。クリーンルームやセキュリティの問題は見当たらず、Crit と Major はありません。指摘は文書の言い切りに関する nit 1件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "「他プラグインが後で変えても n」は言い切りすぎ",
+      "detail": "`applyFinalDamage` は `EventPriority.HIGHEST` で動きます。そのため、同じ HIGHEST で後から登録されたリスナーや、MONITOR でダメージを書き換えるプラグインがあると、減る量は n になりません。コードのコメントは「nearly all of other plugins」と正しく書いていますが、`docs/reference/vitals.md` と `vitals.ja.md` は「ほかのプラグインがダメージを変えても n」と言い切っています。",
+      "failureScenario": "HIGHEST でダメージを変える別のプラグインを入れたサーバーでは、文書と違って `setFinalDamage(n)` の値と実際の減り方がずれることがあります。",
+      "file": "docs/reference/vitals.md",
+      "line": 56
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 291591,
+    "outputTokens": 6304,
+    "durationMs": 45013
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "src",
+          "tests",
+          "engine",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1058,
+        "files": [
+          "examples/behavior/blockchanges.behavior.ts",
+          "examples/behavior/vitals.behavior.ts",
+          "examples/vitals.ts",
+          "docs/changelog/vitals.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/entities.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "docs/reference/vitals.ja.md",
+          "docs/reference/vitals.md",
+          "src/behavior.ts",
+          "src/features/combat-events/api.ts",
+          "src/features/combat-events/ast.ts",
+          "src/features/combat-events/emit.ts",
+          "src/features/entities/api.ts",
+          "src/features/entities/ast.ts",
+          "src/features/entities/emit.ts",
+          "src/features/player-events/api.ts",
+          "src/features/player-events/ast.ts",
+          "src/features/player-events/emit.ts",
+          "src/features/player-state/api.ts",
+          "src/features/player-state/ast.ts",
+          "src/features/player-state/emit.ts",
+          "tests/eventctx.test.ts",
+          "tests/verify-affected.test.ts",
+          "tests/vitals.test.ts",
+          "engine/src/main/java/net/krz/skriptts/CombatEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/EntitiesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerStateFeature.java",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
