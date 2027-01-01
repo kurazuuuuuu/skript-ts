@@ -37,7 +37,8 @@ programs by itself, and new features are added to it only
   one tries again. A save writes `variables.json.tmp` and puts it in
   place of the file, so a server killed meanwhile keeps the previous
   version. (The write a shutdown makes after abandoning a stuck one
-  uses `variables.json.tmp-final-*` instead, its own copy.) The new
+  — and every write after the plugin was re-enabled in the same
+  JVM — uses `variables.json.tmp-final-*` instead, its own copy.) The new
   file takes the old file's POSIX permissions where the file system
   has them; where copying them fails, the save goes ahead without
   them (warned once), so the file may end up with the process's

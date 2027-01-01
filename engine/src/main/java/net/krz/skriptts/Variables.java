@@ -923,7 +923,14 @@ final class Variables {
             return writeDirectly(target, content, generation);
         }
         copyPosixPermissions(tmp, target);
-        writeEntries(tmp, content);
+        try {
+            writeEntries(tmp, content);
+        } catch (IOException e) {
+            // Ours alone (its own name after an abandonment or a
+            // re-enable): do not leave one behind per failed write.
+            deleteQuietly(tmp);
+            throw e;
+        }
         boolean superseded = false;
         try {
             // The check and the replacement are one step under the
