@@ -1,0 +1,65 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c4141f302a29bc684b754eb4a41180c16698fe3e4fe919ddf78808c09707c680",
+  "summary": "`ActorsFeature` の向き変更処理、`LookGoal`、`defineActor`・`defineNpc` の引数の受け渡し、文書の英日、追加したテストを確かめた。Crit に当たるものは無い。`lookAtPlayers` はエンジン専用の任意の引数で、指定しなければ IR に出ず、`.sk` の出力や既存の IR の読み込みには影響しない。golden の書き換えやテストの緩和も無い。指摘は、向いている間にスクリプトが向きを変えた場合の端のケース 1 件と、文書の表現の小さなずれ 1 件だけである。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "向いている間のテレポートの向きが後で失われる",
+      "detail": "`turn` が戻り先の `actor.place` を記録するのは `turned` が false のときだけである (ActorsFeature.java:355)。プレイヤーを向いている間にスクリプトが体をテレポートして向きを変えても `place` は更新されず、誰もいなくなると移動前の向きに戻る。354 行のコメントと PR 本文の「テレポートで向きを変えた後は、その向きへ戻ります」は、誰も近くにいないときにしか成り立たない。この場合をテストも文書も扱っていない。",
+      "failureScenario": "プレイヤーが近くにいる間に、mannequin の番人を北向きの新しい持ち場へテレポートする。プレイヤーが離れると、番人は新しい持ち場で以前の南を向く。",
+      "file": "engine/src/main/java/net/krz/skriptts/ActorsFeature.java",
+      "line": 355
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "向きを変える対象の説明が実装より狭い・不正確",
+      "detail": "changelog は「body を向ける」と書いているが、AI のあるモブは頭を向けるだけである (ActorsFeature.java:357-360)。また actors.md と actors.ja.md は体ごと向くものを「mannequin と AI の無いモブ」としているが、実装では armor_stand などモブでないエンティティもすべて体ごと向く。",
+      "failureScenario": "文書を読んだ利用者が、AI のあるモブも体ごと向くと考えたり、armor_stand では効かないと考えたりする。",
+      "file": "docs/changelog/actors-look.md",
+      "line": 3
+    }
+  ],
+  "reused": true,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "durationMs": 0
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "engine",
+          "src",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 247,
+        "files": [
+          "docs/changelog/actors-look.md",
+          "docs/reference/actors.ja.md",
+          "docs/reference/actors.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "examples/actorlook.ts",
+          "examples/behavior/actorlook.behavior.ts",
+          "examples/behavior/npc.behavior.ts",
+          "examples/npc.ts",
+          "engine/src/main/java/net/krz/skriptts/ActorsFeature.java",
+          "src/features/actors/api.ts",
+          "src/npc/define.ts",
+          "tests/npc.test.ts"
+        ]
+      }
+    ]
+  }
+}
