@@ -4,6 +4,7 @@
 export type FeatureNodes =
   | import("./areas/ast.js").Nodes
   | import("./audio/ast.js").Nodes
+  | import("./block-changes/ast.js").Nodes
   | import("./block-events/ast.js").Nodes
   | import("./bossbars/ast.js").Nodes
   | import("./choices/ast.js").Nodes
@@ -27,6 +28,7 @@ export type FeatureNodes =
   | import("./item-events/ast.js").Nodes
   | import("./item-tags/ast.js").Nodes
   | import("./items/ast.js").Nodes
+  | import("./leaves-decay/ast.js").Nodes
   | import("./lists/ast.js").Nodes
   | import("./load-chunk/ast.js").Nodes
   | import("./math/ast.js").Nodes

@@ -56,6 +56,29 @@ no-op or a skipped option in the engine.
   shape builders below default both to 0 instead, so a shape
   stays where it was put; that default belongs to the shapes,
   not to this statement.
+- **Only for some players**: `to` shows the particles to a
+  player, or to a list of players, and to nobody else — a
+  personal signpost, for example. `spawnParticles`,
+  `particleShape` and `animateParticles` take it, too. They
+  still have to be near enough (512 blocks) and in the same
+  world. Without a value, nobody sees anything.
+- **Trails**: a `"TRAIL"` particle glides in a straight line to
+  `trail.target` and is gone after `trail.ticks`. It glows, so
+  its `color` is as bright at night as by day. With the target
+  at the same place it stays there for that time. `trail` is
+  required for `"TRAIL"` and a `RangeError` for any other
+  particle; `spawnParticles` (and the shape builders built
+  on it) reject `"TRAIL"` with a `RangeError`, because each
+  point would need a target of its own.
+
+  ```ts
+  spawnParticle("TRAIL", from, 1, {
+    to: player(),
+    speed: 0,
+    trail: { target: to, color: "#FFD060", ticks: 20 },
+  });
+  ```
+
 - **Firework options** (all builder-level literals,
   validated at build time — `RangeError` on a bad
   shape):
@@ -145,6 +168,7 @@ Options (all evaluated at build time):
 
 | Option                                          | Meaning                                                                                                                                                     |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to?: Expr`                                     | who sees the shape: a player or a list of players (absent: everyone near; the 512-block same-world range above applies)                                     |
 | `points?: number`                               | samples along the curve (default 32; ignored for a point list)                                                                                              |
 | `count?: number`                                | particles spawned at each point (default 1)                                                                                                                 |
 | `closed?: boolean`                              | the curve closes on itself: sample at `i/points`, not `i/(points-1)`. Defaults to the curve's own `closed` (a `circleCurve`, a three.js curve built closed) |

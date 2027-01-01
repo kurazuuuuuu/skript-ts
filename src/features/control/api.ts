@@ -66,7 +66,12 @@ export function loopIndex(): Expr {
 }
 
 /** The lists whose loops have no loop-index in Skript 2.17.1 (probed): reading it is a parse error there. */
-const INDEXLESS_LISTS: ReadonlySet<string> = new Set(["itemsIn"]);
+const INDEXLESS_LISTS: ReadonlySet<string> = new Set([
+  "itemsIn",
+  "movedBlocks",
+  "explodedBlocks",
+  "brewingResults",
+]);
 
 /** Whether a loop body reads loopIndex(), leaving out the loops in it that have an index of their own. */
 function readsLoopIndex(node: unknown): boolean {

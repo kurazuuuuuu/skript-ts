@@ -44,13 +44,25 @@ export interface QuestStage<Next extends string = string> {
 /** The stages with a `count`: the only ones `progress()` accepts. */
 type CountedStage<S> = { [K in Key<S>]: S[K] extends { count: number } ? K : never }[Key<S>];
 
+/**
+ * The stage as it is written, or what it should have been. As a part of
+ * `stages` the latter gives an error at the mistake, with the names there
+ * are; an intersection of the two would only say "never".
+ */
+type CheckedStage<Stage, Name extends string> =
+  Stage extends QuestStage<Name>
+    ? [Exclude<keyof Stage, keyof QuestStage>] extends [never]
+      ? Stage
+      : QuestStage<Name>
+    : QuestStage<Name>;
+
 export interface QuestOptions<S extends Record<string, QuestStage>> {
   /** The name players see. */
   title: string;
   /** The stage `start()` enters. */
   first: Key<NoInfer<S>>;
   /** Every stage by name. Names are what is saved for a player: see `renamed`. */
-  stages: S & { [K in keyof S]: QuestStage<Key<NoInfer<S>>> };
+  stages: { readonly [K in keyof S]: CheckedStage<S[K], Key<NoInfer<S>>> };
   /**
    * Runs once, when the quest is finished. Items given to the player here
    * (`give` and `giveItem`, not inside another statement) are worked out

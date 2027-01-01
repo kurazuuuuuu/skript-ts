@@ -135,12 +135,31 @@ describe("verify-split.ts", () => {
 describe("verify-times.sh", () => {
   const fetchTimes = (gh: string) =>
     run("bash", [".github/scripts/verify-times.sh", join(temp, "times")], gh);
+  /** `gh api` with the real jq, as gh has it built in. */
+  const api = (file: string): string => `jq -r "\${!#}" "${temp}/${file}"`;
+  const artifact = (id: number, more: object = {}, run: object = {}) => ({
+    expired: false,
+    ...more,
+    workflow_run: { id, head_branch: "main", repository_id: 7, head_repository_id: 7, ...run },
+  });
 
-  it("takes the newest run that left results", () => {
-    const done = fetchTimes('case "$*" in api*) echo 3; echo 2; echo 1 ;; *" 3 "*) exit 1 ;; esac');
+  it("takes the newest run on main that left results", () => {
+    const artifacts = [
+      artifact(9, {}, { head_branch: "topic" }),
+      artifact(8, {}, { head_repository_id: 66 }),
+      artifact(7, { expired: true }),
+      artifact(3),
+      artifact(2),
+      artifact(1),
+    ];
+    write("artifacts.json", JSON.stringify({ artifacts }));
+    const done = fetchTimes(
+      `case "$*" in *name=verify-results-engine-1*) ${api("artifacts.json")} ;; api*) ;; *" 3 "*) exit 1 ;; esac`,
+    );
     expect(done.status, done.stderr).toBe(0);
     expect(done.stdout).toContain("times: run 2");
-    expect(readFileSync(join(temp, "gh.log"), "utf8")).not.toContain("download 1 ");
+    const log = readFileSync(join(temp, "gh.log"), "utf8");
+    expect(log.match(/run download \d+/g)).toEqual(["run download 3", "run download 2"]);
   });
 
   it("does without when GitHub does not answer", () => {
@@ -151,12 +170,37 @@ describe("verify-times.sh", () => {
 });
 
 describe("verify-report.sh", () => {
-  it("names the job of each failed suite, and a job without a result", () => {
+  const report = (jobs: [name: string, conclusion: string, started: string][]) => {
+    const at = (time: string): string => `2027-01-01T${time}:00Z`;
+    write(
+      "jobs.json",
+      JSON.stringify({
+        jobs: jobs.map(([name, conclusion, started]) => ({
+          name,
+          conclusion,
+          started_at: at(started),
+        })),
+      }),
+    );
+    const left = { "engine-2": "01:20", "skript-1": "01:20", "skript-2": "01:20" };
+    write(
+      "artifacts.json",
+      JSON.stringify({
+        artifacts: Object.entries(left).map(([job, time]) => ({
+          name: `verify-logs-${job}`,
+          created_at: at(time),
+        })),
+      }),
+    );
     write("a/verify-logs-engine-2/verify-results/engine-2.json", result(["gui", 9, "failed"]));
     write("a/verify-logs-skript-1/verify-results/skript-1.json", "");
     write("a/verify-logs-skript-2/server/logs/latest.log", "");
-    const copy = `case "$*" in "run download"*) cp -R "${temp}"/a/* "\${!#}" ;; esac`;
-    const done = run("bash", [".github/scripts/verify-report.sh"], copy, {
+    const gh = `case "$*" in
+      *runs/1/jobs*) jq -r "\${!#}" "${temp}/jobs.json" ;;
+      *runs/1/artifacts*) jq -r "\${!#}" "${temp}/artifacts.json" ;;
+      "run download"*) mkdir -p "\${!#}" && cp -R "${temp}/a/$7/" "\${!#}" ;;
+    esac`;
+    const done = run("bash", [".github/scripts/verify-report.sh"], gh, {
       RESULT: "failure",
       SHA: "abc",
       RUN_ID: "1",
@@ -165,8 +209,46 @@ describe("verify-report.sh", () => {
     expect(done.status, done.stderr).toBe(0);
     const log = readFileSync(join(temp, "gh.log"), "utf8");
     expect(log).toContain("issue create");
-    expect(log).toContain("- engine-2: スイート `gui`\n");
-    expect(log).toContain("- skript-1: 結果を読み取れませんでした");
-    expect(log).toContain("- skript-2: 結果を読み取れませんでした");
+    return log.slice(log.indexOf("issue create"));
+  };
+
+  it("names the job of each failed suite, and a job without a result", () => {
+    const issue = report([
+      ["Plan verification", "success", "01:00"],
+      ["Verify engine-1", "success", "01:01"],
+      ["Verify engine-2", "failure", "01:01"],
+      ["Verify skript-1", "failure", "01:01"],
+      ["Verify skript-2", "timed_out", "01:01"],
+      ["Verify (Skript + engine)", "failure", "01:30"],
+    ]);
+    expect(issue.match(/^- .*$/gm)).toEqual([
+      "- engine-2: スイート `gui`",
+      "- skript-1: 結果を読み取れませんでした（failure）",
+      "- skript-2: 結果を読み取れませんでした（timed_out）",
+    ]);
+  });
+
+  it("names a job that left nothing behind", () => {
+    const issue = report([
+      ["Plan verification", "success", "01:00"],
+      ["Verify engine-1", "cancelled", "01:01"],
+    ]);
+    expect(issue.match(/^- .*$/gm)).toEqual([
+      "- engine-1: 結果を読み取れませんでした（cancelled）",
+    ]);
+    expect(report([["Plan verification", "failure", "01:00"]])).toContain("- Plan verification: ");
+  });
+
+  it("does not take the results of an earlier attempt for those of the last", () => {
+    const issue = report([
+      ["Verify engine-2", "success", "02:00"], // passed when it ran again
+      ["Verify skript-1", "failure", "02:00"], // failed again, without results
+    ]);
+    expect(issue).not.toContain("gui");
+    expect(issue.match(/^- .*$/gm)).toEqual(["- skript-1: 結果を読み取れませんでした（failure）"]);
+  });
+
+  it("still opens an issue when the jobs cannot be read", () => {
+    expect(report([])).toContain("失敗したスイートは結果から読み取れませんでした");
   });
 });

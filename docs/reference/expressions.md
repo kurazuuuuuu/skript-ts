@@ -48,14 +48,17 @@ comes from the fallback: a number literal (or `num()`)
 fallback gives a `NumExpr`, and likewise for text and
 boolean; an expression fallback gives its own type.
 One embedding limit of message interpolation in general
-(probed on 2.17.1): an expression that carries a string
-literal containing "%" — a fallback here, a variable index,
-a call argument, any of them — or a nested `fmt(...)` with
-expression parts cannot sit inside a `%...%` message
-interpolation, where Skript reads the inner `%` as the end
-of the expression and the script fails to load. The emitter
-therefore refuses such embeddings at build time (in value
-positions the same literals are fine). Assign the value to
+(probed on 2.17.1): inside a `%...%` interpolation, Skript
+fails to load when the emitted form carries a "%" inside a
+string literal — a "%"-carrying fallback here, a variable
+index, a call argument, or a nested `fmt(...)` whose own
+interpolation lands inside its quoted text — or a quoted
+string as a first-level variable index
+(`%{s::%"bread"%}%`). A nested `fmt(...)` of literals, whose
+emitted quoted text carries no "%" (`"total::1"`), loads and
+reads back fine. The emitter therefore refuses exactly the
+emitted shapes that fail to load, at build time (in value
+positions the same expressions are fine). Assign the value to
 a variable first and interpolate the variable.
 `examples/orelse.ts` shows all of it.
 

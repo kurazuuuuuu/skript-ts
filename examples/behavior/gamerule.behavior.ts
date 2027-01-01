@@ -59,6 +59,18 @@ export default defineBehavior(async (t) => {
       "maxEntityCramming: 7",
     );
 
+    await expectRun(
+      "grlegacy2",
+      "disableRaids: true",
+      "raids: false",
+      "disableRaids: false",
+      "raids: true",
+      "doFireTick: true",
+      "fire_spread_radius_around_player: 128",
+      "doFireTick: true",
+      "fire_spread_radius_around_player: 128",
+    );
+
     await expectRun("grwrite", "maxEntityCramming: 24", "advance_time: false", "unknown: <none>");
   } finally {
     // Back to the shared sandbox baseline (test-world sets advance_time

@@ -4,12 +4,15 @@ import {
   defineBoss,
   emit,
   emitIr,
+  give,
+  greaterOrEqual,
   isEngineOnlyScript,
   player,
   script,
   send,
   str,
   type TopLevel,
+  when,
 } from "../src/index.js";
 import { bossScript } from "../examples/boss.js";
 
@@ -40,6 +43,21 @@ const simple = () =>
   });
 
 describe("bosses (engine-only)", () => {
+  it("drops what a player has no room for, wherever the give() is", () => {
+    const { definitions } = boss({
+      defeated: (p, share) => [
+        give(p, "gold ingot", 200),
+        when(greaterOrEqual(share, 0.5), give(p, "diamond", 1)),
+        send(p, "paid"),
+      ],
+    });
+    const text = ir(definitions);
+    expect(text).not.toContain('"kind":"give"');
+    expect(text.match(/"kind":"giveItem"/g)).toHaveLength(2);
+    expect(text).toContain('"gold ingot"');
+    expect(text).toMatch(/"value":200\b/);
+  });
+
   it("have no .sk form", () => {
     expect(isEngineOnlyScript(bossScript)).toBe(true);
     expect(() => emit(bossScript)).toThrow(/engine-only/);

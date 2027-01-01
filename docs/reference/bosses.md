@@ -132,6 +132,12 @@ cancelled event or a last hit harder than needed do not distort it.
 
 - `defeated` runs for every player who is online and has at least
   `minShare`, wherever they are. Whoever has left the server gets nothing.
+- What a player has no room for falls at their feet, in stacks of 64 at
+  most, and nobody else's reward changes. Unlike a quest, which waits with
+  its reward, a fight cannot pay later. This goes for every `give` and
+  `giveItem` in `defeated`, also inside `when`, but not for a `give` in a
+  function that it calls. A player who is dead at that moment has the items
+  after the respawn.
 - Arrows and other projectiles count for the player who shot them. Damage
   by pets, lava or commands counts for nobody, so the shares may add up to
   less than 1. When the boss was healed, they may add up to more.

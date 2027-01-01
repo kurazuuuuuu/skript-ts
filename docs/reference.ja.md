@@ -55,6 +55,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
   — 位置やインベントリになるもの、名前
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
+- [掘らず、置かずに変わるブロック](reference/block-changes.ja.md) — バケツ、
+  ピストン、爆発、液体、火、足、醸造、額縁
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
 - [向きと落下距離](reference/facing.ja.md) — yaw と pitch、落ちた距離
@@ -68,6 +70,7 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
+- [葉が消える](reference/leaves-decay.ja.md) — `onLeavesDecay`、`cancelEvent()` で葉を残す
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ゲームルール](reference/gamerules.ja.md)(エンジン専用) — 名前で読み書きする
 - [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに

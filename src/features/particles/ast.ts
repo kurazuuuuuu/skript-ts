@@ -16,6 +16,8 @@ export type ParticlesStmt =
   // uses them only for that particle and ignores them otherwise).
   // particleSpeed/particleSpread are Bukkit's `extra` and per-axis
   // offset; absent, the engine keeps its plain-call defaults.
+  // `to` limits who sees the particles; `trail` is the
+  // Particle.Trail data of a "TRAIL" spawn.
   // launchFirework carries its options as builder-level literals:
   // flight power (default 1, clamped to >= 0 by the engine), the
   // "#RRGGBB" colors of its single effect (default white when the
@@ -28,8 +30,10 @@ export type ParticlesStmt =
       count?: number;
       dustColor?: string;
       dustSize?: number;
+      trail?: { target: Expr; color: string; ticks: number };
       particleSpeed?: number;
       particleSpread?: number;
+      to?: Expr;
       loc?: SourceLoc;
     }
   // One frame of a shape: the centre location (evaluated once by
@@ -49,6 +53,7 @@ export type ParticlesStmt =
       dust?: readonly { color: string; size?: number }[];
       particleSpeed?: number;
       particleSpread?: number;
+      to?: Expr;
       loc?: SourceLoc;
     }
   | {

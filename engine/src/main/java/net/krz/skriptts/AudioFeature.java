@@ -10,7 +10,6 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -116,15 +115,5 @@ final class AudioFeature extends Feature {
             case "voice" -> SoundCategory.VOICE;
             default -> null;
         };
-    }
-
-    /** The players a value holds: one player, or every player in a list. */
-    private static List<Player> playersOf(Object value) {
-        List<Player> players = new ArrayList<>();
-        if (value instanceof Player p) players.add(p);
-        if (value instanceof List<?> values) {
-            for (Object v : values) if (v instanceof Player p) players.add(p);
-        }
-        return players;
     }
 }

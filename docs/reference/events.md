@@ -239,7 +239,10 @@ falsely promise that variables work in a header). The slots
 are named after the header positions:
 
 - `onBlockBreak(body, { block })` / `onBlockPlace` — the
-  `of` slot: `on block break of stone or cobblestone:`.
+  `of` slot: `on block break of stone or cobblestone:`. Both also run
+  for buckets, item frames and paintings, without a filter or
+  with their name in it, and some values are missing then: see
+  [Block changes](block-changes.md#onblockbreak-and-onblockplace-see-some-of-this).
 - `onDamage(body, { victim, attacker })` — `of` and `by`:
   `on damage of player by zombie:`. Either side may be
   filtered alone — a by-only header (`on damage by zombie:`)

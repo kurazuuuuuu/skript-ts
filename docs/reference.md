@@ -57,6 +57,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Entities, blocks and players as other values](reference/value-conversions.md) —
   what converts to a location or an inventory, names
 - [Player state and effects](reference/player-state.md)
+- [Block changes without digging or building](reference/block-changes.md) —
+  buckets, pistons, explosions, liquids, fire, feet, brewing, item frames
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
 - [Facing and falling](reference/facing.md) — yaw and pitch, the fall
@@ -72,6 +74,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   time without damage, distances
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
+- [Leaves decaying](reference/leaves-decay.md) — `onLeavesDecay`, keeping leaves with `cancelEvent()`
 - [World operations and periodical events](reference/world.md)
 - [Game rules](reference/gamerules.md) (engine-only) — read and write by name
 - [Loading chunks](reference/load-chunk.md) — in the background

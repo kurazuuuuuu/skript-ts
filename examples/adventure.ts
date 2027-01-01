@@ -7,15 +7,12 @@ import {
   defineQuest,
   fmt,
   give,
-  giveItem,
-  item,
   onDeath,
   player,
   script,
   send,
   setAttribute,
   setVelocity,
-  withAmount,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 
@@ -74,8 +71,7 @@ const beast = defineBoss("farm_beast", {
   // For everybody who fought. Only who is in the stage "beast" moves on in the quest.
   defeated: (p) => [
     send(p, "&cThe Beast &fis defeated!"),
-    // Unlike give(), it drops what the player has no room for.
-    giveItem(p, withAmount(item("gold ingot"), 5)),
+    give(p, "gold ingot", 5),
     quest.advance(p, "beast"),
   ],
 });
@@ -124,8 +120,12 @@ const farmer = defineNpc("farmer", {
     thanks: {
       say: ["You saved my field! Take this."],
       choices: {
-        // No node to go on with: the reward may have to wait for room.
-        take: { label: "&a[Thank you]", to: null, run: [quest.advance(player(), "thanks")] },
+        take: {
+          label: "&a[Thank you]",
+          // Only once the reward is paid: it may have to wait for room.
+          to: (p) => [[quest.is(p, "done"), "friend"]],
+          run: [quest.advance(player(), "thanks")],
+        },
       },
     },
     friend: { say: ["The wheat grows well, thanks to you."] },

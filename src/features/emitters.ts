@@ -3,6 +3,7 @@
 // same time then meet on a common line only when they are neighbours.
 export { emitters as areas } from "./areas/emit.js";
 export { emitters as audio } from "./audio/emit.js";
+export { emitters as blockChanges } from "./block-changes/emit.js";
 export { emitters as blockEvents } from "./block-events/emit.js";
 export { emitters as bossbars } from "./bossbars/emit.js";
 export { emitters as choices } from "./choices/emit.js";
@@ -26,6 +27,7 @@ export { emitters as inventories } from "./inventories/emit.js";
 export { emitters as itemEvents } from "./item-events/emit.js";
 export { emitters as itemTags } from "./item-tags/emit.js";
 export { emitters as items } from "./items/emit.js";
+export { emitters as leavesDecay } from "./leaves-decay/emit.js";
 export { emitters as lists } from "./lists/emit.js";
 export { emitters as loadChunk } from "./load-chunk/emit.js";
 export { emitters as math } from "./math/emit.js";

@@ -1,0 +1,5 @@
+### Added: events for buckets, pistons, explosions, liquids, fire, feet, brewing and item frames
+
+Thirteen events that a protection needs besides `onBlockBreak` and `onBlockPlace`, under both runtimes: `onBucketFill`, `onBucketEmpty`, `onPistonExtend`, `onPistonRetract`, `onExplode`, `onBlockFlow`, `onBlockIgnite`, `onBlockBurn`, `onPressurePlate`, `onTripwire`, `onEntityChangeBlock` (trampled farmland), `onBrew` and `onHangingBreak`. All can be cancelled; `spareBlock()` takes single blocks out of an explosion. See [Block changes without digging or building](/docs/reference/block-changes.md).
+
+Changed in the engine, to match the real Skript 2.17.1: `onBlockBreak` and `onBlockPlace` also run for filled and emptied buckets, item frames, paintings and the knots of leads. For the last three `eventBlock()` has no value, and `player()` has none when nobody did it. Handlers of one server event, such as `onBucketFill` and `onBlockBreak`, or `onFishCast` and `onFishingStateChange`, now share their priority slots.
