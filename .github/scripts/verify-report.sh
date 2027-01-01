@@ -17,12 +17,12 @@ if [ "$RESULT" = success ]; then
 fi
 
 # What each job came to when it last ran: a mode, or a part of one
-# ("engine-2"). One that was cancelled, or lost its runner, left nothing
+# ("engine-2"), or that on a newer Paper ("newer-engine-2"). One that was cancelled, or lost its runner, left nothing
 # behind but still has to be named, and one that a second attempt passed
 # has left its old results.
 jobs="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" --jq '
     .jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
-    | select(.name | test("^(Plan verification|Verify (skript|engine)(-[0-9]+)?)$"))
+    | select(.name | test("^(Plan verification|Verify (newer-)?(skript|engine)(-[0-9]+)?)$"))
     | [(.name | sub("^Verify "; "")), .conclusion, .started_at] | @tsv')" || jobs=""
 artifacts="$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq \
     '.artifacts[] | [.name, .created_at] | @tsv')" || artifacts=""

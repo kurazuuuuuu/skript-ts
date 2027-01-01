@@ -11,7 +11,9 @@ name: Verify
 # owner's machine (.githooks/gate.sh) run here. What still takes long is
 # divided between two jobs for the mode (see verify-split.ts). The daily
 # run covers every suite: it catches what two pull requests break
-# together, and what Plan misjudged. When it fails, an issue says so.
+# together, and what Plan misjudged. It also runs the engine on a newer
+# Paper, which pull requests do not wait for. When it fails, an issue
+# says so.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -44,7 +46,7 @@ jobs:
       statuses: read
     outputs:
       # [{"name": "engine"|"engine-1"|..., "mode": "skript"|"engine",
-      #   "suites": "all"|"a,b"|""}, ...]
+      #   "suites": "all"|"a,b"|"", "paper": ""|"newer", "java": 21|25}, ...]
       plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.split.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +101,7 @@ jobs:
         run: node .github/scripts/verify-split.ts "$RUNNER_TEMP/verify-times"
         env:
           PLAN: ${{ steps.plan.outputs.plan }}
+          NEWER_PAPER: ${{ github.event_name != 'pull_request' }}
 
   verify:
     name: Verify ${{ matrix.name }}
@@ -126,13 +129,15 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ matrix.java }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Set up the sandbox server (SHA-256 verified)
         run: bash .github/scripts/verify-sandbox.sh
+        env:
+          SANDBOX_PAPER: ${{ matrix.paper }}
 
       # fetch-libs.sh verifies restored jars against the same pins.
       - if: matrix.mode == 'engine'

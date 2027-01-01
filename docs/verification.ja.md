@@ -319,7 +319,8 @@ tsgolint の型チェックを一括で実行します（`vite.config.ts` 参照
 かかった時間を見て、2つが同じくらいの長さになるように分けます。
 その実行に無かったスイートは、平均の長さとみなします。マージ後に
 実行し直すことはなく、`main` が動いた日だけ1日1回、全スイートを
-実行します。手動でも起動できます。全体の結果は
+実行します。手動でも起動できます。この2つでは、エンジンモードを
+新しい Paper でも流します（`newer-engine` というジョブ。下記）。全体の結果は
 `Verify (Skript + engine)` ジョブが必ず報告します。
 Cloudflare 系のスイートはローカルのスタブを相手に動くので、資格情報は
 要りません。失敗した実行には、サーバーログと `--json` の結果が
@@ -327,6 +328,19 @@ Cloudflare 系のスイートはローカルのスタブを相手に動くので
 `verify-logs-engine-2` など）という artifact として付きます。
 日次実行が失敗すると、落ちたスイートとそのジョブを書いた Issue を立て、
 開いたままの Issue があればそこにコメントします。次に合格した実行が Issue を閉じます。
+
+サンドボックスと pull request が使うのは、このプロジェクトが対象と
+する Paper 1.21.11 です。`newer-engine` のジョブは、新しい Paper が
+エンジンに与える変化に早く気づくためのもので、その版への対応を約束
+するものではありません。手元で流すときは、専用のディレクトリに用意
+してください。Java 25 が要ります。ボットはまだ新しい版のプロトコルを
+話せないので、スクリプトが ViaVersion と ViaBackwards も入れます。
+
+```sh
+SANDBOX_PAPER=newer SANDBOX_DIR=build/server-newer bash .github/scripts/verify-sandbox.sh
+(set -a; . .github/scripts/verify-engine.env; bin/skript-ts.mjs verify --engine \
+  --server-dir build/server-newer --java /path/to/jdk25/bin/java)
+```
 
 同じことを push の前に手元で済ませる pre-push フックもあります。
 クローンごとに1回、次のコマンドで入れます。

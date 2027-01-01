@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTimes, split, type Times } from "../.github/scripts/verify-split.js";
+import { onServers, readTimes, split, type Times } from "../.github/scripts/verify-split.js";
 
 const root = join(import.meta.dirname, "..");
 
@@ -103,12 +103,33 @@ describe("split", () => {
   });
 });
 
+describe("onServers", () => {
+  const jobs = split(
+    [
+      { mode: "skript", suites: "kit" },
+      { mode: "engine", suites: "gui" },
+    ],
+    [],
+    { skript: new Map(), engine: new Map() },
+  );
+
+  it("repeats only the engine on a newer Paper, and only when asked to", () => {
+    const supported = jobs.map((job) => ({ ...job, paper: "", java: 21 }));
+    expect(onServers(jobs, false)).toEqual(supported);
+    expect(onServers(jobs, true)).toEqual([
+      ...supported,
+      { name: "newer-engine", mode: "engine", suites: "gui", paper: "newer", java: 25 },
+    ]);
+  });
+});
+
 describe("verify-split.ts", () => {
   it("reads what passed in the results, and nothing else", () => {
     write("t/verify-results-engine-1/engine-1.json", result(["kit", 3], ["gui", 120, "failed"]));
     write("t/verify-results-engine-2/engine-2.json", result(["text", 30]));
     write("t/verify-results-skript/skript.json", "not JSON");
     write("t/other.json", result(["kit", 99]));
+    write("t/verify-results-newer-engine-1/newer-engine-1.json", result(["kit", 99]));
     const times = readTimes(join(temp, "t"));
     expect([...times.engine].sort()).toEqual([
       ["kit", 3],
@@ -182,7 +203,12 @@ describe("verify-report.sh", () => {
         })),
       }),
     );
-    const left = { "engine-2": "01:20", "skript-1": "01:20", "skript-2": "01:20" };
+    const left = {
+      "engine-2": "01:20",
+      "newer-engine-1": "01:20",
+      "skript-1": "01:20",
+      "skript-2": "01:20",
+    };
     write(
       "artifacts.json",
       JSON.stringify({
@@ -193,6 +219,10 @@ describe("verify-report.sh", () => {
       }),
     );
     write("a/verify-logs-engine-2/verify-results/engine-2.json", result(["gui", 9, "failed"]));
+    write(
+      "a/verify-logs-newer-engine-1/verify-results/newer-engine-1.json",
+      result(["paint", 9, "failed"]),
+    );
     write("a/verify-logs-skript-1/verify-results/skript-1.json", "");
     write("a/verify-logs-skript-2/server/logs/latest.log", "");
     const gh = `case "$*" in
@@ -217,12 +247,14 @@ describe("verify-report.sh", () => {
       ["Plan verification", "success", "01:00"],
       ["Verify engine-1", "success", "01:01"],
       ["Verify engine-2", "failure", "01:01"],
+      ["Verify newer-engine-1", "failure", "01:01"],
       ["Verify skript-1", "failure", "01:01"],
       ["Verify skript-2", "timed_out", "01:01"],
       ["Verify (Skript + engine)", "failure", "01:30"],
     ]);
     expect(issue.match(/^- .*$/gm)).toEqual([
       "- engine-2: スイート `gui`",
+      "- newer-engine-1: スイート `paint`",
       "- skript-1: 結果を読み取れませんでした（failure）",
       "- skript-2: 結果を読み取れませんでした（timed_out）",
     ]);

@@ -31,37 +31,45 @@ function stub(name: string, body: string): void {
   chmodSync(file, 0o755);
 }
 
+/** Run the script in `work`, for the sandbox in `elsewhere`. */
+function provision(env: NodeJS.ProcessEnv = {}) {
+  temp = mkdtempSync(join(tmpdir(), "skript-ts-sandbox-"));
+  const work = join(temp, "work");
+  const sandbox = join(temp, "elsewhere");
+  mkdirSync(join(temp, "bin"), { recursive: true });
+  mkdirSync(work, { recursive: true });
+  stub(
+    "curl",
+    [
+      `printf '%s\\n' "\${!#}" >>"${temp}/urls"`,
+      'out=""',
+      'prev=""',
+      'for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done',
+      "printf 'dummy jar\\n' > \"$out\"",
+    ].join("\n"),
+  );
+  // Consume stdin first: the script pipes the checksum line into
+  // `sha256sum -c -` under pipefail, so exiting without reading
+  // makes the writer die with SIGPIPE (141) intermittently.
+  stub("sha256sum", 'cat >/dev/null\necho "dummy: OK"');
+
+  const result = spawnSync("bash", [scriptPath], {
+    cwd: work,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${join(temp, "bin")}:${process.env["PATH"] ?? ""}`,
+      SANDBOX_DIR: sandbox,
+      SANDBOX_PORT: "29998",
+      ...env,
+    },
+  });
+  return { result, work, sandbox };
+}
+
 describe("verify-sandbox.sh", () => {
   it("writes every setting into $SANDBOX_DIR and nowhere else", () => {
-    temp = mkdtempSync(join(tmpdir(), "skript-ts-sandbox-"));
-    const work = join(temp, "work");
-    const sandbox = join(temp, "elsewhere");
-    mkdirSync(join(temp, "bin"), { recursive: true });
-    mkdirSync(work, { recursive: true });
-    stub(
-      "curl",
-      [
-        'out=""',
-        'prev=""',
-        'for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done',
-        "printf 'dummy jar\\n' > \"$out\"",
-      ].join("\n"),
-    );
-    // Consume stdin first: the script pipes the checksum line into
-    // `sha256sum -c -` under pipefail, so exiting without reading
-    // makes the writer die with SIGPIPE (141) intermittently.
-    stub("sha256sum", 'cat >/dev/null\necho "dummy: OK"');
-
-    const result = spawnSync("bash", [scriptPath], {
-      cwd: work,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${join(temp, "bin")}:${process.env["PATH"] ?? ""}`,
-        SANDBOX_DIR: sandbox,
-        SANDBOX_PORT: "29998",
-      },
-    });
+    const { result, work, sandbox } = provision();
     expect(result.status, result.stderr).toBe(0);
 
     // Nothing was written relative to the working directory.
@@ -89,5 +97,26 @@ describe("verify-sandbox.sh", () => {
     );
     expect(existsSync(join(sandbox, "paper.jar"))).toBe(true);
     expect(existsSync(join(sandbox, "plugins/Skript.jar"))).toBe(true);
+  });
+
+  it("sets up a newer Paper with the plugins that translate for the bots", () => {
+    const { result, sandbox } = provision({ SANDBOX_PAPER: "newer" });
+    expect(result.status, result.stderr).toBe(0);
+    for (const jar of ["paper.jar", "plugins/ViaVersion.jar", "plugins/ViaBackwards.jar"]) {
+      expect(existsSync(join(sandbox, jar)), jar).toBe(true);
+    }
+    expect(existsSync(join(sandbox, "plugins/Skript.jar"))).toBe(false);
+    expect(readFileSync(join(sandbox, "server.properties"), "utf8")).toContain(
+      "white-list=false\n",
+    );
+    expect(readFileSync(join(temp, "urls"), "utf8")).toMatch(
+      /\/ViaBackwards\/versions\/[\d.]+-SNAPSHOT%2B\d+\/PAPER\/ViaBackwards-[\d.]+-SNAPSHOT\.jar\n/,
+    );
+  });
+
+  it("refuses a Paper it does not know", () => {
+    const { result } = provision({ SANDBOX_PAPER: "26" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('SANDBOX_PAPER is "26"');
   });
 });
