@@ -115,6 +115,57 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(events().filter((event) => event.startsWith("check"))).toHaveLength(1);
   });
 
+  describe("with a server that does not stop when it is told to", () => {
+    const beside = (): string[] => events().filter((event) => event === "beside");
+
+    beforeEach(() => {
+      change("one");
+      put(join(fx.temp, "go-check"));
+      // The first `verify` starts the server; the others look whether it is
+      // still there.
+      fx.script(
+        join(fx.temp, "bin/node"),
+        `case "$1 $2" in
+          *verify-plan.ts*) echo 'plan=[{"mode":"skript","suites":"kit"}]' >>"$GITHUB_OUTPUT" ;;
+          *" verify")
+            if [ -e "${fx.temp}/server" ]; then
+              ! kill -0 "$(cat "${fx.temp}/server")" 2>/dev/null || echo beside >>"${fx.temp}/events"
+              exit 0
+            fi
+            trap 'touch "${fx.temp}/told"; exit 1' TERM
+            (trap "" TERM; exec sleep 40) >/dev/null 2>&1 &
+            echo $! >"${fx.temp}/server.new"; mv "${fx.temp}/server.new" "${fx.temp}/server"
+            wait ;;
+        esac`,
+      );
+    });
+
+    it("waits for its end when another push is already stopping it", async () => {
+      const killed = push("HEAD");
+      await until(() => existsSync(join(fx.temp, "server")));
+      killed.child.kill("SIGKILL");
+      const first = push("HEAD");
+      await until(() => existsSync(join(fx.temp, "told")));
+      const second = push("HEAD");
+      expect(await Promise.all([first.status, second.status])).toEqual([0, 0]);
+      expect(beside()).toEqual([]);
+    });
+
+    it.each(["SIGKILL", "SIGINT"] as const)(
+      "stops it after a push that got a %s while it cleaned up",
+      async (signal) => {
+        const stopped = push("HEAD");
+        await until(() => existsSync(join(fx.temp, "server")));
+        stopped.child.kill("SIGTERM");
+        await until(() => existsSync(join(fx.temp, "told")));
+        stopped.child.kill(signal);
+        await stopped.status;
+        expect(await push("HEAD").status).toBe(0);
+        expect(beside()).toEqual([]);
+      },
+    );
+  });
+
   it("does not wait for a killed run that had its own pid", async () => {
     change("one");
     put(join(fx.temp, "go-check"));
@@ -305,12 +356,15 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     const other = stranger();
     mkdirSync(cache(""));
     symlinkSync(String(other), cache("lock.pid"));
-    const { status } = push("HEAD");
-    await until(() => existsSync(cache("queue/server")));
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const { status, stderr } = push("HEAD");
+    await until(() =>
+      stderr().includes(`waiting (server): a push with an older hook is ahead (pid ${other})`),
+    );
     expect(events().filter((event) => event.startsWith("verify"))).toEqual([]);
     process.kill(other);
     expect(await status).toBe(0);
+    // It looks again after two seconds.
+    expect(Number(/of which (\d+)s waiting/.exec(stderr())?.[1])).toBeGreaterThan(0);
   });
 
   it("waits for four runs, but not to hear that a commit passed", async () => {
