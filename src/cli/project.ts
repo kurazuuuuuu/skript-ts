@@ -443,13 +443,26 @@ function allocatePackFontChars(
       );
     }
   }
-  const requests: FontCharRequest[] = pack.fontChars.map((fontChar) => {
-    const id = parseResourceId(fontChar.id, pack.namespace);
-    return {
-      id: `${id.namespace}:${id.path}`,
-      ...(fontChar.char !== undefined ? { char: fontChar.char } : {}),
-    };
-  });
+  // Glyphs first, then font spaces: the spaces draw from the same
+  // registry, and keeping the glyph requests in their existing
+  // order means a pack that gains spaces keeps every glyph's
+  // character exactly as before.
+  const requests: FontCharRequest[] = [
+    ...pack.fontChars.map((fontChar) => {
+      const id = parseResourceId(fontChar.id, pack.namespace);
+      return {
+        id: `${id.namespace}:${id.path}`,
+        ...(fontChar.char !== undefined ? { char: fontChar.char } : {}),
+      };
+    }),
+    ...pack.fontSpaces.map((fontSpace) => {
+      const id = parseResourceId(fontSpace.id, pack.namespace);
+      return {
+        id: `${id.namespace}:${id.path}`,
+        ...(fontSpace.char !== undefined ? { char: fontSpace.char } : {}),
+      };
+    }),
+  ];
   let result: ReturnType<typeof allocateFontChars>;
   try {
     result = allocateFontChars(registry, requests);

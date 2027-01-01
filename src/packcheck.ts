@@ -136,19 +136,57 @@ export function checkPack(zipBytes: Buffer, manifest: PackManifest): string[] {
         : undefined;
     if (!Array.isArray(providers)) continue;
     const seenChars = new Map<string, number>();
+    const noteChar = (c: string, index: number): void => {
+      const count = (seenChars.get(c) ?? 0) + 1;
+      seenChars.set(c, count);
+      if (count === 2) {
+        problems.push(
+          `duplicate font character ${JSON.stringify(c)} in font "${path}" (provider ${index} repeats it)`,
+        );
+      }
+    };
     for (const [index, provider] of providers.entries()) {
       if (provider === null || typeof provider !== "object") continue;
-      const p = provider as { type?: unknown; file?: unknown; chars?: unknown };
+      const p = provider as {
+        type?: unknown;
+        file?: unknown;
+        chars?: unknown;
+        advances?: unknown;
+      };
       if (Array.isArray(p.chars)) {
         for (const ch of p.chars) {
           if (typeof ch !== "string") continue;
           for (const c of ch) {
-            const count = (seenChars.get(c) ?? 0) + 1;
-            seenChars.set(c, count);
-            if (count === 2) {
+            noteChar(c, index);
+          }
+        }
+      }
+      if (p.type === "space") {
+        // A space provider binds characters to advance widths: the
+        // advances must be an object of one-code-point characters
+        // to finite numbers, and a character already bound by a
+        // bitmap provider (or another space) is a duplicate.
+        if (p.advances === null || typeof p.advances !== "object" || Array.isArray(p.advances)) {
+          problems.push(
+            `font "${path}" provider ${index} (space) advances must be an object mapping characters to numbers`,
+          );
+        } else {
+          for (const [ch, advance] of Object.entries(p.advances as Record<string, unknown>)) {
+            const first = ch.codePointAt(0);
+            const isSingleChar =
+              first !== undefined && (first > 0xffff ? ch.length === 2 : ch.length === 1);
+            if (!isSingleChar) {
               problems.push(
-                `duplicate font character ${JSON.stringify(c)} in font "${path}" (provider ${index} repeats it)`,
+                `font "${path}" provider ${index} (space) advances key ${JSON.stringify(ch)} must be exactly one character`,
               );
+            }
+            if (typeof advance !== "number" || !Number.isFinite(advance)) {
+              problems.push(
+                `font "${path}" provider ${index} (space) advance for ${JSON.stringify(ch)} must be a finite number, got ${JSON.stringify(advance)}`,
+              );
+            }
+            for (const c of ch) {
+              noteChar(c, index);
             }
           }
         }

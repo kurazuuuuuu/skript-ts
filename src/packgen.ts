@@ -19,7 +19,8 @@
  * - Models are { "parent": ..., "textures": { "layer0": <texId> } }.
  * - Font definitions hold bitmap providers
  *   { "type": "bitmap", "file": "<ns>:<path>.png", "height", "ascent",
- *     "chars": [...] }.
+ *     "chars": [...] } plus, when the pack defines font spaces, one
+ *   space provider { "type": "space", "advances": { "<char>": <px> } }.
  *
  * Output is deterministic: entries are sorted by path, JSON is
  * serialized with fixed indentation, and zip timestamps are pinned to
@@ -34,6 +35,7 @@ import {
   packFormatPair,
   parseResourceId,
   type FontCharDef,
+  type FontSpaceDef,
   type ItemDef,
   type PackDef,
   type PackFormatSpec,
@@ -246,8 +248,8 @@ export function generatePack(
     addItemFiles(files, textures, item, namespace);
   }
 
-  if (pack.fontChars.length > 0) {
-    const providers = fontProviders(pack.fontChars, textures, namespace);
+  if (pack.fontChars.length > 0 || pack.fontSpaces.length > 0) {
+    const providers = fontProviders(pack.fontChars, pack.fontSpaces, textures, namespace);
     addFile(
       files,
       `assets/${namespace}/font/default.json`,
@@ -394,7 +396,7 @@ function manifestPackFormat(spec: PackFormatSpec | undefined): readonly [number,
   return packFormatPair(spec.kind === "single" ? spec.single : spec.min);
 }
 
-interface FontProvider {
+interface BitmapFontProvider {
   type: "bitmap";
   file: string;
   height: number;
@@ -402,12 +404,20 @@ interface FontProvider {
   chars: string[];
 }
 
+interface SpaceFontProvider {
+  type: "space";
+  advances: Record<string, number>;
+}
+
+type FontProvider = BitmapFontProvider | SpaceFontProvider;
+
 function fontProviders(
   fontChars: readonly FontCharDef[],
+  fontSpaces: readonly FontSpaceDef[],
   textures: ReadonlyMap<string, TextureDef>,
   packNamespace: string,
 ): FontProvider[] {
-  const providers: FontProvider[] = fontChars.map((fontChar) => {
+  const providers: BitmapFontProvider[] = fontChars.map((fontChar) => {
     if (fontChar.char === undefined) {
       fail(
         `font char "${fontChar.id}" has no resolved char; ` +
@@ -430,7 +440,30 @@ function fontProviders(
     };
   });
   providers.sort((a, b) => (a.chars[0]?.codePointAt(0) ?? 0) - (b.chars[0]?.codePointAt(0) ?? 0));
-  return providers;
+
+  const result: FontProvider[] = [...providers];
+  // One space provider carrying every font space's advance, keyed
+  // by its resolved character, entries sorted by code point so the
+  // output is deterministic.
+  if (fontSpaces.length > 0) {
+    const sorted = fontSpaces
+      .map((fontSpace) => {
+        if (fontSpace.char === undefined) {
+          fail(
+            `font space "${fontSpace.id}" has no resolved char; ` +
+              `auto-allocated chars are resolved by the project build`,
+          );
+        }
+        return { char: fontSpace.char, advance: fontSpace.advance };
+      })
+      .sort((a, b) => (a.char.codePointAt(0) ?? 0) - (b.char.codePointAt(0) ?? 0));
+    const advances: Record<string, number> = {};
+    for (const entry of sorted) {
+      advances[entry.char] = entry.advance;
+    }
+    result.push({ type: "space", advances });
+  }
+  return result;
 }
 
 function textureBytes(

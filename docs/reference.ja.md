@@ -102,7 +102,7 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [場所で替わる BGM](reference/bgm.ja.md)（エンジン専用）— プレイヤーを
   追いかけて替わる場面
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
-- [リソースパック](reference/resource-packs.md)（英語）
+- [リソースパック](reference/resource-packs.ja.md)
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
 - [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—
