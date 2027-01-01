@@ -1,0 +1,91 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "540ffbd88bf9f8483fe886c6599055060567a69abb663d5ae7bf7710b7085dcc",
+  "summary": "**tools/coverage・tests・root**: tools/coverage、tests/coverage.test.ts、.gitignore、README 2 本、vite.config.ts を確認し、Crit に当たる問題は見つかりませんでした。vite.config.ts の除外は生成物の整形対象外の指定だけで、既存のテストや verify の判定は緩めていません。コミットするデータと judgements は識別子と自前の備考が中心で、pattern の本文は gitignore される raw/ にだけ出ます。extract.sh は専用サンドボックス名・ポート・jar のハッシュを確かめており、本物のサーバーに向く経路は見当たりませんでした。指摘は表の根拠の正確さと保守性に関するものです。judgements.json の verified 判定と生成 JSON は一部を抜き出して照合しただけで、全件は確認していません。\n\n**docs**: docs の3ファイル（英日の対応表と JSON データ）を確認し、Crit・Major に当たる問題は見つかりませんでした。要約表の合計と「書ける」の率は数値が合っていて、extensions.md の「Where a feature goes」へのリンク先もあります。読んだ範囲では、Skript の pattern や説明文の混入はなく、数え方の説明は build-data.ts の判定と概ね一致しています。全1209件は読み切っておらず、JSON は冒頭のみ、表は要約と verified・partial・emitted の行、一部の missing・executed の行を抜き取りで確認しました。verified の根拠スニペットとスイートの実在は tests/coverage.test.ts が確かめる範囲とし、個々のスイートの中身までは照合していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "スイートの断言を直すと手動の実サーバー抽出が必要になる",
+      "detail": "tests/coverage.test.ts は verified の根拠の断片がスイート本文にあること、スイートが実在することを `pnpm test` で必須にしています。データの再生成に使う build-data.ts は tools/coverage/raw/*.jsonl を読みますが、raw/ は gitignore されています。そのため再生成には extract.sh (固定版の Paper・Skript のサンドボックスと paper-api jar) が必要で、文書は JSON の手編集を禁じています。本文の合意「対応率書いていいよ」には、無関係な PR にこの関所を足すことは含まれていません。",
+      "failureScenario": "別のエージェントが振る舞いスイートの期待メッセージを 1 つ言い換えると coverage テストが落ち、手動の抽出を流すか、禁じられた JSON の手編集をしないと CI が通りません。",
+      "file": "tests/coverage.test.ts",
+      "line": 66
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "根拠の照合が断言でない行も受け付ける",
+      "detail": "build-data.ts の evidenceFound は、`\"` で始まる行を呼び出し元を見ずに無条件で true にします。ASSERTING_LINE には `await run(` や `say(` のような、名前だけでは断言と言えないものも含まれます。また上にたどる処理は直前の行が `;` で終わる所まで遡るため、`}` で終わるブロックを越えて別の文の断言を拾うことがあります。",
+      "failureScenario": "期待値の配列ではない引用符の行 (入力コマンドの一覧など) を根拠に書いても、verified として生成され、テストも通ります。",
+      "file": "tools/coverage/build-data.ts",
+      "line": 233
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "属性の verified 根拠がエンジン側の期待行を指している",
+      "detail": "ExprEntityAttribute と型 Attribute の根拠は `? /entcheck: ... off=air boots=air na` です。これは examples/behavior/entity.behavior.ts の `t.mode === \"engine\"` の分岐 (44 行) で、Skript モードの期待値は 45 行の `off=0 airs` の行です。断片は途中で切れていて、属性の値 (dmg=5 armor=2 maxhp=20) も含みません。Skript の構文の対応表の根拠として、対象の実行系でも対象の値でもない文字列を記録しています。judgements.json の 862 行の Attribute も同じです。",
+      "failureScenario": "Skript 側の期待行から dmg・armor・maxhp の確認を外しても、根拠の照合は通り、属性の式は verified のまま残ります。",
+      "file": "tools/coverage/judgements.json",
+      "line": 487
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "executed の一部の行で Builder 列が空欄",
+      "detail": "`on-brewing-complete`（131行目）と `endermansheepsilverfishfalling-block`（83行目）は、executed なのに Builder が空です。対応するビルダー `onBrew` と `onEntityChangeBlock` は docs/reference/block-changes.md にあり、examples/blockchanges.ts でも使われています。`hanging` の式の行も空欄です。build-data.ts の `candidateBuilder` は ID と名前が一致するものしか拾わないため、judgements.json で `builder` を指定して再生成すると埋まります。docs/coverage.ja.md と JSON も同じです。",
+      "failureScenario": "対応表で醸造完了イベントの書き方を探した利用者が、Builder 列が空なので `onBrew` があることに気付けません。",
+      "file": "docs/coverage.md",
+      "line": 131
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 747399,
+    "outputTokens": 13472,
+    "durationMs": 49450
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tools/coverage",
+          "tests",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 2832,
+        "files": [
+          "tools/coverage/build-data.ts",
+          "tools/coverage/extract.sh",
+          "tools/coverage/generate.ts",
+          "tools/coverage/judgements.json",
+          "tools/coverage/probe/plugin.yml",
+          "tools/coverage/probe/src/net/krz/coverageprobe/CoverageProbe.java",
+          "tests/coverage.test.ts",
+          ".gitignore",
+          "README.ja.md",
+          "README.md",
+          "vite.config.ts"
+        ]
+      },
+      {
+        "units": [
+          "docs"
+        ],
+        "mode": "stat",
+        "lines": 13636,
+        "files": [
+          "docs/coverage.ja.md",
+          "docs/coverage.md",
+          "docs/coverage/skript-2.17.1.json"
+        ]
+      }
+    ]
+  }
+}
