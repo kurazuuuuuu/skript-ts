@@ -790,7 +790,7 @@ class Evaluator {
     const name = commandName(text);
     const own = this.entries.find((entry) => entry.commands.includes(name));
     if (own !== undefined) {
-      if (this.loading) {
+      if (this.loading && own.playersOnly !== true) {
         this.forget(own.body, null, `${own.label}, run while the scripts load`);
         return this.skip(
           stmt,
