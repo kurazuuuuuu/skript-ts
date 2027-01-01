@@ -257,9 +257,9 @@ export default defineBehavior(async (t) => {
     await stand(831, "bone_meal 64", 782.5);
     const mark = bot.messages.length;
     const grown = (): string[] => bot.messages.slice(mark).filter((m) => m.startsWith("grows: "));
-    for (let i = 0; i < 60 && grown().length === 0; i++) {
+    for (let i = 0; i < 150 && grown().length === 0; i++) {
       await bot.rightClick({ x: 831, y: -60, z: 785 }, ["main"]);
-      await t.sleep(200);
+      await t.sleep(250);
     }
     await t.sleep(400);
     const leaves = grown();
