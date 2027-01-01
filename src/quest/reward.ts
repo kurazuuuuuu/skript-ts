@@ -7,6 +7,7 @@ import type {
   VariableExpr,
   VarTarget,
 } from "../ast.js";
+import { nodesOf } from "../callbacks.js";
 import { writtenArgs } from "../extension.js";
 import { whileLoop } from "../features/control/api.js";
 import { greaterThan } from "../features/conditions/api.js";
@@ -15,15 +16,6 @@ import { asItem } from "../features/functions/api.js";
 import { amountOf, setItemAmount, withAmount } from "../features/items/api.js";
 import { minus } from "../features/math/api.js";
 import { item } from "../features/values/api.js";
-
-type Node = Readonly<Record<string, unknown>> & { readonly kind: string };
-
-/** The value and everything inside it that has a kind. */
-export function nodesOf(value: unknown): Node[] {
-  if (typeof value !== "object" || value === null) return [];
-  const inner = Object.values(value).flatMap(nodesOf);
-  return "kind" in value ? [value as Node, ...inner] : inner;
-}
 
 const isLocal = (value: unknown, name?: string): boolean => {
   const { kind, name: actual } = value as { kind?: unknown; name?: unknown };

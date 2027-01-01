@@ -226,6 +226,7 @@ a complete program that doubles as a golden-test fixture:
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
 | World borders, also moving over a time         | `examples/worldborder.ts`                                                    |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
+| Bosses: phases, skills, rewards (engine)       | `examples/boss.ts`                                                           |
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
 | Filling and clearing boxes of blocks (engine)  | `examples/fillblocks.ts`                                                     |
 | Conversations, yes / no in the chat (engine)   | `examples/choices.ts`                                                        |
