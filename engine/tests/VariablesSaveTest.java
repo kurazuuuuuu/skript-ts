@@ -3,19 +3,26 @@ package net.krz.skriptts;
 import org.bukkit.Location;
 import org.bukkit.World;
 
+import java.io.IOException;
 import java.lang.ref.Reference;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -202,11 +209,12 @@ public final class VariablesSaveTest {
 
     private static void waitsForTheWriter(Path dir) throws Exception {
         Path file = dir.resolve("stop.json");
+        List<String> warnings = new ArrayList<>();
         List<Runnable> ticks = new ArrayList<>();
         ExecutorService thread = Executors.newSingleThreadExecutor();
         CountDownLatch stopping = new CountDownLatch(1);
         List<String> order = Collections.synchronizedList(new ArrayList<>());
-        Variables vars = new Variables(file, Logger.getLogger("VariablesSaveTest"), ticks::add, write -> thread.execute(() -> {
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, write -> thread.execute(() -> {
             try {
                 stopping.await();
                 Thread.sleep(100);
@@ -225,7 +233,217 @@ public final class VariablesSaveTest {
         order.add("saved");
         check(order.equals(List.of("write", "saved")), "save() waits for the running write " + order);
         check(read(file).contains("\"n\":2"), "and what it writes stays: " + read(file).strip());
+        check(warnings.isEmpty(), "and a write that finishes within the bound warns about nothing: " + warnings);
         thread.shutdown();
+    }
+
+    /**
+     * A write that never finishes (the writer thread is stuck
+     * before it even starts writing): save() must come back within
+     * its bound, must have the latest variables written by its own
+     * further write, must warn once, and the stuck write must not
+     * overwrite the file when it finally runs.
+     */
+    private static void doesNotHangOnAStuckWriter(Path dir) throws Exception {
+        Path file = dir.resolve("stuck.json");
+        List<String> warnings = new ArrayList<>();
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest stuck writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started and is stuck");
+        vars.set("n", 2.0);
+        long started = System.nanoTime();
+        vars.save();
+        long elapsed = (System.nanoTime() - started) / 1_000_000;
+        check(elapsed < 5_000, "save() returns while the write it waited for is stuck (" + elapsed + " ms)");
+        check(read(file).equals("{\"n\":2}\n"),
+                "and the latest variables are in the file: " + read(file).strip());
+        check(warnings.size() == 1 && warnings.get(0).contains("did not finish within 300 ms")
+                        && warnings.get(0).contains("has saved them"),
+                "and warns once that the running write was abandoned and the further write saved the latest: " + warnings);
+        check(warnings.size() == 1 && !warnings.get(0).contains("\"n\":2"),
+                "without naming any variable or its value");
+        releaseWriter.countDown();
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "the stuck write then resumes and ends");
+        Thread.sleep(100);
+        check(read(file).equals("{\"n\":2}\n"),
+                "without replacing the newer content with its older one: " + read(file).strip());
+        check(warnings.size() == 1, "and without another warning: " + warnings);
+    }
+
+    /**
+     * The further write save() makes can itself get stuck: the
+     * folder is made read-only so both writes take the path that
+     * writes the file itself, and the file is a FIFO nobody reads,
+     * so whichever write gets there first blocks opening it. save()
+     * must still return after its two bounded waits, with one
+     * warning saying the latest changes may be lost. Opening the
+     * FIFO for reading afterwards lets the blocked writes through:
+     * each writes its content whole, one after the other under the
+     * replacement lock — never the two interleaved byte by byte.
+     * (cat reads the FIFO: Java's own input streams seek.)
+     */
+    private static void doesNotHangOnAStuckFinalWrite(Path dir) throws Exception {
+        Path sub = Files.createDirectory(dir.resolve("stuck-final"));
+        if (Files.getFileAttributeView(sub, PosixFileAttributeView.class) == null) {
+            System.out.println("ok - the stuck further write cannot be staged without POSIX permissions");
+            return;
+        }
+        Set<PosixFilePermission> writable = EnumSet.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE);
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        boolean stillWritable = Files.isWritable(sub);
+        Files.setPosixFilePermissions(sub, writable);
+        if (stillWritable) {
+            System.out.println("ok - the stuck further write cannot be staged where a read-only folder still writes (root?)");
+            return;
+        }
+        Path file = sub.resolve("variables.json");
+        Process mkfifo = new ProcessBuilder("mkfifo", file.toString()).start();
+        if (mkfifo.waitFor() != 0) {
+            System.out.println("ok - the stuck further write cannot be staged without mkfifo");
+            return;
+        }
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest stuck final writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started (final write case)");
+        vars.set("n", 2.0);
+        Set<PosixFilePermission> readOnly = EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE);
+        Files.setPosixFilePermissions(sub, readOnly);
+        byte[][] piped = new byte[1][];
+        Thread reader = new Thread(() -> {
+            try {
+                Process cat = new ProcessBuilder("cat", file.toString()).start();
+                piped[0] = cat.getInputStream().readAllBytes();
+                cat.waitFor();
+            } catch (IOException | InterruptedException e) {
+                piped[0] = null;
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            }
+        }, "VariablesSaveTest fifo reader");
+        reader.setDaemon(true);
+        try {
+            releaseWriter.countDown();
+            long started = System.nanoTime();
+            vars.save();
+            long elapsed = (System.nanoTime() - started) / 1_000_000;
+            check(elapsed < 5_000, "save() returns even when its own write is stuck (" + elapsed + " ms)");
+            check(elapsed >= 500, "after both bounded waits (" + elapsed + " ms)");
+            check(warnings.size() == 1 && warnings.get(0).contains("did not finish within 300 ms")
+                            && warnings.get(0).contains("may be lost"),
+                    "and warns once that the latest changes may be lost: " + warnings);
+            reader.start();
+            reader.join(5_000);
+            check(!reader.isAlive(), "the blocked writes then end");
+        } finally {
+            Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        }
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the writer thread ends");
+        String content = new String(piped[0] == null ? new byte[0] : piped[0], StandardCharsets.UTF_8);
+        check(content.equals("{\"n\":1}\n") || content.equals("{\"n\":2}\n")
+                        || content.equals("{\"n\":1}\n{\"n\":2}\n") || content.equals("{\"n\":2}\n{\"n\":1}\n"),
+                "the file itself got whole contents one after another, never interleaved: " + content.strip());
+    }
+
+    /**
+     * The further write save() makes after abandoning a stuck one
+     * can also fail (here the file is a directory in a read-only
+     * folder, so it cannot be written at all): the timeout warning
+     * must not claim the latest variables were saved.
+     */
+    private static void doesNotClaimSuccessWhenTheFurtherWriteFails(Path dir) throws Exception {
+        Path sub = Files.createDirectory(dir.resolve("final-fails"));
+        if (Files.getFileAttributeView(sub, PosixFileAttributeView.class) == null) {
+            System.out.println("ok - the failing further write cannot be staged without POSIX permissions");
+            return;
+        }
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        boolean stillWritable = Files.isWritable(sub);
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        if (stillWritable) {
+            System.out.println("ok - the failing further write cannot be staged where a read-only folder still writes (root?)");
+            return;
+        }
+        Path file = sub.resolve("variables.json");
+        Files.createDirectory(file);
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest failing final writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started (failing further write case)");
+        vars.set("n", 2.0);
+        Files.setPosixFilePermissions(sub,
+                EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        try {
+            vars.save();
+            check(warnings.stream().anyMatch(w -> w.contains("did not succeed either") && w.contains("may be lost")),
+                    "the warning says the further write did not succeed and changes may be lost: " + warnings);
+            check(warnings.stream().noneMatch(w -> w.contains("has saved them")),
+                    "and nowhere claims the latest variables were saved: " + warnings);
+        } finally {
+            releaseWriter.countDown();
+            Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        }
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the abandoned writer thread ends");
     }
 
     private static Logger loggerTo(List<String> warnings) {
@@ -375,6 +593,9 @@ public final class VariablesSaveTest {
         writesInBackground(dir);
         writesWhatHasChanged(dir);
         waitsForTheWriter(dir);
+        doesNotHangOnAStuckWriter(dir);
+        doesNotHangOnAStuckFinalWrite(dir);
+        doesNotClaimSuccessWhenTheFurtherWriteFails(dir);
         logsFailures(dir);
         savesBesideBrokenValues(dir);
 

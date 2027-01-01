@@ -22,7 +22,13 @@ programs by itself, and new features are added to it only
   `plugins/skript-ts/variables.json`. Changes are written in the
   background, one write at a time: all changes made during a tick
   share one write, those made during a write share the next one, and
-  a normal shutdown waits until everything is written. A hard crash
+  a normal shutdown waits for the running write and then writes the
+  rest itself, with a bounded wait for each (30 seconds): a write
+  stuck on a file system that has stopped answering is abandoned so
+  the shutdown still ends, with a warning that says whether the
+  further write saved the latest variables or, if it also did not
+  finish or failed, that changes since the last completed save may
+  be lost. A hard crash
   can lose the changes made since the last complete write began,
   usually those of the last tick. The more variables there are, the
   longer a write takes: with 50,000 variables, one of them changing
@@ -30,10 +36,20 @@ programs by itself, and new features are added to it only
   132 ms, in 300 samples). A save that fails is logged, and the next
   one tries again. A save writes `variables.json.tmp` and puts it in
   place of the file, so a server killed meanwhile keeps the previous
-  version.
+  version. (The write a shutdown makes after abandoning a stuck one
+  — and every write after the plugin was re-enabled in the same
+  JVM — uses `variables.json.tmp-final-*` instead, its own copy.) The new
+  file takes the old file's POSIX permissions where the file system
+  has them; where copying them fails, the save goes ahead without
+  them (warned once), so the file may end up with the process's
+  default permissions.
   (A file that cannot be replaced, such as one mounted into a
   container, is written directly; if that is cut short, the next
-  start restores the variables from `variables.json.tmp`.)
+  start restores the variables from the most recently written
+  complete copy, whichever of `variables.json.tmp` and
+  `variables.json.tmp-final-*` that is. In a read-only
+  folder no copy can be made, so a direct write cut short there
+  leaves the file itself cut short.)
   Variables whose name starts with `-` (`memoryVar`, `memoryList`)
   are never written, as in Skript.
   A file that cannot be read at startup is kept as

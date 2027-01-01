@@ -14,6 +14,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
@@ -254,6 +255,10 @@ public final class VariablesValuesTest {
         }
         server.set(null, working);
         check(Files.readString(file).equals(precious), "a save after a failed load leaves the file alone");
+        // From here on the older store is loaded again, as a
+        // restarted plugin loads its store: it is the file's newest
+        // store again, and may write.
+        loaded.load();
 
         // A location whose world was unloaded and is forgotten.
         boolean[] unloaded = {false};
@@ -295,7 +300,7 @@ public final class VariablesValuesTest {
                 "a save does not write into the existing file");
         Path tmp = file.resolveSibling("variables.json.tmp");
         check(Files.notExists(tmp), "and leaves no temporary file");
-        if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
+        if (Files.getFileAttributeView(file, PosixFileAttributeView.class) != null) {
             Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
             loaded.set("other", 5.0);
             check(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-------"),
@@ -315,6 +320,29 @@ public final class VariablesValuesTest {
                 "at once, before any variable changes, and the copy stays until the next save");
         check(Files.readString(file.resolveSibling("variables.json.unreadable")).equals("{\"other\":6,\"cu"),
                 "and the half-written file is kept as well");
+
+        // A shutdown's write after a stuck one is the newest complete copy, so it
+        // is restored before the usual one; once restored and the file whole
+        // again, that copy is dropped so it cannot outrank a later write's copy.
+        Path restoreDir = Files.createTempDirectory("skript-ts-restore-final-test");
+        Path restoredFile = restoreDir.resolve("variables.json");
+        Path finalTmp = restoreDir.resolve("variables.json.tmp-final-2");
+        Path plainTmp = restoreDir.resolve("variables.json.tmp");
+        Files.writeString(restoredFile, "{\"other\":6,\"cu");
+        Files.writeString(plainTmp, "{\"other\":6,\"plain\":1}");
+        Files.writeString(finalTmp, "{\"other\":6,\"final\":2}");
+        Variables restored = new Variables(restoredFile, logger);
+        restored.load();
+        check(Double.valueOf(2).equals(restored.get("final")) && restored.get("plain") == null,
+                "the shutdown's complete copy is restored before the usual one");
+        check(Files.readString(restoredFile).equals("{\"other\":6,\"final\":2}") && Files.notExists(finalTmp),
+                "and once the file is whole again that copy is dropped");
+        restored.set("later", 3.0);
+        Files.writeString(plainTmp, "{\"later\":3,\"written\":4}");
+        Files.writeString(restoredFile, "{\"later\":3,\"wr");
+        restored.load();
+        check(Double.valueOf(4).equals(restored.get("written")),
+                "a later cut-off write is restored from its own usual copy, not the earlier shutdown copy");
 
         // A file that cannot be read at all is kept under another name.
         for (String content : List.of("{\"a\":1,\"b", "", "[1]")) {
