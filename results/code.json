@@ -1,0 +1,39 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "63b3f97a99330660b7331fe31ae2ee0e48be20eb34b643b0f94c09ee2673058f",
+  "summary": "engine・docs・examples の 8 ファイルを確認し、指摘はありません。`Engine.itemOf` は文字列のときに `materialOf` で警告を出してから、従来どおり `Items.toItemStack` を返すので、`giveItem`・`withName`・`withLore`・`withAmount` の渡す動きは変わりません。`.sk` の出力と IR の形にも変更はありません。items の文書に足した「ボスの `defeated` とクエストの `reward` の `give` は、近い綴り間違いがビルドエラーになる」という記述は、`type-names.ts`・`boss/define.ts`・`quest` の実装と合っています。`gameplay` の振る舞いテストは自然回復を止めて `finally` で戻すだけで、体力の判定幅は緩んでいません。実サーバー検証の結果は PR の本文の記載を読んだだけで、こちらでは実行していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 145372,
+    "outputTokens": 3663,
+    "durationMs": 26672
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 58,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/MaterialWarnings.java",
+          "engine/tests/MaterialWarningsTest.java",
+          "docs/changelog/give-item-unknown-name.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "examples/behavior/gameplay.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
