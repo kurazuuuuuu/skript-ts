@@ -30,7 +30,7 @@
 | 答えを選んで報告する           | `run: [quest.advance(player(), "report")]`                               |
 | 答えを選んでボスを呼ぶ         | `run: [beast.summon()]`                                                  |
 | 戦いの間だけ別のことを話す     | `[and(quest.is(p, "beast"), beast.alive()), "fight"]` を `open` の先頭に |
-| ボスが倒された                 | `defeated: (p) => [giveItem(p, ...), quest.advance(p, "beast")]`         |
+| ボスが倒された                 | `defeated: (p) => [give(p, "gold ingot", 5), quest.advance(p, "beast")]` |
 | クエストの報酬を渡す           | `reward: (p) => [give(p, "emerald", 10)]`。最後に NPC と話した後で       |
 
 ## 知っておくこと
@@ -45,8 +45,6 @@
 - **クエストの報酬は、ボスの次の段階で渡します。** 持ち物に空きが無いと、
   報酬は最後の段階で待ちます。それがボスの段階だと、もう一度倒すことに
   なります。
-- **`defeated` では `giveItem` を使います。** 入らない分は足元に落ちます。
-  `give` では消えます。
 - **報酬を渡す答えの後は、渡せたかを確かめます。**
   `to: (p) => [[quest.is(p, "done"), "friend"]]` と書きます。`to: "friend"`
   では、空きが無くて報酬を渡せなかったときにも、それを話します。
