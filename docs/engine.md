@@ -37,7 +37,11 @@ programs by itself, and new features are added to it only
   one tries again. A save writes `variables.json.tmp` and puts it in
   place of the file, so a server killed meanwhile keeps the previous
   version. (The write a shutdown makes after abandoning a stuck one
-  uses `variables.json.tmp-final-*` instead, its own copy.)
+  uses `variables.json.tmp-final-*` instead, its own copy.) The new
+  file takes the old file's POSIX permissions where the file system
+  has them; where copying them fails, the save goes ahead without
+  them (warned once), so the file may end up with the process's
+  default permissions.
   (A file that cannot be replaced, such as one mounted into a
   container, is written directly; if that is cut short, the next
   start restores the variables from the most recently written
