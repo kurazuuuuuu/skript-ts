@@ -103,3 +103,8 @@ A deployer that wants a closed list of destinations should treat a
 What an extension's own handlers do (for example which hosts a
 Java handler contacts) is not visible here; the manifest lists the
 extension and its version only.
+
+Each script is read on its own. Variables and WebSocket connections
+belong to the whole server, so another script can put its own data
+source into the variable that this one uses, or open a connection with
+the same id. Neither shows here: compare the entries of all scripts.
