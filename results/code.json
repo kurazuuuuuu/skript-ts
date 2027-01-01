@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "a2b72eb4524d0aa40472efdf82a51ef4e08314ddcab27150f469ce6ec16d33d6",
+  "summary": "`onLoad` の追加を、builder・AST・エミッタ (`on load:`)・エンジンの `runLoadHandlers` と `loadScripts` での呼び出し位置・プレビューの実行順・テスト・文書について確認しました。`.sk` とエンジンは対応しており、エンジンは関数・変数・コマンドの準備後にハンドラを動かし、1 つの失敗がほかを止めません。golden と振る舞いテストは追加だけで、テストの関所の緩みや合意に反する変更は見当たりません。本家との違いは英語と日本語の文書に書かれ、本文には probe と `verify`・`verify --engine` の結果があります。指摘はありません (verify の実行結果自体は、この判定では確かめていません)。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 125464,
+    "outputTokens": 4211,
+    "durationMs": 30158
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "src",
+          "tests",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 291,
+        "files": [
+          "docs/changelog/on-load.md",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/on-load.ja.md",
+          "docs/reference/on-load.md",
+          "examples/behavior/onload.behavior.ts",
+          "examples/onload.ts",
+          "src/api.ts",
+          "src/features/emitters.ts",
+          "src/features/loading/api.ts",
+          "src/features/loading/ast.ts",
+          "src/features/loading/emit.ts",
+          "src/features/nodes.ts",
+          "src/preview/cli.ts",
+          "src/preview/evaluate.ts",
+          "tests/fixtures/onload.sk",
+          "tests/golden/loading.test.ts",
+          "tests/preview.test.ts",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java"
+        ]
+      }
+    ]
+  }
+}
