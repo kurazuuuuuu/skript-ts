@@ -1,0 +1,48 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "80d6ec3efa81810aa283e73364d007a39473a7c90ebb59f54e7ca1ce1a68c733",
+  "summary": "examples・docs・tests の 7 ファイルを読み、Crit と Major に当たる問題は見つかりませんでした。`tests/fixtures/online.sk` の追加 4 行は `examples/online.ts` に足した分岐に対応し、理由も PR の概要にあります。振る舞いテストは期待行を足すだけで、関所は緩んでいません。ゲームルールの文書は英語版と日本語版の内容が一致しています。指摘は、`doFireTick` への `true` の書き込みをテストが実質的に固定できていない点の 1 件 (minor) です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "doFireTick への true の書き込みがテストで固定されていない",
+      "detail": "`grlegacy2` は `fire_spread_radius_around_player` を初期値のまま `setGameRule(\"doFireTick\", true)` し、128 を期待します。このルールの既定値は 128 のはずで、テストやサンドボックス向けに別の値へ変える記述はリポジトリ内の検索では見つかりませんでした。そのため、書き込みが何もしなくても期待値 (`doFireTick: true`、`128`) は同じになります。`docs/reference/gamerules.md` と `.ja.md` の「`true` と書くとそのルールを 128 にする」という実測の記述が、このスイートでは固定されません。書く前に半径を 128 以外 (0 や 3 など) にしておけば区別できます。`false` の書き込みも試されていません。",
+      "failureScenario": "エンジンの変更で旧名 `doFireTick` への真偽値の書き込みが無視されるようになっても、`gamerule` スイートは合格し続けます。",
+      "file": "examples/gamerule.ts",
+      "line": 74
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 32961,
+    "outputTokens": 2036,
+    "durationMs": 14645
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 62,
+        "files": [
+          "examples/behavior/gamerule.behavior.ts",
+          "examples/behavior/online.behavior.ts",
+          "examples/gamerule.ts",
+          "examples/online.ts",
+          "docs/reference/gamerules.ja.md",
+          "docs/reference/gamerules.md",
+          "tests/fixtures/online.sk"
+        ]
+      }
+    ]
+  }
+}
