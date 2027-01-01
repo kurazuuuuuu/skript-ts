@@ -1315,6 +1315,7 @@ async function main(): Promise<number> {
           port: readServerPort(serverDir),
           version: readMcVersion(serverDir),
           console: (cmd) => server.sendCommand(cmd),
+          logLines: () => server.logLines,
           mode: opts.engine ? "engine" : "skript",
           serverDir,
           javaPath: resolveJava(opts),
