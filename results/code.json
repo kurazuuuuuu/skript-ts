@@ -1,0 +1,63 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c8c62b7d8fab5b226e83782de61a79208838b0af41b34781d0dc41e69cabf282",
+  "summary": "`onLeavesDecay` の builder・エミッタ・AST・エンジンの `LeavesDecayFeature`・golden・振る舞いテスト・英日の文書を確認しました。`.sk` の出力 (`on leaves decay`) とエンジンの `leavesDecay` の発火・取り消し・優先度の扱いは、既存のイベントと同じ作りで対応しています。本文には Skript とエンジン両方の verify の結果があり、関所を緩める変更、クリーンルーム違反、セキュリティ上の問題は見当たりません。Crit と Major はなく、振る舞いテストの確認の抜けを Minor で 1 件挙げます。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "葉を残す場面でハンドラの発火を確認できていない",
+      "detail": "`waitForMessage` は受信済みのメッセージにも一致すると即座に解決します (`src/behavior.ts` 876〜880 行)。2 回目の `kept` は 1 回目の場面で届いた同じ文言 `decay: 'oak leaves' at 1607.5, -59.5, 1600.5` をそのまま拾うため、コメントの「the handler still sees them」は検証されていません。`const mark = bot.mark()` を取ってから `bot.waitNew(mark, ...)` を使えば、新しい発火だけを待てます。",
+      "failureScenario": "2 回目に置いた葉でイベントが一度も発火せず、消える処理も走らない状態 (ランダムティックが止まった、設置に失敗せず葉が対象外になった等) でも、`await kept` は通ります。その場合、`cancelEvent()` で葉が残ることを確かめないままスイートが合格します。",
+      "file": "examples/behavior/leavesdecay.behavior.ts",
+      "line": 41
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 226762,
+    "outputTokens": 4537,
+    "durationMs": 31760
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "docs",
+          "engine",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 272,
+        "files": [
+          "examples/behavior/leavesdecay.behavior.ts",
+          "examples/leavesdecay.ts",
+          "src/api.ts",
+          "src/builder.ts",
+          "src/features/emitters.ts",
+          "src/features/leaves-decay/api.ts",
+          "src/features/leaves-decay/ast.ts",
+          "src/features/leaves-decay/emit.ts",
+          "src/features/nodes.ts",
+          "docs/changelog/leaves-decay.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/leaves-decay.ja.md",
+          "docs/reference/leaves-decay.md",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/LeavesDecayFeature.java",
+          "tests/fixtures/leavesdecay.sk",
+          "tests/golden/leaves-decay.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
