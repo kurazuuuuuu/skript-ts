@@ -187,16 +187,20 @@ export default defineBehavior(async (t) => {
     await clean();
 
     // Cancelling that empty retract stops it whole: a piston at the
-    // plot edge with its head (placed by hand) in the plot, powered and
-    // then unpowered, keeps its head.
+    // plot edge, already extended with its head in the plot, powered
+    // and then unpowered, keeps its head.
     await run(
-      "setblock 819 -60 787 piston[facing=east]",
+      "setblock 819 -60 787 piston[facing=east,extended=true]",
       "setblock 820 -60 787 piston_head[facing=east]",
       "setblock 819 -60 788 redstone_block",
     );
-    await t.sleep(600);
-    await t.console("setblock 819 -60 788 air");
-    await t.sleep(600);
+    await t.sleep(400);
+    await holds("block 820 -60 787 piston_head", "the head is in the plot");
+    await hear(
+      "the cancelled empty retract",
+      ["piston: piston head by <none>", "piston from piston"],
+      () => t.console("setblock 819 -60 788 air"),
+    );
     await holds(
       "block 820 -60 787 piston_head",
       "the cancelled retract keeps the head in the plot",
