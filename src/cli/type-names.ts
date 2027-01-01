@@ -146,17 +146,20 @@ interface CollectedItemName {
 function collectItemNames(root: unknown): CollectedItemName[] {
   const names: CollectedItemName[] = [];
   const seenKeys = new Set<string>();
-  const visited = new WeakSet<object>();
+  // A value may be used twice, once where an entity type may stand and once where not.
+  const visited = { any: new WeakSet<object>(), item: new WeakSet<object>() };
 
   /** `parent` is the kind of the node that the value is in. */
   const visit = (value: unknown, parent?: string): void => {
     if (typeof value !== "object" || value === null) {
       return;
     }
-    if (visited.has(value)) {
+    const mayBeEntity = parent !== undefined && ANY_VALUE.has(parent);
+    const seen = mayBeEntity ? visited.any : visited.item;
+    if (seen.has(value)) {
       return;
     }
-    visited.add(value);
+    seen.add(value);
 
     if (Array.isArray(value)) {
       for (const entry of value) {
@@ -174,7 +177,7 @@ function collectItemNames(root: unknown): CollectedItemName[] {
           : undefined;
     if (written !== undefined) {
       const give = record.kind === "give";
-      const anyValue = !give && parent !== undefined && ANY_VALUE.has(parent);
+      const anyValue = !give && mayBeEntity;
       const key = `${give ? "give:" : ""}${anyValue ? "any:" : ""}${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
@@ -183,7 +186,9 @@ function collectItemNames(root: unknown): CollectedItemName[] {
       }
     }
 
-    const kind = typeof record.kind === "string" ? record.kind : parent;
+    // orElse gives one of its two values to where it stands.
+    const passesOn = record.kind === "otherwise" || typeof record.kind !== "string";
+    const kind = passesOn ? parent : (record.kind as string);
     for (const child of Object.values(record)) {
       visit(child, kind);
     }
