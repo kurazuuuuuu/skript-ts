@@ -179,6 +179,11 @@ describe("waiting for a state", () => {
     answer = "Test passed. Count: 12";
     expect(await t.entityCount("@e")).toBe(12);
     await expect(t.waitForNoEntity("@e", 30)).rejects.toThrow("last seen: 12");
+    // As a newer server says it.
+    answer = "System chat: Test passed. Count: 2";
+    expect(await t.entityCount("@e")).toBe(2);
+    answer = "System chat: Test failed";
+    expect(await t.entityCount("@e")).toBe(0);
     answer = "Test failed";
     setTimeout(() => log.push("[02:00:01 INFO]: <Bot> Test passed"), 0);
     expect(await t.entityCount("@e")).toBe(0);

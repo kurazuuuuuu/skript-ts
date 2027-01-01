@@ -1,18 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { createServer } from "node:net";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createBehaviorContext, defineBehavior } from "../../src/behavior.js";
 import { SandboxServer } from "../../src/cli/server.js";
+import { freePort, shareServerSoftware } from "./own-server.js";
 
 // Variables across a server restart, in both runtimes. The suite
 // restarts the server, so it boots one of its own next to the
@@ -26,17 +17,6 @@ import { SandboxServer } from "../../src/cli/server.js";
 // Between the boots, /varsame compares the stored player, who has
 // left by then, with a player looked up by name.
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.on("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
-
 export default defineBehavior(async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-restart-"));
   const [jar, folder, program] =
@@ -44,10 +24,7 @@ export default defineBehavior(async (t) => {
       ? ["skript-ts.jar", "skript-ts", "varrestart.ir.json"]
       : ["Skript.jar", "Skript", "varrestart.sk"];
   mkdirSync(join(dir, "plugins", folder, "scripts"), { recursive: true });
-  for (const name of ["paper.jar", "libraries", "cache", "versions"]) {
-    const source = join(t.serverDir, name);
-    if (existsSync(source)) symlinkSync(source, join(dir, name));
-  }
+  shareServerSoftware(t.serverDir, dir);
   for (const path of [jar, join(folder, "scripts", program)]) {
     copyFileSync(join(t.serverDir, "plugins", path), join(dir, "plugins", path));
   }
@@ -57,6 +34,7 @@ export default defineBehavior(async (t) => {
     join(dir, "server.properties"),
     [
       "online-mode=false",
+      "white-list=false",
       "server-ip=127.0.0.1",
       `server-port=${port}`,
       "level-type=minecraft\\:flat",

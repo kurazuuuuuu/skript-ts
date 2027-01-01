@@ -554,8 +554,10 @@ function readMcVersion(serverDir: string): string {
 
 /** Remove per-player state from the sandbox so behavior tests start from a clean slate. */
 function wipeSandboxState(serverDir: string): void {
-  const playerdata = join(serverDir, "world", "playerdata");
-  if (existsSync(playerdata)) {
+  // Newer versions of Minecraft keep it in players/data.
+  for (const dir of ["playerdata", join("players", "data")]) {
+    const playerdata = join(serverDir, "world", dir);
+    if (!existsSync(playerdata)) continue;
     for (const f of readdirSync(playerdata)) {
       if (f.endsWith(".dat") || f.endsWith(".dat_old")) rmSync(join(playerdata, f));
     }
