@@ -37,3 +37,11 @@ set(localVar("cramming"), gameRuleOf("maxEntityCramming")),
   outside the rule's own range is rejected by the server and likewise
   leaves the rule unchanged, without stopping the trigger.
 - Rules are per world: writing one world leaves the others alone.
+- **Legacy names keep their legacy meaning.** Paper 1.21.11 renamed most
+  rules; the old command names still work here and follow the old
+  semantics, measured: `disableRaids` is the other way round from its
+  canonical rule `raids` (`disableRaids: true` reads `raids: false`),
+  and `doFireTick` is a boolean over the integer rule
+  `fire_spread_radius_around_player` (writing it `true` sets that rule
+  to 128; a number written to `doFireTick` does nothing). The canonical
+  names are the `/gamerule` command's own.

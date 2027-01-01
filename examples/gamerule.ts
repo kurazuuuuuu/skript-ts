@@ -1,5 +1,6 @@
 import type { Script } from "../src/index.js";
 import {
+  asNum,
   command,
   fmt,
   gameRuleOf,
@@ -56,6 +57,27 @@ export const gameRuleScript: Script = script(
     // stays as it was, and the trigger goes on.
     setGameRule("maxEntityCramming", -1),
     ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming")),
+  ]),
+  command("grlegacy2", null, [
+    // Legacy names whose meaning or type changed under them in 1.21.11:
+    // disableRaids is the other way round from its canonical rule (raids),
+    // and doFireTick is a boolean view over the integer rule
+    // fire_spread_radius_around_player. Reading and writing by the legacy
+    // name follows the legacy name's own meaning, as Paper's wrappers do.
+    setGameRule("disableRaids", true),
+    ...tell("disableRaids", gameRuleOf("disableRaids")),
+    ...tell("raids", gameRuleOf("raids")),
+    setGameRule("disableRaids", false),
+    ...tell("disableRaids", gameRuleOf("disableRaids")),
+    ...tell("raids", gameRuleOf("raids")),
+    set(localVar("radius0"), gameRuleOf("fire_spread_radius_around_player")),
+    setGameRule("doFireTick", true),
+    ...tell("doFireTick", gameRuleOf("doFireTick")),
+    ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
+    setGameRule("doFireTick", 3),
+    ...tell("doFireTick", gameRuleOf("doFireTick")),
+    ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
+    setGameRule("fire_spread_radius_around_player", asNum(localVar("radius0"))),
   ]),
   command("grwrite", null, [
     setGameRule("maxEntityCramming", 24, world("world")),
