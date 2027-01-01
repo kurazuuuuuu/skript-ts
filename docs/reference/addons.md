@@ -5,7 +5,8 @@ Part of the [supported subset](../reference.md).
 `skript-ts` itself has what every project can use: the forms of Skript and
 the parts to build with. What is made for one kind of game, or connects to
 something outside the server, is an addon, with an entry of its own in the
-same package. There is nothing to install or to switch on.
+same package. There is nothing to install or to switch on. All addons except
+quests are [engine-only](../reference.md#the-sk-output).
 
 ```ts
 import { give, script } from "skript-ts";

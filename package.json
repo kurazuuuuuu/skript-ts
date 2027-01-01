@@ -1,7 +1,7 @@
 {
   "name": "skript-ts",
   "version": "2026.11.14.1",
-  "description": "Write Minecraft Skript scripts in typed TypeScript and transpile them to .sk files.",
+  "description": "Write Minecraft (Paper) server scripts and games in typed TypeScript, for the skript-ts engine or as Skript .sk files.",
   "bin": {
     "skript-ts": "bin/skript-ts.mjs"
   },

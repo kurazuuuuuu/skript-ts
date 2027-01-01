@@ -123,6 +123,6 @@ commands given by a player, by the console, by `execute run`
 and by another command; `onJoin`, `onQuit`, `onToggleSneak`,
 `onChat`, `onLeftClick`, `onRightClick`, `onBlockBreak`,
 `onDrop`, `onInventoryClose`, `onDamage`, `onDeath`, and
-`onRespawn`. `onLoad` is engine-only.
+`onRespawn`; `onLoad` with the engine only.
 `examples/behavior/consolehold.behavior.ts` pins the bodies
 of commands.)

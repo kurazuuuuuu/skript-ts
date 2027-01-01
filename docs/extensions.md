@@ -14,6 +14,33 @@ To call the API a plugin already has, no handlers are needed:
 [`definePluginApi`](reference/plugin-apis.md) makes them from a
 declaration in TypeScript.
 
+## Where a feature goes
+
+| Where     | What belongs there                                                                              | Examples                                               |
+| --------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Core**  | what Skript has as standard, and the basic building blocks that scripts of any kind are made of | variables, events, items, damage, entities, areas      |
+| **Addon** | what is not a standard feature of Skript and not meant to be converted to `.sk`                 | Cloudflare, databases, NPCs, quests, bosses            |
+| **Game**  | the content and the rules of one project                                                        | its maps, texts and item values, in its own repository |
+
+- Addons are kept in this repository. The core never depends on one, and a
+  project chooses those it uses.
+- An addon is written with the public API. If that lacks something, the core
+  gets a general building block for it; the addon does not reach into the
+  library.
+- Most addons are TypeScript only. One that needs Java uses the mechanism on
+  this page, which is also open to projects of your own.
+- Some basic building blocks are engine-only, such as areas and item tags.
+  They are in the core all the same: addons and games are built from them.
+- Quests are an addon that also works as `.sk`, because they only use
+  constructs that have that form. This stays so, and bugs are fixed in both
+  runtimes; what is added to them may be engine-only.
+
+Addons are imported from `skript-ts/addons/`; see
+[Addons](reference/addons.md), also for how to write one. The Java of those
+that need some, such as Cloudflare, HTTP and databases, is not separated yet:
+it is part of the engine, in the namespace `skript-ts`. Do not make the core
+depend on it.
+
 ## Defining an extension
 
 ```ts

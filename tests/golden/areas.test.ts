@@ -3,9 +3,13 @@ import {
   broadcast,
   emit,
   isEngineOnlyScript,
+  eventLocation,
   isInArea,
   onJoin,
+  onMove,
+  pastEventLocation,
   player,
+  set,
   when,
   toIr,
   location,
@@ -24,6 +28,22 @@ import { fixture } from "./fixture.js";
 describe("whole sample programs (golden fixtures)", () => {
   it("move", () => {
     expect(emit(moveScript)).toBe(fixture("move.sk"));
+  });
+  it("where a move begins and ends", () => {
+    expect(
+      emit(
+        script(
+          onMove([
+            set(variable("from"), pastEventLocation()),
+            set(variable("to"), eventLocation()),
+          ]),
+        ),
+      ),
+    ).toBe(
+      "on player move:\n" +
+        "    set {from} to past event-location\n" +
+        "    set {to} to event-location\n",
+    );
   });
 });
 
