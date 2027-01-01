@@ -132,6 +132,35 @@ public final class ScoreDeckTest {
         expect("a longer introduction after repeats: the same place", run(deck, 20),
                 "5:a2@1.00 15:a3@1.00");
 
+        // The lines were shifted by a score of another length in between:
+        // following keeps the tick in the measure, not only the measure.
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 4, 0), 0, null, 0, 0);
+        deck.play(score("c", 7, 4, 0), 0, null, 0, 0);
+        run(deck, 25);
+        deck.play(score("b", 10, 4, 0), 0, "a", 0, 0);
+        deck.stop("a", 0, true);
+        deck.stop("c", 0, true);
+        expect("in step to the tick when the lines were shifted", run(deck, 20),
+                "5:b3@1.00 15:b0@1.00");
+
+        // Past the end of the new score: into its repeating part, never
+        // back into the introduction (which is played once only).
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 8, 0), 0, null, 0, 0);
+        run(deck, 35);
+        deck.play(score("b", 10, 4, 1), 0, "a", 0, 0);
+        deck.stop("a", 0, true);
+        expect("past the end wraps into the repeat, not the introduction", run(deck, 16),
+                "5:b1@1.00 15:b2@1.00");
+
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 8, 0), 0, null, 0, 0);
+        run(deck, 40);
+        deck.replaceScores(Map.of("a", score("a", 10, 4, 1))::get);
+        expect("shrinking past the playing measure stays in the repeat", run(deck, 25),
+                "0:a1@1.00 10:a2@1.00 20:a3@1.00");
+
         deck = new ScoreDeck();
         deck.play(a, 0, null, 0, 0);
         deck.play(score("c", 7, 4, 0), 0, null, 0, 0);

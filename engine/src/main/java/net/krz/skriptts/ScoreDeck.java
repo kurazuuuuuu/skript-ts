@@ -122,8 +122,8 @@ final class ScoreDeck {
         // In step means the same measure, in this score's own ticks: the
         // other's tick count says nothing here when the measures differ.
         int offset = other != null
-                ? Math.floorMod(other.score.tickAt(other.offset + Math.max(0, start - other.start))
-                        / other.score.barTicks(), score.bars()) * score.barTicks()
+                ? followedOffset(score, other.score.tickAt(other.offset + Math.max(0, start - other.start)),
+                        other.score.barTicks())
                 : Math.floorMod(fromBar, score.bars()) * score.barTicks();
         Part part = new Part(score, start, offset);
         part.ramp(fade > 0 ? ENTRY : 1, 1, start, fade);
@@ -133,6 +133,30 @@ final class ScoreDeck {
             line = start;
             barTicks = score.barTicks();
         }
+    }
+
+    /**
+     * Where in {@code score} the place {@code tick} of a score with measures
+     * of {@code otherBarTicks} is: the same measure, and the same tick in
+     * it in proportion. A measure number past the end wraps into the
+     * repeating part, never back into the introduction, which is played
+     * once only.
+     */
+    private static int followedOffset(Score score, int tick, int otherBarTicks) {
+        int bar = tick / otherBarTicks;
+        int bars = score.bars();
+        int mapped;
+        if (bar < bars) {
+            mapped = bar;
+        } else if (score.intro() < bars) {
+            mapped = score.intro() + Math.floorMod(bar - score.intro(), bars - score.intro());
+        } else {
+            mapped = Math.floorMod(bar, bars);
+        }
+        int within = score.barTicks() == otherBarTicks
+                ? tick % otherBarTicks
+                : (tick % otherBarTicks) * score.barTicks() / otherBarTicks;
+        return mapped * score.barTicks() + within;
     }
 
     /** End a score: from the next bar line on over some measures, or right now. */
@@ -164,9 +188,7 @@ final class ScoreDeck {
             // From the same measure, and tick in it, whatever the measures
             // and the introduction became: the count of ticks played would
             // land elsewhere once it wraps the new cycle.
-            int tick = part.tick(now);
-            int there = Math.floorMod(tick / part.score.barTicks(), next.bars()) * next.barTicks()
-                    + tick % part.score.barTicks();
+            int there = followedOffset(next, part.tick(now), part.score.barTicks());
             boolean begun = now >= part.start;
             part.score = next;
             part.offset = there;
