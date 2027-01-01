@@ -120,6 +120,10 @@ final class Values {
             return switch (inv.getType()) {
                 case CHEST -> "chest inventory";
                 case PLAYER -> "player inventory";
+                case CRAFTING -> "crafting table inventory";
+                case ENCHANTING -> "enchanting table inventory";
+                case BREWING -> "brewing stand inventory";
+                case CARTOGRAPHY -> "cartography table inventory";
                 default -> inv.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + " inventory";
             };
         }

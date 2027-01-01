@@ -223,9 +223,10 @@ clicking through a live GUI; see the development log):
   where `eventItem()` is the broken block instead (see
   [Gameplay events](events.md#gameplay-events)).
 - **Inventories as values**: `chestInventory(rows[,
-  title])` creates a fresh virtual chest inventory (rows
-  clamp to 1..6) that exists independently of any
-  player; `currentInventoryOf(player)` is the inventory
+  title])` creates a fresh virtual chest inventory that
+  exists independently of any player (more than 6 rows are
+  6; with fewer than 1 the engine makes 1 row, while Skript
+  ends the script there); `currentInventoryOf(player)` is the inventory
   the player is viewing (their own crafting inventory
   when nothing is open, as in the original);
   `eventInventory()` is the top inventory of an
@@ -239,6 +240,10 @@ clicking through a live GUI; see the development log):
   inv)` shows an inventory value; `openGui(player,
   rows[, title])` builds and opens a chest GUI in one
   statement; `closeInventory(player)` closes the view.
+  An inventory in a text says whose it is: `inventory of Alex`,
+  `inventory of 'chest' at 0.5, 64.5, 0.5 in world 'world'`, or
+  `inventory of <none>` for one that a script made. `nameOf` of
+  it is its title, which it has only while somebody looks at it.
 - **Inventory events**: `onInventoryClick` fires for
   every inventory click, in script GUIs and vanilla
   containers alike. Inside, `eventItem()` is the clicked

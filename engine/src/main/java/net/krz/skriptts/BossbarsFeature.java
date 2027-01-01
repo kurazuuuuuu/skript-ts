@@ -89,7 +89,7 @@ final class BossbarsFeature extends Feature {
         });
         on.statement("deleteKeyedBossBar", (stmt, ctx, cont) -> {
             Object k = evalExpr(node(stmt.get("key")), ctx);
-            NamespacedKey nk = k == null ? null : bossBarKey(String.valueOf(k));
+            NamespacedKey nk = k instanceof String text ? bossBarKey(text) : null;
             if (nk != null) {
                 Bukkit.removeBossBar(nk);
             }
@@ -165,8 +165,8 @@ final class BossbarsFeature extends Feature {
         // the given title read as legacy text, matching the
         // engine's section-string text model.
         on.expression("bossBar", (expr, ctx) -> {
-            String title = expr.get("title") != null
-                    ? renderText(node(expr.get("title")), ctx) : "";
+            String title = titleText(expr, ctx);
+            if (title == null) return null;
             return Bukkit.createBossBar(title, bossBarColor(str(expr.get("color"))), BarStyle.SOLID);
         });
         on.expression("bossBarTitleOf", (expr, ctx) -> {
@@ -186,19 +186,18 @@ final class BossbarsFeature extends Feature {
         // never creates; an invalid key yields no value.
         on.expression("keyedBossBar", (expr, ctx) -> {
             Object k = evalExpr(node(expr.get("key")), ctx);
-            NamespacedKey nk = k == null ? null : bossBarKey(String.valueOf(k));
-            if (nk == null) return null;
+            NamespacedKey nk = k instanceof String text ? bossBarKey(text) : null;
+            String title = titleText(expr, ctx);
+            if (nk == null || title == null) return null;
             if (Bukkit.getBossBar(nk) != null) {
                 Bukkit.removeBossBar(nk);
             }
-            String title = expr.get("title") != null
-                    ? renderText(node(expr.get("title")), ctx) : "";
             return Bukkit.createBossBar(nk, title,
                     bossBarColor(str(expr.get("color"))), BarStyle.SOLID);
         });
         on.expression("keyedBossBarOf", (expr, ctx) -> {
             Object k = evalExpr(node(expr.get("key")), ctx);
-            NamespacedKey nk = k == null ? null : bossBarKey(String.valueOf(k));
+            NamespacedKey nk = k instanceof String text ? bossBarKey(text) : null;
             return nk == null ? null : Bukkit.getBossBar(nk);
         });
         on.expression("bossBarKeyOf", (expr, ctx) -> {
@@ -210,6 +209,12 @@ final class BossbarsFeature extends Feature {
             return b instanceof BossBar bar ? bossBarStyleName(bar.getStyle()) : null;
         });
         on.expression("eventBossBar", (expr, ctx) -> ctx.eventBossBar);
+    }
+
+    /** The title of a new bar: empty without one, null (so there is no bar) when it is missing or no text (probed). */
+    private String titleText(Map<String, Object> expr, Ctx ctx) {
+        if (expr.get("title") == null) return "";
+        return evalExpr(node(expr.get("title")), ctx) instanceof String title ? title : null;
     }
 
     /** A boss bar color name to Bukkit's enum (phase 21); anything else — including no color — is the probed default, white. */
@@ -337,7 +342,7 @@ final class BossbarsFeature extends Feature {
         BarColor color = bossBarColor(str(stmt.get("color")));
         if (stmt.get("key") != null) {
             Object k = evalExpr(node(stmt.get("key")), ctx);
-            NamespacedKey nk = k == null ? null : bossBarKey(String.valueOf(k));
+            NamespacedKey nk = k instanceof String text ? bossBarKey(text) : null;
             if (nk == null) return null;
             if (Bukkit.getBossBar(nk) != null) Bukkit.removeBossBar(nk);
             return Bukkit.createBossBar(nk, "", color, BarStyle.SOLID);
