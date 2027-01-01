@@ -1,0 +1,65 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c350476632b06d624e0750f3e9a9605a24f4b81d400b553fb11d1015f75a6877",
+  "summary": "エンジンの数の比較 (`Values.relation`)、負のゼロの表示と添字、並べ替え、整数どうしの積、プレビュー側の対応、追加された例・golden・振る舞いテスト・文書を確認しました。`.sk` のエミッタは変わっておらず、新しい fixture は既存の構文だけでできています。既存の期待値の書き換えやテストの緩和はなく、Crit に当たる問題は見つかりませんでした。指摘は、プレビューで `ceil` や小数位指定の `round` の結果が `-0` と表示されるようになった点 (minor) と、整数かどうかを値だけで判断する積の端のケース (nit) の 2 件です。本家の probe と verify の結果は PR の本文の記載を読んだだけで、この判定では実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "プレビューで ceil や round の結果が -0 と表示される",
+      "detail": "`formatNumber` (src/preview/values.ts) が `-0` を `\"-0\"` と書くようになりました。プレビューの `math` では `ceil` が `Math.ceil(x)`、`round(x, 2)` が `Math.sign(n) * …` (`roundDecimals`) なので、どちらも JavaScript の `-0` を返します。エンジンは `ceil` を long で返し (MathFeature.java)、`round` の小数位指定は BigDecimal を通すので、どちらも `0` になります。`docs/reference/expressions.ja.md` も「`ceil(-0.5)` は `0`」としています。変更前のプレビューは `n === 0 ? 0 : n` でこれを `0` にしていたため、この PR が持ち込んだ食い違いです。`min(0, -0)` も `Math.min` が `-0` を選ぶので、エンジン (先の引数を返す) と違います。`math` 側で `ceil`・`floor`・`round` の `-0` を `0` に直し、テストを足すのがよいです。",
+      "failureScenario": "建築のプレビューで `ceil(-0.5)` や `round(-0.001, 2)` を文に入れると、プレビューは `-0`、サーバー (.sk とエンジン) は `0` と表示します。この値を変数の添字にすると、プレビューだけ `0` と別の要素になります。",
+      "file": "src/preview/values.ts",
+      "line": 178
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "積の整数判定が値だけで、小数型の 0.0 も 0 になる",
+      "detail": "`Values.product` は、値が整数なら本家の整数の積とみなします。本家で小数型になる 0.0 (例: 割り算の結果の `0 / 5`) に `-1` を掛ける場合、本家は `-0` になる可能性がありますが、エンジンは `0` にします。表示は変更前と同じで、比較の結果にも影響しません。probe で確かめて、違うならこの制限を文書に書くのがよいです。プレビューの `product` も同じ判定です。",
+      "failureScenario": "`(0 / 5) * -1` を送信すると、本家では `-0`、エンジンでは `0` と表示される可能性があります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Values.java",
+      "line": 261
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 331754,
+    "outputTokens": 6663,
+    "durationMs": 47014
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests",
+          "engine",
+          "src",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 303,
+        "files": [
+          "examples/behavior/numbercompare.behavior.ts",
+          "examples/numbercompare.ts",
+          "tests/fixtures/numbercompare.sk",
+          "tests/golden/number-compare.test.ts",
+          "engine/src/main/java/net/krz/skriptts/ListsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "src/preview/evaluate.ts",
+          "src/preview/store.ts",
+          "src/preview/values.ts",
+          "docs/changelog/number-compare.md",
+          "docs/reference/conditions.ja.md",
+          "docs/reference/conditions.md"
+        ]
+      }
+    ]
+  }
+}
