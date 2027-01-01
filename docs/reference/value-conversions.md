@@ -55,5 +55,24 @@ the connected player once it is in a variable, a list or a function
 parameter: health, items and messages work. Offline, those have no
 value.
 
+**What stays different.** An item written by its name (`item("dirt")`),
+a game mode, a weather and a clock time are texts in the engine:
+
+- `upperCase`, `textLength`, `splitText`, `+` and the other text
+  expressions take them, and they equal and contain their own text. In
+  Skript they are no texts: the result has no value, and
+  `item("dirt")` is not `"dirt"`.
+- A text that names an item, such as `"dirt"` from a player's command,
+  works in the engine where an item is expected. In Skript it does
+  nothing there.
+
+The types accept neither, but a value read from a variable can be
+anything. Two more differences are about items that are none:
+
+- `withAmount(item("dirt"), 0)`, or any amount below 1, prints
+  `0 dirts` in Skript and `0 airs` in the engine.
+- `hasItem` with air is false. With an empty hand kept in a variable it
+  is true in Skript, but false with `toolOf(player())` written into it.
+
 `examples/conversions.ts` and its behavior suite cover this in both
 runtimes.

@@ -83,6 +83,9 @@ clicking through a live GUI; see the development log):
   (`set name of {v} to ...` and friends). A variable
   holding a bare type name is materialized first; a
   variable with no item value is left untouched.
+  An amount loses its fraction (2.9 is 2) and is never
+  below 0, here and in `withAmount`; a name with no value
+  leaves the item as it is, here and in `withName`.
   `giveItem(player, item)` hands an item-valued
   expression (meta included) to a player. Overflow
   **differs between the runtimes**. Under the engine,
