@@ -76,9 +76,14 @@ export const questScript: Script = script(
     ),
     when(
       equals(argument(1), "status"),
-      when(trial.notStarted(player()), send(player(), "試練: まだ受けていない")),
-      when(trial.is(player(), "hunt"), send(player(), "試練: 狩りの途中")),
-      when(trial.is(player(), "done"), send(player(), "試練: 終えた")),
+      ...trial
+        .byStage(player(), {
+          notStarted: "試練: まだ受けていない",
+          hunt: "試練: 狩りの途中",
+          report: "試練: 狩りを終えた",
+          done: "試練: 終えた",
+        })
+        .map(([isHere, text]) => when(isHere, send(player(), text))),
       send(player(), fmt("試練の目標: ", trial.goal(player()))),
     ),
   ]),

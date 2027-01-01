@@ -6,6 +6,7 @@ import {
   attacker,
   dbExecute,
   defineExtension,
+  defineNpc,
   defineQuest,
   deleteVar,
   emit,
@@ -33,7 +34,7 @@ import {
   withAmount,
   withName,
 } from "../src/index.js";
-import type { ItemExpr, PlayerExpr, Quest, Stmt } from "../src/index.js";
+import type { ItemExpr, NpcOptions, PlayerExpr, Quest, Stmt } from "../src/index.js";
 import { fixture } from "./golden/fixture.js";
 
 const reward = (p: PlayerExpr): Stmt[] => [send(p, "done")];
@@ -141,6 +142,37 @@ describe("defineQuest: mistakes the types stop", () => {
     // @ts-expect-error -- "finished" is not a stage; the end is called "done"
     expect(() => simple().is(p, "finished")).toThrow('"finished" is not a stage');
     simple().is(p, "done");
+  });
+
+  it("rejects byStage without a value for every stage", () => {
+    const all = { notStarted: 1, gather: 2, report: 3, done: 4 };
+    expect(simple().byStage(p, all)).toEqual([
+      [simple().notStarted(p), 1],
+      [simple().is(p, "gather"), 2],
+      [simple().is(p, "report"), 3],
+      [simple().is(p, "done"), 4],
+    ]);
+    expect(() =>
+      // @ts-expect-error -- "report" is missing
+      simple().byStage(p, { notStarted: 1, gather: 2, done: 4 }),
+    ).toThrow('byStage has no value for "report"');
+    // @ts-expect-error -- "retrun" is not a stage
+    expect(() => simple().byStage(p, { ...all, retrun: 5 })).toThrow('"retrun" is not a stage');
+  });
+
+  it("knows the nodes of an NPC that byStage opens", () => {
+    const npc = (open: NpcOptions<typeof dialog>["open"]) =>
+      defineNpc("smith", { at: [0, 64, 0], name: "Smith", open, dialog });
+    const dialog = { ask: { say: ["Wood?"] }, thank: { say: ["Thanks!"] } } as const;
+    npc((of) =>
+      simple().byStage(of, { notStarted: "ask", gather: "ask", report: "thank", done: "thank" }),
+    );
+    expect(() =>
+      npc((of) =>
+        // @ts-expect-error -- "thnak" is not in the dialog
+        simple().byStage(of, { notStarted: "ask", gather: "ask", report: "thnak", done: "thank" }),
+      ),
+    ).toThrow('open names "thnak"');
   });
 
   it("rejects progress in a stage without a count", () => {
