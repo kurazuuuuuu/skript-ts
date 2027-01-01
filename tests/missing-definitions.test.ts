@@ -1,5 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findMissingDefinitions, formatMissingDefinition } from "../src/cli/missing-definitions.js";
+import { buildProject } from "../src/cli/project.js";
 import {
   actor,
   call,
@@ -70,6 +75,31 @@ describe("findMissingDefinitions", () => {
     const body = run(summonActor(variable("id") as never), when(isSet(actor("guide"))));
     expect(missing(script(body))).toEqual(["a.ts: actor guide"]);
     expect(missing(script(body, defineActor("guide", { at: [0, 64, 0] })))).toEqual([]);
+  });
+
+  it("is part of the build, which relates the scripts to each other", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "missing-definitions-"));
+    try {
+      const api = JSON.stringify(pathToFileURL(resolve("src/index.ts")).href);
+      const write = (name: string, body: string): void =>
+        writeFileSync(
+          join(dir, name),
+          `import { callStmt, defineFunction, onLoad, script } from ${api};\nexport default script(${body});\n`,
+        );
+      write("use.ts", 'onLoad([callStmt("here"), callStmt("nowhere")])');
+      write("define.ts", 'defineFunction("here", [], null, [])');
+      const { warnings } = await buildProject({
+        rootDir: dir,
+        srcDir: dir,
+        outDir: join(dir, "out"),
+        ignore: [],
+      });
+      expect(warnings).toEqual([
+        expect.stringMatching(/^use\.ts:2:\d+: warning: .* the function "nowhere"/),
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it("points at the statement", () => {

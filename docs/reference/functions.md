@@ -206,4 +206,6 @@ defines, and says where the call is; likewise about an
 [actor](actors.md) without a definition. The usual reason is a quest or a
 boss whose `definitions` are in no script. The engine skips such a call.
 Skript reports an error when it loads the script, leaves out the line with the
-call, and runs the rest (probed on 2.17.1).
+call, and runs the rest (probed on 2.17.1). The build does not know Skript's
+own functions or those of a hand-written `.sk`: a call to one works under
+Skript in spite of the warning.
