@@ -144,6 +144,9 @@ export default defineBehavior(async (t) => {
     await t.console("give FarmAnn dirt 2304");
     from = ann.mark();
     await hitBeast(ann, 100);
+    // On a newer server, somebody in creative mode picks up what there is no
+    // room for, and it is gone.
+    await t.console("gamemode survival FarmAnn");
     await hitBeast(ben, 1000);
     await ann.waitNew(from, DEFEATED);
     await ann.waitNew(from, "Quest: Go back to the farmer");
@@ -155,6 +158,7 @@ export default defineBehavior(async (t) => {
     await t.console("clear FarmAnn dirt");
     await t.console(`tp ${dropped} FarmAnn`); // it may lie just out of reach
     await holds(ann, "gold_ingot", 5);
+    await t.console("gamemode creative FarmAnn");
 
     // -- The reward waits for room, and comes once. --
     await t.console("give FarmAnn dirt 2304");
