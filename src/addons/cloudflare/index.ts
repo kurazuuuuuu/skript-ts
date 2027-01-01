@@ -10,9 +10,7 @@ import type {
   TopLevel,
   VariableExpr,
 } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 /** The context of an onCfResponse handler: the error is absent on success, the signed URL only on presign completions, the size only on head completions. */
 export interface CfResponseCtx {
@@ -74,11 +72,11 @@ function requireCfHandle(handle: string): string {
   return handle;
 }
 
-// The Cloudflare D1 and R2 operations are builtin extension
-// constructs (namespace "skript-ts", see docs/extensions.md). The
-// D1 sql is a template slot and the stores are variable slots; the
-// completion payload rides on the cfResponse event as event values.
-const cloudflare = defineBuiltins({
+// The D1 sql is a template slot and the stores are variable slots;
+// the completion payload rides on the cfResponse event as event values.
+const cloudflare = defineExtension({
+  namespace: "skript-ts-cloudflare",
+  version: "1.0.0",
   statements: {
     cfD1Query: {
       args: {

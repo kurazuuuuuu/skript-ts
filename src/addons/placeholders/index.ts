@@ -8,10 +8,7 @@ import type {
   TextExprInput,
   TopLevel,
 } from "../../index.js";
-import { player } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension, player } from "../../index.js";
 
 /** The context of an onPlaceholderRequest handler: the player is absent for offline / console requests. */
 export interface PlaceholderCtx {
@@ -68,12 +65,13 @@ function requirePrefixes(prefix: string | readonly string[]): readonly string[] 
   return list;
 }
 
-// The Ersatz constructs are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The request event is fired
-// for results: setPlaceholderResult records the answer with the
-// extension API's event results, and the engine reads the handlers'
-// prefixes at load time to register the PAPI expansions.
-const ersatz = defineBuiltins({
+// The request event is fired for results: setPlaceholderResult records
+// the answer with the extension API's event results, and the engine
+// reads the handlers' prefixes at load time to register the PAPI
+// expansions.
+const ersatz = defineExtension({
+  namespace: "skript-ts-placeholders",
+  version: "1.0.0",
   statements: {
     setPlaceholderResult: { args: { text: "text" } },
   },

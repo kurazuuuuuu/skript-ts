@@ -78,15 +78,14 @@ describe("cloudflare d1 builtin slice (M4 CF-1, engine-only)", () => {
     expect(node?.["timeoutSeconds"]).toBe(30);
   });
 
-  it("is carried as builtin extension nodes (namespace skript-ts)", () => {
+  it("is carried as extension nodes of its addon", () => {
     const ir = JSON.parse(emitIr(cfScript())) as {
       body: { kind: string; id?: string; body: { id?: string }[] }[];
       extensions?: unknown;
     };
-    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts:cfD1Query");
-    expect(ir.body[1]).toMatchObject({ kind: "extEvent", id: "skript-ts:cfResponse" });
-    // Builtins ship with the engine: no extensions record.
-    expect(ir.extensions).toBeUndefined();
+    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts-cloudflare:cfD1Query");
+    expect(ir.body[1]).toMatchObject({ kind: "extEvent", id: "skript-ts-cloudflare:cfResponse" });
+    expect(ir.extensions).toEqual({ "skript-ts-cloudflare": "1.0.0" });
   });
 
   it("rejects invalid cfD1Query arguments", () => {

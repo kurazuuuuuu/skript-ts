@@ -38,6 +38,16 @@ get. It is written like a project of a user:
 
 `pnpm check` stops an import that breaks one of these.
 
+An addon that needs Java defines its constructs with
+[`defineExtension`](../extensions.md), in the namespace `skript-ts-<name>`. Its
+Java is a class in `engine/src/main/java/net/krz/skriptts/addons/`, listed in
+`Addons.java`:
+
+- It uses only `net.krz.skriptts.api`, like a plugin of anybody else, and
+  `Json`. What is missing there becomes public first. A test checks this.
+- Its `version()` is the `version` in `index.ts`. Raise the minor version of
+  both when you add a construct.
+
 ## For functions that take statements
 
 Two functions help an addon, or a library of your own, that takes statements

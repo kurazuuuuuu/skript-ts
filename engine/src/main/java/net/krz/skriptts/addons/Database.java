@@ -1,5 +1,7 @@
-package net.krz.skriptts;
+package net.krz.skriptts.addons;
 
+import net.krz.skriptts.api.RuntimeValue;
+import net.krz.skriptts.api.VariableRef;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -63,13 +65,11 @@ final class Database {
 
     private static final Pattern PASSWORD_MASK = Pattern.compile("(?i)([?&]password=)[^&]*");
 
-    private final Variables variables;
     private final Path dataDir;
     private final Logger logger;
     private volatile String lastError;
 
-    Database(Variables variables, Path dataDir, Logger logger) {
-        this.variables = variables;
+    Database(Path dataDir, Logger logger) {
         this.dataDir = dataDir;
         this.logger = logger;
     }
@@ -165,12 +165,12 @@ final class Database {
 
     /**
      * Execute one prepared statement. {@code params} are bound in
-     * order and never inlined. When {@code storeKey} is non-null the
-     * result (or affected-row count) is written to the variable store
-     * under that key, as documented on the class. Failures never
+     * order and never inlined. When {@code store} is non-null the
+     * result (or affected-row count) is written to that
+     * variable, as documented on the class. Failures never
      * throw: they set {@link #lastError()} and log a warning.
      */
-    void execute(DataSource ds, String sql, List<Object> params, String storeKey) {
+    void execute(DataSource ds, String sql, List<Object> params, VariableRef store) {
         lastError = null;
 
         try {
@@ -204,7 +204,7 @@ final class Database {
 
                 if (hasResultSet) {
                     try (ResultSet resultSet = statement.getResultSet()) {
-                        if (storeKey != null) {
+                        if (store != null) {
                             ResultSetMetaData metaData = resultSet.getMetaData();
                             int columnCount = metaData.getColumnCount();
                             String[] labels = new String[columnCount];
@@ -218,27 +218,25 @@ final class Database {
                                 for (int i = 0; i < columnCount; i++) {
                                     Object value = convertCell(resultSet.getObject(i + 1));
                                     if (value != null) {
-                                        cells.put(storeKey + "::" + labels[i] + "::" + rowNumber, value);
+                                        cells.put(labels[i] + "::" + rowNumber, value);
                                     }
                                 }
                                 rowNumber++;
                             }
 
-                            variables.removePrefix(storeKey + "::");
-                            variables.setAll(cells);
-                            variables.set(storeKey, (double) (rowNumber - 1));
+                            store.setWithEntries((double) (rowNumber - 1), cells);
                         } else {
                             while (resultSet.next()) {
                                 // Drain and discard the result set.
                             }
                         }
                     }
-                } else if (storeKey != null) {
+                } else if (store != null) {
                     int updateCount = statement.getUpdateCount();
                     if (updateCount < 0) {
                         updateCount = 0;
                     }
-                    variables.set(storeKey, (double) updateCount);
+                    store.set((double) updateCount);
                 }
             }
         } catch (Exception exception) {
@@ -297,7 +295,7 @@ final class Database {
             } else if (value instanceof Boolean booleanValue) {
                 statement.setBoolean(index, booleanValue);
             } else {
-                statement.setString(index, Texts.stringify(value));
+                throw new IllegalArgumentException("not a parameter: " + value.getClass());
             }
             index++;
         }
@@ -339,7 +337,7 @@ final class Database {
      * {@code display} form has the password masked and is the only
      * form ever shown in messages or logs.
      */
-    static final class DataSource {
+    static final class DataSource implements RuntimeValue {
         final String rawUrl;
         final String jdbcUrl;
         final String user;
@@ -354,8 +352,14 @@ final class Database {
             this.display = display;
         }
 
-        String display() {
+        @Override
+        public String display() {
             return display;
+        }
+
+        @Override
+        public String typeName() {
+            return "data source";
         }
     }
 }

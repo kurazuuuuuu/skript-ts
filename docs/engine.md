@@ -197,8 +197,8 @@ order; the close event fires whoever closed the connection.
 | `wsId()`             | the connection id (inside websocket events)                                                                                                                          |
 | `worldOf(target)`    | the world of a player / location (promoted to core language in phase 18 — see _World operations and periodical events_; it stays listed here as this slice's origin) |
 
-These are builtin extension constructs (ids such as
-`skript-ts:wsConnect` in the IR; see
+These are extension constructs (ids such as
+`skript-ts-websockets:wsConnect` in the IR; see
 [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 The world borders that came with this slice run in both modes now; see
@@ -226,7 +226,7 @@ active, no ticks); creating a timer under an existing name restarts
 it. Script reloads drop all timers. `examples/sharpsk.ts` is the
 sample program.
 
-The timers are builtin extension constructs (`skript-ts:timer*`
+The timers are extension constructs (`skript-ts-timers:timer*`
 ids in the IR; see [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 | TypeScript                 | Meaning                                               |
@@ -257,8 +257,8 @@ sources are runtime-only values — they are never written to
 `variables.json`, so credentials stay out of that file — and creating
 one opens no connection.
 
-These are builtin extension constructs (`skript-ts:dataSource`,
-`skript-ts:dbExecute`, `skript-ts:dbLastError` in the IR); the
+These are extension constructs (`skript-ts-database:dataSource`,
+`skript-ts-database:dbExecute`, `skript-ts-database:dbLastError` in the IR); the
 query is a `template` slot and the store a `variable` slot (see
 [extensions.md](extensions.md#argument-slots)).
 
@@ -270,7 +270,10 @@ data, so this design needs no equivalent of skript-db's `unsafe`
 opt-out. With a store variable, a result set is mapped to entries
 `<var>::<column>::<row>` (rows are 1-based, previous entries under
 the variable are cleared first) and the variable itself is set to
-the row count; for a statement without a result set the variable
+the row count. Like every index, a column name has no case: the column
+`Name` is read as `variable("rows", str("name"), num(1))` or in any
+other case, and a loop over `listVar("rows::name")` has its
+rows. For a statement without a result set the variable
 receives the number of affected rows. Execution is synchronous on
 the calling thread, with one connection per execution. Failures do
 not throw: they are reported through `dbLastError()`. JDBC drivers
@@ -303,8 +306,8 @@ slice is a clean-room reimplementation from documented behavior
 only; no addon code was consulted. Its flagship area is file
 operations, and this slice covers the core of it: create, delete,
 write, append, and read text files, count and pick lines, and test
-existence. These are builtin extension constructs (ids such as
-`skript-ts:fileWrite` in the IR; see
+existence. These are extension constructs (ids such as
+`skript-ts-files:fileWrite` in the IR; see
 [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 Paths are text expressions confined to the engine's files root,
@@ -382,8 +385,8 @@ every script reload. Requests that arrive off the main thread
 are hopped onto it with a bounded wait. `examples/ersatz.ts` is
 the sample program.
 
-These are builtin extension constructs (`skript-ts:placeholderValue`,
-`skript-ts:placeholderRequest` with its `prefixes` list, and so on
+These are extension constructs (`skript-ts-placeholders:placeholderValue`,
+`skript-ts-placeholders:placeholderRequest` with its `prefixes` list, and so on
 in the IR; see [extensions.md](extensions.md)). The request event
 answers through the extension API's event results.
 
@@ -416,8 +419,8 @@ Original Skript has no HTTP client, so this slice is an original
 extension of skript-ts, shaped to fit the existing event and
 continuation model: a request is fired asynchronously and its
 completion re-enters the script as an event.
-These are builtin extension constructs (ids such as
-`skript-ts:httpFetch` and `skript-ts:env` in the IR; see
+These are extension constructs (ids such as
+`skript-ts-http:httpFetch` and `skript-ts-http:env` in the IR; see
 [extensions.md](extensions.md#builtins-on-the-same-mechanism)).
 
 | TypeScript                           | Meaning                                                                |
@@ -453,8 +456,8 @@ unspecified and multicast addresses are refused as `policy`.
 For development fixtures there is an escape hatch:
 `"http": {"allowPrivateAddresses": true}` in
 `plugins/skript-ts/config.json` allows private targets and all
-ports, and the engine logs a loud warning when it is on. Do not
-use it on a production server. One known limitation: the JDK
+ports, and the engine logs a loud warning when it is on and a
+script uses HTTP. Do not use it on a production server. One known limitation: the JDK
 re-resolves the host name when it connects, so a DNS rebinding
 window remains between the check and the connection.
 

@@ -541,9 +541,13 @@ function defineExtensionImpl<
 ): Extension<S, E, C, V> {
   const ns = def.namespace;
   const definer = source === "pluginApi" ? "definePluginApi" : "defineExtension";
-  if (source !== "builtin" && (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns))) {
+  // defineExtension takes "skript-ts-...", because the addons of this
+  // library are defined with it; the engine refuses a plugin that does.
+  const reserved =
+    RESERVED_NAMESPACES.has(ns) || (source === "pluginApi" && ns.startsWith("skript-ts-"));
+  if (source !== "builtin" && (!NAMESPACE.test(ns) || reserved)) {
     throw new Error(
-      `${definer}: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}`,
+      `${definer}: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}, skript-ts-*`,
     );
   }
   if (!VERSION.test(def.version)) {

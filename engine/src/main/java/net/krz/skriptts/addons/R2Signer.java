@@ -1,4 +1,4 @@
-package net.krz.skriptts;
+package net.krz.skriptts.addons;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;

@@ -1,7 +1,5 @@
 import type { EventBody, Stmt, TextExpr, TopLevel } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 /** The context of the websocket open / close events. */
 export interface WsCtx {
@@ -20,11 +18,6 @@ const wsMessageCtx: WsMessageCtx = { wsId: () => wsId(), wsMessage: () => wsMess
 // ---------------------------------------------------------------------------
 // Engine builtins (MundoSK slice, phase 6): WebSocket client
 // connections
-//
-// These are builtin extension constructs (namespace "skript-ts", see
-// docs/extensions.md): the engine registers their handlers itself,
-// and they have no .sk form, so a script using any of them is
-// engine-only.
 // ---------------------------------------------------------------------------
 
 function requireWsId(id: string): string {
@@ -34,7 +27,9 @@ function requireWsId(id: string): string {
   return id;
 }
 
-const mundo = defineBuiltins({
+const mundo = defineExtension({
+  namespace: "skript-ts-websockets",
+  version: "1.0.0",
   statements: {
     wsConnect: { args: { id: "textLiteral", url: "text" } },
     wsSend: { args: { id: "textLiteral", message: "text" } },

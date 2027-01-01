@@ -153,14 +153,37 @@ public final class ExtensionsTest {
                 "a builtin needs no extensions record entry");
         String noBuiltin = ext.checkScript(script(null, Map.of("kind", "event", "event", "join",
                 "body", List.of(stmt("skript-ts:nope")))));
-        check(noBuiltin != null && noBuiltin.contains("not provided by this engine"), "an unknown builtin is refused");
-        boolean reserved = false;
-        try {
-            ext.register(owner, "skript-ts", "1.0.0");
-        } catch (IllegalArgumentException e) {
-            reserved = true;
+        String buildAgain = "the script was built with another version of skript-ts than this"
+                + " skript-ts.jar; build it again, and use the jar of that same version: ";
+        check((buildAgain + "builtin statement 'skript-ts:nope' is not provided by this engine").equals(noBuiltin),
+                "an unknown builtin is refused: " + noBuiltin);
+
+        ext.registerAddon(engine, "skript-ts-timers", "1.1.0").statement("timerCreate", call -> { });
+        Map<String, Object> timer = Map.of("kind", "event", "event", "join",
+                "body", List.of(stmt("skript-ts-timers:timerCreate")));
+        check(ext.checkScript(script(Map.of("skript-ts-timers", "1.0.0"), timer)) == null, "an addon serves a script");
+        String newerAddon = ext.checkScript(script(Map.of("skript-ts-timers", "1.2.0"), timer));
+        check((buildAgain + "the jar has the addon 'skript-ts-timers' 1.1.0, not 1.2.0").equals(newerAddon),
+                "a script for a newer addon is refused: " + newerAddon);
+        String noAddon = ext.checkScript(script(Map.of("skript-ts-mail", "1.0.0")));
+        check((buildAgain + "the jar has no addon 'skript-ts-mail' (names that begin with 'skript-ts-' are reserved for"
+                + " the addons of skript-ts; an extension of a plugin needs another name)").equals(noAddon),
+                "a script for an addon the jar lacks is refused: " + noAddon);
+        String noConstruct = ext.checkScript(script(Map.of("skript-ts-timers", "1.0.0"),
+                Map.of("kind", "event", "event", "join", "body", List.of(stmt("skript-ts-timers:nope")))));
+        check((buildAgain + "extension statement 'skript-ts-timers:nope' is not handled by skript-ts 1.1.0")
+                .equals(noConstruct), "a construct the addon lacks is refused: " + noConstruct);
+
+        for (String namespace : List.of("skript-ts", "skript-ts-timers", "skript-ts-other")) {
+            boolean reserved = false;
+            try {
+                ext.register(owner, namespace, "1.0.0");
+            } catch (IllegalArgumentException e) {
+                reserved = true;
+            }
+            check(reserved, "a plugin cannot register " + namespace);
+            check(ext.registerPluginApi(owner, namespace) == null, "nor can a plugin API: " + namespace);
         }
-        check(reserved, "plugins cannot register the builtin namespace");
 
         ext.unregisterAll(owner);
         String gone = ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin));
