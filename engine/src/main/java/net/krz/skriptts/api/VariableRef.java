@@ -22,7 +22,10 @@ public interface VariableRef {
      * {@code name::1} the entry {@code scores::name::1} of the variable
      * {@code scores}. Every other entry is deleted. The parts between
      * {@code ::} are indices as in a script, so they have no case, and a
-     * number has one form: {@code Name::01} is the same key.
+     * number has one form: {@code Name::01} is the same key. Numbers
+     * are rounded to two decimals, and one as long as an id of 18 digits
+     * loses its last ones. Of the entries that get the same key, the
+     * last one stays.
      */
     void setWithEntries(Object value, Map<String, Object> entries);
 }
