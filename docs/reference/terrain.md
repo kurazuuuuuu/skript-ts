@@ -37,7 +37,8 @@ that, as with the other [world expressions](world.md).
 - An empty column gives the bottom of the world, -64 in the overworld.
 - **No value while the chunk is not loaded**, or when a number or the
   world has no value. A chunk is loaded while a player is near or
-  the command `forceload` keeps it.
+  the command `forceload` keeps it; in the engine,
+  [`loadChunk`](load-chunk.md) loads it and waits for it.
 
 ## biomeOf
 

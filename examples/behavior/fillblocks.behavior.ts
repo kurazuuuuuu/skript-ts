@@ -99,6 +99,13 @@ export default defineBehavior(async (t) => {
     );
     await run("fbpost", "1");
     await expectJoined();
+    await run("fbwall", "4");
+    await run("fbwall", "0");
+    // The wire is lit by the block at its end.
+    await run("fbwire", "4");
+    await t.console("setblock 1203 -60 1204 redstone_block");
+    await run("fbwire", "0");
+    await t.console("fill 1203 -60 1204 1207 -60 1204 air");
 
     await run("fbdeep", "4");
     await expectBlock([1210, -61, 1200], "glass");
