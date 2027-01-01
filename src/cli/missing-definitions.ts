@@ -1,4 +1,5 @@
 import type { Script, SourceLoc } from "../ast.js";
+import type { CreatedNpc } from "../npc/created.js";
 
 /** A function or an actor that a script uses and no script defines. */
 export interface MissingDefinition {
@@ -66,4 +67,27 @@ export function formatMissingDefinition({ what, name, relSource, loc }: MissingD
   const where = loc === undefined ? relSource : `${loc.file}:${loc.line}:${loc.column}`;
   const effect = what === "function" ? "the engine skips the call" : "it never appears";
   return `${where}: warning: no script of this project defines the ${what} "${name}", so ${effect} (are the definitions of a quest or a boss missing from script(...)?)`;
+}
+
+/**
+ * NPCs of the project whose definitions are in no script, as warnings.
+ * An id counts once, and as used whichever of its NPCs is in a script.
+ */
+export function findForgottenNpcs(
+  progs: readonly Script[],
+  npcs: readonly CreatedNpc[],
+): readonly Required<CreatedNpc>[] {
+  const placed = new Set(
+    progs.flatMap(({ body }) => body.flatMap((entry) => roleOf({ ...entry }).defines?.name ?? [])),
+  );
+  const forgotten = new Map<string, Required<CreatedNpc>>();
+  for (const { id, loc } of npcs) {
+    if (loc !== undefined && !placed.has(`npc_${id}`)) forgotten.set(id, { id, loc });
+  }
+  return [...forgotten.values()];
+}
+
+/** The warning for the output of the CLI. */
+export function formatForgottenNpc({ id, loc }: Required<CreatedNpc>): string {
+  return `${loc.file}:${loc.line}:${loc.column}: warning: the NPC "${id}" is in no script of this project, so it never appears (put its definitions into one: script(...npc.definitions, ...))`;
 }

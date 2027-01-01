@@ -1,5 +1,10 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { questScript, trial } from "../examples/quest.js";
+import { typescriptBinPath } from "../src/cli/toolchain.js";
 import {
   asItem,
   asPlayer,
@@ -180,6 +185,36 @@ describe("defineQuest: mistakes the types stop", () => {
     // @ts-expect-error -- "report" has no count
     expect(() => simple().progress(p, "report")).toThrow('"report" is not a stage with a count');
   });
+
+  it("names the stages there are when one is misspelled", () => {
+    const dir = mkdtempSync(join(tmpdir(), "quest-types-"));
+    try {
+      const api = JSON.stringify(resolve("src/index.js"));
+      const quest = (first: string, stage: string): string =>
+        `defineQuest("a", { title: "A", first: "${first}", reward: () => [], stages: {\n` +
+        `hunt: ${stage}, report: { goal: "B", next: "done" } } });`;
+      const source = [
+        `import { defineQuest } from ${api};`,
+        quest("hunt", '{ goal: "A", next: "reprot" }'),
+        quest("hunt", '{ goal: "A", cuont: 3, next: "report" }'),
+        quest("hnut", '{ goal: "A", next: "report" }'),
+      ];
+      writeFileSync(join(dir, "a.ts"), source.join("\n"));
+      const compilerOptions = { typeRoots: [resolve("node_modules/@types")] };
+      const options = { extends: resolve("tsconfig.json"), include: ["a.ts"], compilerOptions };
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(options));
+      const tsc = [typescriptBinPath(dir), "-p", dir, "--noEmit", "--pretty", "false"];
+      const { stdout } = spawnSync(process.execPath, tsc, { encoding: "utf8" });
+      const errors = stdout.split("\n").filter((line) => /a\.ts\(/.test(line));
+      expect(errors).toEqual([
+        expect.stringMatching(/a\.ts\(3,.*"done" \| "hunt" \| "report".*Did you mean '"report"'/),
+        expect.stringMatching(/a\.ts\(5,.*'cuont' does not exist.*Did you mean to write 'count'/),
+        expect.stringMatching(/a\.ts\(6,.*"hnut".*"hunt" \| "report"/),
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }, 60_000);
 
   it("rejects a misspelled next, first or renamed", () => {
     const stages = { go: { goal: "Go", next: "done" } } as const;

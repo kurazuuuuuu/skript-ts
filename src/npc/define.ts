@@ -12,6 +12,7 @@ import { distanceBetween } from "../features/mob-control/api.js";
 import { send } from "../features/messages/api.js";
 import { fmt, player, str } from "../features/values/api.js";
 import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
+import { createdNpcs } from "./created.js";
 
 type Key<T> = Extract<keyof T, string>;
 
@@ -282,5 +283,7 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
       onChoice(own, [stopIf(not(isWithinReach)), set(was, offered), ...answers, ...goOn]),
     );
 
+  const loc = definitions[0]?.loc;
+  createdNpcs.push(loc === undefined ? { id } : { id, loc });
   return { id, definitions, entity: () => actor(own) };
 }

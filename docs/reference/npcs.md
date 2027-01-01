@@ -62,7 +62,8 @@ export default script(...baker.definitions);
 - The id, the nodes and the choices are named with lower-case letters, digits
   and `_`, starting with a letter.
 
-`baker.definitions` belongs in exactly one script. `baker.entity()` is the
+`baker.definitions` belongs in exactly one script; the build warns when it is
+in none. `baker.entity()` is the
 body, without a value while its chunk is not loaded. It is the actor
 `npc_<id>`: `removeActor("npc_baker")` and `summonActor("npc_baker")` work.
 
