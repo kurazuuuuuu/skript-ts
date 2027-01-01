@@ -226,6 +226,20 @@ export default defineBehavior(async (t) => {
     try {
       await t.sleep(MEASURE * 2);
       check("nothing is left after coming back", heard(0, undefined, back).length === 0);
+      // The quit handler asked for the town for everyone, the one leaving
+      // included. That must not leave the old player behind: asking again
+      // starts the town for the one who came back.
+      back.chat("/town");
+      const again = mark(back);
+      const deadline = Date.now() + 15_000;
+      while (heard(again, HARP, back).length === 0) {
+        check(
+          "the town plays after coming back",
+          Date.now() < deadline,
+          heard(again, undefined, back),
+        );
+        await t.sleep(50);
+      }
     } finally {
       back.disconnect();
     }

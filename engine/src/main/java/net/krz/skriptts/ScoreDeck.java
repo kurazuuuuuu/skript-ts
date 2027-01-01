@@ -42,8 +42,8 @@ final class ScoreDeck {
     private static final class Part {
         Score score;
         /** The tick of the clock on which its first note is due, and the tick of the score it begins with. */
-        final long start;
-        final int offset;
+        long start;
+        int offset;
         /** Loudness: {@code base} until {@code rampStart}, then in a straight line to {@code target} at {@code rampEnd}. */
         double base;
         double target;
@@ -119,8 +119,11 @@ final class ScoreDeck {
         }
         long start = (parts.isEmpty() ? now : nextLine()) + (long) delayBars * score.barTicks();
         Part other = follow == null ? null : parts.get(follow);
+        // In step means the same measure, in this score's own ticks: the
+        // other's tick count says nothing here when the measures differ.
         int offset = other != null
-                ? other.score.tickAt(other.offset + Math.max(0, start - other.start))
+                ? Math.floorMod(other.score.tickAt(other.offset + Math.max(0, start - other.start))
+                        / other.score.barTicks(), score.bars()) * score.barTicks()
                 : Math.floorMod(fromBar, score.bars()) * score.barTicks();
         Part part = new Part(score, start, offset);
         part.ramp(fade > 0 ? ENTRY : 1, 1, start, fade);
@@ -158,7 +161,16 @@ final class ScoreDeck {
         parts.values().removeIf(part -> {
             Score next = scores.apply(part.score.id());
             if (next == null || next.barTicks() != part.score.barTicks()) return true;
+            // From the same measure, and tick in it, whatever the measures
+            // and the introduction became: the count of ticks played would
+            // land elsewhere once it wraps the new cycle.
+            int tick = part.tick(now);
+            int there = Math.floorMod(tick / part.score.barTicks(), next.bars()) * next.barTicks()
+                    + tick % part.score.barTicks();
+            boolean begun = now >= part.start;
             part.score = next;
+            part.offset = there;
+            if (begun) part.start = now;
             return false;
         });
     }

@@ -108,6 +108,30 @@ public final class ScoreDeckTest {
         deck.replaceScores(Map.of("a", score("a", 12, 8, 0))::get);
         expect("but not with measures of another length", deck.isEmpty(), true);
 
+        // Following a score of another measure length: the same measure
+        // number, in the new score's own ticks.
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 4, 0), 0, null, 0, 0);
+        run(deck, 25);
+        deck.play(score("b", 5, 4, 0), 0, "a", 0, 0);
+        deck.stop("a", 0, false);
+        expect("in the same measure, whatever the tempo", run(deck, 12), "5:b3@1.00 10:b0@1.00");
+
+        // A reload that changes the number of measures, or where the
+        // introduction ends, after some repeats: the same place goes on.
+        deck = new ScoreDeck();
+        deck.play(a, 0, null, 0, 0);
+        run(deck, 85);
+        deck.replaceScores(Map.of("a", score("a", 10, 9, 0))::get);
+        expect("more measures after repeats: the same place", run(deck, 20), "5:a3@1.00 15:a4@1.00");
+
+        deck = new ScoreDeck();
+        deck.play(a, 0, null, 0, 0);
+        run(deck, 105);
+        deck.replaceScores(Map.of("a", score("a", 10, 4, 2))::get);
+        expect("a longer introduction after repeats: the same place", run(deck, 20),
+                "5:a2@1.00 15:a3@1.00");
+
         deck = new ScoreDeck();
         deck.play(a, 0, null, 0, 0);
         deck.play(score("c", 7, 4, 0), 0, null, 0, 0);

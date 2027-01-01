@@ -6,7 +6,10 @@ import {
   ifElse,
   isSet,
   localVar,
+  loopPlayer,
+  loopPlayers,
   noteBlock,
+  onQuit,
   player,
   script,
   send,
@@ -86,6 +89,8 @@ export const scoresScript: Script = script(
     null,
     [town, market, forest].map((score): Stmt => score.stop(player(), { now: true })),
   ),
+  // Everyone who is here when somebody leaves is asked for the town.
+  onQuit([loopPlayers([town.play(loopPlayer())])]),
   command("measure", null, [
     set(localVar("bar"), town.bar(player())),
     ifElse(
