@@ -1,0 +1,36 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "133bf23b43f824758fcdbfb3b78d0a1fcea782d67eee4355c8775b8bf0551506",
+  "summary": "コンソールコマンドが後回しになる件について、`docs/reference/effects` の英語版と日本語版、`consolehold` の例、動作テスト、golden の追加を確認しました。英日の記述は一致していて、追加された例と `.sk` の出力、テストの期待値（0、0、5）も対応しています。文書の TypeScript 例も `broadcast` の引数型に合っています。golden は新しいコマンドと関数を足しただけで、既存の期待値やテストの書き換え・削除はありません。本文の概要と依頼内容から外れる変更も見当たらず、指摘はありません。テストと verify は自分では実行できないため、本文の「確認したこと」を前提にしています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 78368,
+    "outputTokens": 2620,
+    "durationMs": 21028
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 157,
+        "files": [
+          "docs/reference/effects.ja.md",
+          "docs/reference/effects.md",
+          "examples/behavior/consolehold.behavior.ts",
+          "examples/consolehold.ts",
+          "tests/fixtures/consolehold.sk"
+        ]
+      }
+    ]
+  }
+}
