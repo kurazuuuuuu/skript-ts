@@ -1,0 +1,70 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e9ae2f27fbd5d79ddeb3b0ee75995876128c5180b9236769c1cdfa5d5003a0c2",
+  "summary": "tools/parity、src/cli/type-names.ts、エンジンのコメント、テスト、日英の文書を確認し、Crit と Major に当たる問題は見つかりませんでした。エンジンの変更はコメントだけで、.sk の出力と IR は変わりません。known.ts が指す文言は該当の文書にあることを、主な項目について確かめました。runtime.ts の paper-global.yml への追記は、verify-sandbox.sh が毎回そのファイルを書き直すので重複せず、接続先も server/ 配下の使い捨てサンドボックスのままです。比較の道具は実サーバーで流し直していないと本文にあるため、既知の一覧の各条件が実際の結果に合うかは判定していません。指摘は minor と nit が1件ずつです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "一部の既知の項目がエンジン側の値を確かめていない",
+      "detail": "本文は「既知の一覧は、エンジン側の値と型も確かめます」としていますが、tools/parity/known.ts のいくつかの項目は Skript 側かプローブ名しか見ていません。該当するのは次の4つです。\n- 無限大の個数: `d.inputs[\"amount\"] === \"1/0\"` と Skript の `0 airs` だけを見ます。文書の「エンジンでは最大の整数」は確かめません。\n- `<lang:container.crafting>`: Skript の値だけを見ます。文書の `Crafting` や値なしは確かめません。\n- `chestInventory`: `d.skript === \"!\"` だけを見ます。\n- `item` の \"3 dirt\": プローブ名だけを見て、どんな違いでも既知にします。",
+      "failureScenario": "エンジンの `withAmount` や `nameOf` が壊れて違う値を返すようになっても、比較の道具は既知の違いとして数え、新しい違いに出しません。",
+      "file": "tools/parity/known.ts",
+      "line": 134
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "メッセージの item() にも比較向けの警告文が出る",
+      "detail": "broadcast・send・sendActionBar・sendTitle が ANY_VALUE に入ったため、エンティティ名の item() をメッセージに入れると entity の警告になります。その文面は formatItemNameIssue の「the comparison is never true — compare as text ... equals(...)」で、比較をしていない場面には合いません。",
+      "failureScenario": "`send(player(), item(\"cow\"))` と書いた人に、書いていない比較を直すよう案内する警告が出ます。",
+      "file": "src/cli/type-names.ts",
+      "line": 129
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 236786,
+    "outputTokens": 5277,
+    "durationMs": 36308
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tools/parity",
+          "docs",
+          "tests",
+          "src",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 302,
+        "files": [
+          "tools/parity/compare.ts",
+          "tools/parity/known.ts",
+          "tools/parity/program.ts",
+          "tools/parity/run.ts",
+          "tools/parity/runtime.ts",
+          "docs/parity.ja.md",
+          "docs/parity.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/lists-and-loops.ja.md",
+          "docs/reference/lists-and-loops.md",
+          "docs/reference/value-conversions.ja.md",
+          "docs/reference/value-conversions.md",
+          "tests/parity.test.ts",
+          "tests/type-names.test.ts",
+          "src/cli/type-names.ts",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java"
+        ]
+      }
+    ]
+  }
+}
