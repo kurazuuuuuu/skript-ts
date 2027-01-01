@@ -1,0 +1,60 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "dc1921e194b7b6ab822ed530c9e8e0a19f53136902ee16ae3d3e4fd2a8e62442",
+  "summary": "条件 `isOnline` の追加を、AST・builder・エミッタ・エンジン・golden・サンプル・振る舞いテスト・文書で確認しました。`.sk` は肯定形が `is online`、否定形が `is not online` で、エンジンは値がなければ偽を返すため、両モードの実装は対応しています。英語と日本語の文書もそろっていて、テストの関所の緩和、クリーンルーム、セキュリティ、合意の面で問題は見当たりません。Skript の実挙動と verify の結果は PR の本文の記載に基づきます（この判定では実行していません）。指摘は、否定形が実サーバーの振る舞いテストで実行されない点の1件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "否定形 is not online が振る舞いテストで実行されない",
+      "detail": "`examples/online.ts` の `not(isOnline(...))` は `ifElse` の else 付きで使われているため、分岐が入れ替わって肯定形の `is online` になります（`tests/fixtures/online.sk` の12〜15行目）。そのため `is not online` を含む `.sk` は、実サーバーのスイート `online` で一度も読み込まれず、実行もされません。一方 `docs/reference/online.md` は、値がない場合に否定形が真になることを書き、意味論はサンプルと振る舞いテストが固定するとしています。否定形を固定しているのは golden の文字列比較と、本文に書かれた手元のプローブだけです。",
+      "failureScenario": "エンジンかエミッタの変更で、値がないプレイヤーに対する `is not online` の結果が両モードで食い違っても、`online` スイートは合格します。",
+      "file": "examples/online.ts",
+      "line": 36
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 44415,
+    "outputTokens": 2541,
+    "durationMs": 17817
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "tests",
+          "src",
+          "engine",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 340,
+        "files": [
+          "docs/changelog/online.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/conditions.ja.md",
+          "docs/reference/conditions.md",
+          "docs/reference/online.ja.md",
+          "docs/reference/online.md",
+          "examples/behavior/online.behavior.ts",
+          "examples/online.ts",
+          "tests/fixtures/online.sk",
+          "tests/golden/permissions.test.ts",
+          "src/features/permissions/api.ts",
+          "src/features/permissions/ast.ts",
+          "src/features/permissions/emit.ts",
+          "engine/src/main/java/net/krz/skriptts/PermissionsFeature.java",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
