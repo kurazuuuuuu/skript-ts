@@ -1,6 +1,7 @@
 # NPCs (engine-only)
 
-Part of the [supported subset](../reference.md).
+Part of the [supported subset](../reference.md). To give an NPC a quest and a
+boss, see [Combining](combining.md).
 
 `defineNpc(id, options)` describes a character that stands at its place and
 talks to whoever right-clicks it. It is made of an [actor](actors.md), a
