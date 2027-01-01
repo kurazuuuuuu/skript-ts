@@ -104,7 +104,6 @@ function literalChoices(kind: Kind): { label: string; fields: Record<string, unk
     if (slot.type === "expr" || slot.type === "exprs") continue;
     const values = slot.literals ?? LITERALS[`${kind.kind}.${slot.name}`];
     if (values === undefined) {
-      if (slot.optional) continue;
       throw new Error(
         `${kind.kind}.${slot.name} takes a ${slot.type}: list some in LITERALS, ` +
           "or give the reason not to call it in NOT_CALLED (tools/parity/config.ts)",

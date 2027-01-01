@@ -118,6 +118,13 @@ for (const [name, [first]] of result.unread) {
   // A value written straight into a place of another type is refused by both type checkers.
   if (!name.endsWith(", direct")) console.log(`${name}: ${first}`);
 }
+if (program.refused.size > 0) {
+  console.log("\n== Not written by the emitter, so nothing to compare");
+  for (const [what, why] of program.refused) {
+    // The types and the emitter refuse many a value written straight into another.
+    if (!what.includes(", direct, ")) console.log(`${what}: ${why}`);
+  }
+}
 console.log("\n== Not called");
 for (const [kind, why] of program.skipped) console.log(`${kind}: ${why}`);
 for (const [mode, { exceptions }] of Object.entries({ skript, engine })) {

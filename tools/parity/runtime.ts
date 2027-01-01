@@ -231,7 +231,7 @@ export async function runMode(options: Options, mode: Mode, program: Program): P
     javaPath: options.javaPath,
     onLine(line) {
       parser.feed(line);
-      const exception = /\b[\w.$]+(Exception|Error)\b(?!\S).*/.exec(line)?.[0];
+      const exception = /\b[\w.$]+(?:Exception|Error)(?=:|\s|$).*/.exec(line)?.[0];
       if (exception !== undefined) {
         exceptions.set(exception, (exceptions.get(exception) ?? 0) + 1);
       }
