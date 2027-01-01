@@ -1,0 +1,45 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "835f2332828062a44d649bf1ada76c2d880491f053b337c37210ed76dc4d951d",
+  "summary": "ビルダー・AST・エミッタ・エンジン・テスト・文書の差分を周辺コードと照らし、指摘すべき問題は見つかりませんでした。`surfaceYNoLeaves` は `\"engine-only\"` として登録されており、IR のエンジン専用判定と `.sk` 出力時のエラーが効き、エンジン側にも解釈があります。通常形と `{ ignoreLeaves: false }` は従来どおり `surfaceY` ノードで、`.sk` の出力とエンジンの `MOTION_BLOCKING` は変わっていません。テストは追加だけで、既存の golden や振る舞いテストは緩めていません。英語版と日本語版の文書は実装と合っています。実サーバーでの検証は本文の記載を読んだだけで、この判定では実行していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 210954,
+    "outputTokens": 3843,
+    "durationMs": 29706
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "src",
+          "engine",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 269,
+        "files": [
+          "examples/behavior/terrain2.behavior.ts",
+          "examples/terrain2.ts",
+          "docs/changelog/terrain.md",
+          "docs/reference/terrain.ja.md",
+          "docs/reference/terrain.md",
+          "src/features/terrain/api.ts",
+          "src/features/terrain/ast.ts",
+          "src/features/terrain/emit.ts",
+          "engine/src/main/java/net/krz/skriptts/TerrainFeature.java",
+          "tests/golden/terrain.test.ts",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
