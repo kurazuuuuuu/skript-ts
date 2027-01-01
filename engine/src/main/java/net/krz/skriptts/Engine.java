@@ -258,6 +258,7 @@ final class Engine extends Evaluator {
         List<Object> argValues = List.of(); // parsed command argument values (phase 20); a null entry is an omitted optional
         Map<String, Object> extValues = Map.of(); // values an extension passed to fire() for the running extension event
         EventResults extResults; // answers collected for fireForResults(); null in events fired without results
+        String otherwiseKind; // kind of the branch the last otherwise took (read at function boundaries)
         final Frame frame; // locals + return state of the running body
 
         Ctx() {

@@ -32,7 +32,7 @@ final class FunctionsFeature extends Feature {
             // and loop unwinds. The value is type-checked by
             // the invoker against the declared return type.
             ctx.frame.returnValue = evalExpr(node(stmt.get("value")), ctx);
-            ctx.frame.returnKind = argKind(node(stmt.get("value")));
+            ctx.frame.returnKind = argKind(node(stmt.get("value")), ctx);
             ctx.frame.returned = true;
         });
         on.statement("callStmt", (stmt, ctx, cont) -> {
@@ -98,18 +98,19 @@ final class FunctionsFeature extends Feature {
         List<String> kinds = new ArrayList<>();
         for (Object arg : argNodes) {
             values.add(evalExpr(node(arg), ctx));
-            kinds.add(argKind(node(arg)));
+            kinds.add(argKind(node(arg), ctx));
         }
         return new Args(values, kinds);
     }
 
-    /** An argument node's kind for the item/text checks: an `otherwise` wrapper keeps its value's kind. */
-    private static String argKind(Map<String, Object> argNode) {
-        String k = kind(argNode);
-        if ("otherwise".equals(k) && argNode.get("value") instanceof Map<?, ?> v) {
-            return kind(node(v));
-        }
-        return k;
+    /**
+     * An argument node's kind for the item/text checks, read after
+     * the argument evaluated: an `otherwise` reports the kind of
+     * the branch it actually took (recorded by its handler), so a
+     * fallback text literal is no item and a fallback bare name is.
+     */
+    private static String argKind(Map<String, Object> argNode, Ctx ctx) {
+        return "otherwise".equals(kind(argNode)) ? ctx.otherwiseKind : kind(argNode);
     }
 
     /**
@@ -133,10 +134,12 @@ final class FunctionsFeature extends Feature {
         // (probed: a default referencing a parameter does not see
         // the passed value, but globals are readable).
         Map<String, Object> defaults = new LinkedHashMap<>();
+        Map<String, String> defaultKinds = new LinkedHashMap<>();
         for (int i = 0; i < params.size(); i++) {
             Map<String, Object> p = node(params.get(i));
-            if (i >= argValues.size() && p.get("default") instanceof Map<?, ?>) {
-                defaults.put(str(p.get("name")), evalExpr(node(p.get("default")), ctx));
+            if (i >= argValues.size() && p.get("default") instanceof Map<?, ?> d) {
+                defaults.put(str(p.get("name")), evalExpr(node(d), ctx));
+                defaultKinds.put(str(p.get("name")), argKind(node(d), ctx));
             }
         }
         for (int i = 0; i < params.size(); i++) {
@@ -165,7 +168,7 @@ final class FunctionsFeature extends Feature {
                 bindParameter(locals, pname, ptype, argValues.get(i), args.kinds().get(i));
             } else if (defaults.containsKey(str(p.get("name")))) {
                 bindParameter(locals, pname, ptype, defaults.get(str(p.get("name"))),
-                        p.get("default") instanceof Map<?, ?> d ? argKind(node(d)) : null);
+                        defaultKinds.get(str(p.get("name"))));
             }
             // Otherwise the parameter stays unset.
         }

@@ -88,7 +88,10 @@ joined with `.`.
 
 - Nothing is called when an argument has no value, or is a player who is
   offline where the method needs a `Player`. A location with no world
-  counts as no value, both ways.
+  counts as no value, both ways. An `item` argument given as a bare
+  item name (`item("stone pickaxe")`) reaches the method as a stack
+  of one (a bare `air` as the empty stack); a text value naming a
+  material does the same, as no item/text tag is kept on a string.
 - Nothing is called, and the log says so, when a method takes a whole
   number and gets 1.5 or one that is too large, or gets NaN or an infinite
   number.

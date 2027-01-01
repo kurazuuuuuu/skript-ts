@@ -23,6 +23,7 @@ import {
   notEquals,
   num,
   onJoin,
+  orElse,
   param,
   player,
   returnValue,
@@ -206,6 +207,18 @@ export const functionsScript: Script = script(
       fmt("desc-counted=[", call("itemDesc", withAmount(item("stone pickaxe"), num(3))), "]"),
     ),
     send(player(), fmt("desc-air=[", call("itemDesc", item("air")), "]")),
+    send(
+      player(),
+      fmt(
+        "desc-ow-item=[",
+        call("itemDesc", orElse(variable("fnnever"), item("stone pickaxe"))),
+        "]",
+      ),
+    ),
+    send(
+      player(),
+      fmt("desc-ow-text=[", call("itemDesc", orElse(variable("fnnever"), str("stone"))), "]"),
+    ),
     send(player(), fmt("echo-bare=[", call("itemEcho", item("stone pickaxe")), "]")),
     set(variable("fnr"), call("makePick")),
     send(

@@ -127,6 +127,13 @@ export default defineBehavior(async (t) => {
       8000,
     );
     await waitNew(bot, m, "desc-air=[inner=[0 airs] type=[air] amt=[0]]", 8000);
+    await waitNew(
+      bot,
+      m,
+      "desc-ow-item=[inner=[stone pickaxe] type=[stone pickaxe] amt=[1]]",
+      8000,
+    );
+    await waitNew(bot, m, "desc-ow-text=[inner=[<none>] type=[<none>] amt=[<none>]]", 8000);
     await waitNew(bot, m, "echo-bare=[stone pickaxe]", 8000);
     await waitNew(bot, m, "fret=[stone pickaxe] type=[stone pickaxe] amt=[1]", 8000);
     await waitNew(bot, m, "fdef=[stone pickaxe]", 8000);

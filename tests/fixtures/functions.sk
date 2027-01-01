@@ -150,6 +150,8 @@ command /itemdesc:
         send "desc-var=[%itemDesc({fnitem})%]" to player
         send "desc-counted=[%itemDesc(3 of stone pickaxe)%]" to player
         send "desc-air=[%itemDesc(air)%]" to player
+        send "desc-ow-item=[%itemDesc(({fnnever} otherwise stone pickaxe))%]" to player
+        send "desc-ow-text=[%itemDesc(({fnnever} otherwise "stone"))%]" to player
         send "echo-bare=[%itemEcho(stone pickaxe)%]" to player
         set {fnr} to makePick()
         send "fret=[%{fnr}%] type=[%type of {fnr}%] amt=[%amount of {fnr}%]" to player
