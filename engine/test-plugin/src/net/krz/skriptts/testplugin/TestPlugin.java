@@ -1,5 +1,6 @@
 package net.krz.skriptts.testplugin;
 
+import net.krz.skriptts.api.SkriptTsApi;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.ServicePriority;
@@ -21,6 +22,13 @@ public final class TestPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // The extension probe: what stack Call.item() hands a handler
+        // when the script passes a bare item name (the vault sample).
+        SkriptTsApi api = getServer().getServicesManager().load(SkriptTsApi.class);
+        if (api != null) {
+            api.register(this, "testextitems", "1.0.0")
+                    .expression("describeItem", call -> describeItem(call.item("item")));
+        }
         if (getServer().getPluginManager().getPlugin("Vault") == null) return;
         getServer().getServicesManager().register(Economy.class, new TestEconomy(), this, ServicePriority.Normal);
     }

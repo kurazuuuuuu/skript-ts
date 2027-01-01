@@ -59,6 +59,12 @@ function ov2(a: item) :: text:
 function ov2(a: text) :: text:
     return "text:%{_a}%"
 
+function ov3(a: texts) :: text:
+    return "texts:%{_a::*}%"
+
+function ov3(a: item) :: text:
+    return "item:%{_a}%"
+
 function itemDesc(i: item) :: text:
     return "inner=[%{_i}%] type=[%type of {_i}%] amt=[%amount of {_i}%]"
 
@@ -166,3 +172,7 @@ command /ov2t [<text>]:
 command /ov2item:
     trigger:
         send "ov2=%ov2(stone pickaxe)%" to player
+
+command /ov3item:
+    trigger:
+        send "ov3=%ov3(stone pickaxe)%" to player

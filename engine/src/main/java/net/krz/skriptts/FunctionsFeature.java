@@ -140,11 +140,17 @@ final class FunctionsFeature extends Feature {
                 // wrong type are dropped, as a mismatched singular
                 // argument leaves its parameter unset.
                 List<Object> collected = new ArrayList<>();
-                for (int j = i; j < argValues.size(); j++) {
-                    spreadInto(collected, argValues.get(j));
-                }
                 String elementType = baseTypeName(ptype);
-                collected.removeIf(v -> !typeMatches(elementType, v));
+                for (int j = i; j < argValues.size(); j++) {
+                    // A single value's node kind still speaks for
+                    // its element (a bare item name is no text
+                    // element); a list's elements stand on their own.
+                    List<Object> part = new ArrayList<>();
+                    spreadInto(part, argValues.get(j));
+                    String k = argValues.get(j) instanceof List ? null : args.kinds().get(j);
+                    part.removeIf(v -> !matchesSingular(elementType, v, k));
+                    collected.addAll(part);
+                }
                 engine.assignList(locals, str(p.get("name")), collected.isEmpty() ? null : collected);
             } else if (i < argValues.size()) {
                 bindParameter(locals, pname, ptype, argValues.get(i), args.kinds().get(i));
@@ -238,7 +244,7 @@ final class FunctionsFeature extends Feature {
             if (i < argValues.size()) {
                 if (plural) {
                     for (int j = i; j < argValues.size(); j++) {
-                        score += spreadScore(str(p.get("type")), argValues.get(j));
+                        score += spreadScore(str(p.get("type")), argValues.get(j), args.kinds().get(j));
                     }
                 } else {
                     score += valueScore(str(p.get("type")), argValues.get(i), args.kinds().get(i));
@@ -288,9 +294,13 @@ final class FunctionsFeature extends Feature {
     }
 
     /** Score one argument value against a plural parameter: its elements score against the element type. */
-    private static int spreadScore(String ptype, Object value) {
+    private static int spreadScore(String ptype, Object value, String kind) {
         if (value == null) return 0;
         String elementType = baseTypeName(ptype);
+        // A single value is scored with its own node kind, as a
+        // singular argument would be (a bare item name is no text
+        // element); a list's elements stand on their own.
+        if (!(value instanceof List<?>)) return valueScore(elementType, value, kind);
         List<Object> elements = new ArrayList<>();
         spreadInto(elements, value);
         int worst = 3;
@@ -298,6 +308,13 @@ final class FunctionsFeature extends Feature {
             worst = Math.min(worst, valueScore(elementType, element, null));
         }
         return elements.isEmpty() ? 1 : worst;
+    }
+
+    /** Whether a value fits a singular type, with its node kind speaking where it matters (item/text). */
+    private static boolean matchesSingular(String singularType, Object value, String kind) {
+        if ("item".equals(singularType)) return asItemValue(value, kind) != null;
+        if ("text".equals(singularType)) return value instanceof String && !"item".equals(kind);
+        return typeMatches(singularType, value);
     }
 
     /**
@@ -314,7 +331,10 @@ final class FunctionsFeature extends Feature {
             List<Object> values = new ArrayList<>();
             spreadInto(values, value);
             String elementType = baseTypeName(rt);
-            values.removeIf(v -> !typeMatches(elementType, v));
+            // A single returned value keeps its node kind, as at
+            // binding (a bare item name is no texts element).
+            String k = value instanceof List ? null : kind;
+            values.removeIf(v -> !matchesSingular(elementType, v, k));
             return values.isEmpty() ? null : values;
         }
         if (value instanceof List) return null;

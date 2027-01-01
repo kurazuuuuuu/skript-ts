@@ -23,6 +23,8 @@ export default defineBehavior(async (t) => {
 
     // A bare item name reaches the plugin method as its stack.
     await says("/vaultitems", "bare=stone_pickaxex1", "counted=stone_pickaxex3", "air=airx0");
+    // ... and an extension handler's Call.item() the same way.
+    await says("/vaultextitems", "ext-bare=stone_pickaxex1", "ext-air=airx0");
 
     await says("/vaultbuy", "A diamond costs 50 coins.");
     await says("/vaultpay VaultBot 70.5", "now 70.5");

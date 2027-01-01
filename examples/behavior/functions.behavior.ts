@@ -151,6 +151,11 @@ export default defineBehavior(async (t) => {
     await waitNew(bot, m, "ov2=text:stone", 8000);
     m = await cmd("/ov2item");
     await waitNew(bot, m, "ov2=item:stone pickaxe", 8000);
+
+    // The plural form too: a bare item name is no texts element,
+    // so the item overload wins over a texts overload declared first.
+    m = await cmd("/ov3item");
+    await waitNew(bot, m, "ov3=item:stone pickaxe", 8000);
   } finally {
     bot.disconnect();
   }
