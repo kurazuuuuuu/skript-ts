@@ -50,7 +50,10 @@ describe("coverage data", () => {
   // rebuilt (tools/coverage/build-data.ts, from a manual extraction):
   // a suite's wording changing must not fail this test for unrelated
   // work. Here the reference only has to name a real suite (issue #293).
+  // A snippet that no longer matches is warned about instead, so the
+  // staleness is visible in CI logs without blocking the change.
   it("every verified entry names a real suite in its evidence", () => {
+    const stale: string[] = [];
     for (const entry of data.entries) {
       if (entry.status !== "verified") continue;
       const match = /^([\w-]+)\.behavior\.ts:`(.*)`$/s.exec(entry.evidence ?? "");
@@ -58,6 +61,15 @@ describe("coverage data", () => {
       const suite = (match as unknown as [string, string, string])[1] as string;
       expect(entry.suites, entry.class).toContain(suite);
       expect(existsSync(suitePath(suite)), `${entry.class} -> ${suite}`).toBe(true);
+      if (!evidenceFound(entry.evidence as string, readFileSync(suitePath(suite), "utf8"))) {
+        stale.push(`${entry.class} (${suite})`);
+      }
+    }
+    if (stale.length > 0) {
+      console.warn(
+        `coverage: ${stale.length} evidence snippet(s) no longer match an asserting line in their suite; ` +
+          `re-run tools/coverage/extract.sh and regenerate when convenient: ${stale.join(", ")}`,
+      );
     }
   });
 
