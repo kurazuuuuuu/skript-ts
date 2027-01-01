@@ -157,7 +157,7 @@ export function relativeBlock(
   }
   // The amount stays a builder-level plain number (validated here):
   // accepting a number *expression* would open an unverified path —
-  // the engine reads a missing/non-number amount as 1, while the
+  // the engine reads a missing/non-number amount as 0, while the
   // .sk form with an unset variable has no value, so the two
   // runtimes could diverge. Expression amounts wait for a probe.
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {

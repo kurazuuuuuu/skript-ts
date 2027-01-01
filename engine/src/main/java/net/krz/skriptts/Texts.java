@@ -325,11 +325,16 @@ final class Texts {
             return "x: " + formatNumber(l.getX())
                     + ", y: " + formatNumber(l.getY())
                     + ", z: " + formatNumber(l.getZ())
-                    + ", yaw: " + formatNumber(l.getYaw())
-                    + ", pitch: " + formatNumber(l.getPitch())
+                    + ", yaw: " + formatAngle(l.getYaw())
+                    + ", pitch: " + formatAngle(l.getPitch())
                     + " in '" + world + "'";
         }
         return String.valueOf(value);
+    }
+
+    /** The original also prints a level look down or up as "-0" (probed with a chest). */
+    private static String formatAngle(float angle) {
+        return angle == 0 && 1 / angle < 0 ? "-0" : formatNumber(angle);
     }
 
     /** Whole numbers print without a fraction (1, not 1.0), matching the SPEC's message examples. */

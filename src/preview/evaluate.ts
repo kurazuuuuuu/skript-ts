@@ -33,7 +33,7 @@ import {
   runBlockCommand,
 } from "./console.js";
 import { mixFill, noiseFill, uniformFill } from "./fill.js";
-import { corners, javaRound, paintShape, walkSize, type Point, type Shape } from "./region.js";
+import { corners, paintShape, walkSize, type Point, type Shape } from "./region.js";
 import { Store, indexSegment } from "./store.js";
 import {
   Unknown,
@@ -1538,7 +1538,7 @@ class Evaluator {
         const unknown = firstUnknown(at, dx, dy, dz);
         if (unknown !== null) return unknown;
         if (!isLocation(at)) return null;
-        if (typeof dx !== "number" || typeof dy !== "number" || typeof dz !== "number") return null;
+        if (typeof dx !== "number" || typeof dy !== "number" || typeof dz !== "number") return at;
         return { ...at, x: at.x + dx, y: at.y + dy, z: at.z + dz };
       }
       case "xOf":
@@ -1677,10 +1677,10 @@ class Evaluator {
     const unknown = firstUnknown(base, amount);
     if (unknown !== null) return unknown;
     if (!isObject(base) || (base.type !== "location" && base.type !== "block")) return null;
-    const [x, y, z] = blockOf(base);
-    const by = typeof amount === "number" ? amount : 1;
-    const n = javaRound(by);
-    // The engine steps from the block, whose own location faces south.
+    // From the exact place, which is the center of a block. Without a number there is no step.
+    const center = base.type === "block" ? 0.5 : 0;
+    const n = typeof amount === "number" ? amount : 0;
+    // Where it looks is not known here: a block without a facing faces south.
     const offsets = {
       above: [0, n, 0],
       below: [0, -n, 0],
@@ -1688,11 +1688,16 @@ class Evaluator {
       south: [0, 0, n],
       east: [n, 0, 0],
       west: [-n, 0, 0],
-      front: [0, 0, Math.floor(by)],
-      behind: [0, 0, Math.floor(-by)],
+      front: [0, 0, n],
+      behind: [0, 0, -n],
     } as const;
     const [dx, dy, dz] = offsets[expr.direction];
-    return { type: "block", x: x + dx, y: y + dy, z: z + dz, world: base.world };
+    const [x, y, z] = blockOf({
+      x: base.x + center + dx,
+      y: base.y + center + dy,
+      z: base.z + center + dz,
+    });
+    return { type: "block", x, y, z, world: base.world };
   }
 }
 
