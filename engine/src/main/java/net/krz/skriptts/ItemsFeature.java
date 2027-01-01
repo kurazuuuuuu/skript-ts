@@ -6,6 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -190,6 +191,7 @@ final class ItemsFeature extends Feature {
             Object target = evalExpr(node(expr.get("target")), ctx);
             if (target instanceof ItemStack stack) return displayNameOf(stack);
             if (target instanceof Inventory inv) return inventoryTitle(inv);
+            if (target instanceof BossBar bar) return bar.getTitle();
             if (target instanceof OfflinePlayer op) return op.getName();
             if (target instanceof World world) return world.getName();
             if (target instanceof Entity e) {
@@ -233,14 +235,11 @@ final class ItemsFeature extends Feature {
      * The title of an inventory for nameOf: the registry's title
      * for script-created GUIs, else a current viewer's view
      * title (Bukkit's own title for real containers — a chest
-     * reads "Chest"), else no value.
+     * reads "Chest"). Nobody looks at it: no value (probed).
      */
     private String inventoryTitle(Inventory inv) {
+        if (inv.getViewers().isEmpty()) return null;
         String registered = engine.guiTitles.get(inv);
-        if (registered != null) return registered;
-        if (!inv.getViewers().isEmpty()) {
-            return inv.getViewers().get(0).getOpenInventory().getTitle();
-        }
-        return null;
+        return registered != null ? registered : inv.getViewers().get(0).getOpenInventory().getTitle();
     }
 }

@@ -8,9 +8,11 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.boss.BossBar;
+import org.bukkit.boss.KeyedBossBar;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
@@ -292,17 +294,13 @@ final class Texts {
             return name == null ? base : base + " named " + name;
         }
         if (value instanceof Inventory inv) {
-            // An inventory value prints as its type name in
-            // this subset (its title is read through nameOf;
-            // Skript's own text form of an inventory value was
-            // not probed and no sample prints one).
-            return typeNameOf(inv);
+            // Whose it is (probed); the title is read through nameOf.
+            return "inventory of " + holderText(inv);
         }
-        if (value instanceof BossBar) {
-            // A boss bar value prints as its type name in this
-            // subset, like an inventory (its title and progress
-            // are read through bossBarTitleOf / bossBarProgressOf).
-            return typeNameOf(value);
+        if (value instanceof BossBar bar) {
+            String key = bar instanceof KeyedBossBar keyed ? " with id '" + keyed.getKey() + "'" : "";
+            String title = bar.getTitle().isEmpty() ? "" : " titled '" + bar.getTitle() + "'";
+            return "boss bar" + key + title;
         }
         if (value instanceof Entity entity) return typeNameOf(entity);
         if (value instanceof World w) return w.getName();
@@ -335,6 +333,14 @@ final class Texts {
     }
 
     /** Whole numbers print without a fraction (1, not 1.0), matching the SPEC's message examples. */
+    /** A player, an entity, a block with its place, or nothing for an inventory that a script made. */
+    private static String holderText(Inventory inv) {
+        InventoryHolder holder = inv.getHolder(false);
+        if (holder instanceof Entity) return stringify(holder);
+        Location at = inv.getLocation();
+        return stringifyText(at == null ? null : at.getBlock());
+    }
+
     /**
      * A number's script-visible text form. Integral values
      * below 1e15 print bare; everything else is rounded to two
