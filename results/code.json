@@ -1,0 +1,71 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c749adfe68c461e13a382e8d689896a299ddca665716fb8a28190a8c02ed288f",
+  "summary": "13 個のイベントの builder・エミッタ・IR の種類とエンジンの解釈、`fireEvents` による優先度の段の共有、golden・動作テスト・英日の文書を確認し、Crit に当たる問題は見つかりませんでした。golden と動作テストは追加だけで、関所を緩める変更はありません。`onBlockBreak`・`onBlockPlace` がバケツや額縁でも動くようになるエンジンの変更は、本文の概要と文書に書かれています。PR の確認内容では、実サーバーの verify は最新の main に載せ直す前の結果で、載せ直した後は CI に任されています。指摘は、釣りの優先度の挙動変更を固定するテストが無い点だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "釣りの優先度の段の共有を確かめるテストが無い",
+      "detail": "`FishingFeature` は、種類別のイベントと `fishingStateChange` を別々に発火する形から `engine.fireEvents(ctx, kind, \"fishingStateChange\")` に変わりました。これで取り消しと優先度の効き方が変わり、種類別のハンドラが取り消しても、同じ段の `onFishingStateChange` は動くようになります。changelog にはこの変更が書かれていますが、`examples/` と `engine/` のテストには、釣りで取り消しと優先度を組み合わせる場面が見当たりません。`Engine.fireEvents` のコメントにある probe も `on bucket fill` と `on break` だけで、釣りで本家を確かめた記録は見当たりません。",
+      "failureScenario": "後の変更で 2 回の発火に戻る、または本家の釣りの順序が想定と違っていても、テストは通ります。`onFishCast` で取り消すスクリプトの `onFishingStateChange` が、`.sk` とエンジンで違う動きになっても気づけません。",
+      "file": "engine/src/main/java/net/krz/skriptts/FishingFeature.java",
+      "line": 117
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 406260,
+    "outputTokens": 10769,
+    "durationMs": 77225
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests",
+          "engine",
+          "docs",
+          "src",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1496,
+        "files": [
+          "examples/behavior/blockchanges.behavior.ts",
+          "examples/blockchanges.ts",
+          "tests/fixtures/blockchanges.sk",
+          "tests/golden/block-changes.test.ts",
+          "engine/src/main/java/net/krz/skriptts/BlockChange.java",
+          "engine/src/main/java/net/krz/skriptts/BlockChangesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/FishingFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemEventsFeature.java",
+          "docs/changelog/block-changes.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/block-changes.ja.md",
+          "docs/reference/block-changes.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "src/api.ts",
+          "src/features/block-changes/api.ts",
+          "src/features/block-changes/ast.ts",
+          "src/features/block-changes/emit.ts",
+          "src/features/block-events/api.ts",
+          "src/features/control/api.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "skills/skript-ts/semantics.md",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
