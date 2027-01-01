@@ -1,0 +1,66 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "40aa44406524e33dd1d7ea4804b66a60569f1d8f310acfeb3c7e60624d4650b9",
+  "summary": "エンジン専用の `blockDataOf` / `setBlockData` について、builder・AST・`.sk` を出さない指定・プレビュー・エンジンの `BlockStateFeature`・見本・振る舞いテスト・単体テスト・文書を確かめ、Crit・Major・Minor に当たる問題は見つかりませんでした。両側の対応はとれており、`.sk` の出力と `tests/fixtures/sk-output.json` は変わらず、既存の golden やテストを緩める変更もありません。入れ物の上書きは、ほかの書き込みと同じ `Blocks.emptyBefore` を通っています。`## 合意したこと` のオーナー方針（必要にならない限り本体にコードを足さない）に合うという判断はエージェントのものですが、概要に「今はコンソールの命令で代わりにしている」と実際の用途が書かれているため、合意違反とは読みませんでした。長い `tests/fixtures/blockstate.ir.json` は差分の上での確認にとどめ、テストと verify は実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "柵がつながるのは隣が変化する場合だけと分かる記述にする",
+      "detail": "`docs/reference/block-state.md`（と `.ja.md`）の「Fences join / 柵はつながります」は、両隣が柵の場合を書いたものです。同じ節には、書いたブロック自体は点検されず、反応するのはまわりだけとあります。そのため石などの状態が変わらない固体ブロックの隣に素の `oak_fence` を書いた場合は、つながらないと考えられます（この場合は未確認です）。見出しだけを読むと、手で置いたときと同じようにつながると受け取れます。",
+      "failureScenario": "利用者が石の壁の横に `setBlockData(place, \"oak_fence\")` を書き、壁とつながると期待したのに独立した柱になる可能性があります。",
+      "file": "docs/reference/block-state.md",
+      "line": 68
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 262377,
+    "outputTokens": 6689,
+    "durationMs": 46384
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "src",
+          "tests",
+          "engine",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 862,
+        "files": [
+          "examples/behavior/blockstate.behavior.ts",
+          "examples/blockstate.ts",
+          "docs/changelog/block-state.md",
+          "docs/preview.ja.md",
+          "docs/preview.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/block-state.ja.md",
+          "docs/reference/block-state.md",
+          "src/api.ts",
+          "src/features/block-state/api.ts",
+          "src/features/block-state/ast.ts",
+          "src/features/block-state/emit.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "src/preview/evaluate.ts",
+          "tests/block-state.test.ts",
+          "tests/fixtures/blockstate.ir.json",
+          "engine/src/main/java/net/krz/skriptts/BlockStateFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
