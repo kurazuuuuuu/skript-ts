@@ -23,8 +23,6 @@ export default defineBehavior(async (t) => {
 
     // A bare item name reaches the plugin method as its stack.
     await says("/vaultitems", "bare=stone_pickaxex1", "counted=stone_pickaxex3", "air=airx0");
-    // ... and an extension handler's Call.item() the same way.
-    await says("/vaultextitems", "ext-bare=stone_pickaxex1", "ext-air=airx0");
     // A text-valued call picks the object overload over item.
     await says("/vaultov", "vov=object:stone");
 

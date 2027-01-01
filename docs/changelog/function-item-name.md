@@ -1,0 +1,3 @@
+### Fixed: a bare item name now binds to an `item` function parameter
+
+Passing a kind-only item (`item("stone pickaxe")`) to an `item` parameter left it unset in the engine, with no error or warning, as did returning one from an `item` function or using one as the default. The name now binds as a stack of one (a bare `air` as the empty stack), matching Skript; a text literal still never binds, and `text`/`item` overloads dispatch as Skript's do. The same holds for a plugin API `item` argument and an extension's `Call.item()`. One difference stays: a text value naming a material (in a variable, say) also binds under the engine, where Skript leaves it unset — see [Custom functions](/docs/reference/functions.md).

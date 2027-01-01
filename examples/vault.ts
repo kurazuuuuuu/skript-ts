@@ -3,10 +3,8 @@ import {
   call,
   cmdArg,
   command,
-  defineExtension,
   defineFunction,
   definePluginApi,
-  extExpression,
   fmt,
   give,
   ifElse,
@@ -70,15 +68,8 @@ const items = definePluginApi({
   },
 });
 
-// The same probe through an extension handler (Call.item()): the
-// test plugin registers it in TestPlugin.onEnable.
-const extItems = defineExtension({
-  namespace: "testextitems",
-  version: "1.0.0",
-  expressions: {
-    describeItem: extExpression({ args: { item: "item" }, returns: "text" }),
-  },
-});
+// The extension-handler probe (Call.item()) lives in extitem.ts, so
+// this sample stays loadable with a real Vault alone.
 
 // Not installed: the script loads all the same, with a warning in the log.
 const missing = definePluginApi({
@@ -136,10 +127,6 @@ export const vaultScript: Script = script(
       fmt("counted=", items.describe({ item: withAmount(item("stone pickaxe"), num(3)) })),
     ),
     send(player(), fmt("air=", items.describe({ item: item("air") }))),
-  ]),
-  command("vaultextitems", null, [
-    send(player(), fmt("ext-bare=", extItems.describeItem({ item: item("stone pickaxe") }))),
-    send(player(), fmt("ext-air=", extItems.describeItem({ item: item("air") }))),
   ]),
   command("vaultbuy", null, [
     unless(
