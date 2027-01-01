@@ -39,11 +39,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
@@ -131,21 +129,6 @@ final class Variables {
      * no longer know the world's name.
      */
     private Map<Location, String> savedLocations = new IdentityHashMap<>();
-    /**
-     * The newest store of each file in this class loader. A plugin
-     * disabled and enabled again leaves its daemon saver threads
-     * behind; once a newer store for the same file exists they must
-     * never write, however late the file system lets them resume.
-     * (A reload that also reloads this class gets a fresh registry
-     * and fresh locks; such a reload cannot be coordinated with.)
-     */
-    private static final AtomicLong storeSequence = new AtomicLong();
-    private static final ConcurrentHashMap<Path, Long> newestStoreByFile = new ConcurrentHashMap<>();
-
-    private final long storeGeneration = storeSequence.incrementAndGet();
-    private final Path storeKey;
-    /** Whether a store for this file existed before this one (a re-enable): its writes must not share a temporary file with the previous store's. */
-    private final boolean previousStoreExisted;
     private final Path file;
     private final Logger logger;
     /** Runs a task on the server thread, later in this tick or in the next; null = save synchronously. */
@@ -157,18 +140,25 @@ final class Variables {
     /** True while the writer has a save that is not finished; guarded by this. */
     private boolean writing;
     /** How long save() waits for a running write, and then for its own; tests shorten it. */
-    long saveTimeoutMillis = 30_000L;
+    long saveTimeoutMillis = 20_000L;
+    /** How long save() waits once a wait has timed out since the last successful write; tests shorten it. */
+    long stuckSaveTimeoutMillis = 1_000L;
     /** The generation of the write that may replace the file; guarded by this. */
     private long activeGeneration;
     /** The newest generation started so far: only it may replace the file. */
     private volatile long nextGeneration;
     /** Generations up to this one were abandoned by save(): later writes use their own temporary file. */
     private volatile long abandonedGeneration;
-    /** Replacements of one file, across store instances of this class loader, serialize on this. */
-    private static final ConcurrentHashMap<Path, Object> replaceLocksByFile = new ConcurrentHashMap<>();
+    /**
+     * A wait in save() has timed out since the last successful
+     * write: the file system may have stopped answering, so later
+     * save() calls (one per variable change while stopping) wait
+     * only stuckSaveTimeoutMillis until a write succeeds again.
+     */
+    private volatile boolean saveTimedOut;
 
     /** Serializes replacing the file (or writing it directly), never writing a temporary file. */
-    private final Object replaceLock;
+    private final Object replaceLock = new Object();
     /** Whether failing to copy the file's permissions has already been warned about. */
     private final AtomicBoolean warnedPermissions = new AtomicBoolean();
     /**
@@ -190,9 +180,6 @@ final class Variables {
     }
 
     Variables(Path file, Logger logger, Consumer<Runnable> deferrer, Executor writer) {
-        storeKey = file.toAbsolutePath().normalize();
-        previousStoreExisted = newestStoreByFile.put(storeKey, storeGeneration) != null;
-        replaceLock = replaceLocksByFile.computeIfAbsent(storeKey, key -> new Object());
         this.file = file;
         this.logger = logger;
         this.deferrer = deferrer;
@@ -274,9 +261,6 @@ final class Variables {
     }
 
     synchronized void load() {
-        // Loading is what a restarted plugin does with its new
-        // store: from here this instance is the file's newest store.
-        newestStoreByFile.put(storeKey, storeGeneration);
         values.clear();
         unread.clear();
         savedLocations.clear();
@@ -347,8 +331,8 @@ final class Variables {
      * an abandonment): its own name by generation, so two writes
      * that run at the same time never share a temporary file.
      */
-    private static Path temporaryFinal(Path path, long store, long generation) {
-        return path.resolveSibling(path.getFileName() + ".tmp-final-" + store + "-" + generation);
+    private static Path temporaryFinal(Path path, long generation) {
+        return path.resolveSibling(path.getFileName() + ".tmp-final-" + generation);
     }
 
     private static String temporaryFinalPrefix(Path path) {
@@ -378,6 +362,9 @@ final class Variables {
         }
     }
 
+    // The generation is the last number in the name, so copies an
+    // older version left as tmp-final-<store>-<generation> sort
+    // and restore and drop exactly like this version's own.
     private static long generationOf(Path path, String prefix) {
         try {
             String suffix = path.getFileName().toString().substring(prefix.length());
@@ -650,12 +637,20 @@ final class Variables {
      * one must not displace when it resumes. That write runs on
      * a daemon thread — itself waited
      * on with a bound — so even it cannot hold the shutdown, or
-     * the JVM's exit, forever. The snapshot is still taken here,
+     * the JVM's exit, forever. Once a wait has timed out, later
+     * calls wait only briefly until a write succeeds again, so
+     * changing variables repeatedly while stopping does not add
+     * a full bound per change. The snapshot is still taken here,
      * on this (the server) thread.
      */
     synchronized void save() {
         boolean interrupted = false;
-        long timeoutMillis = Math.max(0, saveTimeoutMillis);
+        // Once a wait has timed out since the last successful
+        // write, later calls wait only briefly: shutdown changes
+        // variables once per call, and each full wait would add up.
+        long timeoutMillis = Math.max(0, saveTimedOut
+                ? Math.min(saveTimeoutMillis, stuckSaveTimeoutMillis)
+                : saveTimeoutMillis);
         boolean abandoned = false;
         long deadline = System.nanoTime() + timeoutMillis * 1_000_000L;
         while (writing) {
@@ -670,6 +665,7 @@ final class Variables {
                 interrupted = true;
             }
         }
+        if (abandoned) saveTimedOut = true;
         saveScheduled = false;
         boolean finalFinished = false;
         boolean finalAbandoned = false;
@@ -719,6 +715,7 @@ final class Variables {
                 writing = false;
                 activeGeneration = 0;
                 finalAbandoned = true;
+                saveTimedOut = true;
                 notifyAll();
             }
         }
@@ -852,7 +849,9 @@ final class Variables {
             }
             if (isSuperseded(generation)) return false;
             Files.createDirectories(file.getParent());
-            return replaceFile(content, generation);
+            boolean written = replaceFile(content, generation);
+            if (written) saveTimedOut = false;
+            return written;
         } catch (IOException | RuntimeException | Error e) {
             // Whatever it is, the variables are still in memory.
             logger.warning("skript-ts: could not save variables to " + file + ": " + e
@@ -877,20 +876,13 @@ final class Variables {
 
     /**
      * Whether this write may no longer replace the file: a newer
-     * write has started since, or a newer store instance has taken
-     * over (the plugin was disabled and enabled again). The newest write itself may finish
+     * write has started since. The newest write itself may finish
      * and replace the file whenever it gets there, even after
      * save() gave up waiting for it — its content is the latest
      * snapshot there is until another write starts.
      */
     private boolean isSuperseded(long generation) {
-        return generation != nextGeneration || supersededByNewerStore();
-    }
-
-    /** Whether a newer store instance has taken over this file (see {@link #newestStoreByFile}). */
-    private boolean supersededByNewerStore() {
-        Long newest = newestStoreByFile.get(storeKey);
-        return newest == null || newest.longValue() != storeGeneration;
+        return generation != nextGeneration;
     }
 
     /**
@@ -910,8 +902,8 @@ final class Variables {
         // replaced it. Until then save()'s write, like every write,
         // uses the usual copy: it starts only once no other write is
         // running, or after abandoning the one that was.
-        Path tmp = abandonedGeneration > 0 || previousStoreExisted
-                ? temporaryFinal(target, storeGeneration, generation)
+        Path tmp = abandonedGeneration > 0
+                ? temporaryFinal(target, generation)
                 : temporary(target);
         try {
             Files.deleteIfExists(tmp);
@@ -926,8 +918,8 @@ final class Variables {
         try {
             writeEntries(tmp, content);
         } catch (IOException e) {
-            // Ours alone (its own name after an abandonment or a
-            // re-enable): do not leave one behind per failed write.
+            // Ours alone (its own name after an abandonment): do
+            // not leave one behind per failed write.
             deleteQuietly(tmp);
             throw e;
         }
@@ -947,10 +939,10 @@ final class Variables {
             // file mounted into a container). The complete copy stays
             // until that is done; load() goes back to it.
             boolean direct = writeDirectly(target, content, generation);
-            if (direct || !supersededByNewerStore()) deleteQuietly(tmp);
+            if (direct) deleteQuietly(tmp);
             return direct;
         }
-        if (superseded && !supersededByNewerStore()) deleteQuietly(tmp);
+        if (superseded) deleteQuietly(tmp);
         return !superseded;
     }
 
