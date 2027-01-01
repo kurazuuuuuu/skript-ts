@@ -102,6 +102,19 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
     expect(readdirSync(cache("runs"))).toEqual([]);
   });
 
+  it("starts nothing for a run killed before the next one could know of it", async () => {
+    change("one");
+    put(join(fx.temp, "go-check"));
+    put(join(fx.temp, "go-verify"));
+    const slow = join(fx.temp, "slow");
+    fx.script(join(fx.temp, "bin/ps"), `touch "${slow}"; sleep 1; exec /bin/ps "$@"`);
+    const killed = push("HEAD");
+    await until(() => existsSync(slow));
+    killed.child.kill("SIGKILL");
+    expect(await push("HEAD").status).toBe(0);
+    expect(events().filter((event) => event.startsWith("check"))).toHaveLength(1);
+  });
+
   it("does not wait for a killed run that had its own pid", async () => {
     change("one");
     put(join(fx.temp, "go-check"));

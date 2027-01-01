@@ -183,9 +183,14 @@ end_all() {
 born() {
     { TZ=UTC LC_ALL=C ps -o lstart= -p "$1" || true; } | xargs
 }
-# Note a process this run started, for clear_up().
+# First thing in what runs in the background: note it for clear_up(). It
+# goes no further when this run is gone, as the note may come too late then.
 remember() {
-    echo "$1 $(born "$1")" >>"$run/started"
+    local pid
+    # $$ is the run here, too, and the bash of macOS has no $BASHPID.
+    # shellcheck disable=SC2016 # the inner shell expands it
+    pid="$(exec sh -c 'echo "$PPID"')"
+    echo "$pid $(born "$pid")" >>"$run/started" && kill -0 $$ || exit 1
 }
 # What a run that was killed left behind: what it started, its checkout
 # and its ref on GitHub. Another run may be at it, too.
@@ -303,10 +308,9 @@ start() {
     local name="$1"
     shift
     log "$name ..."
-    ("$@") >"$logs/$name.log" 2>&1 &
+    (remember; "$@") >"$logs/$name.log" 2>&1 &
     names+=("$name")
     pids+=($!)
-    remember $!
 }
 # Wait for everything started; show the log of what failed.
 finish() {
@@ -472,9 +476,8 @@ review() {
 review_pid=""
 if ! passed ai-review; then
     log "ai-review ..."
-    (review) &
+    (remember; review) &
     review_pid=$!
-    remember $!
 fi
 
 # Another push of this commit may pass while this one waits for its turn.
