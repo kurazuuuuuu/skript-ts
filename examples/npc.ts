@@ -20,6 +20,7 @@ const served = memoryVar("npc_sample_served", player());
 export const baker = defineNpc("baker", {
   at: [-300.5, -60, 300.5, 180],
   name: "&6Baker",
+  lookAtPlayers: true,
   onSpawn: (self) => [setEquipment(self, "mainhand", item("bread"))],
   secondsPerLine: 1,
   open: () => [[equals(served, true), "again"], "hello"],
