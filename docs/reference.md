@@ -12,6 +12,8 @@ Anything not listed here is outside the supported subset.
 Each file below covers one area. A new feature gets a file of its own
 in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 
+- [When a script is loaded](reference/on-load.md) — `onLoad`, at the start
+  and at a reload
 - [Events](reference/events.md) — event builders and their contexts,
   gameplay events, filters, cancellation and priority, death, fishing,
   smelting and moves
@@ -64,6 +66,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
 - [Quests](reference/quests.md) — stages, counts and rewards
+- [Bosses](reference/bosses.md) (engine-only) — phases, skills, a boss bar
+  and a reward
 - [Choices in the chat](reference/choices.md) — clickable answers
   (engine-only)
 - [NPCs](reference/npcs.md) — characters with a conversation

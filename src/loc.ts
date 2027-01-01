@@ -12,6 +12,7 @@ const LIB_FILE = /(?:^|[/\\])(?:api|audio-api|loc|extension)\.(?:ts|js)$/;
 const LIB_BUILDERS: readonly string[] = [
   "./features/",
   "./quest/",
+  "./boss/",
   "./builder.ts",
   "./builder.js",
 ].flatMap((name) => {

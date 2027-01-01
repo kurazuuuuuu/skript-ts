@@ -218,6 +218,12 @@ describe("preview of console commands", () => {
 });
 
 describe("preview of the logic around blocks", () => {
+  it("runs onLoad first, wherever it stands", () => {
+    const later = t.command("build", null, [place(0, 64, 0)]);
+    const load = t.onLoad([con("setblock 0 64 0 gold_block")]);
+    expect(blocks(preview([later, load]))).toEqual(["0,64,0 stone"]);
+  });
+
   it("follows loops, variables, arithmetic and text", () => {
     const result = run([
       t.loopTimes(2, [place(0, 0, 0)]),
