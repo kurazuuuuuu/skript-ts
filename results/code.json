@@ -1,0 +1,33 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2f3189c84574474eceee1a10f7825e4731f7bd26ee34a42751564a45d0a019bc",
+  "summary": "`examples/online.ts` の `/oncheck` にコンソール実行時の `isOnline(player())` の分岐を足し、golden (`tests/fixtures/online.sk`) と振る舞いテストの期待値を合わせた変更です。golden の追加 4 行は既存の `is online` の出し方と同じで、期待値は 3 回の `/oncheck` すべてに 1 行ずつ追加されています。削除や緩和はありません。期待する「gone」は、エンジンの `PermissionsFeature.java` の実装と、値がプレイヤーでなければ偽になるという説明に合っています。本文には Skript とエンジンの両方で `online` スイートの verify が合格したとあり、Crit を含む指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 23683,
+    "outputTokens": 820,
+    "durationMs": 7140
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 12,
+        "files": [
+          "examples/behavior/online.behavior.ts",
+          "examples/online.ts",
+          "tests/fixtures/online.sk"
+        ]
+      }
+    ]
+  }
+}
