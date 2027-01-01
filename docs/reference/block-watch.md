@@ -80,7 +80,9 @@ stopped by its first block does not report the others.
   snow golem's snow); blocks that solidify from liquids (obsidian or
   cobblestone where water meets lava, concrete powder hardening); the far
   half of a bed or door broken from its other half (the server reports a
-  break for the half that was broken).
+  break for the half that was broken); cauldron levels changing, signs
+  being edited, blocks spreading (grass, sculk), flower pots, cake being
+  eaten, and berry bushes being picked.
 - `onCrafterCraft`: `eventItem()` is what will be made. A cancel keeps the
   ingredients, and the crafter tries again at the next redstone signal.
 - `onCampfireCook`: `eventItem()` is the cooked food. A cancel leaves the raw
