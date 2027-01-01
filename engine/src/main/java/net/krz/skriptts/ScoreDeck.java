@@ -16,7 +16,7 @@ final class ScoreDeck {
     /** How loud a fade-in begins, so that the first beat is heard. */
     static final double ENTRY = 0.35;
     /** Notes softer than this are not worth a packet. */
-    private static final double INAUDIBLE = 0.005;
+    static final double INAUDIBLE = 0.005;
     private static final Note[] SILENCE = {};
 
     /** What to send for one note. */
@@ -27,9 +27,10 @@ final class ScoreDeck {
      * @param barTicks the length of a measure
      * @param bars all measures, the introduction included
      * @param intro the measures that are left out when the score repeats
+     * @param hush whether the game's own music is stopped while it plays
      * @param notes the notes of each tick, null where there are none
      */
-    record Score(String id, int barTicks, int bars, int intro, String category, Note[][] notes) {
+    record Score(String id, int barTicks, int bars, int intro, String category, boolean hush, Note[][] notes) {
         /** The tick within the score, for a tick counted from its start through all repeats. */
         int tickAt(long played) {
             long intro = (long) this.intro * barTicks;
@@ -96,9 +97,9 @@ final class ScoreDeck {
         return parts.isEmpty();
     }
 
-    /** Whether a score of this category is playing. */
-    boolean plays(String category) {
-        for (Part part : parts.values()) if (part.score.category().equals(category)) return true;
+    /** Whether a score is playing that wants the game's own music stopped. */
+    boolean hushes() {
+        for (Part part : parts.values()) if (part.score.hush()) return true;
         return false;
     }
 

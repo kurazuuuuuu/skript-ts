@@ -13,6 +13,7 @@ import { defineBuiltins } from "../../extension.js";
 
 const scores = defineBuiltins({
   statements: {
+    setScoreVolume: { args: { player: "player", volume: "number" } },
     playScore: {
       args: {
         player: "player",
@@ -38,6 +39,8 @@ const scores = defineBuiltins({
         bars: "numberLiteral",
         intro: "numberLiteral",
         category: "textLiteral",
+        // Only when it differs from what the category gives: true for "music".
+        hushMusic: "booleanLiteral?",
         // The distinct sounds, "<category> <name>", and the notes:
         // "<tick> <index of the sound> <pitch> <volume>", joined with ";".
         sounds: "textListLiteral",
@@ -53,6 +56,11 @@ export interface ScoreOptions extends Omit<SongOptions, "category"> {
   intro?: number;
   /** The client volume slider, "music" by default. */
   category?: SongOptions["category"];
+  /**
+   * Whether the game's own background music is stopped while the score
+   * plays. By default true in the category "music", false in the others.
+   */
+  hushMusic?: boolean;
 }
 
 /** How a score fits the game tick, known when the script is built. */
@@ -110,6 +118,17 @@ export interface Score {
   bar(player: PlayerExprInput): NumExpr;
 }
 
+/**
+ * Set how loud the scores, background music included, are for one player
+ * (ENGINE-ONLY): the volume of every note is multiplied by it. It is
+ * brought into 0 to 1; 1 is the default, and at 0 nothing is sent while the
+ * music goes on. It counts from the next note, and lasts until the player
+ * leaves. A value that is no number changes nothing.
+ */
+export function setScoreVolume(player: PlayerExprInput, volume: NumArg): Stmt {
+  return scores.setScoreVolume({ player, volume });
+}
+
 /** A plain number of measures: whole where the score has to stay on the bar line. */
 function measures<T extends NumArg | undefined>(value: T, what: string, whole: boolean): T {
   if (
@@ -147,7 +166,7 @@ export function defineScore(id: string, options: ScoreOptions): Score {
       `invalid score id: ${String(id)} (lower-case letters, digits and "_", starting with a letter)`,
     );
   }
-  const { intro = 0, category = "music", ...song } = options;
+  const { intro = 0, category = "music", hushMusic, ...song } = options;
   const fail = (message: string): never => {
     throw new RangeError(`score "${id}": ${message}`);
   };
@@ -178,7 +197,17 @@ export function defineScore(id: string, options: ScoreOptions): Score {
   return {
     id,
     definition: scores.onDefineScore(
-      { id, barTicks, bars, intro, category, sounds, notes: text.join(";") },
+      {
+        id,
+        barTicks,
+        bars,
+        intro,
+        category,
+        hushMusic:
+          hushMusic === undefined || hushMusic === (category === "music") ? undefined : hushMusic,
+        sounds,
+        notes: text.join(";"),
+      },
       [],
     ),
     notes,

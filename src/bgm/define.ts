@@ -83,6 +83,11 @@ export interface BgmOptions<S extends Record<string, BgmScene>> extends Pick<
   ScoreOptions,
   "timeSignature" | "category"
 > {
+  /**
+   * Whether the game's own background music is stopped while a scene
+   * plays. True by default, whatever the category.
+   */
+  hushMusic?: boolean;
   /** The tempo of every scene, so that their measures coincide. */
   bpm: number;
   /** The scenes by name. One without tracks is silence. */
@@ -200,6 +205,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
       tracks,
       ...(options.timeSignature !== undefined ? { timeSignature: options.timeSignature } : {}),
       ...(options.category !== undefined ? { category: options.category } : {}),
+      hushMusic: options.hushMusic ?? true,
       ...(length !== undefined ? { length } : tracks.length === 0 ? { length: "1m" } : {}),
       ...(intro !== undefined ? { intro } : {}),
       ...(maxErrorMs !== undefined ? { maxErrorMs } : {}),
@@ -235,6 +241,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
       tracks: [],
       ...(options.timeSignature !== undefined ? { timeSignature: options.timeSignature } : {}),
       ...(options.category !== undefined ? { category: options.category } : {}),
+      hushMusic: options.hushMusic ?? true,
       length: "1m",
     });
   }

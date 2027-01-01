@@ -16,7 +16,7 @@ public final class ScoreDeckTest {
         for (int bar = 0; bar < bars; bar++) {
             notes[bar * barTicks] = new ScoreDeck.Note[] {new ScoreDeck.Note(id, "music", bar, 1)};
         }
-        return new ScoreDeck.Score(id, barTicks, bars, intro, "music", notes);
+        return new ScoreDeck.Score(id, barTicks, bars, intro, "music", true, notes);
     }
 
     /** A score with the same note on every tick. */
@@ -25,7 +25,7 @@ public final class ScoreDeckTest {
         for (int tick = 0; tick < notes.length; tick++) {
             notes[tick] = new ScoreDeck.Note[] {new ScoreDeck.Note(sound, "music", 1, volume)};
         }
-        return new ScoreDeck.Score(id, 10, 4, 0, "music", notes);
+        return new ScoreDeck.Score(id, 10, 4, 0, "music", true, notes);
     }
 
     /** What the next ticks send, as "tick:sound pitch volume". */

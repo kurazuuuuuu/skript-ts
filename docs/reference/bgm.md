@@ -46,6 +46,7 @@ nothing.
 | Option          | Default | Meaning                                                                            |
 | --------------- | ------- | ---------------------------------------------------------------------------------- |
 | `bpm`           |         | the tempo of every scene. `timeSignature` and `category` (`music`) are shared, too |
+| `hushMusic`     | `true`  | stop [the game's own music](scores.md#the-games-own-music), whatever the category  |
 | `settleSeconds` | 1       | how long a player has to stay in a new place before the music follows              |
 | `fade`          | 2       | over how many measures two scenes overlap                                          |
 | `resumeSeconds` | 90      | a scene that was left no longer ago goes on near the place it had reached          |
@@ -103,6 +104,10 @@ does, and these:
 - While it plays, the engine keeps
   [the game's own music](scores.md#the-games-own-music) silent, in a scene
   without tracks, too.
+
+Players turn the volume up and down with
+[`setScoreVolume(player, volume)`](scores.md#how-loud), which covers every
+scene.
 
 Call `play` more often than `settleSeconds`, because only what it is told can
 count as having stayed. A `scene` text that names no scene is silence. To let

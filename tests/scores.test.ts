@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   command,
+  defineBgm,
   defineScore,
   defineSong,
   emit,
@@ -9,6 +10,7 @@ import {
   noteBlock,
   player,
   script,
+  setScoreVolume,
   sequence,
   songNotes,
   variable,
@@ -112,6 +114,52 @@ describe("scores (engine-only)", () => {
     expect(() => town.play(player(), { from: 0.5 })).toThrow(/whole number/);
     expect(() => town.play(player(), { fadeIn: -1 })).toThrow(/0 or more/);
     expect(() => town.stop(player(), { fadeOut: Number.NaN })).toThrow(/0 or more/);
+  });
+});
+
+describe("score volume and hushMusic", () => {
+  const tracks = [{ instrument: noteBlock("harp"), part: sequence(["C4"], "1m") }];
+  /** The arguments of the definitions that say whether the game's music is stopped. */
+  const hush = (...definitions: readonly TopLevel[]): unknown[] =>
+    definitions.map((d) => (d as unknown as { args: Record<string, unknown> }).args.hushMusic);
+
+  it("writes hushMusic only where it differs from what the category gives", () => {
+    const made = (options: Partial<ScoreOptions>): TopLevel =>
+      defineScore("s", { bpm: 150, tracks, ...options }).definition;
+    expect(
+      hush(
+        made({}),
+        made({ category: "record" }),
+        made({ hushMusic: true }),
+        made({ category: "record", hushMusic: false }),
+      ),
+    ).toEqual([undefined, undefined, undefined, undefined]);
+    expect(hush(made({ hushMusic: false }), made({ category: "record", hushMusic: true }))).toEqual(
+      [false, true],
+    );
+  });
+
+  it("has defineBgm stop the game's music unless told not to", () => {
+    const made = (name: string, options: { category?: "record"; hushMusic?: boolean }) =>
+      defineBgm(name, { bpm: 150, scenes: { tune: { tracks } }, ...options }).definitions.filter(
+        (d) => (d as unknown as { args?: { notes?: string } }).args?.notes !== undefined,
+      );
+    for (const [options, expected] of [
+      [{}, undefined],
+      [{ category: "record" }, true],
+      [{ category: "record", hushMusic: false }, undefined],
+      [{ hushMusic: false }, false],
+    ] as const) {
+      const written = hush(...made("b", options));
+      expect(written.length).toBeGreaterThan(0);
+      expect(written.every((value) => value === expected)).toBe(true);
+    }
+  });
+
+  it("the .sk emitter refuses setScoreVolume", () => {
+    expect(() => emit(script(command("x", null, [setScoreVolume(player(), 0.5)])))).toThrow(
+      /engine-only/,
+    );
   });
 });
 
