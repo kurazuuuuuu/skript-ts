@@ -329,10 +329,12 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
   // nobody asserts on (an input-command list, say) proves nothing.
   if (!(lines[at] as string).trimStart().startsWith('"')) return false;
   let name: string | undefined;
+  let declAt = -1;
   for (let i = at; i >= 0 && i >= at - 60; i--) {
     const decl = /^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b[^=]*=\s*\[/.exec(lines[i] as string);
     if (decl) {
       name = decl[1];
+      declAt = i;
       break;
     }
     if ((lines[i] as string).trimEnd().endsWith(";")) break;
@@ -340,7 +342,9 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
   if (name === undefined) return false;
   const word = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
   return lines.some((line, i) => {
-    if (i === at || !word.test(line)) return false;
+    // A use is a later line naming the table; the declaration line
+    // itself (and whatever assertion happens to precede it) is not.
+    if (i <= declAt || i === at || !word.test(line)) return false;
     const near = lines.slice(Math.max(0, i - 1), i + 4).join("\n");
     return ASSERTING_LINE.test(near) || callsAssertingHelper(near, suiteText);
   });

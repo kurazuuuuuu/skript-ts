@@ -196,6 +196,15 @@ describe("evidence matching (synthetic suites)", () => {
       "await bot.chat(COMMANDS[0]);",
     ].join("\n");
     expect(evidenceFound(ev(`"give WatchBot stone"`), inputs)).toBe(false);
+    // An assertion right before the declaration is not a use of it.
+    const preceded = [
+      'await bot.waitForMessage("ready");',
+      "const COMMANDS = [",
+      '  "give WatchBot stone",',
+      "];",
+      "await bot.chat(COMMANDS[0]);",
+    ].join("\n");
+    expect(evidenceFound(ev(`"give WatchBot stone"`), preceded)).toBe(false);
   });
 
   it("does not borrow an assertion across a block boundary", () => {
