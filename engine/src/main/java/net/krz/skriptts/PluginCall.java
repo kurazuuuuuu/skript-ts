@@ -404,8 +404,11 @@ final class PluginCall {
                 if (raw == null) return null;
                 // Not call.text(name): that would evaluate the
                 // argument a second time. The value already read,
-                // as text, is the same rendering.
-                value = raw instanceof String text ? text : Texts.stringify(raw);
+                // as text, with the same ending cut the extension
+                // rendering makes: codes at the very end format
+                // nothing, and a literal/format value() has
+                // already had them cut (issue #262).
+                value = Texts.stripTrailingCodes(raw instanceof String text ? text : Texts.stringify(raw));
             } else {
                 value = scalarValue(call.value(name));
             }
