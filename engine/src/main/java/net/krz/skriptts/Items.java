@@ -256,6 +256,51 @@ final class Items {
         return value instanceof Inventory || value instanceof Player ? asInventory(value) : null;
     }
 
+    /** The stacks to count in: of an inventory, or inside an item (contentsOf). */
+    static ItemStack[] stacksIn(Object value) {
+        if (value instanceof List<?> items) {
+            return items.stream().filter(ItemStack.class::isInstance).toArray(ItemStack[]::new);
+        }
+        Inventory inv = asInventory(value);
+        return inv == null ? null : inv.getContents();
+    }
+
+    /**
+     * Count the items in an inventory matching a pattern under
+     * the original's directional item match (probed against the
+     * real Skript 2.17.1): the stack's type must equal the
+     * pattern's and the pattern's specified meta must match
+     * exactly (metaCompatible). A player inventory's contents
+     * include armor and the offhand, as the original's count
+     * does.
+     */
+    static int countMatching(ItemStack[] stacks, ItemStack pattern) {
+        int total = 0;
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.getType().isAir()) continue;
+            if (stack.getType() == pattern.getType() && metaCompatible(stack, pattern)) {
+                total += stack.getAmount();
+            }
+        }
+        return total;
+    }
+
+    /** Whether the stacks hold as many of an item as it has. Nobody has air (probed). */
+    static boolean holds(ItemStack[] stacks, ItemStack pattern) {
+        return stacks != null
+                && pattern != null
+                && !pattern.getType().isAir()
+                && countMatching(stacks, pattern) >= Math.max(0, pattern.getAmount());
+    }
+
+    /** Whether a stack is one item without anything of its own, as a name written with item() is. */
+    static boolean isPlainItem(ItemStack stack) {
+        // An empty hand is none of the item.
+        return !(stack instanceof AirItemStack)
+                && stack.getAmount() == 1
+                && metaCompatible(new ItemStack(stack.getType()), stack);
+    }
+
     static Material resolveMaterial(String itemName) {
         if (itemName == null) return null;
         Material m = Material.matchMaterial(itemName.trim());

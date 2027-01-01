@@ -45,8 +45,13 @@ development log) — several differ from the "obvious" behavior:
   str("+"))`.
 - `contains(a, b)`: for texts, a case-**insensitive**
   substring test (an empty part is always contained); for a
-  list container, element membership under the comparison
-  rules. `startsWith` / `endsWith` are case-**sensitive** —
+  list container, whether the value equals one of its
+  entries, under the comparison rules (so a list with 5
+  stones contains neither a bare `item("stone")` nor 3 of
+  them). Of a list of values, all must be in there. Any
+  other value contains what it equals. For what a player or
+  a chest holds use `hasItem`: for some values Skript's
+  `contains` changes its answer there. `startsWith` / `endsWith` are case-**sensitive** —
   the asymmetry is the original's own, pinned by probes.
   Missing operands are false. All three are leaf conditions
   with native negated forms, so they work in `whileLoop`

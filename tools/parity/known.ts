@@ -49,9 +49,10 @@ export const KNOWN: readonly Known[] = [
       (nothing(d.skript) &&
         of(d, ...TEXT_EXPRESSIONS) &&
         inputs(d).some((name) => NAMED.has(name))) ||
-      (of(d, "equals", "notEquals", "contains") &&
+      (of(d, "equals", "notEquals", "greaterOrEqual", "lessOrEqual", "contains") &&
         inputs(d).some((name) => NAMED.has(name)) &&
         inputs(d).some((name) => NAMES.has(name))) ||
+      (of(d, "contains") && d.inputs["container"] === "13:00") ||
       (of(d, "itemWithName") && NAMED.has(d.inputs["name"] ?? "")) ||
       (of(d, "item") && text(d.skript) === text(d.engine)),
   },
@@ -62,6 +63,24 @@ export const KNOWN: readonly Known[] = [
       nothing(d.skript) &&
       of(d, "itemWithName", ...ITEM_EXPRESSIONS) &&
       inputs(d).includes('"dirt"'),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "An entity, a block or an item equals the text of its type",
+    matches: (d) =>
+      of(d, "equals", "notEquals", "greaterOrEqual", "lessOrEqual", "contains") &&
+      inputs(d).includes("5 dirt") &&
+      inputs(d).includes('"dirt"'),
+  },
+  {
+    doc: "docs/reference/text.md",
+    says: "for some values Skript's `contains` changes its answer there",
+    sometimes: true,
+    matches: (d) =>
+      of(d, "contains") &&
+      ["chest block", "player", "villager", "chest inventory", "player's inventory"].includes(
+        d.inputs["container"] ?? "",
+      ),
   },
   {
     doc: CONVERSIONS,

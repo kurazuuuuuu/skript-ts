@@ -1,6 +1,8 @@
 package net.krz.skriptts;
 
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -125,22 +127,30 @@ final class TextFeature extends Feature {
      * real Skript 2.17.1: on texts it is a case-INSENSITIVE
      * substring test (an empty part is always contained) — the
      * asymmetry with the case-sensitive startsWith / endsWith
-     * conditions is the original's own. On a list container it is
-     * element membership under valuesEqual. A missing operand, or
-     * a non-text item for a text container, is false.
+     * conditions is the original's own. A list contains what
+     * equals one of its entries, an inventory the items it holds,
+     * and any other value itself. Of several items, all must be
+     * in there. A missing operand, or a non-text item for a text
+     * container, is false.
      */
     private static boolean evalContains(Object container, Object item) {
         if (container == null || item == null) return false;
+        if (item instanceof List<?> all) {
+            for (Object one : all) if (!evalContains(container, one)) return false;
+            return true;
+        }
         if (container instanceof List<?> list) {
             for (Object el : list) {
-                if (valuesEqual(el, item)) return true;
+                if (valuesEqual(item, el)) return true;
             }
             return false;
         }
-        if (container instanceof String s && item instanceof String p) {
-            return s.toLowerCase(Locale.ROOT).contains(p.toLowerCase(Locale.ROOT));
+        // A text, unless it is the name of an item (see valuesEqual).
+        if (container instanceof String s && !(item instanceof ItemStack || item instanceof Block)) {
+            return item instanceof String p && s.toLowerCase(Locale.ROOT).contains(p.toLowerCase(Locale.ROOT));
         }
-        return false;
+        ItemStack[] stacks = Items.stacksIn(container);
+        return stacks != null ? Items.holds(stacks, Items.toItemStack(item)) : valuesEqual(item, container);
     }
 
     // ------------------------------------------------------------------

@@ -280,12 +280,7 @@ final class InventoriesFeature extends Feature implements Listener {
         // mirror the probed Skript 2.17.1 semantics.
         on.condition("hasItem", (cond, ctx) -> {
             ItemStack[] stacks = stacksIn(node(cond.get("target")), ctx);
-            ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
-            // Nobody has air (probed).
-            return stacks != null
-                    && pattern != null
-                    && !pattern.getType().isAir()
-                    && countMatching(stacks, pattern) >= Math.max(0, pattern.getAmount());
+            return holds(stacks, toItemStack(evalExpr(node(cond.get("item")), ctx)));
         });
         on.condition("canHoldItem", (cond, ctx) -> {
             Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
@@ -362,31 +357,7 @@ final class InventoriesFeature extends Feature implements Listener {
     /** The stacks to count in: of an inventory, or inside an item (contentsOf). Skript finds none in a list variable (probed). */
     private ItemStack[] stacksIn(Map<String, Object> target, Engine.Ctx ctx) {
         Object value = evalExpr(target, ctx);
-        if ("contentsOf".equals(kind(target)) && value instanceof List<?> items) {
-            return items.stream().filter(ItemStack.class::isInstance).toArray(ItemStack[]::new);
-        }
-        Inventory inv = asInventory(value);
-        return inv == null ? null : inv.getContents();
-    }
-
-    /**
-     * Count the items in an inventory matching a pattern under
-     * the original's directional item match (probed against the
-     * real Skript 2.17.1): the stack's type must equal the
-     * pattern's and the pattern's specified meta must match
-     * exactly (metaCompatible). A player inventory's contents
-     * include armor and the offhand, as the original's count
-     * does.
-     */
-    private static int countMatching(ItemStack[] stacks, ItemStack pattern) {
-        int total = 0;
-        for (ItemStack stack : stacks) {
-            if (stack == null || stack.getType().isAir()) continue;
-            if (stack.getType() == pattern.getType() && metaCompatible(stack, pattern)) {
-                total += stack.getAmount();
-            }
-        }
-        return total;
+        return value instanceof List<?> && !"contentsOf".equals(kind(target)) ? null : Items.stacksIn(value);
     }
 
     /**
