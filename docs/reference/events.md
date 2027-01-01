@@ -191,11 +191,13 @@ scripts and the behavior test):
   its type name (`iron golem`, `slime`) for everything else, in
   both runtimes.
 
-Blocks and items are values: `typeOf(v)` yields a value's
-Skript type name (`grass block`, `dirt`, `player`, `number`,
-...; a missing value has no type), and comparing it against an
+Blocks and items are values: `typeOf(v)` yields the Skript type
+name of a block, an item, an entity or an inventory (`grass block`,
+`dirt`, `player`, `chest inventory`), and comparing it against an
 `item("...")` literal is the supported way to test what a block
-or item is. A block or item used as text reads as that name.
+or item is. Nothing else has a type: for a number, a text, a
+location, a world, a boss bar or an offline player who is away
+there is no value. A block or item used as text reads as that name.
 For an entity, compare the type as text:
 `equals(fmt(typeOf(e)), str("zombie"))`. Skript reads a bare
 `zombie` in a command, and in an event with an entity of its
@@ -209,7 +211,8 @@ Function parameters and return types accept the singular types
 typing quirk, pinned by a load error on the real Skript:
 `typeOf(...)` yields a _type value_, not a text — a function
 returning it must declare the `object` return type; it still
-prints as the type's name inside strings.
+prints as the type's name inside strings. In Skript the type of an
+entity's type is that type again; in the engine it has no value.
 
 `examples/gameplay.ts` exercises all of this — dirt cannot be
 broken and stone cannot be placed (both cancelled), clicks are
@@ -239,7 +242,10 @@ falsely promise that variables work in a header). The slots
 are named after the header positions:
 
 - `onBlockBreak(body, { block })` / `onBlockPlace` — the
-  `of` slot: `on block break of stone or cobblestone:`.
+  `of` slot: `on block break of stone or cobblestone:`. Both also run
+  for buckets, item frames and paintings, without a filter or
+  with their name in it, and some values are missing then: see
+  [Block changes](block-changes.md#onblockbreak-and-onblockplace-see-some-of-this).
 - `onDamage(body, { victim, attacker })` — `of` and `by`:
   `on damage of player by zombie:`. Either side may be
   filtered alone — a by-only header (`on damage by zombie:`)

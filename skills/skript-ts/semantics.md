@@ -121,6 +121,9 @@ questions is the same: probe, don't guess (see
 - Filtered headers take literal type-name lists only.
 - A left click on an entity is an **attack** (the damage
   event), not a click.
+- `onBlockBreak` and `onBlockPlace` also run for buckets, item
+  frames and paintings. For a frame or painting `eventBlock()` has
+  no value, and `player()` has none when nobody did it.
 - In `onBlockBreak`, `eventItem()` is the broken block in item
   form, **not** the tool in hand. An empty hand means the value
   is absent (renders `<none>`, not `air`).
@@ -135,9 +138,10 @@ questions is the same: probe, don't guess (see
   case-insensitive by default, and keeps trailing empty parts.
 - `contains` is case-**insensitive**; `startsWith` / `endsWith`
   are case-**sensitive**. That asymmetry is the original's own.
-- Text literals are component-parsed: `&a` in a literal is real
-  formatting, equal to the `§` form. Runtime values keep raw
-  `&` until passed through `colored()` / `formatted()`.
+- A text stays as it is written; `&a` and `<red>` are read when it is
+  shown, also in a text from a player: wrap that in `uncolored()` to keep
+  colors out. `colored()` / `formatted()` give the formatted form, equal to
+  `&a`, `<green>` and `§a` alike.
 
 ## Timespans
 
@@ -163,8 +167,11 @@ questions is the same: probe, don't guess (see
 
 ## Engine-only boundary
 
-Constructs reimplemented from addons (WebSocket, timers, SQL,
-files, PlaceholderAPI, HTTP, `env()`) exist only in the engine:
-they have no `.sk` form, the emitter throws on them, and the
-build writes IR only. Details per builtin are in the
-repository's `docs/engine.md`.
+Many constructs exist only in the engine: those reimplemented from
+addons (WebSocket, timers, SQL, files, PlaceholderAPI, HTTP,
+`env()`), other plugins with `definePluginApi`, and among others actors, NPCs, bosses, areas, particles
+and `paint`. They have no `.sk` form, the emitter throws on them, and
+the build writes IR only. New features are always engine-only. The
+reference marks those of the core; all addons (`skript-ts/addons/...`)
+except quests are engine-only, and those that were reimplemented are
+described in the repository's `docs/engine.md`.

@@ -32,5 +32,42 @@ export default defineConfig({
       // promises, so this rule is a false positive by design here.
       "unicorn/no-thenable": "off",
     },
+    // The line between the core and the addons (docs/reference/addons.md).
+    overrides: [
+      {
+        files: ["src/**"],
+        // The tools stand above both.
+        excludeFiles: ["src/addons/**", "src/cli/**", "src/cli.ts", "src/preview/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["**/addons/**"],
+                  message: "The core does not know the addons. Move what both need into the core.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["src/addons/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["../**", "!../../index.js", "!../*/index.js"],
+                  message: "An addon uses only ../../index.js and the index.js of other addons.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
   },
 });

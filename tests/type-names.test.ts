@@ -171,6 +171,26 @@ describe("findItemNameIssues", () => {
     // Used in both ways, it is reported for each.
     const both = findItemNameIssues([compared("cow"), { kind: "setSlot", item: cow }]);
     expect(both.map((issue) => issue.hard)).toEqual([false, true]);
+    // Also when both use the same value.
+    const shared = findItemNameIssues([
+      { kind: "setVar", variable: {}, value: cow },
+      { kind: "setSlot", item: cow },
+    ]);
+    expect(shared.map((issue) => issue.hard)).toEqual([false, true]);
+  });
+
+  it("looks through orElse to where its value goes", () => {
+    const orElse = { kind: "otherwise", value: {}, fallback: { kind: "item", name: "cow" } };
+    const hard = (node: unknown): boolean | undefined => findItemNameIssues(node)[0]?.hard;
+    expect(hard({ kind: "setVar", variable: {}, value: orElse })).toBe(false);
+    expect(hard({ kind: "setSlot", item: orElse })).toBe(true);
+  });
+
+  it("only warns about an item() that is shown in a message", () => {
+    for (const kind of ["broadcast", "send", "sendActionBar"]) {
+      const [issue] = findItemNameIssues({ kind, message: { kind: "item", name: "cow" } });
+      expect(issue?.hard).toBe(false);
+    }
   });
 
   it("ignores non-string item names and unrelated kinds", () => {

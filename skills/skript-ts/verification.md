@@ -12,12 +12,14 @@ excuses a failing earlier one.
 
 1. **Typecheck** — `pnpm typecheck`. Malformed programs must
    die here, before any server is involved.
-2. **Golden tests** — `pnpm test`. Every construct and sample
-   program is compared against the expected `.sk` in
-   `tests/fixtures/`. If you changed an emission on purpose,
+2. **Golden tests** — `pnpm test`. Constructs and sample programs
+   are compared against the expected output in `tests/fixtures/`:
+   the `.sk` text, or the IR of engine-only ones. If you changed an emission on purpose,
    the fixture change is part of your change — review its diff
    like code.
-3. **Real server, Skript mode** — `bin/skript-ts.mjs verify`.
+3. **Real server, Skript mode** — `bin/skript-ts.mjs verify`, required
+   for anything that changes what has a `.sk` form; engine-only
+   features do not need it.
    Boots the sandbox Paper server, deploys the emitted `.sk`,
    checks the load (initial load plus `skript reload all`), and
    runs the mineflayer behavior suites in
@@ -79,8 +81,8 @@ limits are in the repository's `docs/preview.md`.
 - **Load check ≠ behavior.** A script can parse perfectly and
   still do the wrong thing (a variable interpolated without
   `%...%` is literal text, for instance). Behavior suites are
-  the specification both runtimes must satisfy; a semantic
-  change without a behavior test proving it is unfinished.
+  the specification, in both runtimes for what has a `.sk` form; a
+  semantic change without a behavior test proving it is unfinished.
 
 ## Writing a behavior suite
 
@@ -98,7 +100,8 @@ limits are in the repository's `docs/preview.md`.
 
 ## Probing unknown semantics
 
-When the reference does not state a behavior, measure it:
+When the reference does not state a behavior, measure it. For a
+construct with a `.sk` form, ask the real Skript:
 
 1. `bin/skript-ts.mjs probe start` — boots the sandbox once
    under a resident host.

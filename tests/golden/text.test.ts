@@ -244,11 +244,11 @@ describe("text operations (phase 15)", () => {
         '        broadcast "y"\n' +
         '    if {_s} starts with "he":\n' +
         '        broadcast "y"\n' +
-        '    if {_s} does not start with "x":\n' +
+        '    if (whether {_s} starts with "x") is false:\n' +
         '        broadcast "y"\n' +
         '    if {_s} ends with "lo":\n' +
         '        broadcast "y"\n' +
-        '    if {_s} does not end with "x":\n' +
+        '    if (whether {_s} ends with "x") is false:\n' +
         '        broadcast "y"\n' +
         '    if {l::*} contains "banana":\n' +
         '        broadcast "y"\n',
@@ -268,7 +268,7 @@ describe("text operations (phase 15)", () => {
       "on join:\n" +
         '    while {_s} contains "x":\n' +
         '        broadcast "y"\n' +
-        '    while {_s} does not start with "x":\n' +
+        '    while (whether (whether {_s} starts with "x") is false) is true:\n' +
         '        broadcast "y"\n',
     );
   });

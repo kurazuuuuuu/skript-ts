@@ -37,7 +37,7 @@ final class BossbarsFeature extends Feature {
         // default (the original accepts the value but never
         // converts an unrecognized one).
         on.statement("setBossBarTitle", (stmt, ctx, cont) -> {
-            String title = renderText(node(stmt.get("title")), ctx);
+            String title = shownText(node(stmt.get("title")), ctx);
             if (evalExpr(node(stmt.get("bar")), ctx) instanceof BossBar bar) {
                 bar.setTitle(title);
             }
@@ -214,7 +214,7 @@ final class BossbarsFeature extends Feature {
     /** The title of a new bar: empty without one, null (so there is no bar) when it is missing or no text (probed). */
     private String titleText(Map<String, Object> expr, Ctx ctx) {
         if (expr.get("title") == null) return "";
-        return evalExpr(node(expr.get("title")), ctx) instanceof String title ? title : null;
+        return evalShown(node(expr.get("title")), ctx) instanceof String title ? title : null;
     }
 
     /** A boss bar color name to Bukkit's enum (phase 21); anything else — including no color — is the probed default, white. */

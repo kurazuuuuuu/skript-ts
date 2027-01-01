@@ -1,6 +1,7 @@
 # Quests
 
-Part of the [supported subset](../reference.md). To join a quest to an
+Part of the [supported subset](../reference.md), and an
+[addon](addons.md): import it from `skript-ts/addons/quest`. To join a quest to an
 NPC and a boss, see [Combining](combining.md).
 
 `defineQuest(id, options)` describes a quest: stages a player goes
@@ -10,7 +11,8 @@ variables. Which stage exists, and which one counts, is checked by the
 types.
 
 ```ts
-import { asPlayer, attacker, defineQuest, fmt, give, onDeath, script, send } from "skript-ts";
+import { asPlayer, attacker, fmt, give, onDeath, script, send } from "skript-ts";
+import { defineQuest } from "skript-ts/addons/quest";
 
 const trial = defineQuest("smith_trial", {
   title: "The Smith's Trial",

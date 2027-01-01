@@ -1,16 +1,26 @@
 import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createBehaviorContext, type BehaviorBot, type BehaviorContext } from "../src/behavior.js";
+import {
+  type BehaviorBot,
+  type BehaviorRunnerContext,
+  createBehaviorContext,
+} from "../src/behavior.js";
 
 // The waiting and checking tools of the behavior tests, with a stand-in
 // for the bot. What the real server sends is not covered here.
 
 class FakeBot extends EventEmitter {
-  _client = new EventEmitter();
+  _client = Object.assign(new EventEmitter(), {
+    write: (name: string, packet: { id: bigint }): void => {
+      this.sent.push(name);
+      setTimeout(() => this._client.emit("ping_response", packet), 20);
+    },
+  });
   username = "Bot";
   entity = { position: { x: 0, y: 0, z: 0 }, metadata: [] };
   entities = {};
   inventory = { items: () => [] };
+  fish = (): Promise<void> => new Promise(() => {});
   sent: string[] = [];
   chat(text: string): void {
     this.sent.push(text);
@@ -39,7 +49,7 @@ let log: string[];
 let answer: string;
 /** What the console answers to a command, when not `answer`. */
 let answers: Record<string, string>;
-let t: BehaviorContext;
+let t: BehaviorRunnerContext;
 let bot: BehaviorBot;
 beforeEach(async () => {
   log = [];
@@ -128,6 +138,23 @@ describe("clickChat", () => {
     expect(fake.sent).toEqual(["/answer yes"]);
   });
 
+  it("clears the open chat when clicking a message that is not older than it", async () => {
+    const go = { action: "run_command", command: "/go" };
+    fake.say("Go", button("Go", go));
+    bot.chat("hello");
+    // This message lands at exactly openChat.from.
+    fake.say("Go", button("Go", go));
+    await bot.clickChat(0, "Go");
+    await expect(bot.sync()).resolves.toBeUndefined();
+  });
+
+  it("keeps the open chat when clicking an older message", async () => {
+    fake.say("Go", button("Go", { action: "run_command", command: "/go" }));
+    bot.chat("hello");
+    await bot.clickChat(0, "Go");
+    await expect(bot.sync()).rejects.toThrow('chat message "hello"');
+  });
+
   it("only reports the other actions, and needs a clickable text", async () => {
     fake.say("wiki", button("wiki", { action: "open_url", url: "https://example.com" }));
     expect(await bot.clickChat(0, "wiki")).toEqual({
@@ -179,6 +206,11 @@ describe("waiting for a state", () => {
     answer = "Test passed. Count: 12";
     expect(await t.entityCount("@e")).toBe(12);
     await expect(t.waitForNoEntity("@e", 30)).rejects.toThrow("last seen: 12");
+    // As a newer server says it.
+    answer = "System chat: Test passed. Count: 2";
+    expect(await t.entityCount("@e")).toBe(2);
+    answer = "System chat: Test failed";
+    expect(await t.entityCount("@e")).toBe(0);
     answer = "Test failed";
     setTimeout(() => log.push("[02:00:01 INFO]: <Bot> Test passed"), 0);
     expect(await t.entityCount("@e")).toBe(0);
@@ -201,6 +233,59 @@ describe("questions asked at the same time", () => {
   });
 });
 
+describe("console", () => {
+  it("resolves when two ticks have passed and the bot is up to date", async () => {
+    answers = { "minecraft:seed": "Seed: [-42]" };
+    answer = "Set the time to 5";
+    await t.console("time set 5");
+    expect(log.map((line) => line.split(": ").slice(1).join(": "))).toEqual([
+      "Set the time to 5",
+      "Seed: [-42]",
+      "Seed: [-42]",
+    ]);
+    expect(fake.sent).toEqual(["ping_request"]);
+  });
+
+  it("does not wait for a bot that is gone", async () => {
+    answers = { "minecraft:seed": "Seed: [1]" };
+    setTimeout(() => fake.emit("kicked", "Bye"), 0);
+    await t.console("kick Bot");
+    expect(fake.sent).toEqual([]);
+  });
+
+  it("does not take the answer to an earlier command for its own", async () => {
+    answers = { "minecraft:seed": "Seed: [1]" };
+    const order: string[] = [];
+    await Promise.all(["a", "b", "c"].map((name) => t.console(name).then(() => order.push(name))));
+    expect(order).toEqual(["a", "b", "c"]);
+    expect(log.filter((line) => line.includes("Seed"))).toHaveLength(6);
+  });
+});
+
+describe("release", () => {
+  it("waits until the server has let go of every connection", async () => {
+    await t.connect("Bot");
+    const quits: number[] = [];
+    for (const ms of [20, 60]) {
+      setTimeout(() => {
+        quits.push(ms);
+        log.push("[02:00:01 INFO]: Bot lost connection: Disconnected");
+      }, ms);
+    }
+    await t.release();
+    expect(quits).toEqual([20, 60]);
+    await t.release(); // nobody is left
+    // The old lines do not count for the next suite.
+    await t.connect("Bot");
+    setTimeout(() => {
+      quits.push(80);
+      log.push("[02:00:01 INFO]: Bot lost connection: Disconnected");
+    }, 20);
+    await t.release();
+    expect(quits).toEqual([20, 60, 80]);
+  });
+});
+
 describe("a lost bot", () => {
   it("ends every wait at once with the reason", async () => {
     const waits = [
@@ -209,6 +294,7 @@ describe("a lost bot", () => {
       bot.expectNone(0, "never"),
       bot.clickChat(0, "never"),
       bot.expectInventoryItem("never"),
+      bot.fishOnce(),
       t.waitUntil("never", () => false),
     ];
     fake.chat = () => {};

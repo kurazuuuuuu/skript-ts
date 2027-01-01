@@ -52,18 +52,18 @@ final class TitlesFeature extends Feature {
                 }
                 if (!abort && stmt.get("subtitle") != null) {
                     target.sendTitlePart(TitlePart.SUBTITLE,
-                            LEGACY.deserialize(renderText(node(stmt.get("subtitle")), ctx)));
+                            LEGACY.deserialize(shownText(node(stmt.get("subtitle")), ctx)));
                 }
                 if (!abort && stmt.get("title") != null) {
                     target.sendTitlePart(TitlePart.TITLE,
-                            LEGACY.deserialize(renderText(node(stmt.get("title")), ctx)));
+                            LEGACY.deserialize(shownText(node(stmt.get("title")), ctx)));
                 }
             }
             cont.run();
         });
         on.statement("sendActionBar", (stmt, ctx, cont) -> {
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
-                target.sendActionBar(LEGACY.deserialize(renderText(node(stmt.get("message")), ctx)));
+                target.sendActionBar(LEGACY.deserialize(shownText(node(stmt.get("message")), ctx)));
             }
             cont.run();
         });

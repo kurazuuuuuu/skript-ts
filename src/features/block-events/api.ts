@@ -26,14 +26,22 @@ import {
 import { eventBlock, eventItem } from "../event-values/api.js";
 import { player } from "../values/api.js";
 
-/** The context of an onBlockBreak handler: eventItem is the broken block in item form, not the tool in hand. */
+/**
+ * The context of an onBlockBreak handler: eventItem is the broken block in item form, not the tool in hand.
+ * Buckets, item frames, paintings and the knots of leads come here as well: eventBlock(), eventItem() or
+ * player() may have no value then (docs/reference/block-changes.md).
+ */
 export interface BlockBreakCtx {
   player(): PlayerExpr;
   eventBlock(): BlockExpr;
   eventItem(): ItemExpr;
 }
 
-/** The context of an onBlockPlace handler. */
+/**
+ * The context of an onBlockPlace handler.
+ * Buckets, item frames, paintings and the knots of leads come here as well: eventBlock(), eventItem() or
+ * player() may have no value then (docs/reference/block-changes.md).
+ */
 export interface BlockPlaceCtx {
   player(): PlayerExpr;
   eventBlock(): BlockExpr;
@@ -135,7 +143,11 @@ const leftClickCtx: LeftClickCtx = {
 //   what a block or item is. A missing value has no type.
 // ---------------------------------------------------------------------------
 
-/** Construct an on-block-break event: a player breaks a block. The optional filter restricts it to the named block types ("on break of stone"). */
+/**
+ * Construct an on-block-break event: a player breaks a block. The optional filter restricts it to the named block types ("on break of stone").
+ * Buckets, item frames, paintings and the knots of leads come here as well: eventBlock(), eventItem() or
+ * player() may have no value then (docs/reference/block-changes.md).
+ */
 export function onBlockBreak(body: readonly Stmt[], filter?: BlockEventFilter): TopLevel;
 
 export function onBlockBreak(
@@ -154,7 +166,11 @@ export function onBlockBreak(body: EventBody<BlockBreakCtx>, filter?: BlockEvent
   );
 }
 
-/** Construct an on-block-place event: a player places a block. The optional filter restricts it to the named block types ("on place of stone"). */
+/**
+ * Construct an on-block-place event: a player places a block. The optional filter restricts it to the named block types ("on place of stone").
+ * Buckets, item frames, paintings and the knots of leads come here as well: eventBlock(), eventItem() or
+ * player() may have no value then (docs/reference/block-changes.md).
+ */
 export function onBlockPlace(body: readonly Stmt[], filter?: BlockEventFilter): TopLevel;
 
 export function onBlockPlace(

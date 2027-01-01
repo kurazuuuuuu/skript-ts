@@ -148,7 +148,7 @@ function skts_song_ode(kind: text, key: text, left: number, at: object, to: play
     delete {skts_song_ode::%{_kind}%::%{_key}%}
 
 on quit:
-    delete {skts_song_ode::%"to"%::%uuid of player%}
+    delete {skts_song_ode::to::%uuid of player%}
 
 function skts_song_waltz(kind: text, key: text, left: number, at: object, to: player):
     if {_kind} is "to":
@@ -192,7 +192,7 @@ function skts_song_waltz(kind: text, key: text, left: number, at: object, to: pl
     delete {skts_song_waltz::%{_kind}%::%{_key}%}
 
 on quit:
-    delete {skts_song_waltz::%"to"%::%uuid of player%}
+    delete {skts_song_waltz::to::%uuid of player%}
 
 command /jingle:
     trigger:
@@ -238,7 +238,7 @@ command /odeloop:
 
 command /odestop:
     trigger:
-        delete {skts_song_ode::%"to"%::%uuid of player%}
+        delete {skts_song_ode::to::%uuid of player%}
 
 command /stage:
     trigger:
@@ -246,7 +246,7 @@ command /stage:
 
 command /stagestop:
     trigger:
-        delete {skts_song_ode::%"at"%::%"stage"%}
+        delete {skts_song_ode::at::stage}
 
 command /waltz:
     trigger:

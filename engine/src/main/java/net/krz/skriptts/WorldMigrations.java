@@ -175,8 +175,13 @@ final class WorldMigrations {
             }
         }
 
-        private static Path path(World world) {
-            return world.getWorldFolder().toPath().resolve(STATE_FILE);
+        private static Path path(World world) throws IOException {
+            Path path = world.getWorldFolder().toPath().resolve(STATE_FILE);
+            // Updating a server to a Paper that keeps each dimension in a
+            // folder of its own moves the blocks there, but not our file.
+            Path before = Bukkit.getWorldContainer().toPath().resolve(world.getName()).resolve(STATE_FILE);
+            if (!Files.exists(path) && Files.exists(before)) Files.move(before, path);
+            return path;
         }
 
         Map<String, Object> toMap() {
@@ -233,6 +238,8 @@ final class WorldMigrations {
         private long inPlace;
         /** Block to write per run id; index 0 (leave alone) stays null. */
         private BlockData[] blocks;
+        /** By pair: the block that has to be there for the pair to be written; null for any. */
+        private BlockData[] required;
         private int nextChunk;
         private int held;
         private final ArrayDeque<Loaded> ready = new ArrayDeque<>();
@@ -342,8 +349,11 @@ final class WorldMigrations {
                         throw new Refused("block", "this server has no such block or state: " + patch.palette().get(i));
                     }
                 }
+                required = new BlockData[blocks.length];
                 for (int i = 1; i < blocks.length; i++) {
                     blocks[i] = palette[patch.pairs()[i - 1][up ? 1 : 0]];
+                    // A block outside the drawing may be another one by now, or on another server.
+                    if (patch.outside().contains(i)) required[i] = palette[patch.pairs()[i - 1][up ? 0 : 1]];
                 }
                 target = up
                         ? new State(patch.version(), patch.hash(), 0, "")
@@ -471,7 +481,8 @@ final class WorldMigrations {
         private void writeSection(Loaded loaded) {
             int baseY = loaded.in.signed() * 16;
             for (int cell = 0; cell < WorldPatch.SECTION_CELLS;) {
-                BlockData data = blocks[loaded.in.varint()];
+                int pair = loaded.in.varint();
+                BlockData data = blocks[pair];
                 int end = cell + loaded.in.varint();
                 if (data == null) {
                     cell = end;
@@ -481,8 +492,10 @@ final class WorldMigrations {
                 for (; cell < end; cell++) {
                     Block block = loaded.chunk.getBlock(cell & 15, baseY + (cell >> 8), (cell >> 4) & 15);
                     // Equal blocks stay as they are, contents of chests included.
-                    if (block.getBlockData().equals(data)) continue;
+                    BlockData present = block.getBlockData();
+                    if (present.equals(data) || required[pair] != null && !present.equals(required[pair])) continue;
                     // No physics, like paint(): sand stays up, water stays put.
+                    Blocks.emptyBefore(data.getMaterial(), block);
                     block.setBlockData(data, false);
                     written++;
                 }

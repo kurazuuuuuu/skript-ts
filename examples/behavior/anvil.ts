@@ -74,16 +74,37 @@ class Nbt {
   }
 }
 
+/** A block as saved. Newer versions of Minecraft write the other forms, the last one in a mixed list. */
+type DiskBlock =
+  | { Name: string; Properties?: Record<string, string> }
+  | { id: string; properties?: Record<string, string> }
+  | string
+  | { "": string };
+
 interface DiskSection {
   Y: number;
-  block_states?: {
-    palette: { Name: string; Properties?: Record<string, string> }[];
-    data?: bigint[];
-  };
+  block_states?: { palette: DiskBlock[]; data?: bigint[] };
+}
+
+function blockText(block: DiskBlock): string {
+  if (typeof block === "string") return block.replace(/^minecraft:/, "");
+  if ("" in block) return blockText(block[""]);
+  const [name, states] =
+    "id" in block ? [block.id, block.properties] : [block.Name, block.Properties];
+  const properties = Object.entries(states ?? {}).map(([k, v]) => `${k}=${v}`);
+  const text = blockText(name);
+  return properties.length === 0 ? text : `${text}[${properties.sort().join(",")}]`;
+}
+
+/** Where the files of the overworld are: newer versions of Minecraft give it a folder of its own. */
+export function overworldDir(worldDir: string): string {
+  const own = join(worldDir, "dimensions", "minecraft", "overworld");
+  return existsSync(own) ? own : worldDir;
 }
 
 /** A lookup of block texts ("oak_stairs[facing=north,...]") in one world folder; null where no chunk is saved. */
 export function openWorld(worldDir: string): (x: number, y: number, z: number) => string | null {
+  const regionDir = join(overworldDir(worldDir), "region");
   const regions = new Map<string, Buffer | null>();
   const chunks = new Map<string, Map<number, DiskSection> | null>();
 
@@ -91,7 +112,7 @@ export function openWorld(worldDir: string): (x: number, y: number, z: number) =
     const key = `r.${rx}.${rz}.mca`;
     let file = regions.get(key);
     if (file === undefined) {
-      const path = join(worldDir, "region", key);
+      const path = join(regionDir, key);
       file = existsSync(path) ? readFileSync(path) : null;
       regions.set(key, file);
     }
@@ -134,17 +155,21 @@ export function openWorld(worldDir: string): (x: number, y: number, z: number) =
       const long = BigInt.asUintN(64, states.data[Math.floor(cell / perLong)] as bigint);
       index = Number((long >> BigInt((cell % perLong) * bits)) & ((1n << BigInt(bits)) - 1n));
     }
-    const block = states.palette[index] as { Name: string; Properties?: Record<string, string> };
-    const name = block.Name.replace(/^minecraft:/, "");
-    const properties = Object.entries(block.Properties ?? {}).map(([k, v]) => `${k}=${v}`);
-    return properties.length === 0 ? name : `${name}[${properties.sort().join(",")}]`;
+    return blockText(states.palette[index] as DiskBlock);
   };
 }
+
+/**
+ * Newer versions of Minecraft save only the name of a block in its default
+ * state. These are the defaults of what the tests draw.
+ */
+const DEFAULT_STATES =
+  "facing=north,half=bottom,half=lower,hinge=left,open=false,powered=false,shape=straight,type=bottom,type=single,waterlogged=false";
 
 /** Whether a saved block is the wanted one; states the wanted text leaves out are not compared. */
 export function sameBlock(saved: string | null, wanted: string): boolean {
   if (saved === null) return false;
-  const [savedName, savedStates = ""] = saved.replace("]", "").split("[");
+  const [savedName, savedStates = DEFAULT_STATES] = saved.replace("]", "").split("[");
   const [name, states] = wanted.replace("]", "").split("[");
   const have = new Set(savedStates.split(","));
   return savedName === name && (states ?? "").split(",").every((s) => s === "" || have.has(s));

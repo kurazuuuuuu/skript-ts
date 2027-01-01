@@ -99,10 +99,12 @@
   それ以外は型名（`iron golem`、`slime`）として読めます。
   両ランタイム共通です。
 
-ブロックとアイテムは値です。`typeOf(v)` は値の Skript 型名を
-返し（`grass block`、`dirt`、`player`、`number` など。値なし
-には型がありません）、`item("...")` リテラルとの比較が、
-ブロックやアイテムの種類を判定する正式な方法です。ブロック
+ブロックとアイテムは値です。`typeOf(v)` は、ブロック、アイテム、
+エンティティ、インベントリの Skript 型名を返し（`grass block`、
+`dirt`、`player`、`chest inventory` など）、`item("...")` リテラルとの
+比較が、ブロックやアイテムの種類を判定する正式な方法です。ほかの
+ものに種類はなく、数、テキスト、位置、ワールド、ボスバー、退出した
+オフラインプレイヤーでは値なしです。ブロック
 やアイテムをテキストとして使うとその名前として読めます。
 エンティティの種類は、型をテキストにして比べます
 （`equals(fmt(typeOf(e)), str("zombie"))`）。コマンドの中や、
@@ -117,7 +119,8 @@ Skript が冠詞の無い `zombie` を「そのイベントのゾンビ」と
 が1つ、実 Skript の読み込みエラーで確定しています：
 `typeOf(...)` が返すのはテキストではなく**型の値**です。
 それを返す関数の戻り型は `object` でなければならず、文字列の
-中では型の名前として印字されます。
+中では型の名前として印字されます。エンティティの型の、さらに型は、
+Skript では同じ型で、エンジンでは値なしです。
 
 `examples/gameplay.ts` がこれら全てを exercised します（土は
 掘れず石は置けない＝どちらもキャンセル、クリックはブロック
@@ -147,7 +150,9 @@ Skript 2.17.1 で裏取り済みです。ヘッダの形はプローブ
 の位置に対応します：
 
 - `onBlockBreak(body, { block })` / `onBlockPlace` —
-  `of` スロット： `on block break of stone or cobblestone:`
+  `of` スロット： `on block break of stone or cobblestone:`。
+  どちらも、フィルタが無いとき、またはその名前を書いたときに、
+  バケツ、額縁、絵画でも動きます。値のいくつかは無くなります（[掘らず、置かずに変わるブロック](block-changes.ja.md)）
 - `onDamage(body, { victim, attacker })` — `of` と `by`：
   `on damage of player by zombie:`。片側だけのフィルタも
   可能で、`by` のみ（`on damage by zombie:`）がパース

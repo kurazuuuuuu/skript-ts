@@ -7,13 +7,14 @@ specified in [reference.md](reference.md).
 
 ## Engine jar (no Skript plugin)
 
-The long-term target is a Skript you write in TypeScript — not just a
-transpiler feeding the original plugin. `engine/` is a Paper plugin
-(`skript-ts.jar`) that executes skript-ts programs by itself:
+skript-ts is more than a transpiler that feeds the original plugin.
+`engine/` is a Paper plugin (`skript-ts.jar`) that executes skript-ts
+programs by itself, and new features are added to it only
+([the `.sk` output](reference.md#the-sk-output) stays as it is):
 
-- The TypeScript build emits an **IR** file next to every `.sk` file
-  (`<name>.ir.json`): the script AST as JSON, with TypeScript
-  call-site info stripped.
+- The TypeScript build emits an **IR** file for every script
+  (`<name>.ir.json`), next to its `.sk` file if it has one: the script
+  AST as JSON, with TypeScript call-site info stripped.
 - The engine loads IR files from `plugins/skript-ts/scripts/`,
   registers the script commands on the server command map, listens
   for the subset's events, and interprets effects, expressions, and
@@ -45,11 +46,10 @@ transpiler feeding the original plugin. `engine/` is a Paper plugin
 The engine is a **clean-room reimplementation**: Skript is GPL, so no
 Skript code is used — only the behavior contract of the supported subset,
 which is specified by the [SPEC](reference.md) and locked in by the
-same mineflayer behavior tests that validate the transpiled `.sk`
-files. The 27 behavior suites in
-[`examples/behavior/`](../examples/behavior/) are the specification
-both runtimes must satisfy; engine builtins (below) add their own
-engine-only tests.
+mineflayer behavior suites in
+[`examples/behavior/`](../examples/behavior/). Whatever has a `.sk` form
+must pass them in both runtimes; engine-only features are tested on
+the engine alone.
 Documented interpretation choices where the subset leaves
 room: a first join fires both `on first join` and `on join` handlers
 (as under Skript); player-keyed variables use the player's UUID (see
@@ -160,12 +160,16 @@ separate Paper plugin registers Java handlers for the constructs a
 script whose extensions are not all served. See
 [extensions.md](extensions.md#engine-handlers).
 
+The API of a plugin that knows nothing of skript-ts, such as Vault, can
+be called from a script without Java:
+[`definePluginApi`](reference/plugin-apis.md).
+
 ## Engine builtins (addon features inside the engine)
 
-Major addons are not separate plugins here: their features are being
-reimplemented natively inside the engine, one addon at a time, from
-documented behavior only (clean-room, same rule as the engine
-itself). Builtin constructs have **no `.sk` form**, but for the
+Some features of major addons are part of the engine. They were
+reimplemented from documented behavior only (clean-room, same rule as
+the engine itself). New features of this kind are
+[addons](extensions.md#where-a-feature-goes) of skript-ts. Builtin constructs have **no `.sk` form**, but for the
 [world borders](reference/world-border.md): a script using any other is _engine-only_ — the build writes its IR but no `.sk`,
 Skript-mode deployment skips it, and calling `emit()` on it throws.
 Behavior tests for builtins run only under `verify --engine` (the
@@ -173,6 +177,8 @@ test context exposes `t.mode`; under Skript mode they pass without
 exercising anything). `examples/mundosk.ts` is the sample program.
 
 ### MundoSK slice 1: WebSocket client
+
+Import it from `skript-ts/addons/websockets`.
 
 WebSocket connections are named by a script-chosen id and live in
 the engine (backed by the JDK's `java.net.http.WebSocket`). Messages
@@ -208,6 +214,8 @@ logging and only that one test times out.
 
 ### SharpSK slice 1: timers
 
+Import it from `skript-ts/addons/timers`.
+
 SharpSK's bulk is hooks into other plugins; its standalone headline
 feature is named countdown timers, reimplemented here on the Bukkit
 scheduler. A timer ticks once per second: the remaining time is
@@ -237,6 +245,8 @@ Verified by `examples/behavior/sharpsk.behavior.ts` (full countdown
 to completion, pause freezing the countdown, silent stop).
 
 ### skript-db slice 1: SQL data sources
+
+Import it from `skript-ts/addons/database`.
 
 A data source is a value: build one from a documented URL and keep
 it in a variable (`set(variable("sql"), dataSource(str("sqlite:data.db")))`),
@@ -286,6 +296,8 @@ here; SQLite is the verified path.
 
 ### skUtilities slice 1: the text file core
 
+Import it from `skript-ts/addons/files`.
+
 skUtilities is a GPL-3.0 addon, so — like the engine itself — this
 slice is a clean-room reimplementation from documented behavior
 only; no addon code was consulted. Its flagship area is file
@@ -333,6 +345,8 @@ network access, which this environment restricts from the server
 process, so they would be unverifiable here.
 
 ### Ersatz slice 1: PlaceholderAPI integration
+
+Import it from `skript-ts/addons/placeholders`.
 
 Ersatz is the PlaceholderAPI bridge for Skript; this slice
 reimplements that bridge inside the engine, clean-room from
@@ -395,6 +409,8 @@ sample answers the player's own name for `%skriptts_name%` and
 echoes every other identifier.
 
 ### Phase 26: HTTP requests and `env()` (a skript-ts original extension)
+
+Import it from `skript-ts/addons/http`.
 
 Original Skript has no HTTP client, so this slice is an original
 extension of skript-ts, shaped to fit the existing event and

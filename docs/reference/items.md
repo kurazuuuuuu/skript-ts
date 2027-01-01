@@ -25,7 +25,8 @@ clicking through a live GUI; see the development log):
   recorded by `item()` and a did-you-mean suggestion
   (`"stnoe"` → `"stone"`). In `give()`, or behind a leading
   amount (`3 stones`), a near miss is only a warning with the
-  same suggestion. Any other unknown name is a
+  same suggestion; but a `give()` directly in the `reward` of a quest, or in
+  `defeated` of a boss counts as `item()`. Any other unknown name is a
   **warning only** (the build still exits 0 and the warnings
   ride along in the `--json` result), because Skript resolves
   aliases this list does not know and newer Minecraft versions
@@ -36,8 +37,9 @@ clicking through a live GUI; see the development log):
   resolve can still be a silent no-op under the engine, which
   knows material names only. The engine therefore also logs
   **one warning per distinct name** when a name in a
-  paint fill, the paint `replace` option, or
-  `setBlockAt` resolves to no material (for the first 256
+  paint fill, the paint `replace` option,
+  `setBlockAt`, `giveItem`, `withName`, `withLore` or
+  `withAmount` resolves to no material (for the first 256
   names; later ones stay silent) — the operation
   itself stays the documented no-op.
 
@@ -59,7 +61,9 @@ clicking through a live GUI; see the development log):
   (compared case-**sensitively**), lore lines, an
   enchantment set — must be matched exactly by the
   left-hand stack, while fields it does not specify
-  leave the left free. So an enchanted, named stack
+  leave the left free. A bare `item("stone")` on the left
+  is one stone without any of them, so it does not equal 5
+  stones on the right. So an enchanted, named stack
   `is` a plain one, but not the other way round; and
   when the pattern is enchanted, extra enchantments on
   the left fail the match too. A stack compared against
@@ -105,7 +109,8 @@ clicking through a live GUI; see the development log):
   engine; the same suite's second phase pins both modes).
   Shops and rewards that must not lose the overflow should
   use `giveItem`, whose engine remainder lands at the
-  player's feet.
+  player's feet. A `give` in `defeated` of a
+  [boss](bosses.md) already works like that.
 - **Hidden item tags (engine-only)**: names and lore
   can be faked by a modified client, so authenticity
   markers live in the item's PersistentDataContainer,
@@ -312,7 +317,8 @@ clicking through a live GUI; see the development log):
   a partial stack only takes more of an exactly
   similar stack (meta equal both ways) — an empty
   inventory holds 2304 diamonds but only 36 diamond
-  swords. `freeSpaceFor(target, item)` returns that
+  swords. Air fits even into a full one, and nothing else into the
+  crafting grid that `currentInventoryOf` gives with nothing open. `freeSpaceFor(target, item)` returns that
   capacity as a number, but the original has **no
   expression** for it (every free-space amount form
   failed to parse in probes), so it is

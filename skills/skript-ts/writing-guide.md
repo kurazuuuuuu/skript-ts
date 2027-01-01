@@ -19,7 +19,10 @@ built with `script(...)` from top-level structures (event
 handlers, command definitions, function definitions, periodical
 triggers). In the repository, examples import from
 `"../src/index.js"`; as a package consumer, import from
-`"skript-ts"`.
+`"skript-ts"`. NPCs, quests, bosses, and everything that connects to
+the outside (HTTP, SQL, files, WebSockets, ...) are addons with an import
+of their own, such as `"skript-ts/addons/npc"` (see
+`docs/reference/addons.md`).
 
 ```ts
 import {
@@ -224,6 +227,7 @@ a complete program that doubles as a golden-test fixture:
 | Loading chunks in the background (engine)      | `examples/loadchunk.ts`                                                      |
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
 | The height of the ground, biomes               | `examples/terrain.ts`                                                        |
+| Leaves decaying, and keeping them              | `examples/leavesdecay.ts`                                                    |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
 | Is the player still online (after a wait)      | `examples/online.ts`                                                         |
 | World borders, also moving over a time         | `examples/worldborder.ts`                                                    |

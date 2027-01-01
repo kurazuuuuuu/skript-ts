@@ -1,0 +1,12 @@
+on leaves decay:
+    broadcast "decay: %event-block%"
+    if {decaykeep} is set:
+        cancel event
+
+command /decaykeep:
+    trigger:
+        set {decaykeep} to 1
+
+command /decayclear:
+    trigger:
+        delete {decaykeep}

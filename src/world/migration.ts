@@ -7,9 +7,12 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import type { OutsideBlock } from "./connect.js";
 import { SECTION_CELLS, WorldCanvas, sectionCoords, sectionKey, type Section } from "./canvas.js";
 
 const MAGIC = Buffer.from("STSWLD1\n", "latin1");
+/** With `outside`: an engine that does not know it must not apply the file. */
+const MAGIC_OUTSIDE = Buffer.from("STSWLD2\n", "latin1");
 const HASH_BYTES = 32;
 export const MIGRATION_EXTENSION = ".stsworld";
 
@@ -25,6 +28,12 @@ export interface MigrationHeader {
   palette: string[];
   /** `[before, after]` palette indexes. Runs refer to them from 1 on; 0 is "leave alone". */
   pairs: [before: number, after: number][];
+  /**
+   * Only when the Ver. was made with the blocks of the server in view:
+   * the pairs (from 1 on) of blocks outside the drawing that join it.
+   * They are written like the others, but stay unmanaged.
+   */
+  outside?: number[];
 }
 
 export interface Migration extends MigrationHeader {
@@ -103,12 +112,14 @@ class ByteReader {
  * The migration from `previous` to `next`, or null when nothing
  * differs. A cell drawn for the first time is always written, whatever
  * its base: the real world may hold anything there. A cell no longer
- * drawn goes back to its base block, and stays managed.
+ * drawn goes back to its base block, and stays managed. `outside` are
+ * the blocks to change that are not drawn.
  */
 export function diffWorlds(
   previous: WorldCanvas,
   next: WorldCanvas,
   meta: { version: number; name: string; parent: string },
+  outside?: readonly OutsideBlock[],
 ): Omit<Migration, "hash"> | null {
   const palette: string[] = [];
   const paletteIds = new Map<string, number>();
@@ -131,7 +142,22 @@ export function diffWorlds(
     }
     return id;
   };
-  const keys = new Set([...previous.sectionMap.keys(), ...next.sectionMap.keys()]);
+  const outsidePairs = new Map<number, Map<number, number>>();
+  const outsideIds = new Map<string, number>();
+  for (const { x, y, z, before, after } of outside ?? []) {
+    // Never one of pairId's: replay tells them apart by their number.
+    const name = `${before}>${after}`;
+    const id = outsideIds.get(name) ?? pairs.push([blockId(before), blockId(after)]);
+    outsideIds.set(name, id);
+    const key = sectionKey(x >> 4, y >> 4, z >> 4);
+    const cells = outsidePairs.get(key) ?? new Map<number, number>();
+    outsidePairs.set(key, cells.set(((y & 15) << 8) | ((z & 15) << 4) | (x & 15), id));
+  }
+  const keys = new Set([
+    ...previous.sectionMap.keys(),
+    ...next.sectionMap.keys(),
+    ...outsidePairs.keys(),
+  ]);
   const sections = [...keys].map((key) => ({ key, at: sectionCoords(key) }));
   // Region by region, so that neighbouring chunks load together.
   sections.sort(
@@ -149,6 +175,7 @@ export function diffWorlds(
     const [sx, sy, sz] = at;
     const from: Section = previous.sectionMap.get(key) ?? 0;
     const to: Section = next.sectionMap.get(key) ?? 0;
+    const outsideHere = outsidePairs.get(key);
     const runs: number[] = [];
     let sectionChanged = 0;
     let runId = -1;
@@ -173,12 +200,13 @@ export function diffWorlds(
         lastN = n;
         lastBase = base;
       }
-      if (lastId !== 0) sectionChanged++;
-      if (lastId === runId) {
+      const id = outsideHere?.get(i) ?? lastId;
+      if (id !== 0) sectionChanged++;
+      if (id === runId) {
         runLength++;
       } else {
         if (runLength > 0) runs.push(runId, runLength);
-        runId = lastId;
+        runId = id;
         runLength = 1;
       }
     }
@@ -204,24 +232,28 @@ export function diffWorlds(
     out.varint(chunk.count);
     out.append(chunk.body);
   }
-  return { ...meta, changed, palette, pairs, cells: out.view() };
+  const made = { ...meta, changed, palette, pairs, cells: out.view() };
+  return outside === undefined ? made : { ...made, outside: [...outsideIds.values()] };
 }
 
 /** The file for a migration: magic, SHA-256 of the rest, gzip of (header length, header JSON, cells). */
 export function encodeMigration(migration: Omit<Migration, "hash">): Buffer {
-  const { version, name, parent, changed, palette, pairs, cells } = migration;
+  const { version, name, parent, changed, palette, pairs, outside, cells } = migration;
   const header: MigrationHeader = { version, name, parent, changed, palette, pairs };
+  if (outside !== undefined) header.outside = outside;
   const json = Buffer.from(JSON.stringify(header), "utf8");
   const length = Buffer.alloc(4);
   length.writeUInt32BE(json.length);
   const body = gzipSync(Buffer.concat([length, json, cells]), { level: 9 });
-  return Buffer.concat([MAGIC, createHash("sha256").update(body).digest(), body]);
+  const magic = outside === undefined ? MAGIC : MAGIC_OUTSIDE;
+  return Buffer.concat([magic, createHash("sha256").update(body).digest(), body]);
 }
 
 export function decodeMigration(file: Uint8Array): Migration {
   const bytes = Buffer.from(file.buffer, file.byteOffset, file.byteLength);
   const start = MAGIC.length + HASH_BYTES;
-  if (bytes.length < start || !bytes.subarray(0, MAGIC.length).equals(MAGIC)) {
+  const magic = bytes.subarray(0, MAGIC.length);
+  if (bytes.length < start || !(magic.equals(MAGIC) || magic.equals(MAGIC_OUTSIDE))) {
     throw new Error("not a world migration file, or cut short");
   }
   const body = bytes.subarray(start);
@@ -238,6 +270,7 @@ export function decodeMigration(file: Uint8Array): Migration {
 /** Bring a canvas from the Ver. before `migration` to that Ver. */
 export function replay(canvas: WorldCanvas, migration: Migration): void {
   const after = migration.pairs.map(([, a]) => canvas.idOf(migration.palette[a] as string));
+  const outside = new Set(migration.outside);
   const reader = new ByteReader(migration.cells);
   for (let chunks = reader.varint(); chunks > 0; chunks--) {
     const sx = reader.signed();
@@ -251,7 +284,7 @@ export function replay(canvas: WorldCanvas, migration: Migration): void {
         if (length === 0 || i + length > SECTION_CELLS || pair > after.length) {
           throw new Error("malformed block runs");
         }
-        if (pair !== 0) {
+        if (pair !== 0 && !outside.has(pair)) {
           const id = after[pair - 1] as number;
           if (length === SECTION_CELLS) {
             section = id;

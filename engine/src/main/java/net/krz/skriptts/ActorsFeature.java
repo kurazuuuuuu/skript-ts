@@ -11,15 +11,18 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.CopperGolem;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Parrot;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Silverfish;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
@@ -28,6 +31,7 @@ import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -60,9 +64,11 @@ final class ActorsFeature extends Feature implements Listener {
         final Map<String, Object> args;
         /** Its last entity, which may be gone. */
         Entity body;
-        /** Whether the body has turned to a player, and how it stood before. */
+        final ActorDisplays displays = new ActorDisplays();
+        /** Whether the body has turned to a player, how it stood before, and how it was turned last. */
         Location place;
         boolean turned;
+        Location facing;
         /** Taken away by the program: not brought back home. */
         boolean dismissed;
         /** Looks left before it returns home. */
@@ -113,6 +119,18 @@ final class ActorsFeature extends Feature implements Listener {
                     actor.dismissed = true;
                     takeAway(actor);
                 })
+                .statement("attachActorDisplay", call -> {
+                    // The start of the spawn handler; defineActor() puts it there.
+                    Actor actor = known(call.text("id"));
+                    Entity body = actor == null ? null : body(actor);
+                    if (body == null) return;
+                    actor.displays.add(actor.id, call.text("display"), switch (call.text("type")) {
+                        case "text" -> TextDisplay.class;
+                        case "block" -> BlockDisplay.class;
+                        default -> ItemDisplay.class;
+                    }, body, new Vector(call.number("x"), call.number("y"), call.number("z")), call.bool("hidden"));
+                })
+                .expression("actorDisplay", call -> display(call.text("id"), call.text("display")))
                 .expression("actor", call -> {
                     Actor actor = actors.get(call.text("id"));
                     return actor == null ? null : body(actor);
@@ -130,6 +148,14 @@ final class ActorsFeature extends Feature implements Listener {
         return actor;
     }
 
+    /** One display of an actor, or null while the actor has no body. */
+    private Entity display(String id, String name) {
+        Actor actor = known(id);
+        if (actor == null || body(actor) == null) return null;
+        if (!actor.displays.has(name)) warnOnce("actor '" + id + "' has no display '" + name + "'");
+        return actor.displays.get(name);
+    }
+
     /** Once until the next load: a mistake in a handler would fill the log. */
     private void warnOnce(String message) {
         if (warned.add(message)) logger.warning("skript-ts: " + message);
@@ -141,12 +167,17 @@ final class ActorsFeature extends Feature implements Listener {
 
     /** The actor's entity, or null when it has none that is alive and in the world. */
     private static Entity body(Actor actor) {
-        if (actor.body == null || isThere(actor.body)) return actor.body;
+        Entity body = actor.body == null ? null : current(actor.body);
+        if (body != null) actor.body = body;
+        return body;
+    }
+
+    /** What an entity is now, or null when it is not in the world. */
+    static Entity current(Entity entity) {
+        if (isThere(entity)) return entity;
         // The same entity can become another object, in another world for example.
-        Entity same = Bukkit.getEntity(actor.body.getUniqueId());
-        if (same == null || !isThere(same)) return null;
-        actor.body = same;
-        return same;
+        Entity same = Bukkit.getEntity(entity.getUniqueId());
+        return same != null && isThere(same) ? same : null;
     }
 
     /** An entity stays valid when its whole world is unloaded. */
@@ -162,6 +193,7 @@ final class ActorsFeature extends Feature implements Listener {
         body(actor);
         if (actor.body != null) actor.body.remove();
         actor.body = null;
+        actor.displays.clear();
     }
 
     @Override
@@ -217,7 +249,10 @@ final class ActorsFeature extends Feature implements Listener {
         for (Actor actor : List.copyOf(actors.values())) {
             if (actors.get(actor.id) != actor) continue; // a spawn handler reloaded the scripts
             Entity body = body(actor);
-            if (body != null) keepOut(body);
+            if (body != null) {
+                keepOut(body);
+                actor.displays.restore(body);
+            }
             Location home = home(actor);
             if (home == null || actor.dismissed) continue;
             if (body != null) {
@@ -332,9 +367,10 @@ final class ActorsFeature extends Feature implements Listener {
 
     @EventHandler
     public void onTickEnd(ServerTickEndEvent event) {
-        if (event.getTickNumber() % TURN != 0) return;
+        boolean turning = event.getTickNumber() % TURN == 0;
         for (Actor actor : actors.values()) {
-            if (Boolean.TRUE.equals(actor.args.get("lookAtPlayers")) && body(actor) != null) turn(actor);
+            if (!actor.displays.isEmpty()) actor.displays.follow(body(actor));
+            if (turning && Boolean.TRUE.equals(actor.args.get("lookAtPlayers")) && body(actor) != null) turn(actor);
         }
     }
 
@@ -351,8 +387,12 @@ final class ActorsFeature extends Feature implements Listener {
             distance = d;
         }
         if (nearest == null && !actor.turned) return;
-        // Not at the spawn: a script may have turned the body since.
-        if (!actor.turned) actor.place = body.getLocation();
+        // Not at the spawn: a script may have turned the body since, also away from the player.
+        Location now = body.getLocation();
+        if (!actor.turned || now.getYaw() != actor.facing.getYaw() || now.getPitch() != actor.facing.getPitch()) {
+            actor.place = now;
+        }
+        actor.facing = now;
         actor.turned = nearest != null;
         if (body instanceof Mob mob && mob.hasAI()) {
             // It turns its own head, and looks elsewhere by itself later.
@@ -365,11 +405,14 @@ final class ActorsFeature extends Feature implements Listener {
             to = eyes.setDirection(nearest.getEyeLocation().subtract(eyes).toVector());
         }
         body.setRotation(to.getYaw(), to.getPitch());
+        actor.facing = body.getLocation();
     }
 
-    /** A copy of a body that got into the world by other means, such as a structure block. */
+    /** A copy of a body, or of one of its displays, that got into the world by other means, such as a structure block. */
     private void removeStrays(List<Entity> entities) {
         for (Entity entity : entities) {
+            String owner = entity.getPersistentDataContainer().get(ActorDisplays.MARK, PersistentDataType.STRING);
+            if (owner != null && !(actors.get(owner) instanceof Actor a && a.displays.owns(entity))) entity.remove();
             String id = mark(entity);
             if (id == null) continue;
             Actor actor = actors.get(id);

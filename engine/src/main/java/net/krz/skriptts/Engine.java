@@ -18,6 +18,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -245,6 +246,7 @@ final class Engine extends Evaluator {
         Location pastEventLocation; // "past event-location" in move / area events (the origin)
         ItemStack smeltSource; // the source stack of a smelt event (the header filter's slot)
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
+        BlockChange change; // what a bucket, piston, explosion, ... event changes; null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
@@ -292,6 +294,7 @@ final class Engine extends Evaluator {
             c.pastEventLocation = pastEventLocation;
             c.smeltSource = smeltSource;
             c.smeltEvent = smeltEvent;
+            c.change = change;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
             c.packStatus = packStatus;
@@ -320,6 +323,8 @@ final class Engine extends Evaluator {
     private List<Map<String, Object>> topLevels = List.of();
     /** The event handlers among them by event, in the order in which they run. */
     private Map<String, List<Map<String, Object>>> handlersByEvent = Map.of();
+    /** The same for events that one server event fires together, collected when it first happens. */
+    private final Map<List<String>, List<Map<String, Object>>> handlersByEvents = new HashMap<>();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     Map<String, List<Map<String, Object>>> functions = Map.of();
     /** Build-time tables (feedback #8) by name: normalized key -> entry value, allocated once per definition at load. */
@@ -546,13 +551,12 @@ final class Engine extends Evaluator {
             if (!"event".equals(kind(top))) continue;
             String event = str(top.get("event"));
             byEvent.computeIfAbsent(event, k -> new ArrayList<>()).add(top);
-            // A first join runs both, interleaved.
-            if ("firstJoin".equals(event)) byEvent.computeIfAbsent("join", k -> new ArrayList<>()).add(top);
         }
         for (List<Map<String, Object>> handlers : byEvent.values()) {
             handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         }
         this.handlersByEvent = byEvent;
+        this.handlersByEvents.clear();
         // A (re)load forgets command cooldowns, mirroring the
         // original's in-memory cooldowns on a script reload.
         commandCooldownLastUse.clear();
@@ -579,33 +583,15 @@ final class Engine extends Evaluator {
             byName.computeIfAbsent(name, k -> new ArrayList<>()).add(top);
         }
         this.functions = byName;
-        // Area definitions (ext-events U3, engine-only): the
-        // corner expressions are evaluated once, here at load
-        // time, in a blank context (they are location expressions
-        // by contract). A definition whose corners do not both
-        // evaluate to locations in the same world is dropped with
-        // a warning.
-        List<AreaDef> areas = new ArrayList<>();
-        for (Map<String, Object> top : topLevels) {
-            if (!"defineArea".equals(kind(top))) continue;
-            String name = str(top.get("name"));
-            Ctx blank = new Ctx();
-            Object c1 = evalExpr(node(top.get("corner1")), blank);
-            Object c2 = evalExpr(node(top.get("corner2")), blank);
-            if (name == null || !(c1 instanceof Location a) || !(c2 instanceof Location b)
-                    || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
-                logger.warning("skript-ts: defineArea '" + name + "' ignored; its corners are not two locations in one world");
-                continue;
-            }
-            areas.add(new AreaDef(name, a, b));
-        }
-        this.areaDefs = areas;
         // Table definitions (feedback #8): each is allocated
         // once here into a normalized-key map; lookups read
-        // through it however many there are. Keys normalize by
-        // indexSegment — the variable-index rules — so a lookup
-        // by "BREAD", 5 or "5" lands on the same entry as under
-        // Skript. A duplicate definition replaces the earlier one;
+        // through it however many there are. Entry keys take
+        // the builder's canonical form (tableEntrySegment), so
+        // a literal lookup by "BREAD", 5 or "05" lands on the
+        // same entry as under Skript, while a runtime text key
+        // is used verbatim (probed on 2.17.1: "05" arriving
+        // from a variable misses the 5 entry). A duplicate
+        // definition replaces the earlier one;
         // within one, a normalized duplicate keeps its first
         // entry (the builder rejects both at build time, so
         // this only guards hand-written IR).
@@ -633,15 +619,33 @@ final class Engine extends Evaluator {
                 String key = str(entry.get(0));
                 Object value = entry.get(1);
                 if (key == null || value == null) continue;
-                // Text entries are literals: color codes parse
-                // into formatting at load, exactly as a string
-                // literal node does under both runtimes.
-                if (value instanceof String text) value = Texts.colorize(text);
-                entries.putIfAbsent(indexSegment(key), value);
+                entries.putIfAbsent(tableEntrySegment(key), value);
             }
             tableDefs.put(name, entries);
         }
         this.tables = tableDefs;
+        // Area definitions (ext-events U3, engine-only): the
+        // corner expressions are evaluated once, here at load
+        // time, in a blank context (they are location expressions
+        // by contract). A definition whose corners do not both
+        // evaluate to locations in the same world is dropped with
+        // a warning. Tables are built first (above), so a corner
+        // may read one.
+        List<AreaDef> areas = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"defineArea".equals(kind(top))) continue;
+            String name = str(top.get("name"));
+            Ctx blank = new Ctx();
+            Object c1 = evalExpr(node(top.get("corner1")), blank);
+            Object c2 = evalExpr(node(top.get("corner2")), blank);
+            if (name == null || !(c1 instanceof Location a) || !(c2 instanceof Location b)
+                    || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
+                logger.warning("skript-ts: defineArea '" + name + "' ignored; its corners are not two locations in one world");
+                continue;
+            }
+            areas.add(new AreaDef(name, a, b));
+        }
+        this.areaDefs = areas;
     }
 
     /** A named cuboid area (ext-events U3): the two corners normalized to min/max block coordinates. */
@@ -675,8 +679,9 @@ final class Engine extends Evaluator {
         return areaDefs;
     }
 
-    List<Map<String, Object>> topLevels() {
-        return topLevels;
+    /** Whether the program has a handler for the event. */
+    boolean handles(String event) {
+        return handlersByEvent.containsKey(event);
     }
 
     // ------------------------------------------------------------------
@@ -697,13 +702,34 @@ final class Engine extends Evaluator {
      * the start and runs all the same, see isCancelled.
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
-        List<Map<String, Object>> loaded = handlersByEvent.get(event);
+        if (firstJoin) fireEvents(ctx, event, "firstJoin");
+        else run(handlersByEvent.get(event), ctx);
+    }
+
+    /**
+     * Fire a server event that is several events to a script. Their
+     * handlers share the levels, as they do under Skript (probed with
+     * `on bucket fill` and `on break`).
+     */
+    void fireEvents(Ctx ctx, String... events) {
+        run(handlersByEvents.computeIfAbsent(List.of(events), this::handlersOf), ctx);
+    }
+
+    /** The handlers of these events together, in the order in which they run. */
+    private List<Map<String, Object>> handlersOf(List<String> events) {
+        List<Map<String, Object>> handlers = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if ("event".equals(kind(top)) && events.contains(str(top.get("event")))) handlers.add(top);
+        }
+        handlers.sort(Comparator.comparingInt(Engine::priorityRank));
+        return handlers;
+    }
+
+    private void run(List<Map<String, Object>> loaded, Ctx ctx) {
         if (loaded == null) return;
         List<Map<String, Object>> handlers = new ArrayList<>();
         for (Map<String, Object> top : loaded) {
-            // Among the handlers of "join" there are those of "firstJoin", too.
-            boolean match = firstJoin || event.equals(str(top.get("event")));
-            if (match && filterMatches(top, ctx)) handlers.add(top);
+            if (filterMatches(top, ctx)) handlers.add(top);
         }
         int slot = -1;
         for (Map<String, Object> top : handlers) {
@@ -840,13 +866,18 @@ final class Engine extends Evaluator {
         if (filter == null) return true;
         String ev = str(top.get("event"));
         if (filter.get("ofTypes") instanceof List<?> names) {
+            // An emptied bucket places its liquid, but no "of" slot
+            // names it (probed: `on place of water` stays silent).
+            if (ctx.cancellable instanceof PlayerBucketEmptyEvent) return false;
             // The smelt "of" slot matches the SOURCE item (probed
             // against the real Skript 2.17.1), not the furnace
             // block the generic event-item carries there.
             Object value = "smelt".equals(ev) ? ctx.smeltSource
                     : ("pickup".equals(ev) || "drop".equals(ev)
                     || "entityPickup".equals(ev) || "entityDrop".equals(ev))
-                    ? ctx.eventItem : ctx.eventBlock;
+                    ? ctx.eventItem
+                    // A frame or painting is broken and placed under its own name (probed).
+                    : ctx.eventBlock == null && ctx.change != null ? ctx.change.hanging : ctx.eventBlock;
             if (!typeListMatches(names, value)) return false;
         }
         if (filter.get("victimTypes") instanceof List<?> names && !typeListMatches(names, ctx.victim)) return false;
@@ -930,7 +961,7 @@ final class Engine extends Evaluator {
                 Long last = commandCooldownLastUse.get(key);
                 if (last != null && now - last < cooldownMs) {
                     if (node.get("cooldownMessage") instanceof String message) {
-                        sender.sendMessage(LEGACY.deserialize(colorize(message)));
+                        sender.sendMessage(LEGACY.deserialize(colorize(withNewlines(message))));
                     }
                     return;
                 }
@@ -1095,60 +1126,106 @@ final class Engine extends Evaluator {
     // Text rendering and value formatting
     // ------------------------------------------------------------------
 
-    /** Render a text expression (string literal or format) to a plain string. */
+    /**
+     * A text as the script holds it. Its codes and tags stay as they
+     * are written, and count as characters (probed).
+     */
     String renderText(Map<String, Object> text, Ctx ctx) {
         return switch (kind(text)) {
-            case "string" -> {
-                // A literal in text position is color-parsed,
-                // like any other string literal (see evalExpr).
-                String v = str(text.get("value"));
-                yield v == null ? null : colorize(v);
-            }
+            case "string" -> str(text.get("value"));
             case "format" -> renderParts(list(text.get("parts")), ctx);
             default -> stringify(evalExpr(text, ctx));
         };
     }
 
+    /** The expressions whose value is formatted already: the original reads no tags in them again (probed). */
+    private static final Set<String> FORMATTED = Set.of(
+            "bossBarTitleOf", "chatMessage", "coloredText", "customNameOf", "formattedText", "loreOf", "nameOf", "textOfDisplay");
+
     /**
-     * Render one format as ONE text, the way the emitted .sk
-     * reads it — a single string literal with %...% holes, which
-     * Skript color-parses as a whole. The literal parts therefore
-     * share one colorize pass (one style state): a code at the
-     * end of a part formats the NEXT part's value, exactly as in
-     * the .sk form (feedback G2: per-part colorize dropped those
-     * codes via stripTrailingCodes, so colored(fmt("&7", name,
-     * ": &a", value)) lost every color and a str("&a") part
-     * vanished entirely). Expression parts are appended verbatim
-     * — runtime values are NOT color-parsed (phase 15) — except
-     * string-literal and nested-format parts, which are literal
-     * text and join the shared parse instead of being evaluated
-     * (and stripped) on their own. Trailing codes are stripped
-     * once, at the end of the WHOLE format: a code with nothing
-     * after it formats no characters and stays out of the result,
-     * as before. SQL text never comes through here (a template
-     * argument keeps its parts apart, see ExtCall#template).
+     * The value for a place that shows a text: a message, a name, a
+     * title. This is where the original reads codes and tags, also
+     * those that came from a player or that only the joined text has
+     * (all probed). The result has § codes.
      */
-    String renderParts(List<Object> parts, Ctx ctx) {
+    Object evalShown(Map<String, Object> expr, Ctx ctx) {
+        String kind = kind(expr);
+        if (kind.equals("string") || kind.equals("format")) {
+            String text = renderText(expr, ctx);
+            return text == null ? null : colorize(isWritten(expr) ? withNewlines(text) : text);
+        }
+        Object value = evalExpr(expr, ctx);
+        if (FORMATTED.contains(kind)) return value;
+        if (value instanceof String text) return colorize(text);
+        return value instanceof List<?> ? colorize(stringify(value)) : value;
+    }
+
+    /** Whether the script writes the whole text out, with no value in it: only there <newline> counts (probed). */
+    private static boolean isWritten(Object part) {
+        if (!(part instanceof Map<?, ?>)) return true;
+        Map<String, Object> node = node(part);
+        return switch (kind(node)) {
+            case "string", "number" -> true;
+            case "format" -> list(node.get("parts")).stream().allMatch(Engine::isWritten);
+            default -> false;
+        };
+    }
+
+    /** evalShown as a text; "" without a value. */
+    String shownText(Map<String, Object> text, Ctx ctx) {
+        return stringify(evalShown(text, ctx));
+    }
+
+    /**
+     * The parts of a format as one text. Codes and tags are read later,
+     * in the whole of it: a code at the end of a part formats the next
+     * one, and parts can make a tag together (probed).
+     */
+    private String renderParts(List<Object> parts, Ctx ctx) {
         StringBuilder sb = new StringBuilder();
-        appendParts(parts, ctx, new ColorState(), sb);
+        for (Object part : parts) {
+            Map<String, Object> node = part instanceof Map<?, ?> ? node(part) : Map.of();
+            String written = part instanceof String s ? s : "string".equals(kind(node)) ? str(node.get("value")) : null;
+            if (written != null) {
+                sb.append(written);
+            } else if ("format".equals(kind(node))) {
+                sb.append(renderParts(list(node.get("parts")), ctx));
+            } else if ("number".equals(kind(node))) {
+                sb.append(writtenNumber(node));
+            } else if (!node.isEmpty()) {
+                Object value = evalExpr(node, ctx);
+                String text = stringifyText(value);
+                boolean raw = (value instanceof String || value instanceof List<?>) && !FORMATTED.contains(kind(node));
+                sb.append(raw ? text : escapeTags(text));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * A text for an extension: codes and tags that the script wrote
+     * out are read, and values stay as they are, as they may go to a
+     * place that knows neither.
+     */
+    String renderForExtension(Map<String, Object> text, Ctx ctx) {
+        StringBuilder sb = new StringBuilder();
+        appendParts(List.of(text), ctx, new ColorState(), sb);
         return stripTrailingCodes(sb.toString());
     }
 
     private void appendParts(List<Object> parts, Ctx ctx, ColorState state, StringBuilder sb) {
         for (Object part : parts) {
             if (part instanceof String s) {
-                // Literal parts of a format are string literals:
-                // color-parsed like any other (see evalExpr) —
-                // but into the format's shared parse, not alone.
-                colorizeInto(s, state, sb);
+                colorizeInto(withNewlines(s), state, sb);
             } else if (part instanceof Map<?, ?>) {
                 Map<String, Object> partNode = node(part);
                 switch (kind(partNode)) {
                     case "string" -> {
                         String v = str(partNode.get("value"));
-                        if (v != null) colorizeInto(v, state, sb);
+                        if (v != null) colorizeInto(withNewlines(v), state, sb);
                     }
                     case "format" -> appendParts(list(partNode.get("parts")), ctx, state, sb);
+                    case "number" -> sb.append(writtenNumber(partNode));
                     default -> sb.append(stringifyText(evalExpr(partNode, ctx)));
                 }
             }
@@ -1172,13 +1249,29 @@ final class Engine extends Evaluator {
             // canonicalizes, etc., exactly as for a single index.
             StringBuilder sb = new StringBuilder(name);
             for (Object seg : list) {
-                sb.append("::").append(indexSegment(evalExpr(node(seg), ctx)));
+                sb.append("::").append(indexSegment(node(seg), ctx));
             }
             return sb.toString();
         }
         Object index = varNode.get("index");
         if (index == null) return name;
-        return name + "::" + indexSegment(evalExpr(node(index), ctx));
+        return name + "::" + indexSegment(node(index), ctx);
+    }
+
+    private String indexSegment(Map<String, Object> index, Ctx ctx) {
+        return "number".equals(kind(index)) ? writtenNumber(index) : indexSegment(evalExpr(index, ctx));
+    }
+
+    /**
+     * A number written out in the script, as a part of a text or as
+     * an index: it keeps all its decimals ("0.005"), where a number
+     * that was worked out is rounded to two (probed).
+     */
+    private static String writtenNumber(Map<String, Object> node) {
+        double value = ((Number) node.get("value")).doubleValue();
+        return value == Math.rint(value)
+                ? formatNumber(value)
+                : java.math.BigDecimal.valueOf(value).toPlainString();
     }
 
     /** The storage base of a list variable (its name, lowercased like variable names). */
@@ -1219,6 +1312,168 @@ final class Engine extends Evaluator {
         String s = stringify(index).toLowerCase(Locale.ROOT);
         Double numeric = parseNumberText(s);
         return numeric != null ? formatNumber(numeric) : s;
+    }
+
+    /**
+     * The storage segment of a table entry key: the builder's
+     * canonical form, which the emitted .sk writes bare. Entry
+     * keys are literals, so numeric texts canonicalize exactly
+     * as the builder reads them (JavaScript Number): "05" and
+     * "0x10" land on "5" and "16", while "1d" — a number to
+     * Double.parseDouble but not to JavaScript — stays "1d".
+     * Other texts store lowercased.
+     */
+    static String tableEntrySegment(String key) {
+        Double numeric = parseJsFiniteNumber(key);
+        return numeric != null ? tableFormatNumber(numeric) : key.toLowerCase(Locale.ROOT);
+    }
+
+    /** The segment of a literal table lookup key (a string or number node): the entry form it addresses in the .sk. */
+    static String tableLiteralSegment(Object key) {
+        if (key instanceof Number n) return tableFormatNumber(n.doubleValue());
+        if (key instanceof String s) return tableEntrySegment(s);
+        return String.valueOf(key).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The segment of a runtime table lookup key, matching what
+     * the emitted .sk does with an expression index: a number
+     * stores in its plain form, any other value in its text
+     * form lowercased, verbatim — a numeric text arriving from
+     * a variable is NOT canonicalized ("05" misses the 5
+     * entry, probed on Skript 2.17.1), unlike a literal key.
+     */
+    String tableRuntimeSegment(Object key) {
+        if (key == null) return "";
+        if (key instanceof Number n) return formatNumber(n.doubleValue());
+        if (playerKeysUseUuid && key instanceof OfflinePlayer op) {
+            return op.getUniqueId().toString();
+        }
+        return stringify(key).toLowerCase(Locale.ROOT);
+    }
+
+    /** The builder's table number form: whole numbers bare below 1e15, others at most two decimals (or JS exponential at 1e21+). */
+    private static String tableFormatNumber(double n) {
+        if (Double.isFinite(n) && n == Math.rint(n) && Math.abs(n) < 1e15) {
+            return Long.toString((long) n);
+        }
+        if (!Double.isFinite(n)) return formatNumber(n);
+        if (Math.abs(n) >= 1e21) return jsExponential(n);
+        // JavaScript's toFixed rounds the exact binary value
+        // (1.005 -> "1.00"), which String.format's decimal
+        // rounding does not (it prints "1.01"), so round the
+        // exact value the way toFixed does.
+        String formatted = new java.math.BigDecimal(n)
+                .setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+        if (formatted.indexOf('.') >= 0) {
+            formatted = formatted.replaceAll("0+$", "").replaceAll("\\.$", "");
+        }
+        // JavaScript's toFixed keeps the sign of a value that
+        // rounds to zero ("-0.001" -> "-0"); BigDecimal has no
+        // negative zero, so restore it.
+        if (formatted.equals("0") && n < 0) return "-0";
+        return formatted;
+    }
+
+    /** JavaScript's Number-to-string exponential form, as `toFixed` falls back to it at 1e21 and above. */
+    private static String jsExponential(double n) {
+        String raw = Double.toString(n);
+        int e = raw.indexOf('E');
+        if (e < 0) return raw;
+        String mantissa = raw.substring(0, e).replaceAll("\\.0$", "").replaceAll("0+$", "").replaceAll("\\.$", "");
+        int exponent = Integer.parseInt(raw.substring(e + 1));
+        return mantissa + "e" + (exponent < 0 ? "-" : "+") + Math.abs(exponent);
+    }
+
+    /**
+     * The finite number JavaScript's Number() reads from this
+     * text, or null: decimal forms, 0x/0b/0o integers and a
+     * sign are numbers; suffixes ("1d"), underscores, hex
+     * floats and non-finite results are not. Surrounding
+     * JavaScript whitespace is trimmed.
+     */
+    private static Double parseJsFiniteNumber(String s) {
+        if (s == null) return null;
+        String t = trimJsWhitespace(s);
+        if (t.isEmpty()) return null;
+        int start = 0;
+        boolean negative = false;
+        if (t.charAt(0) == '+' || t.charAt(0) == '-') {
+            negative = t.charAt(0) == '-';
+            start = 1;
+            if (t.length() == 1) return null;
+        }
+        String rest = t.substring(start);
+        if (rest.equals("Infinity")) return null;
+        if (rest.length() > 2 && rest.charAt(0) == '0') {
+            char kind = rest.charAt(1);
+            int radix = kind == 'x' || kind == 'X' ? 16
+                    : kind == 'b' || kind == 'B' ? 2
+                    : kind == 'o' || kind == 'O' ? 8 : 0;
+            if (radix != 0) {
+                // JavaScript signs only the decimal form:
+                // Number("-0x10") is NaN, so a signed radix
+                // form is a text key here, not a number.
+                if (start > 0) return null;
+                String digits = rest.substring(2);
+                for (int i = 0; i < digits.length(); i++) {
+                    if (Character.digit(digits.charAt(i), radix) < 0) return null;
+                }
+                double value = new java.math.BigInteger(digits, radix).doubleValue();
+                if (!Double.isFinite(value)) return null;
+                return negative ? -value : value;
+            }
+        }
+        // Decimal grammar: digits with an optional fraction, or
+        // a fraction, then an optional exponent — at least one
+        // digit overall. Validated by hand so Java-only forms
+        // ("1d", hex floats) never reach Double.parseDouble.
+        int i = 0;
+        int digits = 0;
+        while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+            i++;
+            digits++;
+        }
+        if (i < rest.length() && rest.charAt(i) == '.') {
+            i++;
+            while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+                i++;
+                digits++;
+            }
+        }
+        if (digits == 0) return null;
+        if (i < rest.length() && (rest.charAt(i) == 'e' || rest.charAt(i) == 'E')) {
+            i++;
+            if (i < rest.length() && (rest.charAt(i) == '+' || rest.charAt(i) == '-')) i++;
+            int exponentDigits = 0;
+            while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+                i++;
+                exponentDigits++;
+            }
+            if (exponentDigits == 0) return null;
+        }
+        if (i != rest.length()) return null;
+        try {
+            double value = Double.parseDouble(t);
+            return Double.isFinite(value) ? value : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /** Trim the whitespace JavaScript's Number() trims (StringNumericLiteral). */
+    private static String trimJsWhitespace(String s) {
+        int start = 0;
+        int end = s.length();
+        while (start < end && isJsWhitespace(s.charAt(start))) start++;
+        while (end > start && isJsWhitespace(s.charAt(end - 1))) end--;
+        return s.substring(start, end);
+    }
+
+    private static boolean isJsWhitespace(char c) {
+        return c == ' ' || (c >= '\t' && c <= '\r') || c == '\u00a0' || c == '\u1680'
+                || (c >= '\u2000' && c <= '\u200a') || c == '\u2028' || c == '\u2029'
+                || c == '\u202f' || c == '\u205f' || c == '\u3000' || c == '\ufeff';
     }
 
     /** Inverse of indexSegment: a numeric segment decodes to a number, anything else to text. */
@@ -1371,5 +1626,11 @@ final class Engine extends Evaluator {
         }
         if (value instanceof Block block) return block.getType();
         return null;
+    }
+
+    /** toItemStack for what is given or built on: a name of no item is logged as by {@link #materialOf}. */
+    ItemStack itemOf(Object value) {
+        if (value instanceof String) materialOf(value);
+        return Items.toItemStack(value);
     }
 }

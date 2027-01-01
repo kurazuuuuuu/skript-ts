@@ -2,28 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   broadcast,
   capabilitiesOf,
-  cfD1Query,
   command,
-  dataSource,
-  dbExecute,
   defineExtension,
-  env,
   executeConsoleCommand,
-  fileContents,
-  fileWrite,
   fmt,
   hasPermission,
-  httpFetch,
   onJoin,
-  onPlaceholderRequest,
   player,
   script,
   set,
   str,
   variable,
   when,
-  wsConnect,
 } from "../src/index.js";
+import { cfD1Query } from "../src/addons/cloudflare/index.js";
+import { dataSource, dbExecute } from "../src/addons/database/index.js";
+import { fileContents, fileWrite } from "../src/addons/files/index.js";
+import { env, httpFetch } from "../src/addons/http/index.js";
+import { onPlaceholderRequest } from "../src/addons/placeholders/index.js";
+import { wsConnect } from "../src/addons/websockets/index.js";
 
 describe("capabilitiesOf", () => {
   it("reports an empty manifest for a script that only talks to players", () => {

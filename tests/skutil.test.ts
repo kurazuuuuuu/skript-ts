@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  emit,
-  emitIr,
-  fileAppend,
-  fileContents,
-  isEngineOnlyScript,
-  str,
-  variable,
-} from "../src/index.js";
+import { emit, emitIr, isEngineOnlyScript, str, variable } from "../src/index.js";
+import { fileAppend, fileContents } from "../src/addons/files/index.js";
 import { skutilScript } from "../examples/skutil.js";
 import { welcomeScript } from "../examples/welcome.js";
 

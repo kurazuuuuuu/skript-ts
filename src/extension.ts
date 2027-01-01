@@ -43,6 +43,7 @@ import type {
   WorldExpr,
   WorldExprInput,
 } from "./ast.js";
+import type { EventBody } from "./builder.js";
 import { captureLoc } from "./loc.js";
 
 /** Expression argument slots: the value is an expression of that kind ("any": any expression). */
@@ -215,27 +216,33 @@ export interface ExtConditionDef<A extends ExtArgSpec = ExtArgSpec> {
   doc?: string;
 }
 
-/** An event. `sk` returns the header without its trailing ":" (for example `on rain start`). */
-export interface ExtEventDef<A extends ExtEventArgSpec = ExtEventArgSpec> {
+/**
+ * An event. `sk` returns the header without its trailing ":" (for example `on rain start`).
+ * `context` is what a body written as a function is given: for example the
+ * builders of the values that exist in this event only.
+ */
+export interface ExtEventDef<A extends ExtEventArgSpec = ExtEventArgSpec, X = unknown> {
   args: A;
+  context?: X;
   sk?: (args: ExtSkArgs<A>) => string;
   doc?: string;
 }
 
 /** Constraint shapes for inference: `never` parameters accept any typed sk function. */
-interface AnyStatementDef {
+export interface AnyStatementDef {
   args: ExtArgSpec;
   sk?: (args: never) => string;
   doc?: string;
 }
-interface AnyExpressionDef extends AnyStatementDef {
+export interface AnyExpressionDef extends AnyStatementDef {
   returns: ExtReturnType;
 }
-interface AnyConditionDef extends AnyStatementDef {
+export interface AnyConditionDef extends AnyStatementDef {
   skNot?: (args: never) => string;
 }
 interface AnyEventDef {
   args: ExtEventArgSpec;
+  context?: unknown;
   sk?: (args: never) => string;
   doc?: string;
 }
@@ -289,7 +296,9 @@ export function extCondition<const A extends ExtArgSpec>(
 }
 
 /** An event definition with its sk parameter typed from `args`. */
-export function extEvent<const A extends ExtEventArgSpec>(def: ExtEventDef<A>): ExtEventDef<A> {
+export function extEvent<const A extends ExtEventArgSpec, X = undefined>(
+  def: ExtEventDef<A, X>,
+): ExtEventDef<A, X> {
   return def;
 }
 
@@ -302,10 +311,19 @@ type ArgsParam<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
   ? [args?: ExtArgsInput<A>]
   : [args: ExtArgsInput<A>];
 
-type EventParams<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
-  ? | [body: readonly Stmt[], options?: ExtEventOptions]
-    | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
-  : [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions];
+/** The context a definition declares; without one, a function as the body takes nothing. */
+type ContextOf<V extends AnyEventDef> = V extends { context?: infer X }
+  ? unknown extends X
+    ? undefined
+    : X
+  : undefined;
+
+type EventParams<V extends AnyEventDef, A extends ExtArgSpec = V["args"]> = [
+  RequiredKeys<A>,
+] extends [never]
+  ? | [body: EventBody<ContextOf<V>>, options?: ExtEventOptions]
+    | [args: ExtArgsInput<A>, body: EventBody<ContextOf<V>>, options?: ExtEventOptions]
+  : [args: ExtArgsInput<A>, body: EventBody<ContextOf<V>>, options?: ExtEventOptions];
 
 /** The builders defineExtension returns. Event builders are named on<Event>. */
 export type Extension<
@@ -321,7 +339,7 @@ export type Extension<
   readonly [K in keyof C]: (...args: ArgsParam<C[K]["args"]>) => Cond;
 } & {
   readonly [K in keyof V as `on${Capitalize<K & string>}`]: (
-    ...args: EventParams<V[K]["args"]>
+    ...args: EventParams<V[K]>
   ) => TopLevel;
 };
 
@@ -344,7 +362,8 @@ interface Registered {
  * (watch mode re-imports scripts on every save).
  */
 const registry = new Map<string, Registered>();
-const namespaceVersions = new Map<string, string>();
+/** null: a plugin API (src/plugin-api.ts), which the engine serves itself and which has no version. */
+const namespaceVersions = new Map<string, string | null>();
 
 const NAMESPACE = /^[a-z][a-z0-9_-]*$/;
 const NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -371,14 +390,14 @@ const ARG_TYPES: ReadonlySet<string> = new Set([
   "variable",
 ]);
 
-function checkArgSpec(id: string, spec: ExtArgSpec): void {
+function checkArgSpec(definer: string, id: string, spec: ExtArgSpec): void {
   for (const [name, type] of Object.entries(spec)) {
     if (!NAME.test(name)) {
-      throw new Error(`defineExtension: ${id}: argument name '${name}' must match ${NAME}`);
+      throw new Error(`${definer}: ${id}: argument name '${name}' must match ${NAME}`);
     }
     const base = type.endsWith("?") ? type.slice(0, -1) : type;
     if (!ARG_TYPES.has(base)) {
-      throw new Error(`defineExtension: ${id}: argument '${name}' has unknown type '${type}'`);
+      throw new Error(`${definer}: ${id}: argument '${name}' has unknown type '${type}'`);
     }
   }
 }
@@ -479,7 +498,7 @@ export function defineExtension<
   const C extends Record<string, AnyConditionDef> = Record<never, never>,
   const V extends Record<string, AnyEventDef> = Record<never, never>,
 >(def: ExtensionDef<S, E, C, V>): Extension<S, E, C, V> {
-  return defineExtensionImpl(def, false);
+  return defineExtensionImpl(def, "extension");
 }
 
 /** The namespace of the library's own builtins (docs/extensions.md). */
@@ -497,7 +516,18 @@ export function defineBuiltins<
   const C extends Record<string, AnyConditionDef> = Record<never, never>,
   const V extends Record<string, AnyEventDef> = Record<never, never>,
 >(def: Omit<ExtensionDef<S, E, C, V>, "namespace" | "version">): Extension<S, E, C, V> {
-  return defineExtensionImpl({ ...def, namespace: BUILTIN_NAMESPACE, version: "0.0.0" }, true);
+  return defineExtensionImpl({ ...def, namespace: BUILTIN_NAMESPACE, version: "0.0.0" }, "builtin");
+}
+
+/** The constructs of a plugin API (definePluginApi, src/plugin-api.ts). Internal. */
+export function definePluginConstructs<
+  S extends Record<string, AnyStatementDef>,
+  E extends Record<string, AnyExpressionDef>,
+  C extends Record<string, AnyConditionDef>,
+>(
+  def: Omit<ExtensionDef<S, E, C, Record<never, never>>, "version" | "events">,
+): Extension<S, E, C, Record<never, never>> {
+  return defineExtensionImpl({ ...def, version: "0.0.0" }, "pluginApi");
 }
 
 function defineExtensionImpl<
@@ -505,33 +535,37 @@ function defineExtensionImpl<
   E extends Record<string, AnyExpressionDef>,
   C extends Record<string, AnyConditionDef>,
   V extends Record<string, AnyEventDef>,
->(def: ExtensionDef<S, E, C, V>, builtin: boolean): Extension<S, E, C, V> {
+>(
+  def: ExtensionDef<S, E, C, V>,
+  source: "extension" | "builtin" | "pluginApi",
+): Extension<S, E, C, V> {
   const ns = def.namespace;
-  if (!builtin && (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns))) {
+  const definer = source === "pluginApi" ? "definePluginApi" : "defineExtension";
+  if (source !== "builtin" && (!NAMESPACE.test(ns) || RESERVED_NAMESPACES.has(ns))) {
     throw new Error(
-      `defineExtension: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}`,
+      `${definer}: namespace '${ns}' must match ${NAMESPACE} and not be one of ${[...RESERVED_NAMESPACES].join(", ")}`,
     );
   }
   if (!VERSION.test(def.version)) {
-    throw new Error(`defineExtension: ${ns}: version '${def.version}' must be MAJOR.MINOR.PATCH`);
+    throw new Error(`${definer}: ${ns}: version '${def.version}' must be MAJOR.MINOR.PATCH`);
   }
-  if (!builtin) {
+  if (source !== "builtin") {
     for (const [id, entry] of registry) {
       if (entry.namespace === ns) registry.delete(id);
     }
-    namespaceVersions.set(ns, def.version);
+    namespaceVersions.set(ns, source === "pluginApi" ? null : def.version);
   }
 
   const builders: Record<string, unknown> = { namespace: ns, version: def.version };
   const claim = (builderName: string, id: string): void => {
     if (builderName in builders) {
-      throw new Error(`defineExtension: ${id}: builder name '${builderName}' is already used`);
+      throw new Error(`${definer}: ${id}: builder name '${builderName}' is already used`);
     }
   };
   const register = (category: Category, name: string, entry: Registered["def"]): string => {
     const id = `${ns}:${name}`;
-    if (!NAME.test(name)) throw new Error(`defineExtension: ${id}: name must match ${NAME}`);
-    checkArgSpec(id, entry.args);
+    if (!NAME.test(name)) throw new Error(`${definer}: ${id}: name must match ${NAME}`);
+    checkArgSpec(definer, id, entry.args);
     registry.set(id, { namespace: ns, version: def.version, category, def: entry });
     return id;
   };
@@ -571,15 +605,16 @@ function defineExtensionImpl<
     for (const [arg, type] of Object.entries(d.args)) {
       const base = type.replace(/\?$/, "");
       if (!(base in LITERAL_JS_TYPE) && base !== "textListLiteral") {
-        throw new Error(`defineExtension: ${id}: event argument '${arg}' must be a literal slot`);
+        throw new Error(`${definer}: ${id}: event argument '${arg}' must be a literal slot`);
       }
     }
     const builderName = `on${capitalize(name)}`;
     claim(builderName, id);
     builders[builderName] = (...params: unknown[]): TopLevel => {
-      const argsGiven = !Array.isArray(params[0]);
+      const argsGiven = !Array.isArray(params[0]) && typeof params[0] !== "function";
       const input = argsGiven ? params[0] : undefined;
-      const body = (argsGiven ? params[1] : params[0]) as readonly Stmt[] | undefined;
+      const given = (argsGiven ? params[1] : params[0]) as EventBody<unknown> | undefined;
+      const body = typeof given === "function" ? given(d.context) : given;
       const options = (argsGiven ? params[2] : params[1]) as ExtEventOptions | undefined;
       if (!Array.isArray(body)) {
         throw new Error(`${id}: the event body must be an array of statements`);
@@ -624,6 +659,11 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
   return lookup(id, category).def.sk === undefined;
 }
 
+/** The ids of the extension constructs defined so far that have a .sk form. */
+export function extensionsWithSk(): string[] {
+  return [...registry].filter(([, { def }]) => def.sk !== undefined).map(([id]) => id);
+}
+
 /** The arguments of an extension node its handler can write to: those in a "variable" slot. */
 export function writtenArgs(node: { kind: string; id: string; args: ExtArgs }): VariableExpr[] {
   const category = CATEGORY_OF_KIND[node.kind];
@@ -633,7 +673,12 @@ export function writtenArgs(node: { kind: string; id: string; args: ExtArgs }): 
     .map(([name]) => node.args[name] as VariableExpr);
 }
 
-/** The version of every namespace the extension node ids belong to, sorted by namespace. */
+/** Whether the extension node id belongs to a plugin API. */
+export function isPluginApiId(id: string): boolean {
+  return namespaceVersions.get(id.slice(0, id.indexOf(":"))) === null;
+}
+
+/** The version of every extension the node ids belong to, sorted by namespace. Plugin APIs have none. */
 export function extensionVersions(ids: Iterable<string>): Record<string, string> {
   const namespaces = new Set<string>();
   for (const id of ids) {
@@ -646,7 +691,7 @@ export function extensionVersions(ids: Iterable<string>): Record<string, string>
     if (version === undefined) {
       throw new Error(`extension namespace '${ns}' is not defined in this process`);
     }
-    out[ns] = version;
+    if (version !== null) out[ns] = version;
   }
   return out;
 }

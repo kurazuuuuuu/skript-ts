@@ -16,6 +16,7 @@ import { cuboid, defineWorld, item, location, mixFill } from "skript-ts";
 
 export default defineWorld({
   world: "world",
+  connect: true, // fences, walls, panes and stairs join their neighbours
   draw(canvas) {
     canvas.paint(
       cuboid(location(0, 63, 0), location(31, 63, 31)),
@@ -45,6 +46,7 @@ skript-ts world status --server-dir ./server
 | `world`              | name of the Minecraft world (default `"world"`)                                                              |
 | `base`               | what an undrawn cell is taken to hold: a block, or `(x, y, z) => block` (default air)                        |
 | `height`             | lowest and highest drawable y (default `[-64, 319]`)                                                         |
+| `connect`            | join fences, walls, panes and the like, see [below](#blocks-that-join-their-neighbours) (default `false`)    |
 | `checks`             | functions run on the canvas before `make`; a returned list of texts or a throw stops it, and no Ver. is made |
 
 | Canvas method                      | Meaning                                                              |
@@ -79,11 +81,64 @@ skript-ts world status --server-dir ./server
   should be is not rewritten, so a chest keeps its items.
 - Writes apply **no physics**, like `paint()`. The game
   goes on afterwards: grass under a solid block still
-  turns to dirt, for example.
+  turns to dirt, for example. Nor do blocks join their
+  neighbours on their own, hence the next section.
+
+### Blocks that join their neighbours
+
+A fence placed by hand joins the fence beside it. A fence
+written by a migration stays a lone post, until something
+next to it changes. With `connect: true`, `make` works out
+the states that come from the blocks around:
+
+| Blocks                                         | States                               |
+| ---------------------------------------------- | ------------------------------------ |
+| fences, glass panes, iron bars and copper bars | `north`, `east`, `south`, `west`     |
+| walls                                          | the sides (`low` or `tall`) and `up` |
+| stairs                                         | `shape`, the corners                 |
+| fence gates                                    | `in_wall`                            |
+
+- **A state you write stays.** Only those left out are
+  worked out, one by one: `"oak_fence[east=false]"` keeps
+  its gap to the east and joins on the other sides.
+- **Blocks outside the drawing** are seen only with
+  `make --server-dir <dir>`, which reads the saved world:
+  run `save-all flush` first, and bring the world to the
+  newest Ver. Without it, a cell that is not drawn counts
+  as its `base` block. Fences and the like that stand
+  beside a block the Ver. changes then join it too, or
+  let go of it; `make` says how many. They get no other
+  change, stay unmanaged, and are put back by going down.
+  Where the world holds another block by then, as on
+  another server, `up` leaves it alone.
+  `connect: { outside: false }` leaves them alone. Once a
+  Ver. was made with a server in view, later ones need
+  `--server-dir` as well.
+- **Existing worlds.** Turning `connect` on puts every
+  block that should have joined into the next Ver. To keep
+  the Vers. so far reproducible from the definition, name
+  the first one that connects: `connect: { from: 6 }`.
+  Files that are made already never change. Without
+  `connect`, `make` tells how many blocks do not join.
+
+The rules are those of Minecraft 26.4.1, measured by
+placing every block beside and on top of the others. 1.21.11
+differs for honey blocks, which nothing joins there, and for
+mushrooms on top of a wall, which do not raise its post.
+
+Everything else is left as written. Write these states
+yourself where the default is wrong: both halves of doors,
+beds and tall plants; `type` of large chests; `shape` of
+rails; the sides of redstone wire, tripwire, vines, glow
+lichen, sculk veins, mushroom blocks and chorus plants;
+`snowy`; `thickness` of pointed dripstone; `distance` of
+leaves.
+
+### Commands
 
 | Command                 | Notes                                                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `world make <name>`     | needs no server; makes nothing when nothing changed                                                                                            |
+| `world make <name>`     | needs no server; makes nothing when nothing changed; `--server-dir`, see above                                                                 |
 | `world up [Ver.]`       | needs a running server and an explicit `--server-dir`; `--budget-ms <n>` is the time per tick to use (default 25); `--from-scratch`, see below |
 | `world status`          | without `--server-dir`, lists the files only; warns when the world's Ver. is not from these files                                              |
 | `world baseline <Ver.>` | records a Ver. without writing blocks, for a world that already looks like it; refused once a Ver. is recorded                                 |
@@ -122,7 +177,15 @@ working on stays unrecorded; the ones before it are done.
 Run the same command again to finish, or name the Ver. you
 came from to undo. Nothing is said in chat.
 
+Newer versions of Minecraft keep every world in a folder inside the main
+one, and move older worlds there when the server is updated (measured from
+Paper 1.21.11 to 26.4.1). The main world keeps its Ver. The records of other worlds
+are deleted together with their old folders: note what `world status` says
+before the update, and record it again with `world baseline <Ver.>` after it.
+
 `examples/worldmap.ts` is the sample definition.
 `examples/behavior/worldmap.behavior.ts` and
 `worldcrash.behavior.ts` compare the region files on disk
 with the drawing, including after a killed server.
+`worldconnect.behavior.ts` compares joined blocks with the
+same blocks placed by `/setblock`.

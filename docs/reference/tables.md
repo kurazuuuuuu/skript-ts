@@ -33,25 +33,30 @@ runs in `on load` order, so an `onLoad` handler that reads a
 table must come after the table's definition in `script()`
 (or in a later-loading file); the engine builds its tables
 before load handlers run, so it reads them in any order.
-Text entries are literals: color codes in them parse at
-load in both runtimes, like any string literal.
+Text entries are literals: color codes in them are read
+when the text is shown, like those of any string literal.
 
 Keys match by Skript's variable-index rules, probed on the
-real 2.17.1 and mirrored in the engine: matching is
-case-insensitive, and a number and its numeric text are the
-same key — `price.get("BREAD")`, `price.get(5)` and a key
-arriving from a variable all land on their entries. The
+real 2.17.1 and mirrored in the engine and the preview:
+matching is case-insensitive. Literal keys — the entries,
+and literal keys passed to `get()` however written (a plain
+string, `str(...)`, or a `fmt(...)` of literals) — are
+canonicalized at build time the way JavaScript reads a
+number: `"05"` and `5` written literally both address
+the `5` entry, `"0x10"` addresses the `16` entry, and
+`"1d"` is its own text key in both runtimes. A key arriving at run
+time is used verbatim (apart from case), as an expression
+index is under Skript: a variable holding the text `"5"` or
+the number `5` lands on the `5` entry, but a variable
+holding `"05"`, `"5.0"` or `"0x10"` misses it (probed). The
 builder enforces what those rules imply: keys differing only
 by case or numeric form (`Bread` / `bread`, `"5"` / `"05"`)
 are a build error, as are an empty key, surrounding
-whitespace, and keys containing `"`, `%`, `{`, `}` or `:`
-(those cannot be written as a variable index in the emitted
-`.sk` — a quoted colon key truncates at the colon under
-Skript, and a quoted key breaks inside message
-interpolations; both probed). The same rules apply to
-literal keys passed to `get()`. Numeric keys are written in
-canonical form (`"05"` and `5` both address the `5` entry),
-matching the engine's index normalization. Table names
+whitespace, control characters, and keys containing `"`,
+`%`, `{`, `}` or `:` (those cannot be written as a variable
+index in the emitted `.sk` — a quoted colon key truncates at
+the colon under Skript, and a quoted key breaks inside
+message interpolations; both probed). Table names
 reject whitespace and the same characters. Values must be
 finite scalars of one shared type. A missing key reads as no value, like
 an unset variable. `examples/table.ts` shows all of it.

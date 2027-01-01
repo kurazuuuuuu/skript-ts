@@ -175,6 +175,8 @@ export const FIXED: Readonly<Record<string, string>> = {
   "chestInventory.title": '"abc"',
   "keyedBossBar.title": '"abc"',
   "locationAt.world": "world",
+  "locationAt.yaw": "3",
+  "locationAt.pitch": "-2",
   "locationAt.z": "3",
   "offsetLoc.dy": "2.5",
   "offsetLoc.dz": "3",

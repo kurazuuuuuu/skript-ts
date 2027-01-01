@@ -58,10 +58,13 @@ describe("orElse: the value or its default (feedback #9)", () => {
       "on join:\n    set {t} to (({coin} otherwise 2) * 3)\n",
     );
   });
-  it("a %-carrying literal default works in a value position but is refused inside a message", () => {
+  it("only the emitted forms probed to fail loading are refused inside a message", () => {
     expect(emit(script(onJoin([set(variable("x"), orElse(variable("rate"), "50%"))])))).toBe(
       'on join:\n    set {x} to ({rate} otherwise "50%%")\n',
     );
+    // Probed on Skript 2.17.1: a "%" inside a string literal
+    // inside the interpolation fails to load (`"50%%"`, and a
+    // nested fmt carrying its own %player%), so those refuse.
     expect(() => emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), "50%")))])))).toThrow(
       /cannot be embedded in a message/,
     );
@@ -71,12 +74,29 @@ describe("orElse: the value or its default (feedback #9)", () => {
     expect(emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), "plain")))])))).toBe(
       'on join:\n    broadcast "%({rate} otherwise "plain")%"\n',
     );
-    // The same limit holds in a variable index (probed: the
-    // generated .sk fails to load under Skript either way), so
-    // the refusal is not specific to orElse.
+    // A nested fmt of literals emits a plain quoted literal
+    // with no "%" in it, which loads and reads back in the
+    // same positions (probed), so it is not refused for
+    // having expression parts.
+    expect(
+      emit(script(onJoin([broadcast(fmt(orElse(variable("rate"), fmt("total::", num(1)))))]))),
+    ).toBe('on join:\n    broadcast "%({rate} otherwise "total::1")%"\n');
+    // A quoted string as a first-level variable index inside
+    // a message also fails to load on 2.17.1 (`%{s::%"bread"%}%`
+    // and `%{s::%"total::1"%}%`; a plain word is written bare
+    // and is fine), in a message either way it
+    // is written, while the same index in a value position
+    // loads and reads back (probed) — so the refusal is not
+    // specific to orElse, and does not bite outside messages.
+    expect(emit(script(onJoin([set(variable("stats", fmt("total::", num(1))), 1)])))).toBe(
+      'on join:\n    set {stats::%"total::1"%} to 1\n',
+    );
     expect(() =>
       emit(script(onJoin([broadcast(fmt(variable("stats", fmt("total::", num(1)))))]))),
     ).toThrow(/cannot be embedded in a message/);
+    expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("big mac"))))])))).toThrow(
+      /cannot be embedded in a message/,
+    );
     expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("a%b"))))])))).toThrow(
       /cannot be embedded in a message/,
     );

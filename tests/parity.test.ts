@@ -91,6 +91,19 @@ describe("parity: the comparison", () => {
     expect([...unread.keys()]).toEqual(["healthOf(target), variable"]);
   });
 
+  it("leaves out the whole probe when its one line is refused, and not one column", () => {
+    // Before that line some values are left out, in an `if` about the column as well.
+    const rounds = buildProgram(catalog.filter(({ kind }) => kind === "math"));
+    const text = emit(rounds.script);
+    const index = rounds.probes.findIndex(
+      ({ name, form }) => name === 'math(args#1, args#2) "round"' && form === "variable",
+    );
+    const line = text.split("\n").findIndex((l) => l.includes("round({_slot0}, {_slot1})")) + 1;
+    const skript = { ...outcome({}), errors: [{ line, message: "no" }] };
+    const engine = outcome({ [cell(index, 1, 1)]: "=<none>|0|0" });
+    expect(compare(rounds, text, { skript, engine }, []).differences).toEqual([]);
+  });
+
   it("says what it gave up on, and does not compare the rest", () => {
     const skript = outcome({ "0:stopped": "1:3" });
     const engine = outcome({ [cell(0, 1, 2)]: health("1"), [cell(0, 1, 3)]: health("1") });

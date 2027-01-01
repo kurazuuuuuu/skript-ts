@@ -4,6 +4,8 @@ on load:
     set {-price::bread} to 5
     set {-price::apple} to 3
     set {-price::big mac} to 12
+    set {-price::16} to 99
+    set {-price::1d} to 7
 
 on load:
     delete {-itemname::*}
@@ -19,6 +21,8 @@ on load:
 command /priceshow:
     trigger:
         set {shop_item::%player%} to "Apple"
-        broadcast "bread=%{-price::bread}% upper=%{-price::BREAD}% bigmac=%{-price::big mac}% numkey=%{-price::5}% fromvar=%{-price::%{shop_item::%player%}%}% miss=%{-price::nope}% def=%({-price::nope} otherwise 0)% name=%{-itemname::OAK LOG}% open=%{-shopopen::weekdays}% closed=%{-shopopen::holidays}%"
+        set {numkey_text} to "05"
+        set {suffix_text} to "1d"
+        broadcast "bread=%{-price::bread}% upper=%{-price::BREAD}% bigmac=%{-price::big mac}% numkey=%{-price::5}% lit05=%{-price::5}% hex=%{-price::16}% suffix=%{-price::1d}% var05=%{-price::%{numkey_text}%}% var1d=%{-price::%{suffix_text}%}% fromvar=%{-price::%{shop_item::%player%}%}% miss=%{-price::nope}% def=%({-price::nope} otherwise 0)% name=%{-itemname::OAK LOG}% open=%{-shopopen::weekdays}% closed=%{-shopopen::holidays}%"
         if {-itemname::flame} is "&cFire Sword":
             broadcast "colormatch=yes"

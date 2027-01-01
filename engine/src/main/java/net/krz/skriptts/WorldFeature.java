@@ -152,7 +152,11 @@ final class WorldFeature extends Feature {
             Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
             if (l != null && l.getWorld() != null) {
                 Material mat = engine.materialOf(evalExpr(node(stmt.get("item")), ctx));
-                if (mat != null) l.getBlock().setType(mat);
+                if (mat != null) {
+                    Block block = l.getBlock();
+                    Blocks.emptyBefore(mat, block);
+                    block.setType(mat);
+                }
             }
             cont.run();
         });
@@ -214,7 +218,17 @@ final class WorldFeature extends Feature {
                 if (worlds.isEmpty()) return null;
                 w = worlds.get(0);
             }
-            return new Location(w, nx.doubleValue(), ny.doubleValue(), nz.doubleValue());
+            float yaw = 0;
+            float pitch = 0;
+            if (expr.get("yaw") != null) {
+                if (!(evalExpr(node(expr.get("yaw")), ctx) instanceof Number nyaw)) return null;
+                yaw = nyaw.floatValue();
+            }
+            if (expr.get("pitch") != null) {
+                if (!(evalExpr(node(expr.get("pitch")), ctx) instanceof Number npitch)) return null;
+                pitch = npitch.floatValue();
+            }
+            return new Location(w, nx.doubleValue(), ny.doubleValue(), nz.doubleValue(), yaw, pitch);
         });
         on.expression(List.of("xOf", "yOf", "zOf"), (expr, ctx) -> {
             Location l = asLocation(evalExpr(node(expr.get("target")), ctx));

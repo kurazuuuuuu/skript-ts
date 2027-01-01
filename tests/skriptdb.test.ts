@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dbExecute, emit, emitIr, isEngineOnlyScript, str, variable } from "../src/index.js";
+import { emit, emitIr, isEngineOnlyScript, str, variable } from "../src/index.js";
+import { dbExecute } from "../src/addons/database/index.js";
 import { skriptdbScript } from "../examples/skriptdb.js";
 import { welcomeScript } from "../examples/welcome.js";
 

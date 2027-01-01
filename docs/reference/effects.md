@@ -109,10 +109,20 @@ command("reward", null, [
   the first command, or use a statement instead of a command
   where there is one (`give`, `setBlockAt`): statements always
   act at once.
-- After a `wait`, in `every(...)` and in the events measured
-  (`onJoin`, `onToggleSneak`), commands run in place.
+- After a `wait`, in `every(...)` and in events, commands run
+  in place.
+- An event that a command causes is inside that command, so
+  commands in its body are held back as well: `onDamage` after
+  `/damage`, `onDeath` after `/kill`, `onLoad` after
+  `/skript-ts reload`. When no command is the cause, a fall
+  for example, the same events run them in place.
 
 (Measured with the same result under Skript 2.17.1 and the
-engine on Paper 1.21.11.
+engine on Paper 1.21.11, and with the engine on Paper 26.4.1:
+commands given by a player, by the console, by `execute run`
+and by another command; `onJoin`, `onQuit`, `onToggleSneak`,
+`onChat`, `onLeftClick`, `onRightClick`, `onBlockBreak`,
+`onDrop`, `onInventoryClose`, `onDamage`, `onDeath`, and
+`onRespawn`; `onLoad` with the engine only.
 `examples/behavior/consolehold.behavior.ts` pins the bodies
 of commands.)

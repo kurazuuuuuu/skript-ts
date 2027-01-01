@@ -4,7 +4,6 @@ import {
   argument,
   cmdArg,
   command,
-  defineBoss,
   equals,
   executeConsoleCommand,
   fmt,
@@ -23,6 +22,7 @@ import {
   wait,
   when,
 } from "../src/index.js";
+import { defineBoss } from "../src/addons/boss/index.js";
 
 // A boss with two phases and two skills (engine-only). It has 5000
 // health, far more than an entity can have, and everybody who took at

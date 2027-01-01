@@ -7,15 +7,18 @@ verification. Moved out of the README.
 
 Two stages, both required:
 
-1. **Golden tests** — `pnpm typecheck` and `pnpm test` (vitest). Every
-   construct and every sample program is compared against expected `.sk`
-   output in [`tests/fixtures/`](../tests/fixtures/). A new feature
+1. **Golden tests** — `pnpm typecheck` and `pnpm test` (vitest).
+   Constructs and sample programs are compared against the expected output
+   in [`tests/fixtures/`](../tests/fixtures/): the `.sk` text, or the IR of
+   [engine-only](reference.md#the-sk-output) ones. A new feature
    adds `tests/golden/<feature>.test.ts`, named like its folder in
    `src/features/`, and its fixtures. The tests of some older features,
    such as `tests/sidebar.test.ts`, are directly in `tests/`.
-2. **Real server check** — the emitted sample `.sk` files are loaded by an
-   actual Paper server with the Skript plugin, and the console log must
-   show no Skript errors. The server harness lives in `server/`
+2. **Real server check** — an actual Paper server loads the samples and
+   the [behavior tests](#behavior-tests) play them, with the engine
+   (`verify --engine`) and, for what has a `.sk` form, with the Skript
+   plugin (`verify`). There the console log must show no Skript errors.
+   The server harness lives in `server/`
    (gitignored): Paper 1.21.11, Skript 2.17.1, Temurin JDK 21.
    `pnpm exec tsx examples/to-sk-files.ts` regenerates the `.sk` files
    of the five core samples (welcome, kit, chatlog, death, spawn) into
@@ -73,6 +76,13 @@ then the jar built inside the skript-ts package — so a submodule
 consumer needs no bridge copy of the jar at the project root. The
 engine directory is chosen as a unit: the pinned PlaceholderAPI
 companion comes from the same directory as the jar.
+
+In a checkout of this repository, `verify --engine` also deploys the
+real Vault and the plugin of `engine/test-plugin/`, which gives it an
+economy, for the sample `vault`. Without them (`engine/fetch-libs.sh`
+and `engine/build.sh` make them) its suite checks only what happens
+without Vault. No other project gets them, and neither does a server
+that `watch` deploys to.
 
 `verify` runs: Type check → Transform → Deploy → Server start → Load
 check (initial load plus `skript reload all`) → Behavior tests → Stop.

@@ -7,8 +7,9 @@ import java.util.logging.Logger;
 /**
  * One warning per distinct unknown item/block name.
  *
- * Paint fills, the paint replace option and setBlockAt resolve
- * item names through Engine.materialOf; a name that resolves to
+ * Paint fills, the paint replace option, setBlockAt, giveItem and
+ * the with... item builders resolve item names through
+ * Engine.materialOf; a name that resolves to
  * no material used to be a silent no-op (a misspelled name such
  * as "stnoe" painted nothing and logged nothing). Now the first
  * resolution attempt for each distinct name logs one warning,
@@ -52,7 +53,7 @@ final class MaterialWarnings {
         if (logger != null) {
             logger.warning(
                     "skript-ts: unknown item/block name '" + trimmed + "' resolves to no material"
-                            + " (paint fill / replace / setBlock are no-ops for it;"
+                            + " (nothing is given, painted or placed for it;"
                             + " check the spelling against the canonical material names)");
         }
         return true;

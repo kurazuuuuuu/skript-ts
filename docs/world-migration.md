@@ -12,7 +12,7 @@ replaying the files from Ver.1, so no snapshots are kept.
 
 | Bytes | Content                                                      |
 | ----- | ------------------------------------------------------------ |
-| 8     | `STSWLD1\n`                                                  |
+| 8     | `STSWLD1\n`; `STSWLD2\n` when the header has `outside`       |
 | 32    | SHA-256 of the rest of the file; this is the file's **hash** |
 | rest  | gzip of: header length (u32, big endian), header JSON, cells |
 
@@ -20,6 +20,15 @@ The header has `version`, `name`, `parent` (the hash of the previous
 file, empty for Ver.1), `changed` (number of cells), `palette` (block
 texts) and `pairs` (`[before, after]` palette indexes). Because the
 hash covers `parent`, it stands for the whole history up to that Ver.
+
+A Ver. made with `make --server-dir` also has `outside`: the numbers
+(from 1 on) of the pairs whose cells are not part of the drawing, such as
+a fence that now joins a drawn one. The engine writes them only where the
+block on the other side of the pair stands, so that the file does no harm
+on another server; when the files are replayed to make the next
+Ver., those cells are skipped, and stay unmanaged. Such a file starts with
+`STSWLD2`, so that an older engine, which would write those cells
+without looking, refuses it.
 
 Cells are a stream of LEB128 variable-length integers, zigzag-coded
 where marked signed:
@@ -64,7 +73,8 @@ blocks exist on this server, and that the height fits.
 The applied Ver. is in the world's own folder, in
 `skript-ts-world.json`, so it travels with backups of that folder. (On servers
 that keep each dimension in a folder of its own, that is
-`world/dimensions/minecraft/overworld/`.)
+`world/dimensions/minecraft/overworld/`. An update to such a server leaves the
+file of the main world in `world/`; the engine moves it from there.)
 
 ```json
 { "version": 1, "hash": "…", "pending": { "version": 2, "hash": "…" } }

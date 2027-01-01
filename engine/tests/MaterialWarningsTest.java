@@ -70,6 +70,14 @@ public final class MaterialWarningsTest {
         check(engine.materialOf(null) == null, "a missing value yields no material");
         check(capturing.messages.size() == 3, "known names and missing values never warn");
 
+        // giveItem and the with... builders go through Engine.itemOf.
+        Engine giving = new Engine(null, capturing.logger);
+        check(giving.itemOf("ruby") == null, "an unknown name is no item");
+        check(capturing.messages.size() == 4 && capturing.messages.get(3).contains("'ruby'"),
+                "itemOf warned about the name");
+        check(giving.itemOf("ruby") == null && giving.itemOf(null) == null, "no item, the second time and for no value");
+        check(capturing.messages.size() == 4, "neither of them warns");
+
         // The remembered set is capped: past the cap, new unknown
         // names stay silent instead of growing set and log forever.
         MaterialWarnings capped = new MaterialWarnings(capturing.logger);
@@ -78,7 +86,7 @@ public final class MaterialWarningsTest {
             if (capped.warnOnce("unknown-" + i)) logged++;
         }
         check(logged == 256, "warnings stop at the cap (logged " + logged + ")");
-        check(capturing.messages.size() == 3 + 256, "the cap bounds the log lines too");
+        check(capturing.messages.size() == 4 + 256, "the cap bounds the log lines too");
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

@@ -34,7 +34,7 @@ import {
 } from "./console.js";
 import { mixFill, noiseFill, uniformFill } from "./fill.js";
 import { corners, paintShape, walkSize, type Point, type Shape } from "./region.js";
-import { Store, indexSegment } from "./store.js";
+import { Store, indexSegment, tableLiteralSegment, tableRuntimeSegment } from "./store.js";
 import {
   Unknown,
   arithmetic,
@@ -336,7 +336,7 @@ class Evaluator {
         } else if (top.kind === "tableDef") {
           const entries = new Map<string, Value>();
           for (const [key, value] of top.entries) {
-            const segment = indexSegment(key);
+            const segment = tableLiteralSegment(key);
             if (!(segment instanceof Unknown)) entries.set(segment, value);
           }
           this.tables.set(top.name.toLowerCase(), entries);
@@ -1424,7 +1424,10 @@ class Evaluator {
       case "tableGet": {
         const key = this.expr(expr.key, ctx);
         if (key instanceof Unknown) return key;
-        const segment = indexSegment(key);
+        const segment =
+          expr.key.kind === "string" || expr.key.kind === "number"
+            ? tableLiteralSegment(key)
+            : tableRuntimeSegment(key);
         if (segment instanceof Unknown) return segment;
         const value = this.tables.get(expr.name.toLowerCase())?.get(segment);
         if (value !== undefined) return value;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emit, emitIr, isEngineOnlyScript, onPlaceholderRequest } from "../src/index.js";
+import { emit, emitIr, isEngineOnlyScript } from "../src/index.js";
+import { onPlaceholderRequest } from "../src/addons/placeholders/index.js";
 import { ersatzScript } from "../examples/ersatz.js";
 import { welcomeScript } from "../examples/welcome.js";
 

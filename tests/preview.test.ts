@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as t from "../src/index.js";
 import type { Cond, Expr, ExtArgs, Stmt } from "../src/index.js";
+import { httpBody, httpStatus } from "../src/addons/http/index.js";
 import { knownBlockNames } from "../src/preview/colors.js";
 import {
   type EvaluateOptions,
@@ -443,7 +444,7 @@ describe("preview of the logic around blocks", () => {
         t.command("bump", null, [t.set(n, t.num(9))]),
         t.command("go", null, [t.set(n, t.num(2)), ...change, t.wait(1, "ticks"), row]),
       ]);
-    const unseen = t.httpStatus(); // any value only a server has
+    const unseen = httpStatus(); // any value only a server has
     const ext = (args: ExtArgs): Stmt => ({ kind: "extStmt", id: "kit:load", args });
     const value: Expr = { kind: "extExpr", id: "kit:read", args: { into: n } };
     const test: Cond = { kind: "extCond", id: "kit:test", args: { into: n } };
@@ -508,7 +509,7 @@ describe("preview of the logic around blocks", () => {
         run: ["/go"],
       });
     const teleport = t.teleport(t.player(), at(50, 70, 50));
-    const unseen = t.httpStatus();
+    const unseen = httpStatus();
     for (const move of [
       teleport,
       t.setVelocity(t.player(), t.num(0), t.num(1), t.num(0)),
@@ -573,7 +574,7 @@ describe("preview of the logic around blocks", () => {
     const m = t.localVar("m");
     const again = (): Expr => t.call("fib", t.fmt(m));
     const fib = t.defineFunction("fib", [t.param("m", "text")], "text", [
-      t.ifElse(t.equals(m, t.httpBody()), [t.returnValue(m)]),
+      t.ifElse(t.equals(m, httpBody()), [t.returnValue(m)]),
       t.returnValue(t.fmt(again(), again())),
     ]);
     const started = performance.now();
@@ -589,7 +590,7 @@ describe("preview of the logic around blocks", () => {
   it("does not take entries deep below a list it lost as unset", () => {
     const grid = (...path: Expr[]) => t.localVar("grid", ...path);
     const entry = grid(t.num(1), t.num(2));
-    const write = t.set(grid(t.httpStatus(), t.num(2)), t.num(70));
+    const write = t.set(grid(httpStatus(), t.num(2)), t.num(70));
     const fallback = t.ifElse(t.isSet(entry), [], [place(0, 64, 0)]);
     expect(run([fallback]).notes).toEqual([]);
     expect(run([write, fallback]).notes).toMatchObject([{ what: "condition" }]);
@@ -706,6 +707,27 @@ describe("choosing what to preview", () => {
     const result = evaluate([{ name: "paint.ts", script: paintScript }], { at: [0, 64, 0] });
     expect(blocks(result)).toHaveLength(98);
     expect(result.skipped).toEqual([]);
+  });
+});
+
+describe("preview of table keys", () => {
+  it("canonicalizes a literal numeric key but uses a runtime text key verbatim", () => {
+    const nums = t.table("previewnums", { "5": 50, "0x10": 99 });
+    const result = preview(
+      [
+        nums,
+        t.command("go", null, [
+          t.set(t.variable("want"), "05"),
+          // Literal "05" and 16 address their entries.
+          t.ifElse(t.equals(nums.get("05"), t.num(50)), [place(0, 64, 0)]),
+          t.ifElse(t.equals(nums.get(16), t.num(99)), [place(1, 64, 0)]),
+          // The text "05" arriving from a variable misses, as under Skript.
+          t.ifElse(t.equals(nums.get(t.variable("want")), t.num(50)), [place(2, 64, 0)]),
+        ]),
+      ],
+      { run: ["/go"] },
+    );
+    expect(blocks(result)).toEqual(["0,64,0 stone", "1,64,0 stone"]);
   });
 });
 

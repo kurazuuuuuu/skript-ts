@@ -103,7 +103,10 @@ final class ExtensionsFeature extends Feature {
         @Override
         public Object value(String arg) {
             Object raw = args.get(arg);
-            if (raw instanceof Map<?, ?>) return evalExpr(node(raw), ctx);
+            if (raw instanceof Map<?, ?> m) {
+                boolean text = "string".equals(m.get("kind")) || "format".equals(m.get("kind"));
+                return text ? engine.renderForExtension(node(raw), ctx) : evalExpr(node(raw), ctx);
+            }
             if (raw instanceof Number n) return n.doubleValue();
             return raw;
         }
@@ -113,7 +116,7 @@ final class ExtensionsFeature extends Feature {
             // A text expression renders the way builtin text slots
             // do (literals and formats are color-parsed as one text).
             Object raw = args.get(arg);
-            if (raw instanceof Map<?, ?>) return renderText(node(raw), ctx);
+            if (raw instanceof Map<?, ?>) return engine.renderForExtension(node(raw), ctx);
             Object v = value(arg);
             return v == null ? null : stringify(v);
         }

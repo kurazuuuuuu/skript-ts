@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -50,6 +51,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     private ExecutorService variablesWriter;
     private Engine engine;
     private Extensions extensions;
+    private PluginApis pluginApis;
     private net.krz.skriptts.api.Extension builtins;
     private WebSockets websockets;
     private Urls urls;
@@ -198,6 +200,18 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         engine.setExtensions(extensions);
         getServer().getServicesManager().register(
                 net.krz.skriptts.api.SkriptTsApi.class, extensions, this, ServicePriority.Normal);
+        pluginApis = new PluginApis(this, extensions, new PluginApis.Host() {
+            @Override
+            public Plugin plugin(String name) {
+                Plugin plugin = getServer().getPluginManager().getPlugin(name);
+                return plugin != null && plugin.isEnabled() ? plugin : null;
+            }
+
+            @Override
+            public Object service(Class<?> type) {
+                return getServer().getServicesManager().load(type);
+            }
+        }, getLogger());
         // The builtin slices that run on the extension mechanism
         // (namespace "skript-ts") register onto this one handle.
         builtins = extensions.registerBuiltins(this, "builtin");
@@ -309,7 +323,9 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
-        if (extensions != null && event.getPlugin() != this) extensions.unregisterAll(event.getPlugin());
+        if (extensions == null || event.getPlugin() == this) return;
+        extensions.unregisterAll(event.getPlugin());
+        pluginApis.pluginDisabled(event.getPlugin());
     }
 
     @Override
@@ -799,6 +815,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // so they are dropped (documented phase 7 semantics).
         if (timers != null) timers.clearAll();
         List<String> failedHooks = engine.programEnds();
+        pluginApis.clear();
         Path dir = getDataFolder().toPath().resolve("scripts");
         List<Map<String, Object>> tops = new ArrayList<>();
         List<String> failedFiles = new ArrayList<>();
@@ -844,7 +861,8 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     // extensions are not all served by a registered
                     // plugin is refused as a whole, instead of
                     // running with statements that do nothing.
-                    String refusal = extensions.checkScript(root);
+                    String refusal = pluginApis.declare(root);
+                    if (refusal == null) refusal = extensions.checkScript(root);
                     if (refusal != null) {
                         throw new IllegalArgumentException(refusal);
                     }

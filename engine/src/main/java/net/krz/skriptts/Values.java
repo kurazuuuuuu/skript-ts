@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,16 +55,28 @@ final class Values {
      * Skript's compare equality, as verified against the real
      * Skript 2.17.1: a missing value (null) is never equal to
      * anything, not even to another missing value; numbers compare
-     * numerically; texts compare case-insensitively; values of
-     * different types are never equal (a number is not equal to its
-     * text form); anything else compares by identity/equality of
-     * the underlying object (players, worlds, locations, booleans).
+     * numerically, see {@link #compareNumbers}; texts compare
+     * case-insensitively; a connected player equals their name, and
+     * an entity or a block the place where it is; other values of different
+     * types are never equal (a number is not equal to its text
+     * form); anything else compares by identity/equality of the
+     * underlying object (players, worlds, locations, booleans). A
+     * list equals the same values in the same order, and also a
+     * value that every one of its entries equals.
      * Inequality is the exact boolean negation of this, so an
      * incomparable pair is "not equal" — matching Skript's negated
      * compare patterns.
      */
     static boolean valuesEqual(Object a, Object b) {
         if (a == null || b == null) return false;
+        if (a instanceof List<?> || b instanceof List<?>) {
+            if (a instanceof List<?> la && b instanceof List<?> lb && la.size() == lb.size()) {
+                boolean same = true;
+                for (int i = 0; same && i < la.size(); i++) same = valuesEqual(la.get(i), lb.get(i));
+                if (same) return true;
+            }
+            return forAll(a, b, Values::valuesEqual);
+        }
         // A timespan equals only another timespan with the
         // same millisecond count (eternity equals eternity);
         // it never equals a number or a text (probed).
@@ -76,10 +89,19 @@ final class Values {
             return a instanceof SkriptDate da && b instanceof SkriptDate db && da.epochMs == db.epochMs;
         }
         if (a instanceof Number na && b instanceof Number nb) {
-            Integer relation = relation(na.doubleValue(), nb.doubleValue());
-            return relation != null && relation == 0;
+            return compareNumbers(na.doubleValue(), nb.doubleValue()) == 0;
         }
-        if (a instanceof String sa && b instanceof String sb) return sa.equalsIgnoreCase(sb);
+        if (a instanceof String sa && b instanceof String sb) {
+            if (sa.equalsIgnoreCase(sb)) return true;
+            // A formatted text equals one that would look the same when
+            // shown; two texts as written do not (probed).
+            return (Texts.isFormatted(sa) || Texts.isFormatted(sb))
+                    && Texts.colorize(sa).equalsIgnoreCase(Texts.colorize(sb));
+        }
+        if (a instanceof Player p && b instanceof String s && p.getName().equalsIgnoreCase(s)) return true;
+        if (a instanceof String s && b instanceof Player p && p.getName().equalsIgnoreCase(s)) return true;
+        if (a instanceof Location l && (b instanceof Entity || b instanceof Block)) return l.equals(asLocation(b));
+        if (b instanceof Location l && (a instanceof Entity || a instanceof Block)) return l.equals(asLocation(a));
         // Blocks and items compare by type against the subset's
         // text-form item literals ("dirt", "grass block" — the
         // `item` expression evaluates to its name as a String):
@@ -88,11 +110,23 @@ final class Values {
         String aType = typeNameOf(a);
         String bType = typeNameOf(b);
         if (aType != null && b instanceof String sb) return aType.equalsIgnoreCase(sb) || isEntityNamed(a, sb);
-        if (bType != null && a instanceof String sa) return bType.equalsIgnoreCase(sa) || isEntityNamed(b, sa);
+        if (bType != null && a instanceof String sa) {
+            // The right side is what the left one must have: one
+            // without a name is not equal to one that has a name.
+            if (b instanceof ItemStack ib) return bType.equalsIgnoreCase(sa) && isPlainItem(ib);
+            return bType.equalsIgnoreCase(sa) || isEntityNamed(b, sa);
+        }
         if (a instanceof Block ba && b instanceof Block bb) {
             return ba.getType() == bb.getType()
                     && ba.getX() == bb.getX() && ba.getY() == bb.getY() && ba.getZ() == bb.getZ()
                     && ba.getWorld().equals(bb.getWorld());
+        }
+        // A block is one plain item of its kind (probed).
+        if (a instanceof Block ba && b instanceof ItemStack ib) {
+            return ba.getType() == ib.getType() && (ib.getType().isAir() || isPlainItem(ib));
+        }
+        if (a instanceof ItemStack ia && b instanceof Block bb) {
+            return ia.getType() == bb.getType() && ia.getAmount() == 1;
         }
         if (a instanceof ItemStack ia && b instanceof ItemStack ib) {
             // Type + amount, plus the directional meta match
@@ -106,6 +140,27 @@ final class Values {
         }
         if (a.getClass() != b.getClass()) return false;
         return a.equals(b);
+    }
+
+    /** Whether a comparison holds for each value of the one side with each of the other. */
+    static boolean forAll(Object a, Object b, java.util.function.BiPredicate<Object, Object> holds) {
+        for (Object x : a instanceof List<?> l ? l : java.util.Collections.singletonList(a)) {
+            for (Object y : b instanceof List<?> l ? l : java.util.Collections.singletonList(b)) {
+                if (!holds.test(x, y)) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The original's order of two numbers: closer than 1e-10 they
+     * are equal, so 0.1 + 0.2 is 0.3. NaN equals itself and is less
+     * than every other number, which in turn is less than NaN. All
+     * probed.
+     */
+    static int compareNumbers(double x, double y) {
+        if (x == y || Double.isNaN(x) && Double.isNaN(y) || Math.abs(x - y) < 1e-10) return 0;
+        return x > y ? 1 : -1;
     }
 
     /**
@@ -240,12 +295,12 @@ final class Values {
     }
 
     /**
-     * The numeric ordering relation of two values, or null when
-     * they cannot be ordered. Only numbers can be ordered in
-     * Skript (texts have no ordering comparator, and mixed types
-     * are incomparable), and NaN orders against nothing.
+     * The ordering of two values, or null when neither is greater
+     * than the other and they are not equal either. Only numbers,
+     * timespans and dates have an order in Skript, but equal values
+     * of any kind are also "greater than or equal" (probed).
      */
-    static Integer numericRelation(Object a, Object b) {
+    static Integer relation(Object a, Object b) {
         // Two timespans relate by their millisecond counts
         // (eternity greatest); a timespan against anything
         // else is incomparable (probed: ordering against a
@@ -257,19 +312,10 @@ final class Values {
         // incomparable.
         if (a instanceof SkriptDate da && b instanceof SkriptDate db) return da.compareTo(db);
         if (a instanceof SkriptDate || b instanceof SkriptDate) return null;
-        if (!(a instanceof Number na) || !(b instanceof Number nb)) return null;
-        return relation(na.doubleValue(), nb.doubleValue());
-    }
-
-    /**
-     * How two numbers relate: -1, 0 or 1, or null when one is NaN.
-     * Numbers less than 1e-10 apart are equal in every comparison,
-     * however large they are: 0.1 + 0.2 is 0.3 and is not greater
-     * than it (probed).
-     */
-    private static Integer relation(double x, double y) {
-        if (Double.isNaN(x) || Double.isNaN(y)) return null;
-        return x == y || Math.abs(x - y) < 1e-10 ? 0 : x < y ? -1 : 1;
+        if (a instanceof Number na && b instanceof Number nb) {
+            return compareNumbers(na.doubleValue(), nb.doubleValue());
+        }
+        return valuesEqual(a, b) ? 0 : null;
     }
 
     /**
@@ -311,8 +357,8 @@ final class Values {
         // Dates (feedback C3, probed): a date plus or minus a
         // timespan is the shifted date; every other pairing that
         // involves a date — a timespan plus a date, a date minus
-        // a date, a date with a number, a missing partner — has
-        // no value.
+        // a date, a date with a number, nothing plus a date — has
+        // no value. Plus or minus a missing value it stays as it is.
         if (a instanceof SkriptDate || b instanceof SkriptDate) {
             if ("+".equals(op) && a instanceof SkriptDate da && b instanceof Timespan tb) {
                 return da.plus(tb);
@@ -320,6 +366,7 @@ final class Values {
             if ("-".equals(op) && a instanceof SkriptDate da && b instanceof Timespan tb) {
                 return da.minus(tb);
             }
+            if (b == null && ("+".equals(op) || "-".equals(op))) return a;
             return null;
         }
         if (a instanceof Timespan || b instanceof Timespan) {
@@ -339,7 +386,8 @@ final class Values {
             case "-" -> x - y;
             case "*" -> product(x, y);
             case "/" -> x / y;
-            case "mod" -> x - Math.floor(x / y) * y;
+            // For -2 and 1/3 this is 1/3 and not 0, as in Skript (probed).
+            case "mod" -> (x % y + y) % y;
             default -> null;
         };
     }
@@ -459,5 +507,15 @@ final class Values {
 
     static double num(Object value) {
         return value instanceof Number n ? n.doubleValue() : 0.0;
+    }
+
+    /** The players a value holds: one player, or every player in a list. */
+    static List<Player> playersOf(Object value) {
+        List<Player> players = new ArrayList<>();
+        if (value instanceof Player p) players.add(p);
+        if (value instanceof List<?> values) {
+            for (Object v : values) if (v instanceof Player p) players.add(p);
+        }
+        return players;
     }
 }
