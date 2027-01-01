@@ -71,10 +71,19 @@ export const gameRuleScript: Script = script(
     ...tell("disableRaids", gameRuleOf("disableRaids")),
     ...tell("raids", gameRuleOf("raids")),
     set(localVar("radius0"), gameRuleOf("fire_spread_radius_around_player")),
+    // Set the radius away from the default 128 first, so writing true
+    // has to change it to prove it does anything.
+    setGameRule("fire_spread_radius_around_player", 3),
+    ...tell("doFireTick", gameRuleOf("doFireTick")),
+    ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
     setGameRule("doFireTick", true),
     ...tell("doFireTick", gameRuleOf("doFireTick")),
     ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
     setGameRule("doFireTick", 3),
+    ...tell("doFireTick", gameRuleOf("doFireTick")),
+    ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
+    // Writing false sets it to 0, and it reads false there.
+    setGameRule("doFireTick", false),
     ...tell("doFireTick", gameRuleOf("doFireTick")),
     ...tell("fire_spread_radius_around_player", gameRuleOf("fire_spread_radius_around_player")),
     setGameRule("fire_spread_radius_around_player", asNum(localVar("radius0"))),

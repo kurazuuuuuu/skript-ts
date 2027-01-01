@@ -35,6 +35,37 @@ const onlyEngine = (d: Difference): boolean => nothing(d.skript) && !nothing(d.e
 const reads = (d: Difference, change: (skript: string) => string): boolean =>
   type(d.skript) === type(d.engine) && change(text(d.skript)) === text(d.engine);
 
+/** Skript reads these block values as 0 airs; the engine keeps the largest whole number. */
+const INFINITE_BLOCKS = new Map([
+  ["grass block", "=grass block|<none>|2147483647 grass blocks"],
+  ["chest block", "=chest|<none>|2147483647 chests"],
+]);
+
+/** The engine's result for a chest inventory that Skript ended the script on. */
+const chestResult = (form: string): string | undefined =>
+  form === "text"
+    ? "=<none>|<none>|<inventory of <none>>"
+    : form === "variable" || form === "direct"
+      ? "=chest inventory|<none>|inventory of <none>"
+      : undefined;
+
+/** The result of a crafting grid name, or custom name, that Skript prints as a language key. */
+const craftingName = (d: Difference): boolean => {
+  if (!of(d, "nameOf", "customNameOf") || d.inputs["target"] !== "player's inventory") return false;
+  const textForm = d.probe.form === "text";
+  const singleForm = d.probe.form === "variable" || d.probe.form === "direct";
+  if (!textForm && !singleForm) return false;
+  const skript = textForm
+    ? "=<none>|<none>|<<lang:container.crafting>>"
+    : "=<none>|<none>|<lang:container.crafting>";
+  if (d.skript !== skript) return false;
+  // The engine type of these is text, which untyped() turns into <none> because Skript has no type.
+  if (of(d, "nameOf")) {
+    return d.engine === (textForm ? "=<none>|<none>|<Crafting>" : "=<none>|<none>|Crafting");
+  }
+  return d.engine === (textForm ? "=<none>|<none>|<<none>>" : "-");
+};
+
 const COMPARISONS = ["equals", "notEquals", "greaterOrEqual", "lessOrEqual", "contains"];
 const TEXT_EXPRESSIONS = [
   "arith",
@@ -131,7 +162,10 @@ export const KNOWN: readonly Known[] = [
     doc: CONVERSIONS,
     says: "An infinite amount of a block is `0 airs` in Skript",
     matches: (d) =>
-      of(d, "itemWithAmount") && d.inputs["amount"] === "1/0" && text(d.skript) === "0 airs",
+      of(d, "itemWithAmount") &&
+      d.inputs["amount"] === "1/0" &&
+      d.skript === "=air|<none>|0 airs" &&
+      d.engine === INFINITE_BLOCKS.get(d.inputs["base"] ?? ""),
   },
   {
     doc: CONVERSIONS,
@@ -162,8 +196,7 @@ export const KNOWN: readonly Known[] = [
   {
     doc: CONVERSIONS,
     says: "prints `<lang:container.crafting>` in Skript",
-    matches: (d) =>
-      of(d, "nameOf", "customNameOf") && text(d.skript).includes("<lang:container.crafting>"),
+    matches: craftingName,
   },
   {
     doc: ENTITIES,
@@ -201,12 +234,17 @@ export const KNOWN: readonly Known[] = [
   {
     doc: "docs/reference/items.md",
     says: "while Skript ends the script there",
-    matches: (d) => of(d, "chestInventory") && d.skript === "!",
+    matches: (d) =>
+      of(d, "chestInventory") && d.skript === "!" && d.engine === chestResult(d.probe.form),
   },
   {
     doc: "docs/reference/items.md",
     says: "Skript reads `3 stone` as a stack of 3",
-    matches: (d) => of(d, "item") && d.probe.name.includes('"3 dirt"'),
+    matches: (d) =>
+      of(d, "item") &&
+      d.probe.name.includes('"3 dirt"') &&
+      d.skript === "=dirt|<none>|3 dirts" &&
+      d.engine === "=<none>|<none>|3 dirt",
   },
   {
     doc: "docs/parity.md",

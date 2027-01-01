@@ -38,7 +38,8 @@ export default defineBehavior(async (t) => {
     // With keeping: the handler still sees them, and they stay.
     await t.console("decaykeep");
     await t.sleep(500);
-    const kept = bot.waitForMessage("decay: 'oak leaves' at 1607.5, -59.5, 1600.5");
+    const keptMark = bot.mark();
+    const kept = bot.waitNew(keptMark, /decay: 'oak leaves' at 1607\.5, -59\.5, 1600\.5/);
     await placeLeaves();
     await kept;
     await t.sleep(3000);

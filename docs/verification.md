@@ -123,7 +123,10 @@ with many plugins, where 512m may not hold.
 `SKRIPT_TS_SERVER_HEAP` and `SKRIPT_TS_SERVER_JVM_ARGS` override
 the heap and append extra JVM arguments. A server never outlives the
 process that started it, not even when that is killed: a small shell
-next to it notices and stops it.
+next to it notices and stops it. On Windows that watcher is not used
+(`stopAfterParent` does nothing there), so a server whose process is
+killed may stay running; stop it from its console or with the task
+manager.
 
 For semantics probes there is a resident mode: `probe start` boots the
 sandbox once under a background host process, each
