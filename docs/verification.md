@@ -169,6 +169,11 @@ loaded chunks and change game rules, difficulty, time and weather either
 way (see [Behavior tests](#behavior-tests)). Do not run them on a server
 you play on.
 
+It also writes `spawn-protection=0` to the sandbox's `server.properties`.
+With spawn protection on, the server silently ignores right clicks near
+the spawn by every bot that is no operator, as soon as any suite has
+made one an operator.
+
 The behavior stage dominates a full run (measured at roughly 90% of
 the total), so for the inner dev loop `verify --fast` runs a
 deterministic one-in-three subsample of the behavior suites instead:
