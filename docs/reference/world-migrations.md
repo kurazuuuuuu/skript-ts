@@ -115,7 +115,12 @@ the states that come from the blocks around:
   another server, `up` leaves it alone.
   `connect: { outside: false }` leaves them alone. Once a
   Ver. was made with a server in view, later ones need
-  `--server-dir` as well.
+  `--server-dir` as well. A `base` function is also asked
+  about the cells beside and above the drawing, outside its
+  own range; where it throws or has no answer, the cell
+  counts as air there. A cell the last Ver. drew and this
+  one no longer does becomes its `base` block by the diff
+  alone — it is not joined from outside as well.
 - **Existing worlds.** Turning `connect` on puts every
   block that should have joined into the next Ver. To keep
   the Vers. so far reproducible from the definition, name
