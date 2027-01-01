@@ -446,6 +446,138 @@ public final class VariablesSaveTest {
         check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the abandoned writer thread ends");
     }
 
+    /**
+     * Once a save() wait has timed out and no write has succeeded
+     * since, the next save() must not wait the full bound again:
+     * while stopping, every variable change calls save(), so a
+     * full bound per change adds up. The further write is made to
+     * fail fast (the file is a directory in a read-only folder),
+     * so no write ever succeeds and the short bound must apply.
+     */
+    private static void secondSaveWaitsBrieflyAfterATimeout(Path dir) throws Exception {
+        Path sub = Files.createDirectory(dir.resolve("second-save"));
+        if (Files.getFileAttributeView(sub, PosixFileAttributeView.class) == null) {
+            System.out.println("ok - the second save case cannot be staged without POSIX permissions");
+            return;
+        }
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        boolean stillWritable = Files.isWritable(sub);
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        if (stillWritable) {
+            System.out.println("ok - the second save case cannot be staged where a read-only folder still writes (root?)");
+            return;
+        }
+        Path file = sub.resolve("variables.json");
+        Files.createDirectory(file);
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest second save writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.stuckSaveTimeoutMillis = 100;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started and is stuck (second save case)");
+        vars.set("n", 2.0);
+        Files.setPosixFilePermissions(sub,
+                EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        try {
+            long started = System.nanoTime();
+            vars.save();
+            long firstElapsed = (System.nanoTime() - started) / 1_000_000;
+            check(firstElapsed >= 250 && firstElapsed < 5_000,
+                    "the first save() waits its bound for the stuck write (" + firstElapsed + " ms)");
+            check(warnings.stream().anyMatch(w -> w.contains("did not finish within 300 ms")),
+                    "and warns that the wait timed out: " + warnings);
+
+            vars.set("n", 3.0);
+            tick(ticks);
+            vars.saveTimeoutMillis = 3_000;
+            started = System.nanoTime();
+            vars.save();
+            long secondElapsed = (System.nanoTime() - started) / 1_000_000;
+            check(secondElapsed < 1_500,
+                    "the second save(), with no write successful since, waits only briefly (" + secondElapsed + " ms)");
+            check(warnings.stream().anyMatch(w -> w.contains("did not finish within 100 ms")),
+                    "and its warning names the short bound: " + warnings);
+        } finally {
+            releaseWriter.countDown();
+            Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        }
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the abandoned writer threads end");
+    }
+
+    /**
+     * A successful write ends the short waits: once one has
+     * landed, save() waits its full bound again.
+     */
+    private static void saveWaitsFullyAgainAfterASuccessfulWrite(Path dir) throws Exception {
+        Path file = dir.resolve("recovers.json");
+        List<String> warnings = Collections.synchronizedList(new ArrayList<>());
+        List<Runnable> ticks = new ArrayList<>();
+        CountDownLatch writerStarted = new CountDownLatch(1);
+        CountDownLatch releaseWriter = new CountDownLatch(1);
+        ExecutorService writer = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "VariablesSaveTest recovering writer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Variables vars = new Variables(file, loggerTo(warnings), ticks::add, task -> writer.execute(() -> {
+            writerStarted.countDown();
+            try {
+                releaseWriter.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            task.run();
+        }));
+        vars.saveTimeoutMillis = 300;
+        vars.stuckSaveTimeoutMillis = 100;
+        vars.set("n", 1.0);
+        tick(ticks);
+        check(writerStarted.await(5, TimeUnit.SECONDS), "the background write started and is stuck (recovery case)");
+        vars.set("n", 2.0);
+        try {
+            vars.save();
+            check(read(file).equals("{\"n\":2}\n"), "the first save() times out and its own write lands: " + read(file).strip());
+
+            vars.set("n", 3.0);
+            tick(ticks);
+            vars.saveTimeoutMillis = 600;
+            long started = System.nanoTime();
+            vars.save();
+            long elapsed = (System.nanoTime() - started) / 1_000_000;
+            check(elapsed >= 500 && elapsed < 5_000,
+                    "after that success the next save() waits its full bound again (" + elapsed + " ms)");
+            check(warnings.stream().anyMatch(w -> w.contains("did not finish within 600 ms")),
+                    "and its warning names the full bound: " + warnings);
+            check(read(file).equals("{\"n\":3}\n"), "and its own write lands again: " + read(file).strip());
+        } finally {
+            releaseWriter.countDown();
+        }
+        writer.shutdown();
+        check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the abandoned writer threads end");
+        check(read(file).equals("{\"n\":3}\n"),
+                "without an abandoned write replacing it afterwards: " + read(file).strip());
+    }
+
     private static Logger loggerTo(List<String> warnings) {
         Logger logger = Logger.getAnonymousLogger();
         logger.setUseParentHandlers(false);
@@ -596,6 +728,8 @@ public final class VariablesSaveTest {
         doesNotHangOnAStuckWriter(dir);
         doesNotHangOnAStuckFinalWrite(dir);
         doesNotClaimSuccessWhenTheFurtherWriteFails(dir);
+        secondSaveWaitsBrieflyAfterATimeout(dir);
+        saveWaitsFullyAgainAfterASuccessfulWrite(dir);
         logsFailures(dir);
         savesBesideBrokenValues(dir);
 
