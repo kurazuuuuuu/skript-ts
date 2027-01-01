@@ -1019,11 +1019,16 @@ describe("four small programs", () => {
     console: program({ kind: "executeConsoleCommand", command: text("say hi") }),
   };
   const used = new Map(Object.entries(irs).map(([name, ir]) => [name, featuresOf(ir)]));
+  // One suite of its own name each.
+  const own = new Suites(
+    new Map(Object.keys(irs).map((name) => [`${name}.behavior.ts`, ""])),
+    new Set(Object.keys(irs)),
+  );
   const planned = (name: string, from: string, to: string): string | null => {
     expect(javaSource(name)).toContain(from);
     const plan = new ModePlan();
     const head = engineWith({ [name]: javaSource(name).replace(from, to) });
-    planJava(name, engine, head, used, new Set(Object.keys(irs)), plan);
+    planJava(name, engine, head, used, own, plan);
     return plan.value();
   };
 
