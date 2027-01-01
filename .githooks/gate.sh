@@ -365,6 +365,13 @@ if ! passed gate; then
     leave tests
     echo "$done_list" >"$pass.gate"
 fi
+# For the server, unless the checks just built it in this new checkout.
+if $engine_planned && [ ! -f engine/build/skript-ts.jar ]; then
+    enter tests 1
+    start engine-jar run_engine_jar
+    finish || exit 1
+    leave tests
+fi
 
 # The review waits for an answer most of the time, so the server
 # verification runs beside it. Fails only when there is a Crit.
@@ -417,9 +424,6 @@ elif ! passed verify; then
         done_list+="skript [${skript:-load}] "
     fi
     if $engine_planned; then
-        # Always, because the jar of another commit may still be there.
-        start engine-jar run_engine_jar
-        finish || exit 1
         start verify-engine run_verify engine 28572 "$engine"
         finish || exit 1
         done_list+="engine [${engine:-load}]"
@@ -433,7 +437,7 @@ if [ -n "$review_pid" ]; then wait "$review_pid" || exit 1; fi
 # --- record ------------------------------------------------------------
 # The statuses have to be there before the push starts the workflows, so
 # the commit goes up first under a ref no workflow listens to.
-gate_ref="refs/gates/$sha"
+gate_ref="refs/gates/$sha-$$"
 git push -q "$remote" "$sha:$gate_ref"
 for name in gate verify ai-review; do
     passed "$name" || continue

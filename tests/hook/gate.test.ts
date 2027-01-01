@@ -51,6 +51,31 @@ describe("gate.sh", () => {
     expect(readFileSync(join(fx.temp, "libs"), "utf8")).toBe("libs/*.jar\nlibs/listed.jar\n");
   });
 
+  it("builds the engine once, and not while it has the server", () => {
+    fx.script(
+      join(fx.temp, "bin/node"),
+      `case "$1 $2" in
+        *verify-plan.ts*) echo 'plan=[{"mode":"engine","suites":"kit"}]' >>"$GITHUB_OUTPUT" ;;
+      esac`,
+    );
+    fx.script(join(fx.clone, "engine/fetch-libs.sh"), "touch engine/libs/listed.jar");
+    fx.script(
+      join(fx.clone, "engine/build.sh"),
+      `mkdir -p engine/build; touch engine/build/skript-ts.jar
+       echo "build $(ls "${cache("queue/server")}" 2>/dev/null)" >>"${fx.temp}/builds"`,
+    );
+    fx.script(join(fx.clone, "engine/test.sh"), "");
+    put(join(fx.clone, ".github/scripts/verify-engine.env"));
+    // The checks of this commit build it themselves, those of the next do not.
+    fx.commit(fx.clone, "engine");
+    expect(gate().stderr).toContain("recorded local/verify");
+    expect(readFileSync(join(fx.temp, "builds"), "utf8")).toBe("build \n");
+    fx.git(fx.clone, "push", "-q", "origin", "HEAD:main");
+    change("two");
+    expect(gate().stderr).toContain("recorded local/verify");
+    expect(readFileSync(join(fx.temp, "builds"), "utf8")).toBe("build \nbuild \n");
+  });
+
   it("does not sign the merge it tests", () => {
     change("one");
     fx.git(fx.clone, "config", "commit.gpgsign", "true");
