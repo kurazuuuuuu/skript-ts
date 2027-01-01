@@ -6,7 +6,8 @@ Part of the [supported subset](../reference.md). Japanese version:
 `onBlockBreak` and `onBlockPlace` are about hands. These events are about
 everything else that changes a place, so that a script can protect one:
 buckets, pistons, explosions, liquids, fire, feet, brewing stands and item
-frames. All of them run under both runtimes and can be cancelled.
+frames. All of them run under both runtimes and can be cancelled. Under the
+engine alone, [`onBlockChange`](block-watch.md) is one event for all changes.
 
 | TypeScript                  | Skript                        | `eventBlock()`      | Other values                                                   |
 | --------------------------- | ----------------------------- | ------------------- | -------------------------------------------------------------- |
@@ -45,7 +46,8 @@ Probed against the real Skript 2.17.1, next to the server's own events.
   `lava`). That is also so when the liquid goes into the clicked block
   itself, a cauldron or a slab. The liquid is poured after the handlers: a
   `setBlockAt(eventBlock(), …)` in one is washed away, unless you also cancel
-  or `wait()` a tick first. Powder snow is scooped up as here, but put
+  or `wait()` a tick first. This block stays the liquid, whatever is there
+  later: read `blockAt(locationOf(eventBlock()))` for that. Powder snow is scooped up as here, but put
   down as a block: `onBlockPlace`. Milking a cow is filling a bucket, too:
   `eventBlock()` and `eventItem()` are the air where the cow stands.
 - **Pistons.** The blocks of `movedBlocks()` are still where they were; an

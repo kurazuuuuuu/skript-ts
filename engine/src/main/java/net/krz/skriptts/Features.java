@@ -14,6 +14,7 @@ final class Features {
             new BlockEventsFeature(engine),
             new BlockChangesFeature(engine),
             new BlockStateFeature(engine),
+            new BlockWatchFeature(engine),
             new BossbarsFeature(engine),
             new ChoicesFeature(engine),
             new ChunkTagsFeature(engine),

@@ -1,0 +1,738 @@
+{
+  "kind": "script",
+  "body": [
+    {
+      "kind": "event",
+      "event": "blockChange",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 820
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 830
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "event",
+      "event": "blockChange",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 812
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 840
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "broadcast",
+              "message": {
+                "kind": "format",
+                "parts": [
+                  {
+                    "kind": "changeCause"
+                  },
+                  ": ",
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " by ",
+                  {
+                    "kind": "player"
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "if",
+              "cond": {
+                "kind": "isSet",
+                "target": {
+                  "kind": "changeSource"
+                }
+              },
+              "then": [
+                {
+                  "kind": "broadcast",
+                  "message": {
+                    "kind": "format",
+                    "parts": [
+                      {
+                        "kind": "changeCause"
+                      },
+                      " from ",
+                      {
+                        "kind": "typeOf",
+                        "target": {
+                          "kind": "changeSource"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "causes": ["break", "place", "bucket", "piston", "flow", "fire", "dispenser"]
+      }
+    },
+    {
+      "kind": "event",
+      "event": "blockChange",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 812
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 840
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "broadcast",
+              "message": {
+                "kind": "format",
+                "parts": [
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventEntity"
+                    }
+                  },
+                  " ",
+                  {
+                    "kind": "changeCause"
+                  },
+                  ": ",
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " by ",
+                  {
+                    "kind": "player"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "causes": ["trample", "explosion", "entity"]
+      }
+    },
+    {
+      "kind": "event",
+      "event": "blockChange",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 812
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 840
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "broadcast",
+              "message": {
+                "kind": "format",
+                "parts": [
+                  "grows: ",
+                  {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " ",
+                  {
+                    "kind": "yOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " ",
+                  {
+                    "kind": "zOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "filter": {
+        "causes": ["growth"]
+      }
+    },
+    {
+      "kind": "event",
+      "event": "crafterCraft",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 812
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 840
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "broadcast",
+              "message": {
+                "kind": "format",
+                "parts": [
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " makes ",
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventItem"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 820
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 830
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "event",
+      "event": "campfireCook",
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 812
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 840
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "broadcast",
+              "message": {
+                "kind": "format",
+                "parts": [
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  " cooks ",
+                  {
+                    "kind": "typeOf",
+                    "target": {
+                      "kind": "eventItem"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "and",
+            "left": {
+              "kind": "and",
+              "left": {
+                "kind": "and",
+                "left": {
+                  "kind": "greaterOrEqual",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 820
+                  }
+                },
+                "right": {
+                  "kind": "lessThan",
+                  "left": {
+                    "kind": "xOf",
+                    "target": {
+                      "kind": "eventBlock"
+                    }
+                  },
+                  "right": {
+                    "kind": "number",
+                    "value": 830
+                  }
+                }
+              },
+              "right": {
+                "kind": "greaterOrEqual",
+                "left": {
+                  "kind": "zOf",
+                  "target": {
+                    "kind": "eventBlock"
+                  }
+                },
+                "right": {
+                  "kind": "number",
+                  "value": 780
+                }
+              }
+            },
+            "right": {
+              "kind": "lessThan",
+              "left": {
+                "kind": "zOf",
+                "target": {
+                  "kind": "eventBlock"
+                }
+              },
+              "right": {
+                "kind": "number",
+                "value": 790
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "cancelEvent"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

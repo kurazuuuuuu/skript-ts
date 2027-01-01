@@ -5,7 +5,7 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.ItemStack;
 
-/** The values of the events of {@link BlockChangesFeature}; the ones an event does not have are null. */
+/** The values of the events about changing blocks; the ones an event does not have are null. */
 final class BlockChange {
     /** What a piston moves or an explosion destroys: the event's own list, so that removing a block spares it. */
     List<Block> blocks;
@@ -18,4 +18,7 @@ final class BlockChange {
     /** The item frame or painting that breaks, and who or what breaks it. */
     Entity hanging;
     Entity remover;
+    /** Why a block changes, and the block that comes from; the events of {@link BlockWatchFeature}. */
+    String cause;
+    Block source;
 }

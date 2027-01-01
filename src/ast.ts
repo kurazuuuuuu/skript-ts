@@ -320,7 +320,34 @@ export interface EventFilter {
   hand?: ClickHand;
   /** Exhaust events, which exist only in the engine: what makes the player hungry. */
   reasons?: readonly string[];
+  /** Block changes: the causes that run the handler. Engine-only, like the event. */
+  causes?: readonly BlockChangeCause[];
 }
+
+/** Why the block of an onBlockChange() event changes. */
+export type BlockChangeCause =
+  /** A player breaks it. */
+  | "break"
+  /** A player has placed it. */
+  | "place"
+  /** A player fills or empties a bucket there. */
+  | "bucket"
+  /** Somebody jumps on farmland. */
+  | "trample"
+  /** A piston moves it, or something into its place. */
+  | "piston"
+  /** TNT, a creeper, a bed, ... destroys it. */
+  | "explosion"
+  /** A liquid flows into it. */
+  | "flow"
+  /** Fire starts there or burns it down. */
+  | "fire"
+  /** A dispenser empties a bucket on it, lights it, ... */
+  | "dispenser"
+  /** A tree or a big mushroom grows there, or bone meal grows something there. */
+  | "growth"
+  /** An enderman, falling sand, a sheep, a ravager, ... */
+  | "entity";
 
 /** The `hand` option of onRightClick(). */
 export type ClickHand = "main" | "off" | "any";

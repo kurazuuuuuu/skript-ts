@@ -691,6 +691,11 @@ final class Engine extends Evaluator {
         return handlersByEvent.containsKey(event);
     }
 
+    /** The program's handlers for the event, in the order in which they run. */
+    List<Map<String, Object>> handlers(String event) {
+        return handlersByEvent.getOrDefault(event, List.of());
+    }
+
     // ------------------------------------------------------------------
     // Events and commands
     // ------------------------------------------------------------------
@@ -887,6 +892,8 @@ final class Engine extends Evaluator {
                     : ctx.eventBlock == null && ctx.change != null ? ctx.change.hanging : ctx.eventBlock;
             if (!typeListMatches(names, value)) return false;
         }
+        if (filter.get("causes") instanceof List<?> causes
+                && (ctx.change == null || !causes.contains(ctx.change.cause))) return false;
         if (filter.get("victimTypes") instanceof List<?> names && !typeListMatches(names, ctx.victim)) return false;
         if (filter.get("attackerTypes") instanceof List<?> names && !typeListMatches(names, ctx.attacker)) return false;
         if (filter.get("onTypes") instanceof List<?> names && !typeListMatches(names, ctx.eventBlock)) return false;
