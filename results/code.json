@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4e6650929a12813f99606ec19eff0f30a2b77cf2ec05522592d97b9afa20522b",
+  "summary": "`release.yml` の差分は、build ジョブが `packageManager` から読んだ pnpm の版を smoke ジョブへ渡し、tarball の `pnpm add`・型検査・build の確認を足すもので、PR の概要で説明できる範囲です。既存の npm 経路の確認と publish ジョブのファイル名・ハッシュの照合は変わっておらず、関所の緩めはありません。`allowBuilds` で esbuild のビルドスクリプトが動くのは `contents: read` だけの smoke ジョブ内で、セキュリティ上の問題は見当たりません。版の読み取りが失敗して output が空になっても、checkout の無い smoke ジョブで pnpm の導入が失敗して止まると考えられます。指摘はありません。既存の問題として、pnpm の利用者が tarball を素の `pnpm add` で入れると esbuild の未承認で終了コード1になる点は、README や `docs/` を検索した範囲では案内が見当たりませんでした。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 74445,
+    "outputTokens": 2189,
+    "durationMs": 17259
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 53,
+        "files": [
+          ".github/workflows/release.yml"
+        ]
+      }
+    ]
+  }
+}
