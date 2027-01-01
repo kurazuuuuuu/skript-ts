@@ -80,7 +80,11 @@ For music that follows the players from place to place, see
   louder score. So what two variations of a piece have in common goes on
   evenly while one becomes the other.
 - Scores that change into each other should have the same bpm and time
-  signature. Otherwise the bar lines are those of the newcomer.
+  signature. Otherwise the bar lines are those of the newcomer, and
+  following another score (`from`) keeps the same measure and the same
+  place in it, scaled to the new measure's length. A measure number past
+  the end wraps into the repeating part; the introduction is played once
+  only, never again on a wrap or a reload.
 - Notes that sound already ring out.
 - A score without tracks is silence; it needs a `length`.
 
