@@ -325,10 +325,21 @@ export default defineBehavior(async (t) => {
     // No value where a text belongs, and no player as a target:
     // nothing is sent, and the script goes on.
     const headersAtA = watchA.headers.length;
+    const infosAtB = watchB.infos.length;
     await run(a, "/tabnovalue", "tablist: novalue survived");
     await run(a, "/tabnotarget", "tablist: notarget survived");
     await t.sleep(500);
     check(watchA.headers.length === headersAtA, "a valueless text or target sent a header packet");
+    check(
+      !watchB.infos
+        .slice(infosAtB)
+        .some(
+          (p) =>
+            p.action?.update_display_name === true &&
+            (p.data ?? []).some((e) => uuidText(e.uuid) === aUuid),
+        ),
+      "a valueless name sent a display-name update for A",
+    );
 
     // A name reset (back to the player name) and an empty name,
     // both as B receives them after the command.

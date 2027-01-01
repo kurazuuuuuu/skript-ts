@@ -154,7 +154,7 @@ export default defineBehavior(async (t) => {
       // The fire spreads on its own as well.
       ["ignite air by <none>"],
     );
-    await t.console("gamerule random_tick_speed 3");
+    await t.console("gamerule random_tick_speed 0");
     await holds("block 789 -60 785 oak_planks", "the wood is still there");
     await clean();
 
@@ -240,7 +240,7 @@ export default defineBehavior(async (t) => {
     }
   } finally {
     await t.console("difficulty easy");
-    await t.console("gamerule random_tick_speed 3");
+    await t.console("gamerule random_tick_speed 0");
     await t.console("kill @e[type=item_frame]");
     bot.disconnect();
   }
