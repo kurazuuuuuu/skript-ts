@@ -78,7 +78,9 @@ build new features for the engine only.
   under Skript.
 - **The `.sk` output is fixed.** `tests/fixtures/sk-output.json` lists the
   constructs that have a `.sk` form, and a test fails when one is added or
-  lost. Change the list only when the owner has agreed to it.
+  lost. Change the list only when the owner has agreed to it. The test does
+  not see a new option or event filter of a construct on the list: those are
+  yours to mark.
 - **Bugs are still fixed in both runtimes** for everything on that list.
 
 ## Contributing
