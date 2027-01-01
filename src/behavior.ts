@@ -184,6 +184,14 @@ export interface BehaviorBot {
   actionBarTexts(): readonly string[];
   /** The boss_bar packets received, oldest first. */
   bossBarPackets(): readonly BossBarPacket[];
+  /**
+   * Every entry of every player_info packet received since the
+   * connection was made — the joining bundle included, which a
+   * listener attached after spawn would miss — oldest first.
+   * Enough to pin what a client is told a player's name in the
+   * list and their list order are.
+   */
+  playerInfoEntries(): readonly PlayerInfoEntry[];
   /** Poll until a title text packet with exactly this plain text arrives, considering only packets from index `fromIndex` of titleTexts() on. Throws on timeout. */
   waitForTitleText(text: string, timeoutMs?: number, fromIndex?: number): Promise<void>;
   /** Poll until a title times packet with exactly these tick values arrives, considering only packets from index `fromIndex` of titleTimes() on. Throws on timeout. */
@@ -372,6 +380,19 @@ export interface BossBarPacket {
   dividers: number | null;
 }
 
+/** One entry of a player_info packet the bot received. */
+export interface PlayerInfoEntry {
+  /** Whether the packet carried the add-player flag (the joining information). */
+  addPlayer: boolean;
+  uuid: string;
+  /** The profile name, when the packet carries one (add packets do). */
+  name: string | null;
+  /** The plain text of the display name, or null when the packet carries none. */
+  displayName: string | null;
+  /** The list order, or null when the packet carries none. */
+  listPriority: number | null;
+}
+
 export interface BehaviorContext {
   /**
    * Which runtime the sandbox is running: "skript" (the real Skript
@@ -544,6 +565,15 @@ interface RawBossBarPacket {
   health?: number;
   color?: number;
   dividers?: number;
+}
+interface RawPlayerInfoPacket {
+  action?: Record<string, boolean>;
+  data?: {
+    uuid?: unknown;
+    player?: { name?: string };
+    displayName?: unknown;
+    listPriority?: number;
+  }[];
 }
 
 /**
@@ -739,6 +769,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
   private readonly titleClearLog: boolean[] = [];
   private readonly actionBarLog: string[] = [];
   private readonly bossBarLog: BossBarPacket[] = [];
+  private readonly playerInfoLog: PlayerInfoEntry[] = [];
   private readonly packOffers: ResourcePackOffer[] = [];
   private latestPackUuid: unknown = null;
   private readonly buttonLog: ChatButton[] = [];
@@ -828,6 +859,21 @@ class MineflayerBehaviorBot implements BehaviorBot {
         color: typeof p.color === "number" ? p.color : null,
         dividers: typeof p.dividers === "number" ? p.dividers : null,
       });
+    });
+    // Raw player_info packets: captured from the connection's
+    // start, so the joining bundle (which arrives around spawn,
+    // before a suite can attach its own listener) is in the log
+    // with its display names and list orders.
+    displayClient.on<RawPlayerInfoPacket>("player_info", (p) => {
+      for (const e of p.data ?? []) {
+        this.playerInfoLog.push({
+          addPlayer: p.action?.add_player === true,
+          uuid: String(e.uuid ?? ""),
+          name: e.player?.name ?? null,
+          displayName: e.displayName == null ? null : componentPlainText(e.displayName),
+          listPriority: e.listPriority ?? null,
+        });
+      }
     });
     displayClient.on<{ content?: unknown }>("system_chat", (p) => {
       this.buttonLog.push(...customClicks(p.content));
@@ -1380,6 +1426,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
 
   bossBarPackets(): readonly BossBarPacket[] {
     return this.bossBarLog;
+  }
+
+  playerInfoEntries(): readonly PlayerInfoEntry[] {
+    return this.playerInfoLog;
   }
 
   async waitForTitleText(text: string, timeoutMs = 10_000, fromIndex = 0): Promise<void> {
