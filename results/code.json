@@ -1,0 +1,59 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "738f9efc446ac044e1b5495c16104dc67866db35a02ac6f33894ebaa501fce73",
+  "summary": "src/behavior.ts の console()・release()・fishOnce・clickChat の変更、src/cli.ts の呼び出し側、単体テストと 4 つの振る舞いスイートを確認し、Crit に当たるものはありませんでした。期待値の緩和・テストの削除・skip は無く、bottools は確認が増えています。logLines を渡さない actorserver.ts と varrestart.behavior.ts は、従来どおり 300ms 待ちのままです。facing の落下待ちの条件がコメントの意図より広い点と、clickChat の新しい扱いに単体テストが無い点を指摘します。実サーバーでの実行は自分では行っておらず、CI と PR 本文の結果に依存しています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "facing の落下待ちが、致死の高さまで通してしまう",
+      "detail": "`unhurtAfter` は y=150 へ tp したあと `y > 120 && y < 140` を待ちます。コメントは「死ぬ 23 ブロックより十分手前」としていますが、下限の 120 は 30 ブロックの落下まで通します。50ms 間隔の確認が遅れて y が 127 未満になってから条件が成立した場合や、その後の `ask(rescue)` が遅れた場合は、落下距離が 23 ブロックを超ええます。下限を上げて幅を狭めるなど、コメントの意図に合わせる必要があります。",
+      "failureScenario": "負荷の高い CI でボットが 25 ブロック以上落ちてから `camp` が実行されると、ボットは死んで満タンの体力で復活します。その結果 \"unhurt\" になり、`a teleport should not end the fall` で不安定に落ちます。",
+      "file": "examples/behavior/facing.behavior.ts",
+      "line": 31
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "clickChat がチャットを処理済みにする変更にテストが無い",
+      "detail": "`clickChat` に、直前のチャットより新しい文をクリックしたら `openChat` を解除する分岐が足されました。tests/behavior-tools.test.ts の clickChat と sync のテストには、この分岐を通して確かめるものが足されていません。チャットより古い文のクリックでは解除しない、という境界も確かめられていません。",
+      "failureScenario": "条件の `i >= this.openChat.from` を後で壊しても単体テストは通ります。チャットの処理前に `sync()` や `expectNone` が通り、振る舞いテストが誤って合格しえます。",
+      "file": "src/behavior.ts",
+      "line": 1016
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 280388,
+    "outputTokens": 7951,
+    "durationMs": 55412
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 262,
+        "files": [
+          "src/behavior.ts",
+          "src/cli.ts",
+          "tests/behavior-tools.test.ts",
+          "tests/cli-entry/fixture.ts",
+          "tests/cli-entry/world-reset.test.ts",
+          "examples/behavior/bottools.behavior.ts",
+          "examples/behavior/clicks.behavior.ts",
+          "examples/behavior/events2.behavior.ts",
+          "examples/behavior/facing.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
