@@ -28,6 +28,6 @@ export type { WorldCheck, WorldDefinition, WorldOptions } from "./world/define.j
 export { defineQuest } from "./quest/define.js";
 export type { Quest, QuestOptions, QuestStage } from "./quest/define.js";
 export { defineNpc } from "./npc/define.js";
-export type { Npc, NpcChoice, NpcNode, NpcOptions } from "./npc/define.js";
+export type { Npc, NpcChoice, NpcNode, NpcOptions, NpcPath } from "./npc/define.js";
 export { defineBoss } from "./boss/define.js";
 export type { Boss, BossArena, BossCtx, BossOptions, BossPhase, BossSkill } from "./boss/define.js";

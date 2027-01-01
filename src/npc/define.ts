@@ -15,12 +15,24 @@ import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/var
 
 type Key<T> = Extract<keyof T, string>;
 
+/**
+ * Where a conversation goes: the first node whose condition holds, or a
+ * node without a condition as the last entry. If none holds, the NPC says
+ * nothing.
+ */
+export type NpcPath<Node extends string = string> = (
+  player: PlayerExpr,
+) => readonly (readonly [condition: CondLike, node: Node] | Node)[];
+
 /** One answer the player can click. */
 export interface NpcChoice<Node extends string = string> {
   /** The text to click, with color codes. */
   label: string | TextExprInput;
-  /** The node the NPC goes on with; `null` ends the conversation. */
-  to: Node | null;
+  /**
+   * The node the NPC goes on with, or conditions that choose it once
+   * `run` is done, written like `open`; `null` ends the conversation.
+   */
+  to: Node | NpcPath<Node> | null;
   /** Runs first when the player clicks. `player()` is that player. */
   run?: readonly Stmt[];
 }
@@ -33,7 +45,7 @@ export interface NpcNode<Node extends string = string> {
   choices?: Readonly<Record<string, NpcChoice<Node>>>;
 }
 
-export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
+export interface NpcOptions<D extends Readonly<Record<string, unknown>>> extends Pick<
   ActorOptions,
   "world" | "skin" | "lookAtPlayers"
 > {
@@ -43,16 +55,10 @@ export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
   name: string;
   /** Runs each time the NPC appears, for example to equip it. */
   onSpawn?: (self: EntityExpr) => readonly Stmt[];
-  /**
-   * Where a conversation starts: the first node whose condition holds, or
-   * a node without a condition as the last entry. If none holds, the NPC
-   * does not answer.
-   */
-  open: (
-    player: PlayerExpr,
-  ) => readonly (readonly [condition: CondLike, node: Key<NoInfer<D>>] | Key<NoInfer<D>>)[];
+  /** Where a conversation starts. If no condition holds, the NPC does not answer. */
+  open: NpcPath<Key<NoInfer<D>>>;
   /** Everything the NPC can say, by node. */
-  dialog: D & { [K in keyof D]: NpcNode<Key<NoInfer<D>>> };
+  dialog: { readonly [K in keyof D]: NpcNode<Key<NoInfer<D>>> };
   /** What a line looks like in the chat (default: `name: line`). */
   format?: (line: TextExprInput) => TextExprInput;
   /** The time between two lines (default 1.5). */
@@ -75,6 +81,22 @@ export interface Npc {
 /** Text equality and variable names ignore case, so names that differ only by case would be one. */
 const NAME = /^[a-z][a-z0-9_]*$/;
 
+/** The nodes a conversation can go on with, in order, each with its condition or null for always. */
+function stepsOf(
+  id: string,
+  where: string,
+  to: NpcChoice["to"],
+): readonly (readonly [CondLike | null, string])[] {
+  if (to === null) return [];
+  const steps = (typeof to === "string" ? [to] : to(player())).map((step) =>
+    typeof step === "string" ? ([null, step] as const) : step,
+  );
+  if (steps.slice(0, -1).some(([condition]) => condition === null)) {
+    throw new RangeError(`npc "${id}": ${where} can only end with a node without a condition`);
+  }
+  return steps;
+}
+
 /** Check what the types cannot see: a dialog read from a file, and nodes that nothing leads to. */
 function requireDialog(
   id: string,
@@ -91,7 +113,8 @@ function requireDialog(
     seen.add(name);
     for (const [key, { to }] of Object.entries((dialog[name] as NpcNode).choices ?? {})) {
       if (!NAME.test(key)) fail(`invalid choice name "${key}" in "${name}"`);
-      if (to !== null) visit(to, `the choice "${key}" in "${name}"`);
+      const where = `the choice "${key}" in "${name}"`;
+      for (const [, node] of stepsOf(id, where, to)) visit(node, where);
     }
   };
   for (const name of Object.keys(dialog)) {
@@ -112,7 +135,7 @@ function requireDialog(
  * A player is in one conversation at a time. Each has a number, and after
  * every wait the lines stop if the player has another number by then.
  */
-export function defineNpc<const D extends Record<string, NpcNode>>(
+export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
   id: string,
   options: NpcOptions<D>,
 ): Npc {
@@ -139,12 +162,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
   }
   if (!(range > 0)) throw new RangeError(`npc "${id}": range must be greater than 0, not ${range}`);
   const dialog: Readonly<Record<string, NpcNode>> = options.dialog;
-  const starts = options
-    .open(player())
-    .map((entry) => (typeof entry === "string" ? ([null, entry] as const) : entry));
-  if (starts.slice(0, -1).some(([condition]) => condition === null)) {
-    throw new RangeError(`npc "${id}": open can only end with a node without a condition`);
-  }
+  const starts = stepsOf(id, "open", options.open);
   requireDialog(
     id,
     dialog,
@@ -206,11 +224,13 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     when(equals(next, node), ...say(node, def)),
   );
 
-  const start = starts.reduceRight<Stmt[]>((otherwise, [condition, node]) => {
-    const chosen = set(next, node);
-    if (condition === null) return [chosen];
-    return [ifElse(condition, [chosen], otherwise.length > 0 ? otherwise : undefined)];
-  }, []);
+  /** Set the next node, or leave it unset when no condition holds. */
+  const goTo = (steps: ReturnType<typeof stepsOf>): Stmt[] =>
+    steps.reduceRight<Stmt[]>((otherwise, [condition, node]) => {
+      const chosen = set(next, node);
+      if (condition === null) return [chosen];
+      return [ifElse(condition, [chosen], otherwise.length > 0 ? otherwise : undefined)];
+    }, []);
 
   /** Whatever a choice does, the NPC has to be there. A distance has no value to compare in another world or without a body. */
   const isWithinReach =
@@ -225,7 +245,9 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
         and(equals(was, `${id}/${node}`), equals(choiceKey(), key)),
         ...begin,
         ...run,
-        ...(to === null ? [] : [stopIfOver, set(next, to)]),
+        ...(to === null
+          ? []
+          : [stopIfOver, ...goTo(stepsOf(id, `the choice "${key}" in "${node}"`, to))]),
       ),
     ),
   );
@@ -242,7 +264,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
         when(
           isActor(clickedEntity(), own), // Not even a name tag is used on it.
           cancelEvent(),
-          ...start,
+          ...goTo(starts),
           stopIf(not(isSet(next))),
           ...begin,
           ...goOn,
