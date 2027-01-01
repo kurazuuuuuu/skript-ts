@@ -131,7 +131,11 @@ position, e.g. `death.sk:2 → examples/death.ts:5:5 (body[0].body[0])`.
 
 Before booting, `verify` wipes the sandbox's per-player state
 (playerdata, Skript `variables.csv`, `ops.json`) so behavior tests
-start from a clean slate; pass `--no-fresh` to keep it.
+start from a clean slate; pass `--no-fresh` to keep it. That does not
+keep the world as it was: the behavior tests remove the entities in the
+loaded chunks and change game rules, difficulty, time and weather either
+way (see [Behavior tests](#behavior-tests)). Do not run them on a server
+you play on.
 
 The behavior stage dominates a full run (measured at roughly 90% of
 the total), so for the inner dev loop `verify --fast` runs a
@@ -268,8 +272,12 @@ sky, and removes every entity but players from the loaded chunks. A
 suite that needs night or hostile mobs asks for them itself, with
 `t.console("difficulty easy")` for example.
 
-The game rules stay in the world of `server/` after the run. To probe
-something that depends on them, set them back first, for example
+A suite that starts a server of its own, as `worldcrash` and `varrestart`
+do, gets none of this there: that server has the defaults.
+
+The game rules and the difficulty stay in the world of `server/` after
+the run. To probe something that depends on them, set them back first, for
+example `difficulty easy` (on peaceful a hostile mob is gone at once),
 `gamerule spawn_mobs true` and `gamerule advance_time true`.
 
 ## CI and releases
