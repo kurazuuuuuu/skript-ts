@@ -186,7 +186,11 @@ final class ScoresFeature extends Feature implements Listener {
      * at the beginning, then one after the other.
      */
     private void hush(Listening listening) {
-        if (gameMusic.isEmpty() || !listening.deck.hushes()) return;
+        if (gameMusic.isEmpty() || !listening.deck.hushes()) {
+            // The next score that hushes begins with all of them again.
+            listening.hushed = 0;
+            return;
+        }
         int turn = listening.hushed++;
         if (turn == 0) {
             for (String music : gameMusic) listening.player.stopSound(music, SoundCategory.MUSIC);

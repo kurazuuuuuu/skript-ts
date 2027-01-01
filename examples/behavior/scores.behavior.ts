@@ -293,6 +293,20 @@ export default defineBehavior(async (t) => {
       m = await after("/jukeb", juke);
       await t.waitUntil("a note", () => heard(m, undefined, juke).length >= 2, Boolean);
       check("hushMusic: false stops nothing", juke.soundStops().length === stops);
+      // One that hushes, on top of it, off and on again: each time all
+      // tracks at once, not one every four ticks.
+      for (const round of ["on top", "again"]) {
+        stops = juke.soundStops().length;
+        juke.chat("/jukea");
+        await t.waitUntil(
+          `all of the game's tracks to be stopped at once, ${round}`,
+          () => juke.soundStops().length - stops,
+          (count) => count >= 20,
+          2_500,
+        );
+        await after("/jukeastop", juke);
+        await t.sleep(200);
+      }
     } finally {
       juke.disconnect();
     }

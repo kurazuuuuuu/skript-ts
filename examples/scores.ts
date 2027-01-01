@@ -98,6 +98,7 @@ export const scoresScript: Script = script(
   command("volbad", null, [setScoreVolume(player(), localVar("unset"))]),
   command("jukea", null, [jukea.play(player(), "tune")]),
   command("jukeb", null, [jukeb.play(player(), "tune")]),
+  command("jukeastop", null, [jukea.stop(player(), { now: true })]),
   command("jukestop", null, [
     jukea.stop(player(), { now: true }),
     jukeb.stop(player(), { now: true }),
