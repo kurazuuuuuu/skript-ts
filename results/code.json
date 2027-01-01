@@ -1,0 +1,40 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d6f90657972d0a26ad4b4b2f5386edb4a912dfb7f1ba179f372050dd53289f9c",
+  "summary": "動作テストの道具 (`src/behavior.ts`・`src/cli.ts`・`src/cli/test-world.ts`・`examples/behavior/`) と単体テスト2件を確認し、指摘はありません。返事の正規表現は 1.21.11 の文言も引き続き受け付けます。ゲームルールは規則名と値を照合していて判定は緩んでおらず、テストは追加だけで、`.sk` の出力やエンジンの挙動は変わりません。`activateEntityByName` が送る2つのパケットは既存の `rightClick` と同じ順序で、エンジン側の `BlockEventsFeature` の扱いとも矛盾しません (mineflayer 本体は node_modules が無く読めていません)。`worldcrash` には `white-list=false` が追加されていませんが、このスイートはボットが接続しないので影響はありません。1.21.11 の全スイートの結果は本文では CI 待ちで、この判定では確認していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 251781,
+    "outputTokens": 5524,
+    "durationMs": 37634
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 195,
+        "files": [
+          "examples/behavior/actorserver.ts",
+          "examples/behavior/own-server.ts",
+          "examples/behavior/varrestart.behavior.ts",
+          "examples/behavior/worldcrash.behavior.ts",
+          "src/behavior.ts",
+          "src/cli.ts",
+          "src/cli/test-world.ts",
+          "tests/behavior-tools.test.ts",
+          "tests/test-world.test.ts"
+        ]
+      }
+    ]
+  }
+}
