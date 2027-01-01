@@ -1,0 +1,66 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "18a95cf409113589a94c145262b984f7ca7c02ee769c598f155f5eee4b133c18",
+  "summary": "エンジン専用の `gameRuleOf` / `setGameRule` について、builder・AST・エミッタ (`engine-only`)・エンジンの解釈・例・振る舞いテスト・golden・英日の文書を確認し、Crit に当たるものは見つかりませんでした。`.sk` は出さないので、既存の生成物の変化や `.sk` とエンジンの食い違いはありません。テストの緩和、クリーンルーム違反、セキュリティ上の問題も見当たりません。反転や型変換を伴う旧名と「ワールドごと」の記述は、PR の確認内容とテストの範囲では裏付けがありません。Paper の API の実挙動はこの環境では確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "反転・型変換のある旧ルール名が未検証",
+      "detail": "`gameRuleByName` は `GameRule` クラスの旧定数をすべて名前で受け付けます。1.21.11 には `disableRaids` のように意味が反転した旧名や、`doFireTick` のように新ルールと型が違う旧名があるはずです。`setGameRule` は型付き API で読み戻せないと、旧名の値を `rule.getKey().getKey()` の名前へ文字列のまま書き直します (WorldFeature.java 132〜133 行)。コメント (46〜48 行) も旧ルールは読み戻せないことがあると述べています。確認とテストがあるのは、単純な別名の `doDaylightCycle` だけです。文書と PR 本文は旧名を同じルールの別名として説明しています。",
+      "failureScenario": "`setGameRule(\"disableRaids\", true)` で読み戻しが一致しない場合、新しいキーへ同じ値が書かれ、意図と逆に襲撃が有効になるおそれがあります (実サーバーでは未確認)。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 132
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "「ルールはワールドごと」と範囲外の数が未検証",
+      "detail": "`docs/reference/gamerules.md` (と `.ja.md`) は、あるワールドへの書き込みがほかのワールドに効かないと書いています。振る舞いテストは主ワールドしか使わず、その旨もコメントに書かれています。ルールの範囲外の数 (例: 負の `maxEntityCramming`) も試していません。`setGameRule` がその値で例外を投げる場合は `cont.run()` に届きません。",
+      "failureScenario": "`setGameRule(\"maxEntityCramming\", -1)` の後の文が実行されるかどうかは、テストで固定されていません。",
+      "file": "docs/reference/gamerules.md",
+      "line": 38
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 49411,
+    "outputTokens": 4274,
+    "durationMs": 30573
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs",
+          "src",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 377,
+        "files": [
+          "examples/behavior/gamerule.behavior.ts",
+          "examples/gamerule.ts",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "docs/changelog/gamerules.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/gamerules.ja.md",
+          "docs/reference/gamerules.md",
+          "src/features/world/api.ts",
+          "src/features/world/ast.ts",
+          "src/features/world/emit.ts",
+          "tests/golden/world.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
