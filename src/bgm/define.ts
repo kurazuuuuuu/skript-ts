@@ -345,7 +345,15 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
             .map((other) =>
               when(
                 equals(from, other),
-                score(scene).play(p, { from: score(other), fadeIn: asNum(localVar("in")) }),
+                // The delay counts here too: this play is the one
+                // that begins the scene, so the general play below
+                // (which carries it) would find it already begun
+                // and do nothing (issue #268).
+                score(scene).play(p, {
+                  from: score(other),
+                  fadeIn: asNum(localVar("in")),
+                  delay: asNum(localVar("delay")),
+                }),
               ),
             ),
           set(localVar("bar"), 0),

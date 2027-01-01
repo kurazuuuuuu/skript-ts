@@ -67,7 +67,10 @@ does, and these:
   changes the scene. With the defaults at bpm 75, where a measure is 3.2
   seconds, that is 1 to 4.2 seconds after they came. Someone who walks to and
   fro on a boundary hears no change. To and from an overlay there is no wait
-  but that for the bar line, and music in silence begins at once.
+  but that for the bar line. Music also begins at once when nothing is
+  sounding yet — no scene played yet, or after a `stop`. From a silent
+  scene (one without tracks) it waits like any other change, then starts
+  on the next bar line.
 - **Neighbouring keys overlap.** The old scene fades while the new one
   becomes loud, over `fade` measures. Two keys do that when they share all
   notes but one at most: D major with B minor, A major and G major, for
