@@ -17,6 +17,7 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -247,6 +248,8 @@ final class Engine extends Evaluator {
         ItemStack smeltSource; // the source stack of a smelt event (the header filter's slot)
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
         BlockChange change; // what a bucket, piston, explosion, ... event changes; null elsewhere
+        Double foodChange; // by how many drumsticks the food level changes in foodChange events; null elsewhere
+        boolean eatingFood; // whether a foodChange event comes from eating; false elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
@@ -295,6 +298,8 @@ final class Engine extends Evaluator {
             c.smeltSource = smeltSource;
             c.smeltEvent = smeltEvent;
             c.change = change;
+            c.foodChange = foodChange;
+            c.eatingFood = eatingFood;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
             c.packStatus = packStatus;
@@ -887,6 +892,8 @@ final class Engine extends Evaluator {
         if (filter.get("onTypes") instanceof List<?> names && !typeListMatches(names, ctx.eventBlock)) return false;
         if (filter.get("onEntityTypes") instanceof List<?> names && !typeListMatches(names, ctx.clickedEntity)) return false;
         if (filter.get("withTypes") instanceof List<?> names && !typeListMatches(names, ctx.eventItem)) return false;
+        if (filter.get("reasons") instanceof List<?> names && !(ctx.cancellable instanceof EntityExhaustionEvent event
+                && names.contains(event.getExhaustionReason().name().toLowerCase(Locale.ROOT).replace('_', ' ')))) return false;
         return true;
     }
 

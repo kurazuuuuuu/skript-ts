@@ -23,6 +23,7 @@ export type FeatureNodes =
   | import("./fill-blocks/ast.js").Nodes
   | import("./fishing/ast.js").Nodes
   | import("./functions/ast.js").Nodes
+  | import("./hunger/ast.js").Nodes
   | import("./interactions/ast.js").Nodes
   | import("./inventories/ast.js").Nodes
   | import("./item-events/ast.js").Nodes

@@ -225,6 +225,8 @@ export interface BehaviorBot {
   setSneak(on: boolean): void;
   /** Set the sprint control state (each change fires the toggle-sprint event on the server). */
   setSprint(on: boolean): void;
+  /** Open the elytra the bot wears while it falls. */
+  startGliding(): Promise<void>;
   /** Set the forward-walk control state (ext-events: walking is what fires the move / area events on the server). */
   setForward(on: boolean): void;
   /** Craft one batch of the named item from inventory materials, without a crafting table (the 2x2 grid). Throws when no usable recipe exists. */
@@ -1542,6 +1544,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
 
   setSprint(on: boolean): void {
     this.bot.setControlState("sprint", on);
+  }
+
+  async startGliding(): Promise<void> {
+    await this.bot.elytraFly();
   }
 
   setForward(on: boolean): void {

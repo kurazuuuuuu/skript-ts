@@ -15,6 +15,9 @@ export const emitters: Emitters<Nodes> = {
   },
   cond: {
     isSprinting: "engine-only",
+    isGliding: "engine-only",
+    isInWater: "engine-only",
+    isRiding: "engine-only",
   },
   stmt: {
     setHealth: (s, prefix, path) => [
