@@ -1,5 +1,8 @@
 import type { Expr, SourceLoc } from "../../ast.js";
 
+/** What an attribute modifier does with its amount. */
+export type AttributeOperation = "add" | "add share" | "multiply";
+
 export type EntitiesExpr =
   | { kind: "lastSpawnedEntity" }
   // How far an entity has fallen since it last stood on
@@ -41,6 +44,8 @@ export type EntitiesExpr =
   | { kind: "equipmentOf"; target: Expr; slot: string }
   | { kind: "customNameOf"; target: Expr }
   | { kind: "attributeOf"; target: Expr; attribute: string }
+  // With the modifiers, unlike attributeOf.
+  | { kind: "totalAttributeOf"; target: Expr; attribute: string }
   | { kind: "velocityComponentOf"; target: Expr; axis: string };
 
 export type EntitiesCond =
@@ -84,6 +89,23 @@ export type EntitiesStmt =
   | { kind: "addEntityTag"; target: Expr; tag: string; loc?: SourceLoc }
   | { kind: "removeEntityTag"; target: Expr; tag: string; loc?: SourceLoc }
   | { kind: "setAttribute"; target: Expr; attribute: string; value: Expr; loc?: SourceLoc }
+  // A modifier that is never saved; `name` identifies it.
+  | {
+      kind: "setAttributeModifier";
+      target: Expr;
+      attribute: string;
+      name: string;
+      operation: AttributeOperation;
+      amount: Expr;
+      loc?: SourceLoc;
+    }
+  | {
+      kind: "removeAttributeModifier";
+      target: Expr;
+      attribute: string;
+      name: string;
+      loc?: SourceLoc;
+    }
   | { kind: "setVelocity"; target: Expr; x: Expr; y: Expr; z: Expr; loc?: SourceLoc }
   | { kind: "setFallDistance"; target: Expr; value: Expr; loc?: SourceLoc }
   | { kind: "spawnEntity"; entityType: string; at: Expr; count?: number; loc?: SourceLoc }

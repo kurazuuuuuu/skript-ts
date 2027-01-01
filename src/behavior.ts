@@ -123,6 +123,8 @@ export interface BehaviorBot {
   gameMode(): string;
   /** Current experience level. (Total points are NOT exposed: the client's points value mirrors a stale server field under script manipulation, so tests assert totals through script readbacks instead.) */
   xpLevel(): number;
+  /** What the experience bar shows, whatever the real experience is: the progress (0 to 1) and the level. */
+  shownExperience(): { progress: number; level: number };
   /** How many visible entities with this Minecraft name (e.g. "zombie") the bot currently sees. */
   countEntities(entityName: string): number;
   /** Sound-effect packets the bot has received, oldest first (positions in block coordinates). */
@@ -221,6 +223,8 @@ export interface BehaviorBot {
   // events.
   /** Set the sneak control state (each change fires the toggle-sneak event on the server). */
   setSneak(on: boolean): void;
+  /** Set the sprint control state (each change fires the toggle-sprint event on the server). */
+  setSprint(on: boolean): void;
   /** Set the forward-walk control state (ext-events: walking is what fires the move / area events on the server). */
   setForward(on: boolean): void;
   /** Craft one batch of the named item from inventory materials, without a crafting table (the 2x2 grid). Throws when no usable recipe exists. */
@@ -1251,6 +1255,11 @@ class MineflayerBehaviorBot implements BehaviorBot {
     return this.bot.experience.level;
   }
 
+  shownExperience(): { progress: number; level: number } {
+    const { progress, level } = this.bot.experience;
+    return { progress, level };
+  }
+
   countEntities(entityName: string): number {
     return Object.values(this.bot.entities).filter((e) => e.name === entityName).length;
   }
@@ -1503,6 +1512,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
 
   setSneak(on: boolean): void {
     this.bot.setControlState("sneak", on);
+  }
+
+  setSprint(on: boolean): void {
+    this.bot.setControlState("sprint", on);
   }
 
   setForward(on: boolean): void {

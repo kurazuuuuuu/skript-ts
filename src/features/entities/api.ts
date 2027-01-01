@@ -13,6 +13,9 @@ import type {
   TextExpr,
 } from "../../ast.js";
 import { requireEntityType, toNumExpr, withLoc } from "../../builder.js";
+import type { AttributeOperation } from "./ast.js";
+
+export type { AttributeOperation } from "./ast.js";
 
 /** Construct a last-spawned-entity expression: the entity the most recent spawn created (`last spawned entity`). */
 export function lastSpawnedEntity(): EntityExpr {
@@ -217,6 +220,74 @@ export function setAttribute(
     target,
     attribute: requireAttributeName(attribute),
     value: toNumExpr(value),
+  });
+}
+
+/** Construct a total-attribute expression: the value of one attribute with everything that modifies it (equipment, effects, sprinting, setAttributeModifier), in raw Bukkit units. No value when the entity lacks the attribute. ENGINE-ONLY. */
+export function totalAttributeOf(target: EntityExprInput, attribute: AttributeName): NumExpr {
+  return {
+    kind: "totalAttributeOf",
+    target,
+    attribute: requireAttributeName(attribute),
+  } as NumExpr;
+}
+
+const ATTRIBUTE_OPERATIONS: readonly string[] = ["add", "add share", "multiply"];
+
+function requireModifierName(name: string): string {
+  if (typeof name !== "string" || !/^[a-z0-9_./-]+$/.test(name)) {
+    throw new RangeError(
+      `invalid attribute modifier name: ${String(name)} (use a-z, 0-9, "_", ".", "/" and "-")`,
+    );
+  }
+  return name;
+}
+
+/**
+ * Construct a set-attribute-modifier statement: change one attribute of a
+ * living entity for a while, next to what else modifies it. `name` is yours
+ * to choose; the same name on the same attribute replaces the modifier.
+ *
+ * - "add": the amount is added to the base value.
+ * - "add share": this share of the base value, with what was added to it, is
+ *   added; 0.3 is 30 % more, and two such modifiers are 60 % more.
+ * - "multiply": all of that is multiplied by the amount; 1.3 is 30 % more.
+ *
+ * It is never saved: it is gone when the player leaves or the mob is unloaded,
+ * and when the server stops, however it stops. A player who dies and respawns
+ * keeps it. ENGINE-ONLY.
+ */
+export function setAttributeModifier(
+  target: EntityExprInput,
+  attribute: AttributeName,
+  name: string,
+  operation: AttributeOperation,
+  amount: NumArg,
+): Stmt {
+  if (!ATTRIBUTE_OPERATIONS.includes(operation)) {
+    throw new RangeError(`invalid attribute operation: ${String(operation)}`);
+  }
+  return withLoc({
+    kind: "setAttributeModifier",
+    target,
+    attribute: requireAttributeName(attribute),
+    name: requireModifierName(name),
+    operation,
+    amount: toNumExpr(amount),
+  });
+}
+
+/** Construct a remove-attribute-modifier statement: take away what setAttributeModifier() added under this name. ENGINE-ONLY. */
+export function removeAttributeModifier(
+  target: EntityExprInput,
+  attribute: AttributeName,
+  name: string,
+): Stmt {
+  return withLoc({
+    kind: "removeAttributeModifier",
+    target,
+    attribute: requireAttributeName(attribute),
+    name: requireModifierName(name),
   });
 }
 

@@ -13,6 +13,9 @@ export const emitters: Emitters<Nodes> = {
     experienceOf: (e) => `experience of ${emitValue(e.target)}`,
     levelOf: (e) => `level of ${emitValue(e.target)}`,
   },
+  cond: {
+    isSprinting: "engine-only",
+  },
   stmt: {
     setHealth: (s, prefix, path) => [
       own(`${prefix}set health of ${emitValue(s.target)} to ${emitValue(s.value)}`, path, s.loc),
@@ -76,5 +79,7 @@ export const emitters: Emitters<Nodes> = {
     removePotion: (s, prefix, path) => [
       own(`${prefix}remove ${s.potion} from ${emitValue(s.target)}`, path, s.loc),
     ],
+    showExperience: "engine-only",
+    showRealExperience: "engine-only",
   },
 };

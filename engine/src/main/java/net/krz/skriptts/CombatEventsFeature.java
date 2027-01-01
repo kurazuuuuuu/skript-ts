@@ -4,18 +4,25 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageModifier;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import static net.krz.skriptts.Values.*;
 
 /** Combat events: the handlers of its node kinds, the server events it fires, and what only they use. */
 final class CombatEventsFeature extends Feature implements Listener {
+    /** What setFinalDamage wants the running damage events to take, in the server's points. */
+    private final Map<EntityDamageEvent, Double> finalDamage = new WeakHashMap<>();
+
     CombatEventsFeature(Engine engine) {
         super(engine);
     }
@@ -39,6 +46,18 @@ final class CombatEventsFeature extends Feature implements Listener {
         on.expression("damageAmount", (expr, ctx) -> ctx.damageEvent == null
                 ? null
                 : ctx.damageEvent.getDamage() / 2.0);
+        on.expression("finalDamage", (expr, ctx) -> {
+            if (ctx.damageEvent == null) return null;
+            Double wanted = finalDamage.get(ctx.damageEvent);
+            return (wanted == null ? ctx.damageEvent.getFinalDamage() : wanted) / 2.0;
+        });
+        on.statement("setFinalDamage", (stmt, ctx, cont) -> {
+            Object v = evalExpr(node(stmt.get("value")), ctx);
+            if (ctx.damageEvent != null && v instanceof Number n && Double.isFinite(n.doubleValue())) {
+                finalDamage.put(ctx.damageEvent, Math.max(0, n.doubleValue() * 2.0));
+            }
+            cont.run();
+        });
         on.expression("damageCause", (expr, ctx) -> ctx.damageEvent == null
                 ? null
                 : damageCauseName(ctx.damageEvent.getCause()));
@@ -123,6 +142,23 @@ final class CombatEventsFeature extends Feature implements Listener {
         ctx.damageEvent = event;
         ctx.cancellable = event;
         engine.fireEvent("damage", ctx, false);
+    }
+
+    /**
+     * Lets the event take what setFinalDamage asked for, after the
+     * handlers of the scripts and nearly all of other plugins. The
+     * difference goes into the part for enchantments and the like: armor
+     * wears by other parts, and absorption is used up by its own.
+     */
+    @SuppressWarnings("deprecation") // the parts of the damage have no successor
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void applyFinalDamage(EntityDamageEvent event) {
+        Double wanted = finalDamage.get(event);
+        if (wanted == null) return;
+        // /kill deals more than the sum below can be exact for.
+        if (event.getDamage() > 1e6) event.setDamage(1e6);
+        DamageModifier part = event.isApplicable(DamageModifier.MAGIC) ? DamageModifier.MAGIC : DamageModifier.BASE;
+        event.setDamage(part, event.getDamage(part) + wanted - event.getFinalDamage());
     }
 
     @EventHandler

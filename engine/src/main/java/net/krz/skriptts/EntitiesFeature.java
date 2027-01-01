@@ -2,8 +2,11 @@ package net.krz.skriptts;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.attribute.AttributeModifier.Operation;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
@@ -13,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.Locale;
+import java.util.Map;
 
 import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Texts.*;
@@ -95,6 +99,34 @@ final class EntitiesFeature extends Feature {
                 if (inst != null) inst.setBaseValue(n.doubleValue());
             }
             cont.run();
+        });
+        on.statement("setAttributeModifier", (stmt, ctx, cont) -> {
+            AttributeInstance attribute = attributeIn(stmt, ctx);
+            Object v = evalExpr(node(stmt.get("amount")), ctx);
+            if (attribute != null && v instanceof Number n && Double.isFinite(n.doubleValue())) {
+                NamespacedKey key = modifierKey(stmt);
+                AttributeModifier modifier = switch (str(stmt.get("operation"))) {
+                    case "add" -> new AttributeModifier(key, n.doubleValue(), Operation.ADD_NUMBER);
+                    case "add share" -> new AttributeModifier(key, n.doubleValue(), Operation.ADD_SCALAR);
+                    // The server multiplies by 1 + the amount.
+                    default -> new AttributeModifier(key, n.doubleValue() - 1, Operation.MULTIPLY_SCALAR_1);
+                };
+                // Nothing to send when a timer sets what is there.
+                if (!modifier.equals(attribute.getModifier(key))) {
+                    attribute.removeModifier(key);
+                    attribute.addTransientModifier(modifier);
+                }
+            }
+            cont.run();
+        });
+        on.statement("removeAttributeModifier", (stmt, ctx, cont) -> {
+            AttributeInstance from = attributeIn(stmt, ctx);
+            if (from != null) from.removeModifier(modifierKey(stmt));
+            cont.run();
+        });
+        on.expression("totalAttributeOf", (expr, ctx) -> {
+            AttributeInstance of = attributeIn(expr, ctx);
+            return of == null ? null : of.getValue();
         });
         on.statement("setVelocity", (stmt, ctx, cont) -> {
             Object x = evalExpr(node(stmt.get("x")), ctx);
@@ -254,6 +286,18 @@ final class EntitiesFeature extends Feature {
             case "step height" -> Attribute.STEP_HEIGHT;
             default -> null;
         };
+    }
+
+    /** The attribute that a node names, of the entity that it targets; null if that has none. */
+    private AttributeInstance attributeIn(Map<String, Object> naming, Engine.Ctx ctx) {
+        Attribute attribute = attributeByName(str(naming.get("attribute")));
+        return attribute != null && evalExpr(node(naming.get("target")), ctx) instanceof LivingEntity entity
+                ? entity.getAttribute(attribute)
+                : null;
+    }
+
+    private static NamespacedKey modifierKey(Map<String, Object> naming) {
+        return new NamespacedKey("skript-ts", str(naming.get("name")));
     }
 
     /** Read one equipment slot (ext-entity wave). Drafted with Ollama, reviewed by hand. */

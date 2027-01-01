@@ -57,6 +57,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
 - [掘らず、置かずに変わるブロック](reference/block-changes.ja.md) — バケツ、
   ピストン、爆発、液体、火、足、醸造、額縁
+- [体力やスタミナを自分で持つ](reference/vitals.ja.md)（エンジン専用）— 攻撃で
+  本当に減る量、ダッシュ、属性の一時的な修正、経験値バー
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
 - [向きと落下距離](reference/facing.ja.md) — yaw と pitch、落ちた距離
