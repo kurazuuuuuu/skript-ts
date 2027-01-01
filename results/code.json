@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "28c7d87e44bb49bdd36f7db546858ddd0ccd44d09b98eb45ae70baf368f5ae72",
+  "summary": "`SandboxServer` に親プロセスの終了を見張るシェルを足す変更を、`src/cli/server.ts` の全体、呼び出し元、追加テスト、英日の検証ドキュメントで確認しました。Crit と Major に当たるものはありません。生成する `.sk`、IR、エンジンには触れておらず、テストの削除や期待値の緩和もありません。通常の停止では、サーバーの終了時に見張りを終わらせる作りで、既存の `stop()` の流れは変わりません。指摘は、文書の Windows の例外の書き漏れと、SIGKILL への切り替えに自動テストが無いことの2点です。テストは実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "文書の「サーバーは残らない」に Windows の例外が無い",
+      "detail": "`docs/verification.md` と `docs/verification.ja.md` は、起動したプロセスが強制終了されてもサーバーは残らないと、条件を付けずに書いています。実装の `stopAfterParent` は `process.platform === \"win32\"` のとき何もしません (`src/cli/server.ts` 130 行目)。PR の本文にも「Windows では今までどおりです」とあります。英日の両方に、Windows は対象外だと書く必要があります。",
+      "failureScenario": "Windows の利用者が文書を信じて `verify` を強制終了すると、Paper サーバーが残ったままになり、メモリとポートを使い続けます。",
+      "file": "docs/verification.md",
+      "line": 98
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "SIGKILL への切り替えに自動テストが無い",
+      "detail": "追加したテストの偽サーバー (`exec sleep 60`) は SIGTERM で終わります。そのため、`STOP_AFTER_PARENT` の15秒待ってから `kill -KILL` する部分は通りません。本文の確認は手作業です。SIGTERM を無視する偽サーバー (`trap '' TERM`) のケースを足すと、この部分の退行を拾えます。",
+      "failureScenario": "シェルの待ちや `kill -KILL` の行が壊れても CI は通り、SIGTERM で止まらないサーバーが残ります。",
+      "file": "tests/harness.test.ts",
+      "line": 328
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 57058,
+    "outputTokens": 3053,
+    "durationMs": 21836
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 99,
+        "files": [
+          "tests/harness.test.ts",
+          "src/cli/server.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
