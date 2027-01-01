@@ -314,7 +314,7 @@ clicking through a live GUI; see the development log):
   a partial stack only takes more of an exactly
   similar stack (meta equal both ways) — an empty
   inventory holds 2304 diamonds but only 36 diamond
-  swords. `freeSpaceFor(target, item)` returns that
+  swords. Air fits even into a full one. `freeSpaceFor(target, item)` returns that
   capacity as a number, but the original has **no
   expression** for it (every free-space amount form
   failed to parse in probes), so it is

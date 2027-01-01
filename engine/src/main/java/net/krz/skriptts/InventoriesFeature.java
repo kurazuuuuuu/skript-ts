@@ -285,10 +285,11 @@ final class InventoriesFeature extends Feature implements Listener {
         on.condition("canHoldItem", (cond, ctx) -> {
             Inventory inv = asInventory(evalExpr(node(cond.get("target")), ctx));
             ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
+            if (inv == null || pattern == null) return false;
+            // Air fits everywhere, even into a full chest (probed).
+            if (pattern.getType().isAir()) return true;
             // What a player looks at with nothing open holds nothing (probed).
-            return inv != null
-                    && pattern != null
-                    && (inv.getType() != InventoryType.CRAFTING || pattern.getType().isAir())
+            return inv.getType() != InventoryType.CRAFTING
                     && storageCapacity(inv, pattern) >= Math.max(0, pattern.getAmount());
         });
         on.condition("guiEventIs", (cond, ctx) -> {
