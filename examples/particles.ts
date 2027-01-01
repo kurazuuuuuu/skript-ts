@@ -1,13 +1,18 @@
 import {
   animateParticles,
+  asLocation,
   broadcast,
   circleCurve,
   command,
   launchFirework,
+  localVar,
+  location,
   locationOf,
+  offsetLocation,
   particleShape,
   player,
   script,
+  set,
   spawnParticle,
   spiralCurve,
   str,
@@ -35,6 +40,11 @@ import type { Script } from "../src/index.js";
 //   /wave             a sine wave from a plain (t) => point function
 //   /spiral           an animated dust spiral: rotating, growing,
 //                     changing colour frame by frame (animateParticles)
+//   /guide            two "TRAIL" marks and a flame circle only
+//                     the typing player sees (to: player())
+//   /guide-none       a "to" holding no player: nobody sees it
+//   /guide-far        the player is over 512 blocks from the
+//                     place: they see nothing
 //   /dustplain        a plain "DUST" spawn (the engine supplies
 //                     white dust options: Paper rejects a
 //                     data-less DUST spawn)
@@ -73,6 +83,48 @@ export const particlesScript: Script = script(
       { points: 16 },
     ),
     broadcast(str("wave spawned")),
+  ]),
+  // Only the player who typed it sees these two: a mark that stays
+  // for a second, and one that glides two blocks up.
+  command("guide", null, [
+    set(localVar("at"), locationOf(player())),
+    spawnParticle("TRAIL", asLocation(localVar("at")), 1, {
+      to: player(),
+      speed: 0,
+      trail: { target: asLocation(localVar("at")), color: "#FFD060", ticks: 20 },
+    }),
+    spawnParticle("TRAIL", asLocation(localVar("at")), 1, {
+      to: player(),
+      speed: 0,
+      trail: {
+        target: offsetLocation(asLocation(localVar("at")), 0, 2, 0),
+        color: "#FFD060",
+        ticks: 30,
+      },
+    }),
+    ...particleShape("FLAME", asLocation(localVar("at")), circleCurve(1), {
+      points: 8,
+      to: player(),
+    }),
+    broadcast(str("guide shown")),
+  ]),
+  // A `to` holding no player (this variable is never set): the
+  // spawn shows nobody, and the command still finishes normally.
+  command("guide-none", null, [
+    spawnParticle("FLAME", locationOf(player()), 1, {
+      to: localVar("guideNobody"),
+      speed: 0,
+    }),
+    broadcast(str("guide none shown")),
+  ]),
+  // The only viewer is over 512 blocks from the place: nothing
+  // is sent to them, and the command still finishes normally.
+  command("guide-far", null, [
+    spawnParticle("FLAME", location(600, -59, 600), 1, {
+      to: player(),
+      speed: 0,
+    }),
+    broadcast(str("guide far shown")),
   ]),
   command("dustplain", null, [
     spawnParticle("DUST", locationOf(player())),
