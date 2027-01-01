@@ -5,9 +5,9 @@ import { defineBehavior } from "../../src/behavior.js";
 import { SandboxServer } from "../../src/cli/server.js";
 import { freePort, shareServerSoftware } from "./own-server.js";
 import { makeWorldVersion, readWorldState, requestWorld, worldUp } from "../../src/cli/world.js";
-import { cuboid, defineWorld, item, location, mixFill } from "../../src/index.js";
-import { WorldCanvas } from "../../src/world/canvas.js";
-import type { MigrationFile } from "../../src/world/migration.js";
+import { cuboid, item, location, mixFill } from "../../src/index.js";
+import { WorldCanvas, defineWorld } from "../../src/addons/world/index.js";
+import type { MigrationFile } from "../../src/addons/world/migration.js";
 import { openWorld, sameBlock } from "./anvil.js";
 
 // samples: worldmap

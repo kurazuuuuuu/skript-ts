@@ -1,4 +1,4 @@
-import type { Expr } from "../ast.js";
+import type { Expr } from "../../index.js";
 import { noiseAt, seedOf, unitAt } from "./pattern.js";
 
 /** A block with an optional state: `"stone bricks"`, `"oak_stairs[facing=north,half=top]"`. */

@@ -21,15 +21,15 @@ import {
   runWorldCommand,
   worldUp,
 } from "../../src/cli/world.js";
-import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
-import { WorldCanvas as Canvas } from "../../src/world/canvas.js";
+import { location, cuboid, sphere } from "../../src/index.js";
+import { WorldCanvas, defineWorld } from "../../src/addons/world/index.js";
 import {
   diffWorlds,
   replay,
   writeMigration,
   type Migration,
   type MigrationFile,
-} from "../../src/world/migration.js";
+} from "../../src/addons/world/migration.js";
 import example from "../worldmap.js";
 import { openWorld, overworldDir, sameBlock } from "./anvil.js";
 
@@ -106,7 +106,7 @@ export default defineBehavior(async (t) => {
     label: string,
     instead?: (y: number) => string,
   ): Promise<void> => {
-    const canvas = new Canvas(definition);
+    const canvas = new WorldCanvas(definition);
     await definition.draw(canvas);
     const saved = openWorld(worldDir);
     canvas.forEach((x, y, z, block) => {
@@ -192,9 +192,9 @@ export default defineBehavior(async (t) => {
     // make refuses it already; a file made for another server may still hold such a state.
     const problem = await makeWorldVersion(badState, dir, "ない状態").catch(String);
     must(String(problem).includes("facing must be one of"), `make must refuse: ${String(problem)}`);
-    const drawn = new Canvas();
+    const drawn = new WorldCanvas();
     for (const migration of history) replay(drawn, migration);
-    const badCanvas = new Canvas();
+    const badCanvas = new WorldCanvas();
     await badState.draw(badCanvas);
     const meta = { version: 3, name: "ない状態", parent: two.hash };
     const bad = writeMigration(dir, diffWorlds(drawn, badCanvas, meta) as Omit<Migration, "hash">);
@@ -305,7 +305,7 @@ export default defineBehavior(async (t) => {
     // back where the sample draws. The `up` then takes the survey path it
     // takes in a fresh world.
     rmSync(record);
-    const sampleCanvas = new Canvas(example);
+    const sampleCanvas = new WorldCanvas(example);
     await example.draw(sampleCanvas);
     const bounds = {
       minX: Infinity,
@@ -358,7 +358,7 @@ export default defineBehavior(async (t) => {
     // -- Baseline: a world that already looks like Ver.1 but has no record,
     // with a player's block in the drawing. Nothing is written. --
     rmSync(record);
-    const drawnSample = new Canvas(example);
+    const drawnSample = new WorldCanvas(example);
     await example.draw(drawnSample);
     let spot: readonly [number, number, number] | undefined;
     drawnSample.forEach((x, y, z) => (spot ??= [x, y, z]));

@@ -25,6 +25,7 @@ import { defineNpc } from "skript-ts/addons/npc";
 | `skript-ts/addons/quest`        | [`defineQuest`](quests.md)                                                                                                                                       |
 | `skript-ts/addons/timers`       | [Named countdowns](../engine.md#sharpsk-slice-1-timers): `timerCreate`, `onTimerTick`, ...                                                                       |
 | `skript-ts/addons/websockets`   | [WebSocket connections](../engine.md#mundosk-slice-1-websocket-client): `wsConnect`, `onWsMessage`, ...                                                          |
+| `skript-ts/addons/world`        | [`defineWorld`](world-migrations.md) and `WorldCanvas`                                                                                                           |
 
 ## Writing one
 

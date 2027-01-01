@@ -12,17 +12,17 @@ import { existsSync, readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { WorldCanvas } from "../world/canvas.js";
-import { connectBlocks, type ConnectResult, type WorldReader } from "../world/connect.js";
-import { isWorldDefinition, type WorldDefinition } from "../world/define.js";
+import { WorldCanvas } from "../addons/world/canvas.js";
+import { connectBlocks, type ConnectResult, type WorldReader } from "../addons/world/connect.js";
+import { isWorldDefinition, type WorldDefinition } from "../addons/world/define.js";
 import {
   diffWorlds,
   loadHistory,
   replay,
   writeMigration,
   type MigrationFile,
-} from "../world/migration.js";
-import { findWorld, readWorld } from "../world/region.js";
+} from "../addons/world/migration.js";
+import { findWorld, readWorld } from "../addons/world/region.js";
 import { BLOCK_STATES } from "./block-states.js";
 import { createProgress, type ProgressReporter } from "./progress.js";
 import { findItemNameIssues } from "./type-names.js";

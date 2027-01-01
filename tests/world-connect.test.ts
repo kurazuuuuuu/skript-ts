@@ -1,4 +1,4 @@
-// The states that come from the blocks around (src/world/connect.ts).
+// The states that come from the blocks around (src/addons/world/connect.ts).
 // fixtures/connect-scenes.txt is what Paper 26.4.1 made of random
 // scenes, and 1.21.11 made the same of them.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -8,10 +8,10 @@ import { pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeWorldVersion, runWorldCommand, type MakeOptions } from "../src/cli/world.js";
-import { defineWorld, WorldCanvas, type WorldOptions } from "../src/index.js";
-import { connectBlocks, type ConnectResult } from "../src/world/connect.js";
-import { loadHistory, replay } from "../src/world/migration.js";
-import { findWorld, readWorld } from "../src/world/region.js";
+import { WorldCanvas, defineWorld, type WorldOptions } from "../src/addons/world/index.js";
+import { connectBlocks, type ConnectResult } from "../src/addons/world/connect.js";
+import { loadHistory, replay } from "../src/addons/world/migration.js";
+import { findWorld, readWorld } from "../src/addons/world/region.js";
 
 type Cells = Record<string, string>;
 const at = (key: string): [number, number, number] =>
@@ -334,10 +334,10 @@ describe("world make", () => {
 
   it("says how many blocks do not join, also when no Ver. is made", async () => {
     const file = join(server, "world.mjs");
-    const index = pathToFileURL(join(import.meta.dirname, "../src/index.ts")).href;
+    const addon = pathToFileURL(join(import.meta.dirname, "../src/addons/world/index.ts")).href;
     writeFileSync(
       file,
-      `import { defineWorld } from ${JSON.stringify(index)};
+      `import { defineWorld } from ${JSON.stringify(addon)};
       export default defineWorld({ draw(c) { c.set(0, 0, 0, "oak_fence"); c.set(1, 0, 0, "oak_fence"); } });`,
     );
     const log = vi.spyOn(console, "log").mockImplementation(() => {});

@@ -1,6 +1,7 @@
 # ワールドマイグレーション: ワールドをコードで書く（エンジン専用）
 
-[対応サブセット](../reference.ja.md)の一部です。
+[対応サブセット](../reference.ja.md)の一部で、[addon](addons.ja.md) です。
+`skript-ts/addons/world` から import します。
 
 ワールドの完成形を TypeScript で書き、前回から変わった所だけを適用します。
 SQL のマイグレーションと同じ考え方で、差分には **Ver.** の番号が付いて
@@ -10,7 +11,8 @@ SQL のマイグレーションと同じ考え方で、差分には **Ver.** の
 
 ```ts
 // world.ts
-import { cuboid, defineWorld, item, location, mixFill } from "skript-ts";
+import { cuboid, item, location, mixFill } from "skript-ts";
+import { defineWorld } from "skript-ts/addons/world";
 
 export default defineWorld({
   world: "world",
