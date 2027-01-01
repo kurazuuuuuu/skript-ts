@@ -1,5 +1,6 @@
 import type {
   Cond,
+  EventBody,
   Expr,
   MaybeNumExpr,
   MaybeTextExpr,
@@ -7,9 +8,9 @@ import type {
   Stmt,
   TextExpr,
   TopLevel,
-} from "../../ast.js";
-import type { EventBody } from "../../builder.js";
-import { bodyOf, requireTimeoutSeconds } from "../../builder.js";
+} from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 /** The context of an onHttpResponse handler: the status is absent when no response arrived, the body on downloads, the error on success, the saved path on fetches. */
@@ -42,6 +43,17 @@ const httpResponseCtx: HttpResponseCtx = {
 // restart. An unset variable yields no value.
 // ---------------------------------------------------------------------------
 
+function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): number | undefined {
+  const value = opts?.timeoutSeconds;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 120) {
+    throw new RangeError("timeoutSeconds must be a number between 1 and 120");
+  }
+  return value;
+}
+
 function requireHttpId(id: string): string {
   if (typeof id !== "string" || id.trim() === "") {
     throw new RangeError("http id must be a non-empty string");
@@ -71,7 +83,7 @@ const connectors = defineBuiltins({
     httpOk: { args: {} },
   },
   events: {
-    httpResponse: { args: {} },
+    httpResponse: { args: {}, context: httpResponseCtx },
   },
 });
 
@@ -107,7 +119,7 @@ export function onHttpResponse(body: readonly Stmt[]): TopLevel;
 export function onHttpResponse(body: (ctx: HttpResponseCtx) => readonly Stmt[]): TopLevel;
 
 export function onHttpResponse(body: EventBody<HttpResponseCtx>): TopLevel {
-  return connectors.onHttpResponse(bodyOf(body, httpResponseCtx));
+  return connectors.onHttpResponse(body);
 }
 
 /** Construct an http-id expression: the request id, inside httpResponse events. */

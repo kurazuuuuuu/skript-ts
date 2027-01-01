@@ -62,6 +62,9 @@ const coins = defineExtension({
   events: { paid: { args: { currency: "textLiteral" } } },
 });
 
+const without = (key: string) => (name: string, value: unknown) =>
+  name === key ? undefined : value;
+
 describe("defineExtension builders", () => {
   it("build namespaced nodes, wrapping plain values into expressions", () => {
     const stmt = shout.yell({ message: "hi", times: 3 });
@@ -75,6 +78,32 @@ describe("defineExtension builders", () => {
       id: "coins:balance",
       args: { target: { kind: "player" } },
     });
+  });
+
+  it("give the context of an event to a body written as a function", () => {
+    const context = { currency: () => str("gold") };
+    const shop = defineExtension({
+      namespace: "shop",
+      version: "1.0.0",
+      events: {
+        opened: { args: {}, context },
+        sold: { args: { item: "textLiteral" }, context },
+        closed: extEvent({ args: {}, context, sk: () => "on weather change" }),
+        plain: { args: {} },
+      },
+    });
+    const said = [broadcast("gold")];
+    const body = (ctx: typeof context) => [broadcast(ctx.currency())];
+    const bodyOf = (event: unknown) => JSON.parse(JSON.stringify(event, without("loc"))).body;
+    const expected = JSON.parse(JSON.stringify(said, without("loc")));
+    expect(bodyOf(shop.onOpened((ctx) => [broadcast(ctx.currency())]))).toEqual(expected);
+    expect(bodyOf(shop.onSold({ item: "x" }, body))).toEqual(expected);
+    expect(bodyOf(shop.onClosed((ctx) => [broadcast(ctx.currency())]))).toEqual(expected);
+    expect(bodyOf(shop.onOpened(said))).toEqual(expected);
+    expect(bodyOf(shop.onPlain(() => said))).toEqual(expected);
+    expect(shop.onOpened(body, { priority: "high" })).toMatchObject({ priority: "high" });
+    // @ts-expect-error the context has no such value
+    expect(() => shop.onOpened((ctx) => [broadcast(ctx.price())])).toThrow();
   });
 
   it("leave absent optional arguments out of the node", () => {

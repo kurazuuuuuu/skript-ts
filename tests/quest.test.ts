@@ -9,7 +9,6 @@ import {
   asItem,
   asPlayer,
   attacker,
-  dbExecute,
   defineExtension,
   deleteVar,
   emit,
@@ -40,6 +39,7 @@ import {
 import type { ItemExpr, PlayerExpr, Stmt } from "../src/index.js";
 import { defineNpc, type NpcOptions } from "../src/addons/npc/index.js";
 import { defineQuest, type Quest } from "../src/addons/quest/index.js";
+import { dbExecute } from "../src/addons/database/index.js";
 import { fixture } from "./golden/fixture.js";
 
 const reward = (p: PlayerExpr): Stmt[] => [send(p, "done")];

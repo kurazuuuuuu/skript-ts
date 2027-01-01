@@ -28,30 +28,37 @@ export async function fixWorld(server: Console): Promise<void> {
   for (const [rule, value] of Object.entries(GAMERULES)) {
     const mark = server.mark();
     server.sendCommand(`minecraft:gamerule ${rule} ${value}`);
-    const [answer] = await server.waitForLine(
-      /Gamerule \S+ is now set to: \S+|Incorrect argument for command/,
+    const [answer, name, set] = await server.waitForLine(
+      /(?:Gamerule|Game rule) (\S+) is (?:now|already) set to:? (\S+)|Incorrect argument for command/,
       30_000,
       mark,
     );
-    if (answer !== `Gamerule ${rule} is now set to: ${value}`) {
+    if (name !== rule || set !== value) {
       throw new Error(`could not set the game rule ${rule} to ${value}: ${answer}`);
     }
   }
 }
 
-const KILLED = /\]: (Killed .+|No entity was found)$/;
+const KILLED = /\]: (?:System chat: )?(Killed .+|No entity was found)$/;
 
-/** The commands before each suite, with what the server answers to them. */
+/**
+ * The commands before each suite, with what the server answers to them:
+ * Paper 1.21.11, and newer versions, which put "System chat: " in front
+ * and word some answers differently (seen on 26.4.1).
+ */
 const RESET: readonly (readonly [command: string, answer: RegExp])[] = [
   [
     "minecraft:difficulty peaceful",
-    /\]: The difficulty (has been set to Peaceful|did not change; it is already set to peaceful)$/,
+    /\]: (?:System chat: )?The difficulty (has been set to Peaceful|did not change; it is already set to peaceful)$/i,
   ],
-  ["minecraft:time set 1000", /\]: Set the time to 1000$/],
+  [
+    "minecraft:time set 1000",
+    /\]: (Set the time to 1000|System chat: (Set|Clock) \S+ (is already set )?to 1000 tick\(s\))$/,
+  ],
   ["minecraft:kill @e[type=!minecraft:player]", KILLED],
   // What those dropped.
   ["minecraft:kill @e[type=minecraft:item]", KILLED],
-  ["minecraft:weather clear", /\]: Set the weather to clear$/],
+  ["minecraft:weather clear", /\]: (?:System chat: )?Set the weather to clear$/],
 ];
 
 /** Before each suite. Reaches the entities in loaded chunks. Throws when a command did not work. */

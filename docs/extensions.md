@@ -89,6 +89,25 @@ are `on<Name>` and take `(args, body, options?)`, or
 `(body, options?)` when the event has no required argument.
 `options.priority` works as on the core events.
 
+The body is an array of statements, or a function that returns one. What the
+function is given is the `context` of the event definition, which is the place
+for the values that exist in this event only:
+
+```ts
+const soldCtx: { price(): NumExpr } = { price: () => shop.price() };
+
+const shop = defineExtension({
+  namespace: "shop",
+  version: "1.0.0",
+  expressions: { price: { args: {}, returns: "number" } },
+  events: { sold: { args: {}, context: soldCtx } },
+});
+
+shop.onSold((ctx) => [broadcast(fmt("Sold for ", ctx.price()))]);
+```
+
+The constant needs its type written out, because it refers to `shop` itself.
+
 ### Names
 
 - `namespace`: lower-case letters, digits, `-` and `_`, starting
@@ -273,8 +292,9 @@ its registrations are removed.
 ## Builtins on the same mechanism
 
 The library's own engine builtins are moving onto this mechanism,
-one slice at a time, under the reserved namespace `skript-ts`. The
-public builders keep their names and signatures (`timerCreate(id,
+one slice at a time, under the reserved namespace `skript-ts`. Those
+that connect to something outside are imported as
+[addons](reference/addons.md). The public builders keep their names and signatures (`timerCreate(id,
 seconds)` and so on); only the IR changes: a builtin is an
 `extStmt` / `extExpr` / `extCond` / `extEvent` node with an id such
 as `skript-ts:timerCreate`, and the engine registers its handlers

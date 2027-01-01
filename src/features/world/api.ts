@@ -84,19 +84,46 @@ export function blockAt(location: PlaceExprInput): BlockExpr {
   return { kind: "blockAt", location } as BlockExpr;
 }
 
+/** Options for location(): which world, and which way it faces. */
+export interface LocationOptions {
+  /** The world to build in; without one it is the server's main world. */
+  world?: WorldExprInput;
+  /**
+   * The facing yaw in degrees, as `yawOf` reads it (0 south, 90 west,
+   * 180 north, 270 east). Stored as given, like Skript's location():
+   * a teleport wraps it into range.
+   */
+  yaw?: NumArg;
+  /** The facing pitch in degrees (-90 up, 0 level, 90 down), stored as given. */
+  pitch?: NumArg;
+}
+
 /**
  * Construct a location expression: Skript's location() function.
  * With three arguments the location is in the server's main
  * world; pass a world expression as the fourth argument to build
- * it in a specific world.
+ * it in a specific world, or an options object to also give the
+ * facing it should carry (a teleport there turns the entity to it).
  */
-export function location(x: NumArg, y: NumArg, z: NumArg, world?: WorldExprInput): LocationExpr {
-  const xExpr = toNumExpr(x);
-  const yExpr = toNumExpr(y);
-  const zExpr = toNumExpr(z);
-  return world === undefined
-    ? ({ kind: "locationAt", x: xExpr, y: yExpr, z: zExpr } as LocationExpr)
-    : ({ kind: "locationAt", x: xExpr, y: yExpr, z: zExpr, world } as LocationExpr);
+export function location(x: NumArg, y: NumArg, z: NumArg, world?: WorldExprInput): LocationExpr;
+export function location(x: NumArg, y: NumArg, z: NumArg, options: LocationOptions): LocationExpr;
+export function location(
+  x: NumArg,
+  y: NumArg,
+  z: NumArg,
+  worldOrOptions?: WorldExprInput | LocationOptions,
+): LocationExpr {
+  const at = { kind: "locationAt" as const, x: toNumExpr(x), y: toNumExpr(y), z: toNumExpr(z) };
+  if (worldOrOptions !== undefined && !("kind" in worldOrOptions)) {
+    const options = worldOrOptions;
+    return {
+      ...at,
+      ...(options.world !== undefined ? { world: options.world } : {}),
+      ...(options.yaw !== undefined ? { yaw: toNumExpr(options.yaw) } : {}),
+      ...(options.pitch !== undefined ? { pitch: toNumExpr(options.pitch) } : {}),
+    } as LocationExpr;
+  }
+  return (worldOrOptions === undefined ? at : { ...at, world: worldOrOptions }) as LocationExpr;
 }
 
 /** Construct an x-coordinate expression: the x coordinate of a location, an entity or a block. */

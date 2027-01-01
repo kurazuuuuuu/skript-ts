@@ -12,6 +12,28 @@ function paper(command: string): string {
   return "Unknown or incomplete command, see below for error";
 }
 
+/** What Paper 26.4.1 answers; `again` when the world is already as asked for. */
+function newerPaper(command: string, again: boolean): string {
+  const [, name, args] = /^minecraft:(\S+) (.*)$/.exec(command)!;
+  const answer = (): string => {
+    if (name === "gamerule") {
+      return `Game rule ${args!.replace(" ", again ? " is already set to " : " is now set to ")}`;
+    }
+    if (name === "difficulty") {
+      return again
+        ? "The difficulty did not change; it is already set to Peaceful"
+        : "The difficulty has been set to Peaceful";
+    }
+    if (name === "time") {
+      return again
+        ? "Clock minecraft:overworld is already set to 1000 tick(s)"
+        : "Set minecraft:overworld to 1000 tick(s)";
+    }
+    return paper(command);
+  };
+  return `System chat: ${answer()}`;
+}
+
 /** A console that answers at once. */
 function fakeServer(answer: (command: string) => string = paper) {
   const commands: string[] = [];
@@ -44,6 +66,12 @@ describe("the world of the behavior suites", () => {
       command.includes("advance_time") ? "Incorrect argument for command" : paper(command),
     );
     await expect(fixWorld(old)).rejects.toThrow(/advance_time/);
+  });
+
+  it.each([false, true])("knows the answers of a newer Paper (again: %s)", async (again) => {
+    const server = fakeServer((command) => newerPaper(command, again));
+    await fixWorld(server);
+    await resetWorld(server);
   });
 
   it("removes what the killed mobs drop as well", async () => {

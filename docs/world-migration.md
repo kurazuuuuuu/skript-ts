@@ -64,7 +64,8 @@ blocks exist on this server, and that the height fits.
 The applied Ver. is in the world's own folder, in
 `skript-ts-world.json`, so it travels with backups of that folder. (On servers
 that keep each dimension in a folder of its own, that is
-`world/dimensions/minecraft/overworld/`.)
+`world/dimensions/minecraft/overworld/`. An update to such a server leaves the
+file of the main world in `world/`; the engine moves it from there.)
 
 ```json
 { "version": 1, "hash": "…", "pending": { "version": 2, "hash": "…" } }

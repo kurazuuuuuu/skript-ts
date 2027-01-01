@@ -19,7 +19,9 @@ Skript 2.17.1 に対してプローブで裏取りしました
   再現します。
 - **位置**: `location(x, y, z)` はサーバーのメイン
   ワールドに位置を作り、`location(x, y, z, world)`
-  はワールド式を取ります。印字は `x: <x>, y: <y>,
+  はワールド式を取ります。オプション形
+  `location(x, y, z, { world, yaw, pitch })` は位置に[向き](facing.ja.md)も
+  持たせます。その場所へのテレポートはエンティティをそちらへ向けます。印字は `x: <x>, y: <y>,
   z: <z>, yaw: <yaw>, pitch: <pitch> in
   '<ワールド>'` です。`xOf` / `yOf` / `zOf` は
   座標を読みます（`x-coordinate of ...`）。

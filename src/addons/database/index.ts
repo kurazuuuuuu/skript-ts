@@ -1,4 +1,6 @@
-import type { Expr, Stmt, TextExpr, VariableExpr } from "../../ast.js";
+import type { Expr, Stmt, TextExpr, VariableExpr } from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 // ---------------------------------------------------------------------------

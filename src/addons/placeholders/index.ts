@@ -1,4 +1,5 @@
 import type {
+  EventBody,
   Expr,
   MaybePlayerExpr,
   PlayerExprInput,
@@ -6,11 +7,11 @@ import type {
   TextExpr,
   TextExprInput,
   TopLevel,
-} from "../../ast.js";
-import type { EventBody } from "../../builder.js";
-import { bodyOf } from "../../builder.js";
+} from "../../index.js";
+import { player } from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
-import { player } from "../values/api.js";
 
 /** The context of an onPlaceholderRequest handler: the player is absent for offline / console requests. */
 export interface PlaceholderCtx {
@@ -82,7 +83,7 @@ const ersatz = defineBuiltins({
     placeholderPrefix: { args: {}, returns: "text" },
   },
   events: {
-    placeholderRequest: { args: { prefixes: "textListLiteral" } },
+    placeholderRequest: { args: { prefixes: "textListLiteral" }, context: placeholderCtx },
   },
 });
 
@@ -106,10 +107,7 @@ export function onPlaceholderRequest(
   prefix: string | readonly string[],
   body: EventBody<PlaceholderCtx>,
 ): TopLevel {
-  return ersatz.onPlaceholderRequest(
-    { prefixes: requirePrefixes(prefix) },
-    bodyOf(body, placeholderCtx),
-  );
+  return ersatz.onPlaceholderRequest({ prefixes: requirePrefixes(prefix) }, body);
 }
 
 /** Construct a placeholder-identifier expression: the parameter part of the request, inside placeholder-request events. */

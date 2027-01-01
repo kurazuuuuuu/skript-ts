@@ -1,6 +1,6 @@
-import type { Stmt, TextExpr, TopLevel } from "../../ast.js";
-import type { EventBody } from "../../builder.js";
-import { bodyOf } from "../../builder.js";
+import type { EventBody, Stmt, TextExpr, TopLevel } from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 /** The context of the websocket open / close events. */
@@ -47,9 +47,9 @@ const mundo = defineBuiltins({
     wsId: { args: {}, returns: "text" },
   },
   events: {
-    wsOpen: { args: {} },
-    wsMessage: { args: {} },
-    wsClose: { args: {} },
+    wsOpen: { args: {}, context: wsCtx },
+    wsMessage: { args: {}, context: wsMessageCtx },
+    wsClose: { args: {}, context: wsCtx },
   },
 });
 
@@ -74,7 +74,7 @@ export function onWsOpen(body: readonly Stmt[]): TopLevel;
 export function onWsOpen(body: (ctx: WsCtx) => readonly Stmt[]): TopLevel;
 
 export function onWsOpen(body: EventBody<WsCtx>): TopLevel {
-  return mundo.onWsOpen(bodyOf(body, wsCtx));
+  return mundo.onWsOpen(body);
 }
 
 /** Construct an on-websocket-message event (engine builtin). */
@@ -83,7 +83,7 @@ export function onWsMessage(body: readonly Stmt[]): TopLevel;
 export function onWsMessage(body: (ctx: WsMessageCtx) => readonly Stmt[]): TopLevel;
 
 export function onWsMessage(body: EventBody<WsMessageCtx>): TopLevel {
-  return mundo.onWsMessage(bodyOf(body, wsMessageCtx));
+  return mundo.onWsMessage(body);
 }
 
 /** Construct an on-websocket-close event (engine builtin). */
@@ -92,7 +92,7 @@ export function onWsClose(body: readonly Stmt[]): TopLevel;
 export function onWsClose(body: (ctx: WsCtx) => readonly Stmt[]): TopLevel;
 
 export function onWsClose(body: EventBody<WsCtx>): TopLevel {
-  return mundo.onWsClose(bodyOf(body, wsCtx));
+  return mundo.onWsClose(body);
 }
 
 /** Construct a websocket-message expression: the text received, inside wsMessage events. */

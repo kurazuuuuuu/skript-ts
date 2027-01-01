@@ -221,6 +221,7 @@ final class Paint {
         if (replaceOnly != null && block.getType() != replaceOnly) return;
         Material material = fill.pick(x, y, z);
         if (material == null || block.getType() == material) return;
+        Blocks.emptyBefore(material, block);
         block.setType(material, false);
     }
 

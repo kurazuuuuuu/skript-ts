@@ -19,7 +19,8 @@ built with `script(...)` from top-level structures (event
 handlers, command definitions, function definitions, periodical
 triggers). In the repository, examples import from
 `"../src/index.js"`; as a package consumer, import from
-`"skript-ts"`. NPCs, quests and bosses are addons with an import
+`"skript-ts"`. NPCs, quests, bosses, and everything that connects to
+the outside (HTTP, SQL, files, WebSockets, ...) are addons with an import
 of their own, such as `"skript-ts/addons/npc"` (see
 `docs/reference/addons.md`).
 

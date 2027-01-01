@@ -384,7 +384,11 @@ export interface BehaviorContext {
    * `respawn` is false.
    */
   connect(username: string, options?: { respawn?: boolean }): Promise<BehaviorBot>;
-  /** Run a command on the server console (e.g. `op SomeBot`). Resolves after a short settle delay. */
+  /**
+   * Run a command on the server console (e.g. `op SomeBot`). Resolves
+   * when it has run and the bots have received what it changed. What a
+   * script or a mob does later is not waited for.
+   */
   console(command: string): Promise<void>;
   sleep(ms: number): Promise<void>;
   /**
@@ -414,6 +418,15 @@ export interface BehaviorContext {
   waitForEntity(selector: string, timeoutMs?: number): Promise<void>;
   /** Wait until the server finds none any more. */
   waitForNoEntity(selector: string, timeoutMs?: number): Promise<void>;
+}
+
+/** What the runner has on top. */
+export interface BehaviorRunnerContext extends BehaviorContext {
+  /**
+   * After a suite: disconnect the bots it left connected, and wait until
+   * the server has let go of all of them.
+   */
+  release(): Promise<void>;
 }
 
 export type BehaviorTest = (t: BehaviorContext) => Promise<void>;
@@ -643,8 +656,13 @@ const matches = (pattern: RegExp | string, msg: string): boolean =>
 const SYNC_ANSWER = /sync-\d+<--\[HERE\]$|^Chat disabled in client options\.$/;
 
 /** A kick reason as text: a component without any (a translation key) as JSON. */
-const reasonText = (reason: unknown): string =>
-  componentPlainText(reason) || JSON.stringify(reason) || String(reason);
+function reasonText(reason: unknown): string {
+  const text = componentPlainText(reason) || JSON.stringify(reason) || String(reason);
+  // The one kick whose reason lies in the setup of the sandbox.
+  return /disconnect\.spam|Kicked for spamming/.test(text)
+    ? `${text} (too many commands at once: run .github/scripts/verify-sandbox.sh again, whose spigot.yml allows it)`
+    : text;
+}
 
 /** What a click on the text `label` inside a chat component does, or null. */
 function findClick(component: unknown, label: string): ChatClick | null {
@@ -678,6 +696,9 @@ class MineflayerBehaviorBot implements BehaviorBot {
   /** The components of the messages, by the same index. */
   private readonly components: unknown[] = [];
   private syncs = 0;
+  private pings = 0;
+  /** The number of the last ping that was answered. */
+  private ponged = 0;
   /** The last chat message whose effect no check has waited for, and the mark at that time. */
   private openChat: { text: string; from: number } | null = null;
   private closing = false;
@@ -810,6 +831,9 @@ class MineflayerBehaviorBot implements BehaviorBot {
       this.packOffers.push({ url: String(p.url ?? ""), hash: p.hash ?? null });
       this.latestPackUuid = p.uuid ?? null;
     });
+    this.bot._client.on("ping_response", ({ id }: { id: bigint }) => {
+      this.ponged = Number(id);
+    });
     this.bot.on("messagestr", (raw, _position, component) => {
       const msg = stripColor(raw);
       this.messages.push(msg);
@@ -865,6 +889,22 @@ class MineflayerBehaviorBot implements BehaviorBot {
   /** Lost without the test having asked for it. */
   get dropped(): Error | null {
     return this.closing ? null : this.failure;
+  }
+
+  /**
+   * Wait until the bot has received everything the server has sent it so
+   * far: a round trip on its connection, as the client's ping display
+   * makes. The server does nothing else for it. Ends as well when the
+   * connection does.
+   */
+  async received(): Promise<void> {
+    const id = ++this.pings;
+    if (this.failure === null) this.bot._client.write("ping_request", { id: BigInt(id) });
+    const deadline = Date.now() + 15_000;
+    while (this.ponged < id && this.failure === null) {
+      if (Date.now() >= deadline) throw new Error(`${this.username} got no answer within 15s`);
+      await sleep(5);
+    }
   }
 
   /** One step of a loop that waits; ends it when the connection is gone. */
@@ -973,6 +1013,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
       for (let i = this.components.length - 1; i >= from; i--) {
         const click = findClick(this.components[i], label);
         if (click === null) continue;
+        if (this.openChat !== null && i >= this.openChat.from) this.openChat = null;
         // The client accepts the command with and without its slash.
         if (click.action === "run_command") this.chat(`/${click.value.replace(/^\//, "")}`);
         if (click.action === "custom") this.pressChatButton(click.value);
@@ -1370,7 +1411,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
       const entity = Object.values(this.bot.entities).find((e) => e.name === entityName);
       if (entity !== undefined) {
         await this.bot.lookAt(entity.position.offset(0, 1, 0));
-        this.bot.activateEntity(entity);
+        // As a client: where it was hit, then that it was. A newer
+        // server behind ViaVersion answers the first of the two only.
+        await this.bot.activateEntityAt(entity, entity.position.offset(0, 1, 0));
+        if (entityName !== "armor_stand") await this.bot.activateEntity(entity);
         return;
       }
       if (Date.now() >= deadline) {
@@ -1402,10 +1446,14 @@ class MineflayerBehaviorBot implements BehaviorBot {
 
   async fishOnce(timeoutMs = 90_000): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let watch: ReturnType<typeof setInterval> | undefined;
     try {
       await Promise.race([
         this.bot.fish(),
         new Promise<never>((_, reject) => {
+          watch = setInterval(() => {
+            if (this.failure !== null) reject(this.failure);
+          }, 100);
           timer = setTimeout(
             () => reject(new Error(`fishOnce timed out after ${timeoutMs}ms`)),
             timeoutMs,
@@ -1413,6 +1461,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
         }),
       ]);
     } catch (e) {
+      if (this.failure !== null) throw e;
       // Reel the line back in so the next cast starts clean.
       try {
         this.bot.activateItem();
@@ -1423,7 +1472,8 @@ class MineflayerBehaviorBot implements BehaviorBot {
       }
       throw e;
     } finally {
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
+      clearInterval(watch);
     }
   }
 
@@ -1736,7 +1786,10 @@ export interface BehaviorContextOptions {
   mode?: "skript" | "engine";
   serverDir: string;
   javaPath: string;
-  /** The server log so far, where the answers to console commands are read. */
+  /**
+   * The server log so far, where the answers to console commands are
+   * read. Without it, console() waits for a fixed time.
+   */
   logLines?: () => readonly string[];
 }
 
@@ -1776,11 +1829,37 @@ export async function assertMineflayerAvailable(): Promise<void> {
   await loadMineflayer();
 }
 
-export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorContext {
+export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRunnerContext {
   const bots: MineflayerBehaviorBot[] = [];
+  /** Where the log of the current suite begins. */
+  let suiteLog = opts.logLines?.().length ?? 0;
+  // How many barriers have been sent, how many answered, and how much of
+  // the log has been searched for the answers.
+  let sent = 0;
+  let answered = 0;
+  let searched = suiteLog;
+  /** Wait until the server has run every console command so far. */
+  const barrier = async (logLines: () => readonly string[], after: string): Promise<void> => {
+    // Commands run in order, one batch per tick. With its namespace,
+    // because a script may define a /seed of its own.
+    const number = ++sent;
+    opts.console("minecraft:seed");
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const lines = logLines();
+      for (; searched < lines.length; searched++) {
+        if (/\]: Seed: \[-?\d+\]$/.test(lines[searched] as string)) answered++;
+      }
+      if (answered >= number) return;
+      if (Date.now() >= deadline) {
+        throw new Error(`the server did not finish the console command "${after}" within 15s`);
+      }
+      await sleep(5);
+    }
+  };
   // One question at a time: the answer does not say what was asked.
   let asked: Promise<unknown> = Promise.resolve();
-  const context: BehaviorContext = {
+  const context: BehaviorRunnerContext = {
     mode: opts.mode ?? "skript",
     serverDir: opts.serverDir,
     javaPath: opts.javaPath,
@@ -1827,7 +1906,41 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
     },
     async console(command: string): Promise<void> {
       opts.console(command);
-      await sleep(300);
+      const { logLines } = opts;
+      if (logLines === undefined) {
+        await sleep(300);
+        return;
+      }
+      await barrier(logLines, command);
+      // Changes of blocks and entities go out at the end of the tick. The
+      // next barrier is in a later one, so by then they are on their way.
+      await barrier(logLines, command);
+      await Promise.all(bots.map((bot) => bot.received()));
+    },
+    async release(): Promise<void> {
+      const { logLines } = opts;
+      const names = bots.splice(0).map((bot) => {
+        bot.disconnect();
+        return bot.username;
+      });
+      if (logLines === undefined) return;
+      const from = suiteLog;
+      const deadline = Date.now() + 10_000;
+      for (const name of new Set(names)) {
+        // A name may have connected more than once.
+        const times = names.filter((other) => other === name).length;
+        const gone = (): number =>
+          logLines()
+            .slice(from)
+            .filter((line) => line.includes(`]: ${name} lost connection: `)).length;
+        while (gone() < times) {
+          if (Date.now() >= deadline) {
+            throw new Error(`${name} was still connected 10s after the suite`);
+          }
+          await sleep(20);
+        }
+      }
+      suiteLog = logLines().length;
     },
     sleep,
     async waitUntil<T>(
@@ -1866,9 +1979,11 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
         const deadline = Date.now() + 15_000;
         for (;;) {
           for (const line of logLines().slice(from)) {
-            const passed = /\]: Test passed(?:\. Count: (\d+))?$/.exec(line);
-            if (passed !== null) return Number(passed[1] ?? 1);
-            if (line.endsWith("]: Test failed")) return 0;
+            // A newer server puts "System chat: " in front of its answers.
+            const answer = /\]: (?:System chat: )?Test (?:failed|passed(?:\. Count: (\d+))?)$/.exec(
+              line,
+            );
+            if (answer !== null) return line.endsWith("failed") ? 0 : Number(answer[1] ?? 1);
             if (line.endsWith("<--[HERE]")) throw new Error(`bad selector ${selector}: ${line}`);
           }
           if (Date.now() >= deadline) throw new Error(`the server did not answer "${command}"`);

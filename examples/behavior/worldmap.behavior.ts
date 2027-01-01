@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -30,7 +31,7 @@ import {
   type MigrationFile,
 } from "../../src/world/migration.js";
 import example from "../worldmap.js";
-import { openWorld, sameBlock } from "./anvil.js";
+import { openWorld, overworldDir, sameBlock } from "./anvil.js";
 
 // World migrations (engine-only), end to end: make two Vers., go up,
 // up, down and up again, and after each step compare every drawn cell
@@ -72,7 +73,7 @@ export default defineBehavior(async (t) => {
   if (t.mode !== "engine") return; // engine-only features; see header comment
   const { serverDir } = t;
   const worldDir = join(serverDir, "world");
-  const record = join(worldDir, "skript-ts-world.json");
+  const record = join(overworldDir(worldDir), "skript-ts-world.json");
   const dir = mkdtempSync(join(tmpdir(), "skript-ts-world-"));
   const bot = await t.connect("WorldMapBot");
   // The sandbox world outlives a run; the Vers. of an earlier one do not matter.
@@ -147,6 +148,9 @@ export default defineBehavior(async (t) => {
     await up(history, 1);
     await matches(first, "back at Ver.1");
     must((await readWorldState(serverDir, "world")).version === 1, "the world must say Ver.1");
+    // Where an update of the server to a newer Paper leaves the record.
+    renameSync(record, join(worldDir, "skript-ts-world.json"));
+    must((await readWorldState(serverDir, "world")).version === 1, "an update must keep the Ver.");
     await up(history, 2);
     await matches(second, "Ver.2 again");
     must((await up(history, 2)).steps.length === 0, "an applied Ver. is not applied twice");

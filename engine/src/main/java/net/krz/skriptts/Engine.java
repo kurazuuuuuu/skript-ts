@@ -1627,4 +1627,10 @@ final class Engine extends Evaluator {
         if (value instanceof Block block) return block.getType();
         return null;
     }
+
+    /** toItemStack for what is given or built on: a name of no item is logged as by {@link #materialOf}. */
+    ItemStack itemOf(Object value) {
+        if (value instanceof String) materialOf(value);
+        return Items.toItemStack(value);
+    }
 }

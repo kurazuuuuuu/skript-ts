@@ -122,6 +122,12 @@ working on stays unrecorded; the ones before it are done.
 Run the same command again to finish, or name the Ver. you
 came from to undo. Nothing is said in chat.
 
+Newer versions of Minecraft keep every world in a folder inside the main
+one, and move older worlds there when the server is updated (measured from
+Paper 1.21.11 to 26.4.1). The main world keeps its Ver. The records of other worlds
+are deleted together with their old folders: note what `world status` says
+before the update, and record it again with `world baseline <Ver.>` after it.
+
 `examples/worldmap.ts` is the sample definition.
 `examples/behavior/worldmap.behavior.ts` and
 `worldcrash.behavior.ts` compare the region files on disk

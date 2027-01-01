@@ -1,6 +1,15 @@
-import type { Cond, NumArg, NumExpr, Stmt, TextExpr, TextExprInput, TopLevel } from "../../ast.js";
-import type { EventBody } from "../../builder.js";
-import { bodyOf, toNumExpr } from "../../builder.js";
+import type {
+  Cond,
+  EventBody,
+  NumArg,
+  NumExpr,
+  Stmt,
+  TextExpr,
+  TextExprInput,
+  TopLevel,
+} from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 /** The context of the timer events. */
@@ -48,14 +57,14 @@ const timers = defineBuiltins({
     timerActive: { args: { name: "text" } },
   },
   events: {
-    timerTick: { args: {} },
-    timerComplete: { args: {} },
+    timerTick: { args: {}, context: timerCtx },
+    timerComplete: { args: {}, context: timerCtx },
   },
 });
 
 /** Construct a timer-create statement (engine builtin): start a named countdown of the given seconds. */
 export function timerCreate(id: string, seconds: NumArg): Stmt {
-  return timers.timerCreate({ id: requireTimerId(id), seconds: toNumExpr(seconds) });
+  return timers.timerCreate({ id: requireTimerId(id), seconds });
 }
 
 /** Construct a timer-stop statement (engine builtin): remove a timer without firing its complete event. */
@@ -79,7 +88,7 @@ export function onTimerTick(body: readonly Stmt[]): TopLevel;
 export function onTimerTick(body: (ctx: TimerCtx) => readonly Stmt[]): TopLevel;
 
 export function onTimerTick(body: EventBody<TimerCtx>): TopLevel {
-  return timers.onTimerTick(bodyOf(body, timerCtx));
+  return timers.onTimerTick(body);
 }
 
 /** Construct an on-timer-complete event (engine builtin): fires once when a timer's countdown reaches zero. */
@@ -88,7 +97,7 @@ export function onTimerComplete(body: readonly Stmt[]): TopLevel;
 export function onTimerComplete(body: (ctx: TimerCtx) => readonly Stmt[]): TopLevel;
 
 export function onTimerComplete(body: EventBody<TimerCtx>): TopLevel {
-  return timers.onTimerComplete(bodyOf(body, timerCtx));
+  return timers.onTimerComplete(body);
 }
 
 /** Construct a timer-id expression: the name of the timer, inside timer events. */
