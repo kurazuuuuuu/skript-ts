@@ -1,0 +1,72 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "b95b8f573a2075ddcaca43f4a0b0b0caa4adca4eb33160ff29f8383cac4d8dbf",
+  "summary": "`src/bgm/define.ts` の状態遷移(待ち合わせ、オーバーレイ、停止、再読み込み、退出、続きの再生)を、エンジンの `ScoresFeature`・`ScoreDeck` と文書に照らして確かめました。Crit に当たるものは見つかりませんでした。この範囲は `defineBuiltins` のスコアを組み合わせたエンジン専用の追加で、`.sk` の出力、golden、既存のテストは変えていません。指摘は、場面を続けて替える端のケース 2 件と、無音の場面からの替わり方が文書の書き方と読み違えやすい点 1 件で、いずれも Minor 以下です。サーバーでの検証は実行していないため、振る舞いテストの結果は CI の verify に依存します。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "変奏への切り替えが「遠い調の消え待ち」を素通りする",
+      "detail": "`change` では、少し前に離れた遠い調の場面がまだ消えきっていないとき、`delay` を `fade + 1` にして新しい場面を待たせます。しかし `from` が同じ変奏の組の場面だと、先に `score(scene).play(p, { from: score(other), fadeIn })` が `delay` なしで呼ばれます。後ろの `delay` 付きの `play` は、既に鳴る予定の部品には何もしません(`ScoreDeck.play` の `known` の分岐)。pairs による delay も同じく効きません。`docs/reference/bgm.md` の「the new scene waits until that fade is over」と食い違います。",
+      "failureScenario": "cave から town へ移り(town は 1 小節待ち)、cave が消え始める小節の頭より前に /fight の解除などで market へ替わると、market が次の小節の頭から鳴り、消えていく cave と遠い調どうしで重なります。",
+      "file": "src/bgm/define.ts",
+      "line": 350
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "無音の場面からは「すぐ」始まらず待ちが入る",
+      "detail": "`check` が待ち時間なしで替えるのは、`from` が空文字(何も鳴らしていない)かオーバーレイが絡むときだけです。無音の場面(`tracks` なしの場面と内部の無音)からは、`settleSeconds` を待ったうえで小節の頭で替わります。一方 `docs/reference/bgm.md` は \"music in silence begins at once\"、`bgm.ja.md` は「無音からはすぐ始まります」と書いています。文書は `tracks` なしの場面も「無音」と呼んでいるので、読み手はここも即時だと受け取ります。意図がどちらかに合わせて、実装か両言語の文書を直してください。",
+      "failureScenario": "shrine(無音の場面)から town へ歩いて出たプレイヤーには、文書から期待される即時の開始ではなく、1〜4 秒ほど遅れて町の曲が始まります(bpm 75、既定値の場合)。",
+      "file": "src/bgm/define.ts",
+      "line": 397
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "一度も鳴らなかった場面にも「離れた」印が付く",
+      "detail": "`delay` で始まる前の場面から替えると、`ScoreDeck.stop` はその部品を即座に消します。それでも `change` は `left` と `reached` を書くため、以後 `stillFading` の間は、その場面と遠い調の場面が鳴っていない音を待って `fade + 1` 小節遅れます。",
+      "failureScenario": "town から cave へ移り、cave が鳴る前にオーバーレイや停止で別の場面へ替えると、直後に選んだ cave と遠い調の場面が、理由なく数小節遅れて始まることがあります。",
+      "file": "src/bgm/define.ts",
+      "line": 375
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 160970,
+    "outputTokens": 9232,
+    "durationMs": 68938
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "examples",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 1214,
+        "files": [
+          "src/bgm/define.ts",
+          "src/index.ts",
+          "examples/behavior/bgm.behavior.ts",
+          "examples/bgm.ts",
+          "docs/changelog/bgm.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/bgm.ja.md",
+          "docs/reference/bgm.md",
+          "docs/reference/scores.ja.md",
+          "docs/reference/scores.md",
+          "tests/bgm.test.ts"
+        ]
+      }
+    ]
+  }
+}
