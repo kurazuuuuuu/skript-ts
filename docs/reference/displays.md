@@ -3,7 +3,8 @@
 Part of the [supported subset](../reference.md).
 
 Floating texts, block models and items that can be moved, turned and
-scaled smoothly. Everything here is core language: the same script runs
+scaled smoothly. Except for `hideDisplay` and `showDisplay`, everything here is
+core language: the same script runs
 under Skript and under the engine. The semantics were measured on Skript
 2.17.1 and Paper 1.21.11, and `examples/displays.ts` with its behavior
 suite pins them in both modes.
@@ -27,6 +28,9 @@ removeDisplay(displaysTagged("shop"));
 | `mountDisplay(display, entity)`        | `make (display within ...) ride ...`                                                      |
 | `dismountDisplay(display)`             | `make (display within ...) dismount`                                                      |
 
+- `hideDisplay(display)` and `showDisplay(display)` are engine-only: they hide
+  a display from everybody, also from players who come later, and show it
+  again. It stays in the world, and can be changed meanwhile.
 - `at` is a location or an entity. The new display is
   `lastSpawnedEntity()`, also for the options of the same statement. When
   `at` has no value, nothing is spawned and `lastSpawnedEntity()` has no

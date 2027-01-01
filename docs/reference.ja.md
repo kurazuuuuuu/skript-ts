@@ -53,6 +53,8 @@
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
 - [配置エンティティ](reference/actors.ja.md)（エンジン専用）— 店主や
   ボスなど、エンジンが出し入れするエンティティ
+- [配置エンティティに付ける表示](reference/actor-displays.ja.md)（エンジン
+  専用）— 体と一緒に動く名札、吹き出し、印
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム

@@ -79,11 +79,24 @@ export default defineBehavior(async (t) => {
       await click(ann);
     });
 
+    /** The server has moved her; a click from before would be from too far. */
+    const isBack = (): Promise<unknown> =>
+      t.waitUntil(
+        "NpcAnn is back",
+        () => ann.position().z,
+        (z) => z > 297,
+      );
     // Whoever walked away has to come back and ask again.
     await expect("a choice from too far", ann, HELLO("NpcAnn"), async () => {
       await t.console("tp NpcAnn -300.5 -60 280.5");
+      await t.waitUntil(
+        "NpcAnn is far away",
+        () => ann.position().z,
+        (z) => z < 285,
+      );
       ann.pressChatButton(choice(ann, "[Yes, please]"));
       await t.console("tp NpcAnn -300.5 -60 297.5 0 0");
+      await isBack();
       await click(ann);
     });
 
@@ -103,6 +116,7 @@ export default defineBehavior(async (t) => {
     await t.console("tp NpcAnn -300.5 -60 280.5");
     await faces("back", 180);
     await t.console("tp NpcAnn -300.5 -60 297.5 0 0");
+    await isBack();
 
     // "No" ends it; the next click finds nothing changed.
     await expect("after a no", ann, HELLO("NpcAnn"), async () => {
