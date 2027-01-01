@@ -2,11 +2,15 @@ import {
   asEntity,
   broadcast,
   command,
+  contains,
   defineFn,
+  deleteVar,
   equals,
   fmt,
   item,
   lastSpawnedEntity,
+  listAdd,
+  localList,
   localVar,
   location,
   onDamage,
@@ -61,6 +65,8 @@ const mob = localVar("mob");
 // A comparison with item() means the kind only in a function or a
 // damage or death event, so it is in one. The build warns about it:
 // fmt(typeOf(mob)) compared with a text works everywhere.
+const kindVar = localVar("kind");
+const kinds = localList("kinds");
 const compare = defineFn("etCompare", [param("mob", "entity")], null, [
   ...["undead horse", "zombie horse", "trader llama"].map((kind) =>
     when(equals(typeOf(mob), item(kind)), broadcast(`et type ${kind}`)),
@@ -68,6 +74,14 @@ const compare = defineFn("etCompare", [param("mob", "entity")], null, [
   ...["zombie horse", "llama", "trader llama"].map((kind) =>
     when(equals(mob, item(kind)), broadcast(`et is ${kind}`)),
   ),
+  // The same through a variable and a list.
+  ...["zombie horse", "zombified piglin", "llama"].flatMap((kind) => [
+    set(kindVar, item(kind)),
+    deleteVar(kinds),
+    listAdd(kinds, item(kind)),
+    when(equals(typeOf(mob), kindVar), broadcast(fmt(`et kept ${kind}, which is `, kindVar))),
+    when(contains(kinds, typeOf(mob)), broadcast(`et in the list with ${kind}`)),
+  ]),
 ]);
 
 export const entityTypesScript: Script = script(
