@@ -119,4 +119,9 @@ fetch "joml-${JOML_VERSION}.jar" \
 PAPI_VERSION="2.12.3"
 fetch "PlaceholderAPI-${PAPI_VERSION}.jar" \
     "https://github.com/PlaceholderAPI/PlaceholderAPI/releases/download/${PAPI_VERSION}/PlaceholderAPI-${PAPI_VERSION}.jar"
+# Vault: for the test plugin and the sandbox, not for the engine, which
+# finds the plugins of definePluginApi at run time.
+VAULT_VERSION="1.7.3"
+fetch "Vault-${VAULT_VERSION}.jar" \
+    "https://github.com/MilkBowl/Vault/releases/download/${VAULT_VERSION}/Vault.jar"
 echo "all engine libraries present and verified"

@@ -160,6 +160,33 @@ PlaceholderAPI のプレースホルダを Skript から使うための連携ア
 - **ライセンスなしのアドオン（TuSKe、Vixio、SkVault）**: 権利はデフォルトで全て
   留保される。プロジェクトの判定ルールにより **移植不可**。
 
+## つなぐ相手のプラグイン
+
+調査日: 2027-01-01。上の一覧は機能を書き直すアドオン、こちらは**呼び出すだけ**の
+プラグイン。公式リポジトリのライセンス文を読んで確かめた。
+
+| プラグイン       | ライセンス     | ライセンス文                                                                                                                                 | 呼び方                             |
+| ---------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Vault / VaultAPI | LGPL-3.0       | [Vault](https://github.com/MilkBowl/Vault/blob/master/license.txt)、[VaultAPI](https://github.com/MilkBowl/VaultAPI/blob/master/license.txt) | 反射（`definePluginApi`）          |
+| LuckPerms        | MIT            | [LICENSE.txt](https://github.com/LuckPerms/LuckPerms/blob/master/LICENSE.txt)                                                                | 反射（`definePluginApi`）          |
+| PlaceholderAPI   | GPL-3.0        | [LICENSE](https://github.com/PlaceholderAPI/PlaceholderAPI/blob/master/LICENSE)                                                              | 内蔵の橋渡し（コンパイル時に参照） |
+| ProtocolLib      | GPL-2.0 以降   | [License.txt](https://github.com/dmulloy2/ProtocolLib/blob/master/License.txt)                                                               | 未対応                             |
+| PacketEvents     | GPL-3.0        | [LICENSE](https://github.com/retrooper/packetevents/blob/2.0/LICENSE)                                                                        | 未対応                             |
+| WorldGuard       | LGPL-3.0       | [LICENSE.txt](https://github.com/EngineHub/WorldGuard/blob/version/7.0.x/LICENSE.txt)                                                        | 未対応                             |
+| WorldEdit        | 全体で GPL-3.0 | [LICENSE.txt](https://github.com/EngineHub/WorldEdit/blob/version/7.4.x/LICENSE.txt)                                                         | 未対応                             |
+
+- **相手のコードも jar も、`skript-ts.jar` には入れない**。サーバーの管理者が公式の
+  配布元から入れる。クラス名とメソッド名は、使うのに必要な事実として書く。
+- LGPL は、ライブラリを使うだけのプログラムに別のライセンスを許す（第 4 条）。
+- GPL のプラグインを同じプロセスの中で呼ぶと 1 つの作品になるかは、意見が分かれる。
+  反射で呼んでも、その議論は消えない。なる、と見る場合でも MIT は GPL と両立する
+  ので、skript-ts のソースは MIT のままでよい。ただし GPL のプラグインと
+  `skript-ts.jar` を 1 つにまとめて配るときは、全体に GPL の条件がかかりうる。
+- これは法律の専門家の判断ではない。
+- 検証には公式の Vault 1.7.3 を使う。`engine/fetch-libs.sh` が取ってきて、ハッシュを
+  確かめる。経済の役をする `engine/test-plugin/` は VaultAPI に対してコンパイルするが、
+  配布物には入らない。
+
 ## 移植の優先順位案
 
 前提として、ユーザーの関心は「開発が終了していそうなアドオン」の移植にあるため、

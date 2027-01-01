@@ -16,6 +16,10 @@ import {
   PAPI_LIBS_JAR,
   PAPI_SANDBOX_JAR,
   resolveEngineJar,
+  TEST_PLUGIN_JAR,
+  uninstallEngine,
+  VAULT_LIBS_JAR,
+  VAULT_SANDBOX_JAR,
   verifyPinnedJar,
 } from "../src/cli/engine.js";
 import { packageRootDir } from "../src/cli/toolchain.js";
@@ -52,6 +56,54 @@ function makeLayout(tempDir: string): Layout {
     papiPin: join(rootDir, "engine", "libs", `${PAPI_LIBS_JAR}.sha512`),
   };
 }
+
+describe("the plugins of this repository's own samples", () => {
+  let tempDir = "";
+
+  beforeEach(() => {
+    tempDir = mkdtempSync(join(tmpdir(), "skript-ts-engine-"));
+  });
+
+  afterEach(() => rmSync(tempDir, { recursive: true, force: true }));
+
+  function layoutWithVault(pinned: Buffer): Layout {
+    const layout = makeLayout(tempDir);
+    const vault = Buffer.from("fake vault jar\n");
+    writeFileSync(join(layout.rootDir, "engine", "build", TEST_PLUGIN_JAR), "fake test plugin\n");
+    writeFileSync(join(layout.rootDir, "engine", "libs", VAULT_LIBS_JAR), vault);
+    writeFileSync(
+      join(layout.rootDir, "engine", "libs", `${VAULT_LIBS_JAR}.sha512`),
+      sha512(Buffer.concat([vault, pinned])),
+    );
+    return layout;
+  }
+  const deployed = (layout: Layout): string[] =>
+    [TEST_PLUGIN_JAR, VAULT_SANDBOX_JAR].filter((jar) => existsSync(join(layout.pluginsDir, jar)));
+
+  it("are deployed only when asked for, and removed again", () => {
+    const layout = layoutWithVault(Buffer.alloc(0));
+    installEngine(layout.rootDir, layout.serverDir);
+    expect(deployed(layout)).toEqual([]);
+    installEngine(layout.rootDir, layout.serverDir, { testPlugins: true });
+    expect(deployed(layout)).toEqual([TEST_PLUGIN_JAR, VAULT_SANDBOX_JAR]);
+    uninstallEngine(layout.rootDir, layout.serverDir);
+    expect(deployed(layout)).toEqual([]);
+  });
+
+  it("are not needed: a project without them gets none", () => {
+    const layout = makeLayout(tempDir);
+    installEngine(layout.rootDir, layout.serverDir, { testPlugins: true });
+    expect(deployed(layout)).toEqual([]);
+  });
+
+  it("are refused when Vault is not the pinned one", () => {
+    const layout = layoutWithVault(Buffer.from("changed"));
+    expect(() => installEngine(layout.rootDir, layout.serverDir, { testPlugins: true })).toThrow(
+      /SHA-512 mismatch/,
+    );
+    expect(existsSync(join(layout.pluginsDir, "skript-ts.jar"))).toBe(false);
+  });
+});
 
 describe("installEngine PlaceholderAPI pin", () => {
   let tempDir = "";

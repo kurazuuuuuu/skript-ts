@@ -168,7 +168,8 @@ questions is the same: probe, don't guess (see
 ## Engine-only boundary
 
 Constructs reimplemented from addons (WebSocket, timers, SQL,
-files, PlaceholderAPI, HTTP, `env()`) exist only in the engine:
+files, PlaceholderAPI, HTTP, `env()`, other plugins with
+`definePluginApi`) exist only in the engine:
 they have no `.sk` form, the emitter throws on them, and the
 build writes IR only. Details per builtin are in the
 repository's `docs/engine.md`.

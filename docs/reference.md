@@ -92,3 +92,5 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   titles, action bars, boss bars
 - [Resource packs](reference/resource-packs.md)
 - [Cloudflare](reference/cloudflare.md) — R2 objects
+- [Other plugins](reference/plugin-apis.md) (engine-only) — calling the API
+  of Vault and others with `definePluginApi`
