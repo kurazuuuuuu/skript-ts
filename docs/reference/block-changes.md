@@ -43,7 +43,9 @@ Probed against the real Skript 2.17.1, next to the server's own events.
 - **Buckets.** When a bucket is emptied, `eventBlock()` is the block beside
   the clicked face and has the type of the liquid already (`water`,
   `lava`). That is also so when the liquid goes into the clicked block
-  itself, a cauldron or a slab. Powder snow is scooped up as here, but put
+  itself, a cauldron or a slab. The liquid is poured after the handlers: a
+  `setBlockAt(eventBlock(), …)` in one is washed away, unless you also cancel
+  or `wait()` a tick first. Powder snow is scooped up as here, but put
   down as a block: `onBlockPlace`. Milking a cow is filling a bucket, too:
   `eventBlock()` and `eventItem()` are the air where the cow stands.
 - **Pistons.** The blocks of `movedBlocks()` are still where they were; an
