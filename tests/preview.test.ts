@@ -144,6 +144,8 @@ describe("preview of fillBlocks", () => {
     const again = t.fillBlocks(at(0, 64, 0), at(0, 64, 0), t.item("oak fence"));
     expect(joined).not.toEqual(lone);
     expect(blocks(run([box("oak fence"), again]))).toEqual(joined);
+    const wet = con("setblock 0 64 0 oak_fence[east=true,waterlogged=true] strict");
+    expect(blocks(run([wet, t.wait(1, "ticks"), again]))).toEqual(["0,64,0 oak_fence[east=true]"]);
   });
 
   it("notes what is outside the build height and skips what is over the limit", () => {

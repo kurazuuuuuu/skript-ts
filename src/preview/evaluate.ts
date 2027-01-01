@@ -20,7 +20,7 @@ import type {
 import type { CommandArgSpec } from "../features/commands/ast.js";
 import type { FunctionParam } from "../features/functions/ast.js";
 import { blockColor } from "./colors.js";
-import { isJoined, updateConnections } from "./connect.js";
+import { keepJoints, updateConnections } from "./connect.js";
 import {
   BUILD_HEIGHT,
   FILL_LIMIT,
@@ -754,9 +754,9 @@ class Evaluator {
       for (let x = lo[0]; x <= hi[0]; x++) {
         for (let z = lo[2]; z <= hi[2]; z++) {
           const current = map.get(x, y, z);
-          if (current === id) continue;
-          if (stmt.physics && isJoined(map, current, id)) continue;
-          map.set(x, y, z, id);
+          const wanted = stmt.physics ? keepJoints(map, current, id) : id;
+          if (current === wanted) continue;
+          map.set(x, y, z, wanted);
           if (stmt.physics) updateConnections(map, x, y, z, false);
         }
       }

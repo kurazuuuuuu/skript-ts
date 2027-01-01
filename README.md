@@ -44,11 +44,11 @@ unverified.
   semantics probed against the real Skript 2.17.1 (never guessed).
 - **Gameplay surface** — events with literal type filters, items /
   inventories / chest GUIs (including inventory drags, slot
-  add/remove and enchantments), world operations and periodical
-  triggers, player state and effects, typed command definitions,
+  add/remove and enchantments), world operations, world borders
+  and periodical triggers, player state and effects, typed command definitions,
   titles / action bars / boss bars, and timespans as values.
 - **Engine builtins** — major addon features reimplemented natively
-  inside the engine: a WebSocket client and world borders (MundoSK),
+  inside the engine: a WebSocket client (MundoSK),
   named timers (SharpSK), SQL data sources (skript-db), a sandboxed
   text-file core (skUtilities), PlaceholderAPI bridging (Ersatz),
   plus HTTP requests and `env()` — a skript-ts original extension.
