@@ -2,26 +2,27 @@
 
 Part of the [supported subset](../reference.md).
 
-| TypeScript                                        | Skript                                    |
-| ------------------------------------------------- | ----------------------------------------- |
-| `hasPermission(target, "node")`                   | `<target> has permission "node"`          |
-| `hasItem(target, item)`                           | `<target> has <item>`                     |
-| `canHoldItem(target, item)`                       | `<target> can hold <item>`                |
-| `isOp(target)`                                    | `<target> is op`                          |
-| `equals(a, b)`                                    | `<a> is <b>`                              |
-| `notEquals(a, b)`                                 | `<a> is not <b>`                          |
-| `greaterThan(a, b)`                               | `<a> is greater than <b>`                 |
-| `greaterOrEqual(a, b)`                            | `<a> is greater than or equal to <b>`     |
-| `lessThan(a, b)`                                  | `<a> is less than <b>`                    |
-| `lessOrEqual(a, b)`                               | `<a> is less than or equal to <b>`        |
-| `contains(a, b)`                                  | `<a> contains <b>`                        |
-| `startsWith(t, prefix)`                           | `<t> starts with <prefix>`                |
-| `endsWith(t, suffix)`                             | `<t> ends with <suffix>`                  |
-| `eventCancelled()`                                | `event is cancelled`                      |
-| `isSet(target)`                                   | `<target> is set`                         |
-| `chance(p)`                                       | `chance of <p>`                           |
-| `and(c1, c2, ...)` / `or(c1, c2, ...)` / `not(c)` | lowered to nested `if`/`else` (see below) |
-| a boolean expression (`CondLike`)                 | `<expr> is true` (see below)              |
+| TypeScript                                        | Skript                                      |
+| ------------------------------------------------- | ------------------------------------------- |
+| `hasPermission(target, "node")`                   | `<target> has permission "node"`            |
+| `hasItem(target, item)`                           | `<target> has <item>`                       |
+| `canHoldItem(target, item)`                       | `<target> can hold <item>`                  |
+| `isOp(target)`                                    | `<target> is op`                            |
+| `isOnline(target)`                                | `<target> is online` ([details](online.md)) |
+| `equals(a, b)`                                    | `<a> is <b>`                                |
+| `notEquals(a, b)`                                 | `<a> is not <b>`                            |
+| `greaterThan(a, b)`                               | `<a> is greater than <b>`                   |
+| `greaterOrEqual(a, b)`                            | `<a> is greater than or equal to <b>`       |
+| `lessThan(a, b)`                                  | `<a> is less than <b>`                      |
+| `lessOrEqual(a, b)`                               | `<a> is less than or equal to <b>`          |
+| `contains(a, b)`                                  | `<a> contains <b>`                          |
+| `startsWith(t, prefix)`                           | `<t> starts with <prefix>`                  |
+| `endsWith(t, suffix)`                             | `<t> ends with <suffix>`                    |
+| `eventCancelled()`                                | `event is cancelled`                        |
+| `isSet(target)`                                   | `<target> is set`                           |
+| `chance(p)`                                       | `chance of <p>`                             |
+| `and(c1, c2, ...)` / `or(c1, c2, ...)` / `not(c)` | lowered to nested `if`/`else` (see below)   |
+| a boolean expression (`CondLike`)                 | `<expr> is true` (see below)                |
 
 Comparison semantics (verified against the real Skript 2.17.1,
 not assumed): text equality is **case-insensitive**; a value is

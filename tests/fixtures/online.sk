@@ -1,0 +1,27 @@
+command /onkeep:
+    trigger:
+        set {onlineguest} to player
+        send "online: kept" to player
+
+command /oncheck:
+    trigger:
+        if {onlineguest} is online:
+            broadcast "online guest: here"
+        else:
+            broadcast "online guest: gone"
+        if {onlineguest} is online:
+            broadcast "online guest: still here"
+        else:
+            broadcast "online guest: not here"
+        if {_nothing} is online:
+            broadcast "online nobody: here"
+        else:
+            broadcast "online nobody: gone"
+
+command /onwaitback:
+    trigger:
+        wait 3 seconds
+        if player is online:
+            broadcast "online after wait: here"
+        else:
+            broadcast "online after wait: gone"
