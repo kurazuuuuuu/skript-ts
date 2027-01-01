@@ -343,15 +343,15 @@ final class Texts {
      * trailing dot stripped — probed against Skript 2.17.1:
      * 5 / 3 prints "1.67", 0.1 + 0.2 prints "0.3", 1.005
      * prints "1.01", while Infinity and NaN print as-is.
-     * Integral values at or beyond 1e15 keep Double.toString
-     * (unprobed territory).
+     * Integral values at or beyond 1e15 have all their digits, too:
+     * the shortest ones that are the number, then zeros.
      */
     static String formatNumber(double d) {
         if (Double.isFinite(d) && d == Math.rint(d) && Math.abs(d) < 1e15) {
             return Long.toString((long) d);
         }
         if (Double.isFinite(d) && d == Math.rint(d)) {
-            return Double.toString(d);
+            return new java.math.BigDecimal(Double.toString(d)).toPlainString();
         }
         String formatted = String.format(java.util.Locale.ROOT, "%.2f", d);
         if (formatted.indexOf('.') >= 0) {
