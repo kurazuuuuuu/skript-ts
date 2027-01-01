@@ -151,6 +151,29 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       expect(beside()).toEqual([]);
     });
 
+    it("finds it when its parents end while it looks for what they started", async () => {
+      const killed = push("HEAD");
+      await until(() => existsSync(join(fx.temp, "server")));
+      killed.child.kill("SIGKILL");
+      await killed.status;
+      // What another push does at the worst moment: notes the server and
+      // ends everything above it.
+      const noted = cache(`runs/${killed.child.pid}/started`);
+      fx.script(
+        join(fx.temp, "bin/pgrep"),
+        `if mkdir "${fx.temp}/once" 2>/dev/null; then
+           server="$(cat "${fx.temp}/server")"; above="$server"; end=""
+           echo "$server $(TZ=UTC LC_ALL=C ps -o lstart= -p "$server" | xargs)" >>"${noted}"
+           until [ "$above" = "$2" ]; do above="$(ps -o ppid= -p "$above" | xargs)"; end="$end $above"; done
+           kill -9 $end
+         fi
+         exec /usr/bin/pgrep "$@"`,
+      );
+      expect(await push("HEAD").status).toBe(0);
+      expect(existsSync(join(fx.temp, "once"))).toBe(true);
+      expect(beside()).toEqual([]);
+    });
+
     it.each(["SIGKILL", "SIGINT"] as const)(
       "stops it after a push that got a %s while it cleaned up",
       async (signal) => {

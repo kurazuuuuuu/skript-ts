@@ -215,16 +215,17 @@ remember() {
 clear_up() {
     local old="$cache/runs/$1" pid since ref noted left
     [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
-    # Again when the list grew: who was gone may have left others.
-    while :; do
+    # Again when the list grew, by this or by another run: what had lost
+    # its parent by now is found only there. Not for ever, though.
+    for _ in 1 2 3 4 5; do
         left=()
         noted="$(cat "$old/started" 2>/dev/null || true)"
         while read -r pid since; do
             if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
         done <<<"$noted"
+        if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
         [ "$noted" != "$(cat "$old/started" 2>/dev/null || true)" ] || break
     done
-    if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
     ref="$(cat "$old/ref" 2>/dev/null || true)"
     # Nothing but those: an empty name would push every branch.
     if [[ "$ref" == refs/gates/?* ]]; then git push -q "$remote" ":$ref" 2>/dev/null || true; fi
