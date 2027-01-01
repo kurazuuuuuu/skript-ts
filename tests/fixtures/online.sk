@@ -17,6 +17,10 @@ command /oncheck:
             broadcast "online nobody: here"
         else:
             broadcast "online nobody: gone"
+        if player is online:
+            broadcast "online console: here"
+        else:
+            broadcast "online console: gone"
 
 command /onwaitback:
     trigger:
