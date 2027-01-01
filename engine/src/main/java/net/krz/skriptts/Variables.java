@@ -563,7 +563,7 @@ final class Variables {
         try {
             writer.execute(() -> {
                 try {
-                    write(snapshot, generation, false);
+                    write(snapshot, generation);
                 } finally {
                     writeEnded(generation);
                 }
@@ -572,7 +572,7 @@ final class Variables {
             // Shut down, or no memory for another thread.
             writing = false;
             activeGeneration = 0;
-            write(snapshot, generation, false);
+            write(snapshot, generation);
         }
     }
 
@@ -639,7 +639,7 @@ final class Variables {
             writing = true;
             Thread saver = new Thread(() -> {
                 try {
-                    if (write(snapshot, generation, true)) finalSucceeded.set(true);
+                    if (write(snapshot, generation)) finalSucceeded.set(true);
                 } finally {
                     writeEnded(generation);
                 }
@@ -650,7 +650,7 @@ final class Variables {
             } catch (Error e) {
                 // No thread for the write: write here, as a writer
                 // that refuses a task leaves it to the caller.
-                if (write(snapshot, generation, true)) finalSucceeded.set(true);
+                if (write(snapshot, generation)) finalSucceeded.set(true);
                 writeEnded(generation);
             }
             long finalDeadline = System.nanoTime() + timeoutMillis * 1_000_000L;
@@ -793,7 +793,7 @@ final class Variables {
      * the end: replaceFile checks again right before replacing.
      * Returns whether the file was written.
      */
-    private boolean write(List<Entry> snapshot, long generation, boolean fromSave) {
+    private boolean write(List<Entry> snapshot, long generation) {
         try {
             List<byte[]> content = new ArrayList<>(snapshot.size());
             for (Entry entry : snapshot) {
@@ -810,7 +810,7 @@ final class Variables {
             }
             if (isSuperseded(generation)) return false;
             Files.createDirectories(file.getParent());
-            return replaceFile(content, generation, fromSave);
+            return replaceFile(content, generation);
         } catch (IOException | RuntimeException | Error e) {
             // Whatever it is, the variables are still in memory.
             logger.warning("skript-ts: could not save variables to " + file + ": " + e
@@ -849,17 +849,19 @@ final class Variables {
      * process killed at any point leaves the old file or the new
      * one, never a part. It is not forced to the disk: that would
      * make each write longer, and only a crash of the whole machine
-     * could tell the difference.
+     * could tell the difference. Returns whether the file was
+     * replaced (or written directly).
      */
-    /** Returns whether the file was replaced (or written directly). */
-    private boolean replaceFile(List<byte[]> content, long generation, boolean fromSave) throws IOException {
+    private boolean replaceFile(List<byte[]> content, long generation) throws IOException {
         if (isSuperseded(generation)) return false;
         Path target = target();
-        // save()'s own writes, and every write after an abandonment,
-        // use a copy of their own generation's name: a stuck write
-        // that resumes must never write into (or move) the temporary
-        // file of the write that replaced it.
-        Path tmp = fromSave || abandonedGeneration > 0
+        // After an abandonment, writes use a copy of their own
+        // generation's name: a stuck write that resumes must never
+        // write into (or move) the temporary file of the write that
+        // replaced it. Until then save()'s write, like every write,
+        // uses the usual copy: it starts only once no other write is
+        // running, or after abandoning the one that was.
+        Path tmp = abandonedGeneration > 0
                 ? temporaryFinal(target, generation)
                 : temporary(target);
         try {
