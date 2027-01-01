@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4a4dd4297a8dbe4f1471bea286ed6e9154c1d5256d768cdb8274bf3519208251",
+  "summary": "変更は、変奏どうしの切り替えの `play` に `delay` を渡す修正 (`src/bgm/define.ts`)、その IR を確かめる単体テストの追加、`bgm.md`・`bgm.ja.md`・changelog の更新です。`define.ts` とエンジンの `ScoreDeck.play`・`stop` を突き合わせた範囲で、Crit に当たる問題は見つかりませんでした。テストの緩和は無く、本文には `verify --engine --suites bgm` の合格が書かれています。指摘は 2 件です。文書の「`stop` のあとはすぐ始まる」が実装と合わないこと (major) と、遠い調の待ちが入る変奏の切り替えで無音の間ができうること (minor) です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "「stop のあとはすぐ始まる」が実装と合わない",
+      "detail": "今回書き直した文書は、`stop` のあとは音楽がすぐ始まると書いています (`docs/reference/bgm.md` 70〜71 行、`bgm.ja.md` 69〜70 行)。`now` なしの `stop` では、`_check` が `_change(to=\"\")` を呼び、前の場面は次の小節の頭から `fade` 小節かけて消えます (`ScoreDeck.stop`)。その間はデッキが空ではありません。そのため別の場面の `play` は、settle の待ちは無くても `nextLine()` から始まります (`ScoreDeck.play` の `parts.isEmpty() ? now : nextLine()`)。さらに `_change` は `left(前の場面)` を記録するので、遠い調の場面なら `delay = fade + 1` 小節も加わります。すぐ始まると言えるのは、消え終わったあとなど、デッキが空で待ちも無いときです。本文の「今の動きに合わせました」とも食い違います。",
+      "failureScenario": "作者が文書を読み、`stop(p)` の直後に遠い調の場面を `play` すればすぐ鳴ると考えます。実際は既定の bpm 75・fade 2 で、約 10 秒以上鳴り始めません。",
+      "file": "docs/reference/bgm.md",
+      "line": 70
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "遠い調の待ちが入る変奏切り替えで無音になる",
+      "detail": "`delay = fade + 1` のとき、変奏側は次の小節の頭からさらに `fade + 1` 小節後に始まります。一方、切り替え元の変奏は、`_change` の後半で次の小節の頭から `fade` 小節かけて消えます (変奏どうしは `apart` でないので `out = fade`)。そのため、両方とも鳴らない小節ができます。文書の「同じ小節で切り替わり、共通の音はそのまま続く」(`variationOf` の行) が、この場合は成り立ちません。追加したテストは IR に `delay` があることしか見ておらず、この鳴り方は確かめていません。",
+      "failureScenario": "遠い調の場面 X から A に入り、X の待ちの時間内に A の変奏 A2 へ切り替わると、A が消えたあと A2 が始まるまで約 1 小節の無音になります。",
+      "file": "src/bgm/define.ts",
+      "line": 355
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 65078,
+    "outputTokens": 4020,
+    "durationMs": 29825
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "docs",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 40,
+        "files": [
+          "tests/bgm.test.ts",
+          "docs/changelog/bgm.md",
+          "docs/reference/bgm.ja.md",
+          "docs/reference/bgm.md",
+          "src/bgm/define.ts"
+        ]
+      }
+    ]
+  }
+}
