@@ -161,6 +161,14 @@ scripts, in value and string positions alike):
   parameter applies the [missing-operand rule](expressions.md).) A missing
   value passed explicitly does the same and does **not** trigger
   the parameter's default.
+- An item name written bare (`item("stone pickaxe")`) binds to an
+  `item` parameter as a stack of one (a bare `air` as the empty
+  stack) in both runtimes (probed); a text literal there is a load
+  error under Skript and no value under the engine. A name in a
+  variable binds as an item under both, but the engine keeps no
+  item/text tag on a string, so a text variable holding a material
+  name also binds to an `item` parameter there (Skript leaves it
+  unset).
 - **Defaults** apply only to omitted trailing arguments. They
   are arbitrary expressions, evaluated at call time _before_ any
   parameter is bound: they can read globals, but they cannot see

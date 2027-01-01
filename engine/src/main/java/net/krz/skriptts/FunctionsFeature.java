@@ -3,6 +3,7 @@ package net.krz.skriptts;
 import net.krz.skriptts.Engine.Ctx;
 import net.krz.skriptts.Engine.Store;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -32,6 +33,7 @@ final class FunctionsFeature extends Feature {
             // and loop unwinds. The value is type-checked by
             // the invoker against the declared return type.
             ctx.frame.returnValue = evalExpr(node(stmt.get("value")), ctx);
+            ctx.frame.returnKind = kind(node(stmt.get("value")));
             ctx.frame.returned = true;
         });
         on.statement("callStmt", (stmt, ctx, cont) -> {
@@ -56,6 +58,15 @@ final class FunctionsFeature extends Feature {
     //   parameters over `object` and earlier declarations on ties —
     //   the same observable behavior for every program Skript
     //   accepts with statically-known argument types.
+    // - A bare item name (`item("stone pickaxe")`) is a string at
+    //   runtime, so the argument node's kind tells it from a text
+    //   literal at binding, scoring and return: the name binds to
+    //   an `item` parameter as a stack of one (a bare `air` as the
+    //   empty stack), a text literal never does, and neither binds
+    //   across the item/text overloads (all probed). A string from
+    //   any other expression binds by shape — a variable holding a
+    //   material name binds as an item, as it reads as one
+    //   elsewhere; the engine keeps no item/text tag on a string.
     // - A value whose runtime type does not match its parameter is
     //   not converted: the parameter is simply left unset and the
     //   body still runs. A missing value passed explicitly does the
@@ -78,12 +89,19 @@ final class FunctionsFeature extends Feature {
     //   the shape and drops the value, the same net semantics.
     // ------------------------------------------------------------------
 
-    private List<Object> evalArgs(List<Object> argNodes, Ctx ctx) {
-        List<Object> out = new ArrayList<>();
+    /** The evaluated arguments with the node kind of each: a bare item name and a text are one
+     *  runtime string, so the kind is what tells them apart at the boundary (probed). */
+    private record Args(List<Object> values, List<String> kinds) {
+    }
+
+    private Args evalArgs(List<Object> argNodes, Ctx ctx) {
+        List<Object> values = new ArrayList<>();
+        List<String> kinds = new ArrayList<>();
         for (Object arg : argNodes) {
-            out.add(evalExpr(node(arg), ctx));
+            values.add(evalExpr(node(arg), ctx));
+            kinds.add(kind(node(arg)));
         }
-        return out;
+        return new Args(values, kinds);
     }
 
     /**
@@ -91,8 +109,9 @@ final class FunctionsFeature extends Feature {
      * for no value: a void function, a missing return, a return
      * type mismatch, or a body that suspended at a wait).
      */
-    private Object invokeFunction(String name, List<Object> argValues, Ctx callerCtx) {
-        Map<String, Object> fn = selectFunction(engine.functions.getOrDefault(name, List.of()), argValues);
+    private Object invokeFunction(String name, Args args, Ctx callerCtx) {
+        List<Object> argValues = args.values();
+        Map<String, Object> fn = selectFunction(engine.functions.getOrDefault(name, List.of()), args);
         if (fn == null) {
             logger.warning("skript-ts: call to unknown function '" + name + "' or with unmatched arguments");
             return null;
@@ -129,16 +148,17 @@ final class FunctionsFeature extends Feature {
                 collected.removeIf(v -> !typeMatches(elementType, v));
                 engine.assignList(locals, str(p.get("name")), collected.isEmpty() ? null : collected);
             } else if (i < argValues.size()) {
-                bindParameter(locals, pname, ptype, argValues.get(i));
+                bindParameter(locals, pname, ptype, argValues.get(i), args.kinds().get(i));
             } else if (defaults.containsKey(str(p.get("name")))) {
-                bindParameter(locals, pname, ptype, defaults.get(str(p.get("name"))));
+                bindParameter(locals, pname, ptype, defaults.get(str(p.get("name"))),
+                        p.get("default") instanceof Map<?, ?> d ? kind(node(d)) : null);
             }
             // Otherwise the parameter stays unset.
         }
         boolean[] finished = { false };
         engine.execRange(list(fn.get("body")), 0, ctx, () -> finished[0] = true);
         if (ctx.frame.returned) {
-            return checkedReturn(fn, ctx.frame.returnValue);
+            return checkedReturn(fn, ctx.frame.returnValue, ctx.frame.returnKind);
         }
         // The body either ran to completion without returning, or
         // suspended at a wait (finished stays false and the
@@ -148,11 +168,39 @@ final class FunctionsFeature extends Feature {
     }
 
     /** Bind one singular parameter: a mismatched or missing value leaves it unset (no conversion). */
-    private void bindParameter(Store locals, String pname, String ptype, Object value) {
+    private void bindParameter(Store locals, String pname, String ptype, Object value, String kind) {
         Object scalar = scalarValue(value);
-        if (scalar != null && typeMatches(ptype, scalar)) {
+        if (scalar == null) return;
+        // A bare item name (the `item` expression's string) binds to
+        // an item parameter as a stack, and never to a text one; a
+        // text literal never binds to an item one (probed: Skript
+        // rejects both at load). Other strings are taken by their
+        // runtime shape, as the engine takes them elsewhere.
+        if ("item".equals(ptype)) {
+            ItemStack stack = asItemValue(scalar, kind);
+            if (stack != null) locals.set(pname, stack);
+        } else if ("text".equals(ptype)) {
+            if (scalar instanceof String && !"item".equals(kind)) locals.set(pname, scalar);
+        } else if (typeMatches(ptype, scalar)) {
             locals.set(pname, scalar);
         }
+    }
+
+    /**
+     * The stack an item-typed position takes from a value: a stack
+     * as it is, or a material name as a fresh stack of one (a bare
+     * `air` becomes the empty stack of amount 0, as one binds
+     * inside a function in Skript — probed). A text literal is
+     * never taken; null when the value is none of these.
+     */
+    private static ItemStack asItemValue(Object value, String kind) {
+        if (value instanceof ItemStack stack) return stack;
+        if (value instanceof String name && !"string".equals(kind) && !"format".equals(kind)) {
+            Material material = Items.resolveMaterial(name);
+            if (material == null) return null;
+            return material.isAir() ? new ItemStack(material) : Items.toItemStack(name);
+        }
+        return null;
     }
 
     /**
@@ -166,11 +214,12 @@ final class FunctionsFeature extends Feature {
      * `object`, a missing value is neutral (it binds as unset
      * against anything), a mismatch counts against the candidate.
      */
-    private Map<String, Object> selectFunction(List<Map<String, Object>> candidates, List<Object> argValues) {
+    private Map<String, Object> selectFunction(List<Map<String, Object>> candidates, Args args) {
+        List<Object> argValues = args.values();
         Map<String, Object> best = null;
         int bestScore = Integer.MIN_VALUE;
         for (Map<String, Object> fn : candidates) {
-            Integer score = matchScore(fn, argValues);
+            Integer score = matchScore(fn, args);
             if (score != null && score > bestScore) {
                 bestScore = score;
                 best = fn;
@@ -179,7 +228,8 @@ final class FunctionsFeature extends Feature {
         return best;
     }
 
-    private Integer matchScore(Map<String, Object> fn, List<Object> argValues) {
+    private Integer matchScore(Map<String, Object> fn, Args args) {
+        List<Object> argValues = args.values();
         List<Object> params = list(fn.get("params"));
         int n = params.size();
         boolean pluralLast = n > 0 && isPluralTypeName(str(node(params.get(n - 1)).get("type")));
@@ -194,7 +244,7 @@ final class FunctionsFeature extends Feature {
                         score += spreadScore(str(p.get("type")), argValues.get(j));
                     }
                 } else {
-                    score += valueScore(str(p.get("type")), argValues.get(i));
+                    score += valueScore(str(p.get("type")), argValues.get(i), args.kinds().get(i));
                 }
             } else {
                 // Nothing lands on this parameter: it needs a
@@ -213,13 +263,19 @@ final class FunctionsFeature extends Feature {
     }
 
     /** Score one argument value against a singular parameter type: exact 3, object 1, missing 0, mismatch -10. */
-    private static int valueScore(String ptype, Object value) {
+    private static int valueScore(String ptype, Object value, String kind) {
         if (value == null) return 0;
         if (value instanceof List<?> l) {
             if (l.size() != 1) return -10;
             value = l.get(0);
+            kind = null;
         }
         if ("object".equals(ptype)) return 1;
+        // A bare item name scores for `item` and against `text`, a
+        // text literal the other way (probed overload dispatch);
+        // an item name from any other expression scores by shape.
+        if ("item".equals(ptype)) return asItemValue(value, kind) != null ? 3 : -10;
+        if ("text".equals(ptype)) return value instanceof String && !"item".equals(kind) ? 3 : -10;
         return typeMatches(ptype, value) ? 3 : -10;
     }
 
@@ -231,7 +287,7 @@ final class FunctionsFeature extends Feature {
         spreadInto(elements, value);
         int worst = 3;
         for (Object element : elements) {
-            worst = Math.min(worst, valueScore(elementType, element));
+            worst = Math.min(worst, valueScore(elementType, element, null));
         }
         return elements.isEmpty() ? 1 : worst;
     }
@@ -243,7 +299,7 @@ final class FunctionsFeature extends Feature {
      * one-element list and drops mismatched elements; a singular
      * type rejects a multi-value result outright.
      */
-    private Object checkedReturn(Map<String, Object> fn, Object value) {
+    private Object checkedReturn(Map<String, Object> fn, Object value, String kind) {
         String rt = str(fn.get("returnType"));
         if (rt == null || value == null) return null;
         if (isPluralTypeName(rt)) {
@@ -254,6 +310,11 @@ final class FunctionsFeature extends Feature {
             return values.isEmpty() ? null : values;
         }
         if (value instanceof List) return null;
+        // As at binding: a bare item name returned from an item
+        // function is the stack (probed), a text literal is no item
+        // value, and an item name returned as text is none either.
+        if ("item".equals(rt)) return asItemValue(value, kind);
+        if ("text".equals(rt)) return value instanceof String && !"item".equals(kind) ? value : null;
         return typeMatches(rt, value) ? value : null;
     }
 

@@ -112,6 +112,37 @@ export default defineBehavior(async (t) => {
     m = await cmd("/slow");
     await waitNew(bot, m, "slow=[<none>]", 8000);
     await waitNew(bot, m, "slow tail", 8000);
+
+    // A bare item name binds to an item parameter in every form
+    // (probed on Skript: inside, a stack of one; a bare `air` the
+    // empty stack), returns as one, and defaults as one. The gift
+    // at the end must put a real pickaxe in the bot's inventory.
+    m = await cmd("/itemdesc");
+    await waitNew(bot, m, "desc-bare=[inner=[stone pickaxe] type=[stone pickaxe] amt=[1]]", 8000);
+    await waitNew(bot, m, "desc-var=[inner=[stone pickaxe] type=[stone pickaxe] amt=[1]]", 8000);
+    await waitNew(
+      bot,
+      m,
+      "desc-counted=[inner=[3 stone pickaxes] type=[stone pickaxe] amt=[3]]",
+      8000,
+    );
+    await waitNew(bot, m, "desc-air=[inner=[0 airs] type=[air] amt=[0]]", 8000);
+    await waitNew(bot, m, "echo-bare=[stone pickaxe]", 8000);
+    await waitNew(bot, m, "fret=[stone pickaxe] type=[stone pickaxe] amt=[1]", 8000);
+    await waitNew(bot, m, "fdef=[stone pickaxe]", 8000);
+    await waitNew(bot, m, "gift=done", 8000);
+    await bot.expectInventoryItem("stone_pickaxe", 8000);
+
+    // The held item binds the same way.
+    await t.console("give FuncBot stone_pickaxe 1");
+    await bot.equipItem("stone_pickaxe");
+    m = await cmd("/itemtool");
+    await waitNew(bot, m, "tool=[inner=[stone pickaxe] type=[stone pickaxe] amt=[1]]", 8000);
+
+    // Overloads: a bare item name picks the item overload, a text
+    // literal the text one (both probed on Skript).
+    m = await cmd("/ovitem");
+    await waitNew(bot, m, "ov=item:stone pickaxe", 8000);
   } finally {
     bot.disconnect();
   }

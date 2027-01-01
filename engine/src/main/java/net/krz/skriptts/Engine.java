@@ -198,6 +198,8 @@ final class Engine extends Evaluator {
         final VariableMap locals = new VariableMap();
         boolean returned;
         Object returnValue;
+        /** The node kind of the returned value (for the item/text check). */
+        String returnKind;
     }
 
     /** Execution context: the entities and data the running code is attached to. */

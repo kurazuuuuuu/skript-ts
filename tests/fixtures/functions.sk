@@ -50,6 +50,24 @@ function ov(a: number) :: text:
 function ov(a: text) :: text:
     return "text:%{_a}%"
 
+function ov(a: item) :: text:
+    return "item:%{_a}%"
+
+function itemDesc(i: item) :: text:
+    return "inner=[%{_i}%] type=[%type of {_i}%] amt=[%amount of {_i}%]"
+
+function itemEcho(i: item) :: item:
+    return {_i}
+
+function makePick() :: item:
+    return stone pickaxe
+
+function pickDefault(i: item = stone pickaxe) :: item:
+    return {_i}
+
+function gift(p: player, i: item):
+    give {_i} to {_p}
+
 command /greet [<text>]:
     trigger:
         send greet(arg-1) to player
@@ -112,3 +130,25 @@ command /ov [<integer>]:
 command /ovt [<text>]:
     trigger:
         send "ov=%ov(arg-1)%" to player
+
+command /itemdesc:
+    trigger:
+        set {fnitem} to stone pickaxe
+        send "desc-bare=[%itemDesc(stone pickaxe)%]" to player
+        send "desc-var=[%itemDesc({fnitem})%]" to player
+        send "desc-counted=[%itemDesc(3 of stone pickaxe)%]" to player
+        send "desc-air=[%itemDesc(air)%]" to player
+        send "echo-bare=[%itemEcho(stone pickaxe)%]" to player
+        set {fnr} to makePick()
+        send "fret=[%{fnr}%] type=[%type of {fnr}%] amt=[%amount of {fnr}%]" to player
+        send "fdef=[%pickDefault()%]" to player
+        gift(player, stone pickaxe)
+        send "gift=done" to player
+
+command /itemtool:
+    trigger:
+        send "tool=[%itemDesc(tool of player)%]" to player
+
+command /ovitem:
+    trigger:
+        send "ov=%ov(stone pickaxe)%" to player
