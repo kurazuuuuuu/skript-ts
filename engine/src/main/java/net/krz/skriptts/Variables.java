@@ -20,7 +20,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
 
+import java.io.BufferedOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +59,9 @@ import java.util.logging.Logger;
  * for connected clients to time out.
  *
  * The server thread only takes a snapshot; the writer (a thread of
- * the plugin) turns it into text and writes the file. One write
+ * the plugin) turns it into text and writes the file. The text of
+ * plain values is kept, so only changed ones are turned into text
+ * again; the file is still written as a whole. One write
  * runs at a time, and the changes made meanwhile share the next
  * one, which starts within a tick of the end of this one. A hard
  * crash thus loses what has changed since the last complete write
@@ -107,7 +112,9 @@ final class Variables {
 
     private final VariableMap values = new VariableMap();
     /** Entries that could not be read, as parsed from the file; never a key of {@link #values}. */
-    private final Map<String, Object> unread = new LinkedHashMap<>();
+    private final Map<String, Entry> unread = new LinkedHashMap<>();
+    /** What the last save made of {@link #values}, in the same order: the next one takes over what is still the same. */
+    private List<Entry> saved = List.of();
     /**
      * The last stored form of each location. A location does not
      * keep its world alive, so once that world is unloaded it may
@@ -261,7 +268,7 @@ final class Variables {
             } else if (!(raw instanceof Map<?, ?> map && map.containsKey(KEYED_BOSS_BAR_TAG))) {
                 // Bars are the exception: the server has loaded all
                 // of its bars by now, so a missing one was deleted.
-                unread.put(key, raw);
+                unread.put(key, new Entry(key, raw));
             }
         }
         if (!unread.isEmpty()) {
@@ -427,7 +434,7 @@ final class Variables {
                 continue;
             }
             if (unread.containsKey(key)) {
-                unread.put(newKey, unread.remove(key));
+                unread.put(newKey, new Entry(newKey, unread.remove(key).value));
             } else {
                 values.set(newKey, values.remove(key));
             }
@@ -511,69 +518,119 @@ final class Variables {
         if (!saveBlocked) write(snapshot());
     }
 
-    /** A variable as it is when a save starts: its stored form, or a value that never changes and has yet to be encoded. */
-    private record Entry(String key, String json, Object value) {
+    /** A variable as it is when a save starts. */
+    private static final class Entry {
+        /** The text of a variable that is not kept. It has an entry so that both orders stay the same. */
+        static final byte[] NOT_KEPT = {};
+
+        final String key;
+        /** What the writer encodes: a value that never changes, or {@link Encoded}. */
+        Object value;
+        /** The entry as it stands in the file, once the writer has encoded it. */
+        byte[] text;
+
+        Entry(String key, Object value) {
+            this.key = key;
+            this.value = value;
+        }
     }
 
+    /** The stored form of a value that may change while the writer runs, or must only be asked on the server thread. */
+    private record Encoded(String json) {
+    }
+
+    /**
+     * The entries to write. Those whose value never changes are the
+     * same objects as in the last save while the variable holds the
+     * same value, so the writer encodes only what has changed. Keys
+     * keep their order and new ones come last, in the store and in
+     * the last save alike: one pass over both finds them.
+     */
     private List<Entry> snapshot() {
-        List<Entry> out = new ArrayList<>(values.size() + unread.size());
+        List<Entry> out = new ArrayList<>(values.size());
         Map<Location, String> locations = new IdentityHashMap<>();
+        Iterator<Entry> last = saved.iterator();
         for (Map.Entry<String, Object> e : values.entries()) {
+            String key = e.getKey();
             // Memory-only variables (names starting with "-") are
             // never written, mirroring the original (probed on
             // Skript 2.17.1): they live for the session only. The
             // mutation paths skip requestSave() for them too, so
             // this also covers a file hand-edited to contain one.
-            if (isMemoryKey(e.getKey())) continue;
+            if (isMemoryKey(key)) continue;
+            Entry before = null;
+            while (last.hasNext() && (before = last.next()).key != key) before = null;
             Object value = e.getValue();
             if (value instanceof Double || value instanceof String || value instanceof Boolean) {
-                out.add(new Entry(e.getKey(), null, value));
+                out.add(before != null && before.value == value ? before : new Entry(key, value));
                 continue;
             }
-            // Anything else may change while the writer runs, or
-            // must only be asked on the server thread.
-            String json;
-            try {
-                Object encoded = encode(value);
-                if (encoded == null) {
-                    warnNotKept(e.getKey(), describe(value));
-                    continue;
-                }
-                json = Json.writeWithInfinities(encoded);
-            } catch (RuntimeException | StackOverflowError ex) {
-                json = value instanceof Location loc ? savedLocations.get(loc) : null;
-                if (json == null) {
-                    warnNotKept(e.getKey(), describe(value) + ": " + ex.getMessage());
-                    continue;
-                }
-            }
-            if (value instanceof Location loc) locations.put(loc, json);
-            out.add(new Entry(e.getKey(), json, null));
+            String json = encodeNow(key, value);
+            Entry entry = new Entry(key, new Encoded(json));
+            if (json == null) entry.text = Entry.NOT_KEPT;
+            else if (value instanceof Location loc) locations.put(loc, json);
+            out.add(entry);
         }
         savedLocations = locations;
-        // Kept as parsed, and never changed.
-        unread.forEach((key, raw) -> {
-            if (!isMemoryKey(key)) out.add(new Entry(key, null, raw));
-        });
-        return out;
+        saved = out;
+        if (unread.isEmpty()) return out;
+        List<Entry> all = new ArrayList<>(out);
+        for (Entry entry : unread.values()) {
+            if (!isMemoryKey(entry.key)) all.add(entry);
+        }
+        return all;
+    }
+
+    /** The stored form of a value, or null, with a warning, if it is not kept. */
+    private String encodeNow(String key, Object value) {
+        try {
+            Object encoded = encode(value);
+            if (encoded != null) return Json.writeWithInfinities(encoded);
+            warnNotKept(key, describe(value));
+            return null;
+        } catch (RuntimeException | StackOverflowError ex) {
+            String json = value instanceof Location loc ? savedLocations.get(loc) : null;
+            if (json == null) warnNotKept(key, describe(value) + ": " + ex.getMessage());
+            return json;
+        }
     }
 
     /** Write a snapshot to the file; on the writer thread unless the server stops. */
     private void write(List<Entry> snapshot) {
         try {
-            StringBuilder out = new StringBuilder("{");
+            List<byte[]> content = new ArrayList<>(snapshot.size());
             for (Entry entry : snapshot) {
-                if (out.length() > 1) out.append(',');
-                String json = entry.json != null ? entry.json : Json.writeWithInfinities(encode(entry.value));
-                out.append(Json.write(entry.key)).append(':').append(json);
+                byte[] text = entry.text;
+                if (text == Entry.NOT_KEPT) continue;
+                if (text == null) {
+                    String json = entry.value instanceof Encoded now ? now.json : Json.writeWithInfinities(encode(entry.value));
+                    text = (Json.write(entry.key) + ':' + json).getBytes(StandardCharsets.UTF_8);
+                    // The next save encodes the others again.
+                    if (entry.value instanceof Encoded) entry.value = null;
+                    else entry.text = text;
+                }
+                content.add(text);
             }
-            out.append("}\n");
             Files.createDirectories(file.getParent());
-            replaceFile(out);
+            replaceFile(content);
         } catch (IOException | RuntimeException | Error e) {
             // Whatever it is, the variables are still in memory.
             logger.warning("skript-ts: could not save variables to " + file + ": " + e
                     + ". The next save tries again.");
+        }
+    }
+
+    private static void writeEntries(Path path, List<byte[]> content) throws IOException {
+        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(path), 1 << 16)) {
+            out.write('{');
+            boolean first = true;
+            for (byte[] entry : content) {
+                if (!first) out.write(',');
+                first = false;
+                out.write(entry);
+            }
+            out.write('}');
+            out.write('\n');
         }
     }
 
@@ -584,7 +641,7 @@ final class Variables {
      * make each write longer, and only a crash of the whole machine
      * could tell the difference.
      */
-    private void replaceFile(CharSequence content) throws IOException {
+    private void replaceFile(List<byte[]> content) throws IOException {
         Path target = target();
         Path tmp = temporary(target);
         try {
@@ -594,20 +651,20 @@ final class Variables {
             // The folder is read-only, the file may not be. (On any
             // other failure, a full disk above all, the old content
             // is worth more than an attempt.)
-            Files.writeString(target, content, StandardCharsets.UTF_8);
+            writeEntries(target, content);
             return;
         }
         if (Files.exists(target) && Files.getFileStore(target).supportsFileAttributeView("posix")) {
             Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(target));
         }
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        writeEntries(tmp, content);
         try {
             Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             // Some files cannot be replaced, only written to (a
             // file mounted into a container). The complete copy stays
             // until that is done; load() goes back to it.
-            Files.writeString(target, content, StandardCharsets.UTF_8);
+            writeEntries(target, content);
             Files.deleteIfExists(tmp);
         }
     }

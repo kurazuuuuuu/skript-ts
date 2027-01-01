@@ -3,17 +3,20 @@ package net.krz.skriptts;
 import org.bukkit.Location;
 import org.bukkit.World;
 
+import java.lang.ref.Reference;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
@@ -145,6 +148,55 @@ public final class VariablesSaveTest {
         check(read(threadless).contains("\"k\":\"w\""), "and save() does not wait for it");
     }
 
+    /** Texts are kept from one save to the next, so after every change the file must be what a new store writes. */
+    private static void writesWhatHasChanged(Path dir) throws Exception {
+        World world = (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[] {World.class},
+                (self, method, args) -> method.getName().equals("getName") ? "world" : null);
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setLevel(Level.OFF);
+        Location place = new Location(world, 1, 2, 3);
+        Object[] choices = {
+            1.0, 2.5, Double.NaN, -0.0, "a", "", "\ud800 \"é\n", true, false, place, Timespan.ofMs(50),
+            // Not kept.
+            new Paint.Sphere(place, 1),
+        };
+        String stored = "{\"gone\":{\"__location\":true,\"world\":\"gone\"},\"nothing\":null}\n";
+        Path file = Files.writeString(dir.resolve("changes.json"), stored);
+        List<Runnable> ticks = new ArrayList<>();
+        Variables vars = new Variables(file, logger, ticks::add, Runnable::run);
+        vars.load();
+        vars.set("first", 1.0);
+        tick(ticks);
+        check(read(file).equals("{\"first\":1," + stored.substring(1)), "entries that cannot be read are written as they were: " + read(file).strip());
+
+        Random random = new Random(1);
+        int different = 0;
+        for (int round = 0; round < 5000; round++) {
+            for (int change = random.nextInt(4); change >= 0; change--) {
+                String key = (random.nextInt(3) == 0 ? "-m" : random.nextBoolean() ? "k" : "list::") + random.nextInt(12);
+                switch (random.nextInt(8)) {
+                    case 0, 1 -> vars.set(key, null);
+                    case 2 -> vars.add(key, 1);
+                    case 3 -> place.setX(random.nextInt(9));
+                    case 4 -> { if (random.nextInt(9) == 0) vars.removePrefix("list::"); }
+                    default -> vars.set(key, choices[random.nextInt(choices.length)]);
+                }
+            }
+            vars.set("round", (double) round);
+            tick(ticks);
+            // A new store has no texts to take over.
+            Path plain = dir.resolve("plain.json");
+            Variables fresh = new Variables(plain, logger, task -> { });
+            for (String key : vars.keysWithPrefix("")) fresh.set(key, vars.get(key));
+            fresh.save();
+            String rest = read(file).substring(read(plain).length() - 2);
+            if (!read(file).startsWith(read(plain).replaceFirst("}\n$", "")) || !rest.contains("\"nothing\":null")) different++;
+        }
+        // A location alone does not keep its world.
+        Reference.reachabilityFence(world);
+        check(different == 0, "5000 saves after random changes write what a new store writes (" + different + " differ)");
+    }
+
     private static void waitsForTheWriter(Path dir) throws Exception {
         Path file = dir.resolve("stop.json");
         List<Runnable> ticks = new ArrayList<>();
@@ -270,6 +322,7 @@ public final class VariablesSaveTest {
                 "a memory-only key already in the file is dropped on the next save");
 
         writesInBackground(dir);
+        writesWhatHasChanged(dir);
         waitsForTheWriter(dir);
         logsFailures(dir);
 
