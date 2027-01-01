@@ -44,6 +44,12 @@ final class ScoreDeck {
         /** The tick of the clock on which its first note is due, and the tick of the score it begins with. */
         long start;
         int offset;
+        /**
+         * Whether the introduction has been played through at least
+         * once. It cannot be read off {@code offset} after a reload
+         * has rewritten it, so it is kept here (issue #298).
+         */
+        boolean pastIntro;
         /** Loudness: {@code base} until {@code rampStart}, then in a straight line to {@code target} at {@code rampEnd}. */
         double base;
         double target;
@@ -54,6 +60,7 @@ final class ScoreDeck {
             this.score = score;
             this.start = start;
             this.offset = offset;
+            pastIntro = offset >= (long) score.intro() * score.barTicks();
         }
 
         double level(long now) {
@@ -141,8 +148,8 @@ final class ScoreDeck {
      * it in proportion. A measure number past the end wraps into the
      * repeating part, never back into the introduction, which is played
      * once only. With {@code intoRepeat} (a reload of a part that has
-     * begun) the result is in the repeating part even within the new
-     * introduction's measures.
+     * already been through its introduction) the result is in the
+     * repeating part even within the new introduction's measures.
      */
     private static int followedOffset(Score score, int tick, int otherBarTicks, boolean intoRepeat) {
         int bar = tick / otherBarTicks;
@@ -193,11 +200,17 @@ final class ScoreDeck {
             if (next == null || next.barTicks() != part.score.barTicks()) return true;
             // From the same measure, and tick in it, whatever the measures
             // and the introduction became: the count of ticks played would
-            // land elsewhere once it wraps the new cycle.
+            // land elsewhere once it wraps the new cycle. A part still in
+            // its first introduction stays there; only one that has been
+            // through it is kept in the repeating part (issue #298).
             boolean begun = now >= part.start;
-            int there = followedOffset(next, part.tick(now), part.score.barTicks(), begun);
+            long played = part.offset + Math.max(0, now - part.start);
+            boolean intoRepeat = part.pastIntro
+                    || (begun && played >= (long) part.score.intro() * part.score.barTicks());
+            int there = followedOffset(next, part.tick(now), part.score.barTicks(), intoRepeat);
             part.score = next;
             part.offset = there;
+            part.pastIntro = intoRepeat || there >= (long) next.intro() * next.barTicks();
             if (begun) part.start = now;
             return false;
         });

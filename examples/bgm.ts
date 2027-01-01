@@ -110,6 +110,47 @@ export const bgm2 = defineBgm("bgm2", {
   },
 });
 
+// A third background music for one change the others do not show: a
+// variation begun while the far-apart scene before it is still counted
+// as fading, so the variation has to wait for it. fade is 2 here, so
+// the wait is longer than the old scene's fade-out would be. The tempo
+// is double the others', so the suite stays within its time budget.
+export const bgm3 = defineBgm("bgm3", {
+  bpm: 300,
+  fade: 2,
+  scenes: {
+    x: {
+      key: "F#",
+      tracks: [
+        { instrument: noteBlock("didgeridoo"), volume: 0.7, part: sequence(["F#2", "C#2"], "1m") },
+      ],
+    },
+    a: {
+      key: "C",
+      tracks: [
+        bass,
+        {
+          instrument: noteBlock("harp"),
+          volume: 0.8,
+          part: sequence(["C4", "E4", "G4", "B3"], "2n"),
+        },
+      ],
+    },
+    a2: {
+      key: "C",
+      variationOf: "a",
+      tracks: [
+        bass,
+        {
+          instrument: noteBlock("pling"),
+          volume: 0.6,
+          part: sequence(["G4", "C4", "D4", "B3"], "2n"),
+        },
+      ],
+    },
+  },
+});
+
 const WEST = 1000;
 const at = (x: number, y: number, z: number) => location(x, y, z, world("world"));
 /** Places side by side, 20 blocks wide each. */
@@ -121,8 +162,11 @@ const areas = PLACES.map((scene, i) =>
 export const bgmScript: Script = script(
   ...bgm.definitions,
   ...bgm2.definitions,
+  ...bgm3.definitions,
   command("bgm2go", [cmdArg("text")], [bgm2.play(player(), argument(1))]),
   command("bgm2stop", null, [bgm2.stop(player())]),
+  command("bgm3go", [cmdArg("text")], [bgm3.play(player(), argument(1))]),
+  command("bgm3stop", null, [bgm3.stop(player())]),
   command("bgm2scene", null, [send(player(), fmt("Scene ", bgm2.scene(player())))]),
   ...areas,
   // Nothing happens while the place is the same.

@@ -67,7 +67,12 @@ export interface BgmScene<Name extends string = string> extends Partial<
   key?: MusicKey;
   /** Whether it may overlap with another scene, whatever the keys say. */
   blend?: "overlap" | "apart";
-  /** This is a variation of another scene: it goes on in the same measure, and notes both have sound through. */
+  /**
+   * This is a variation of another scene: it goes on in the same measure,
+   * and notes both have sound through. When a far-apart scene left just
+   * before makes the variation wait, the other scene fades over the wait
+   * instead, so the shared notes keep sounding through it.
+   */
   variationOf?: Name;
   /** Makes this a scene for `overlay()`, such as a fight. The highest number is heard. */
   priority?: number;
@@ -285,6 +290,10 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
   const pairs = names.flatMap((a) =>
     names.filter((b) => a !== b && apart(a, b)).map((b) => `${a}>${b}`),
   );
+  /** Variation changes within one family, written as pairs are. */
+  const variationPairs = names.flatMap((a) =>
+    names.filter((b) => a !== b && family(a) === family(b)).map((b) => `${a}>${b}`),
+  );
   const silent = ["", ...allNames.filter(isSilent)];
   const change = defineFunction(
     `${base}_change`,
@@ -335,6 +344,21 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
             ),
           ),
       ),
+      // A variation that has to wait out a far fade-out: the scene it
+      // replaces fades over the same measures, so the notes they share
+      // keep sounding through the wait instead of stopping one measure
+      // short of it (the wait is fade + 1, the fade-out only fade).
+      ...(variationPairs.length === 0
+        ? []
+        : [
+            when(
+              and(
+                isOneOf(variationPairs, from, str(">"), to),
+                lessOrEqual(localVar("out"), localVar("delay")),
+              ),
+              set(localVar("out"), asNum(localVar("delay"))),
+            ),
+          ]),
       // There is nothing to blend with.
       when(isOneOf(silent, from), set(localVar("in"), 0)),
       ...allNames.map((scene) =>

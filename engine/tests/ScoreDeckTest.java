@@ -108,6 +108,16 @@ public final class ScoreDeckTest {
         deck.replaceScores(Map.of("a", score("a", 12, 8, 0))::get);
         expect("but not with measures of another length", deck.isEmpty(), true);
 
+        // A reload in the middle of the introduction stays in the
+        // introduction: it has not been played through yet (issue #298).
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 8, 4), 0, null, 0, 0);
+        run(deck, 15);
+        deck.replaceScores(Map.of("a", score("a", 10, 8, 4))::get);
+        expect("a reload in the introduction stays there", run(deck, 20), "5:a2@1.00 15:a3@1.00");
+        deck.replaceScores(Map.of("a", score("a", 10, 8, 4))::get);
+        expect("and a second one does too, up to the repeat", run(deck, 20), "5:a4@1.00 15:a5@1.00");
+
         // Following a score of another measure length: the same measure
         // number, in the new score's own ticks.
         deck = new ScoreDeck();
