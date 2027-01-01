@@ -2,6 +2,7 @@ import type { Script } from "../src/index.js";
 import {
   attacker,
   broadcast,
+  cancelEvent,
   droppedItemEntity,
   eventEntity,
   eventFishingState,
@@ -25,10 +26,13 @@ import {
   onFishReelIn,
   onFishingStateChange,
   onHookInGround,
+  onPickup,
+  player,
   script,
   str,
   typeOf,
   victim,
+  when,
 } from "../src/index.js";
 
 // Core-language sample (phase 22): event generalization —
@@ -84,5 +88,14 @@ export const events3Script: Script = script(
     ifElse(equals(eventFishingState(), fishingState("bite")), [
       broadcast(str("bite confirmed via state")),
     ]),
+  ]),
+  // What a cancel reaches: a cast is one event, so its
+  // state-change handler above still runs. A player pickup is
+  // two, so the entity form does not run any more.
+  onFishCast([
+    when(equals(fmt(player()), "Ev3Guard"), broadcast(str("cast refused")), cancelEvent()),
+  ]),
+  onPickup([
+    when(equals(fmt(player()), "Ev3Guard"), broadcast(str("pickup refused")), cancelEvent()),
   ]),
 );
