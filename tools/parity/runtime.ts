@@ -1,6 +1,6 @@
 /** Runs the program on one server, under Skript or under the engine, and collects what it says. */
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -66,6 +66,11 @@ function provision(options: Options, port: number): void {
   for (const name of ["variables.json", "variables.db"]) {
     rmSync(join(options.serverDir, "plugins/skript-ts", name), { force: true });
   }
+  // Paper kicks who sends 500 packets a second, as the bot does on a fast server.
+  appendFileSync(
+    join(options.serverDir, "config/paper-global.yml"),
+    "packet-limiter:\n  all-packets:\n    interval: -1.0\n    max-packet-rate: -1.0\n",
+  );
 }
 
 function deploy(options: Options, mode: Mode, program: Program): void {
@@ -231,7 +236,7 @@ export async function runMode(options: Options, mode: Mode, program: Program): P
     javaPath: options.javaPath,
     onLine(line) {
       parser.feed(line);
-      const exception = /\b[\w.$]+(Exception|Error)\b(?!\S).*/.exec(line)?.[0];
+      const exception = /\b[\w.$]+(?:Exception|Error)(?=:|\s|$).*/.exec(line)?.[0];
       if (exception !== undefined) {
         exceptions.set(exception, (exceptions.get(exception) ?? 0) + 1);
       }

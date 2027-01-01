@@ -417,7 +417,7 @@ final class InventoriesFeature extends Feature implements Listener {
      * A fresh virtual chest inventory with the given row count
      * (clamped to 1..6, as Bukkit chest sizes are multiples of 9
      * up to 54) and title. The title is remembered in the
-     * registry so nameOf can read it while nobody is viewing.
+     * registry for nameOf, which reads it while somebody is viewing.
      */
     private Inventory createChestInventory(double rows, String title) {
         int clamped = (int) Math.max(1, Math.min(6, Math.round(rows)));

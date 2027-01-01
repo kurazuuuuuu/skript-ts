@@ -44,8 +44,13 @@ function unreadCells(
   for (const { line, message } of errors) {
     let probe = -1;
     let column = 0;
+    /** Only what the line is in counts, and not what comes before it. */
+    let inside = Infinity;
     for (let i = line - 1; i >= 0; i--) {
       const text = lines[i] as string;
+      const indent = text.search(/\S/);
+      if (indent < 0 || indent >= inside) continue;
+      inside = indent;
       if (column === 0 && probe < 0) {
         column = Number(/^ {20}if \{_column\} is (\d+):/.exec(text)?.[1] ?? 0);
       }

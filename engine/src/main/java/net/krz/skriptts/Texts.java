@@ -441,7 +441,6 @@ final class Texts {
         return angle == 0 && 1 / angle < 0 ? "-0" : formatNumber(angle);
     }
 
-    /** Whole numbers print without a fraction (1, not 1.0), matching the SPEC's message examples. */
     /** A player, an entity, a block with its place, or nothing for an inventory that a script made. */
     private static String holderText(Inventory inv) {
         InventoryHolder holder = inv.getHolder(false);
