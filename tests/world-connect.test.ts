@@ -81,6 +81,33 @@ describe("connectBlocks", () => {
     expect(canvas.get(15, 15, 15)).toBe("stone_brick_wall[east=tall]");
     expect(canvas.get(16, 15, 15)).toBe("stone_brick_wall[west=low]");
   });
+
+  it("does not fail when base only knows the drawn heights (issue #255)", () => {
+    const canvas = new WorldCanvas({
+      height: [0, 2],
+      base: (x, y, z) => {
+        if (y < 0 || y > 2) throw new RangeError(`no layer at y=${y}`);
+        return "cobblestone_wall";
+      },
+    });
+    canvas.set(0, 2, 0, "cobblestone_wall");
+    canvas.set(1, 2, 0, "cobblestone_wall");
+    expect(() => connectBlocks(canvas)).not.toThrow();
+    expect(canvas.get(0, 2, 0)).toContain("east=low");
+    expect(canvas.get(1, 2, 0)).toContain("west=low");
+  });
+
+  it("leaves cells given up since the last Ver. to the diff (issue #255)", () => {
+    const previous = draw({
+      "0 0 0": "cobblestone_wall[east=low]",
+      "1 0 0": "cobblestone_wall[west=low]",
+    });
+    const canvas = new WorldCanvas({ base: "cobblestone_wall" });
+    const result = connectBlocks(canvas, { previous, world: () => null });
+    const spots = result.outside.map((o) => `${o.x},${o.y},${o.z}`);
+    expect(spots).not.toContain("0,0,0");
+    expect(spots).not.toContain("1,0,0");
+  });
 });
 
 // --- a saved world ----------------------------------------------------
