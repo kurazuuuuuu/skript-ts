@@ -220,7 +220,7 @@ export default defineBehavior(async (t) => {
     check("cut", heard(m).length === 0, m);
 
     // -- A variation that has to wait out a far scene just left (bgm3,
-    //    fade 3, a measure of 800ms there): the scene it varies fades
+    //    fade 2, a measure of 800ms there): the scene it varies fades
     //    over the wait, so the shared bass never stops for a measure. --
     m = mark();
     bot.chat("/bgm3go x");
@@ -249,9 +249,18 @@ export default defineBehavior(async (t) => {
         bassMark,
       );
     }
+    // The shared notes do dip in the wait (documented): the old scene's
+    // last bass is well under full volume, and the new scene's first
+    // bass enters softly, instead of both staying level.
+    const firstPlingAt = heard(bassMark, "pling")[0]!.receivedAt;
+    const lastOldBass = [...bassNotes].reverse().find((note) => note.receivedAt < firstPlingAt);
+    check("the shared bass dips in the wait", (lastOldBass?.volume ?? 1) < 0.3, bassMark);
+    const firstNewBass = bassNotes.find((note) => note.receivedAt >= firstPlingAt - 200);
+    check("and enters softly again", (firstNewBass?.volume ?? 1) < 0.25, bassMark);
     unbroken("into a2 over the wait", bassMark, "bass");
+    // Its fade-out tail (bass and pling only) runs into the next
+    // section, which waits on other voices.
     bot.chat("/bgm3stop");
-    await t.sleep(800);
 
     // -- No silent scene defined (bgm2): an unknown name is the internal
     //    silence, the game's own music stays hushed through it, and a

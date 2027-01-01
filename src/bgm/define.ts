@@ -243,9 +243,12 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
   // How long, in seconds, a scene left a moment ago may still be fading:
   // its fade begins on the next bar line and lasts `fade` measures — or
   // `fade + 1` when a variation waits out a far fade and the scene it
-  // replaces fades over that wait. (In the one measure of an apart
-  // change-out less; this is the outer bound.)
-  const stillFading = (fade + 2) * score(names[0] as string).timing.barSeconds + 1;
+  // replaces fades over that wait (only a definition with variations
+  // can do that). (In the one measure of an apart change-out less; this
+  // is the outer bound.)
+  const hasVariations = names.some((a) => names.some((b) => a !== b && family(a) === family(b)));
+  const stillFading =
+    (fade + (hasVariations ? 2 : 1)) * score(names[0] as string).timing.barSeconds + 1;
   const apart = (a: string, b: string): boolean => {
     if (isSilent(a) || isSilent(b) || family(a) === family(b)) return false;
     const [x, y] = [scenes[a] as BgmScene, scenes[b] as BgmScene];

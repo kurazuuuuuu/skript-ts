@@ -112,12 +112,12 @@ export const bgm2 = defineBgm("bgm2", {
 
 // A third background music for one change the others do not show: a
 // variation begun while the far-apart scene before it is still counted
-// as fading, so the variation has to wait for it. fade is 3 here, so
+// as fading, so the variation has to wait for it. fade is 2 here, so
 // the wait is longer than the old scene's fade-out would be. The tempo
 // is double the others', so the suite stays within its time budget.
 export const bgm3 = defineBgm("bgm3", {
   bpm: 300,
-  fade: 3,
+  fade: 2,
   scenes: {
     x: {
       key: "F#",

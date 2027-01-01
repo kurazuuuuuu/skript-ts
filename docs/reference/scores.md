@@ -78,7 +78,9 @@ For music that follows the players from place to place, see
 - A note that two scores play in the same tick, with the same sound and the
   same pitch, is sent once. Its volumes are added up, to at most that of the
   louder score. So what two variations of a piece have in common goes on
-  evenly while one becomes the other.
+  evenly while one becomes the other. A change over with a delayed start
+  does not overlap like that: the old score fades out alone and the new
+  one enters softly, so a shared note gets quieter and then louder again.
 - Scores that change into each other should have the same bpm and time
   signature. Otherwise the bar lines are those of the newcomer, and
   following another score (`from`) keeps the same measure and the same
