@@ -1,0 +1,34 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "b169a7cfbcbaa9e934437c3b386b08da00c0dc15216a6030908dbfb5c772eeea",
+  "summary": "`release()` の `try/finally` 化、`clickChat` の単体テスト 2 件の追加、`facing.behavior.ts` の落下待ちの下限変更 (y > 120 から y > 132) を周りのコードと照らして確認し、指摘はありません。テストの削除や期待値の緩和はなく、落下条件はむしろ厳しくなっていて、理由も本文とコメントに書かれています。追加したテストは `openChat.from` との境界と、それより古いメッセージの両方を `src/behavior.ts` の条件どおりに確かめています。参考までに、`src/cli.ts` は失敗時に `release()` をもう一度呼ぶため、変更前でも `suiteLog` は次のスイートの前に進んでいたと読めます。今回の `finally` は呼び出し側に頼らず同じことを保証するもので、害はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 52586,
+    "outputTokens": 2182,
+    "durationMs": 16410
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 46,
+        "files": [
+          "src/behavior.ts",
+          "tests/behavior-tools.test.ts",
+          "examples/behavior/facing.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
