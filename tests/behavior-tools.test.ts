@@ -138,6 +138,23 @@ describe("clickChat", () => {
     expect(fake.sent).toEqual(["/answer yes"]);
   });
 
+  it("clears the open chat when clicking a message that is not older than it", async () => {
+    const go = { action: "run_command", command: "/go" };
+    fake.say("Go", button("Go", go));
+    bot.chat("hello");
+    // This message lands at exactly openChat.from.
+    fake.say("Go", button("Go", go));
+    await bot.clickChat(0, "Go");
+    await expect(bot.sync()).resolves.toBeUndefined();
+  });
+
+  it("keeps the open chat when clicking an older message", async () => {
+    fake.say("Go", button("Go", { action: "run_command", command: "/go" }));
+    bot.chat("hello");
+    await bot.clickChat(0, "Go");
+    await expect(bot.sync()).rejects.toThrow('chat message "hello"');
+  });
+
   it("only reports the other actions, and needs a clickable text", async () => {
     fake.say("wiki", button("wiki", { action: "open_url", url: "https://example.com" }));
     expect(await bot.clickChat(0, "wiki")).toEqual({

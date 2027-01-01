@@ -1923,21 +1923,24 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
       if (logLines === undefined) return;
       const from = suiteLog;
       const deadline = Date.now() + 10_000;
-      for (const name of new Set(names)) {
-        // A name may have connected more than once.
-        const times = names.filter((other) => other === name).length;
-        const gone = (): number =>
-          logLines()
-            .slice(from)
-            .filter((line) => line.includes(`]: ${name} lost connection: `)).length;
-        while (gone() < times) {
-          if (Date.now() >= deadline) {
-            throw new Error(`${name} was still connected 10s after the suite`);
+      try {
+        for (const name of new Set(names)) {
+          // A name may have connected more than once.
+          const times = names.filter((other) => other === name).length;
+          const gone = (): number =>
+            logLines()
+              .slice(from)
+              .filter((line) => line.includes(`]: ${name} lost connection: `)).length;
+          while (gone() < times) {
+            if (Date.now() >= deadline) {
+              throw new Error(`${name} was still connected 10s after the suite`);
+            }
+            await sleep(20);
           }
-          await sleep(20);
         }
+      } finally {
+        suiteLog = logLines().length;
       }
-      suiteLog = logLines().length;
     },
     sleep,
     async waitUntil<T>(
