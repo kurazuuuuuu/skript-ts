@@ -35,6 +35,9 @@ export default defineBehavior(async (t) => {
   const at = [Math.floor(x), Math.round(y), Math.floor(z)] as const;
   const cake = [at[0] + 1, at[1], at[2]] as const;
   try {
+    // Spawn protection (active once any operator exists, e.g. left by an
+    // earlier suite) silently eats right clicks near spawn, cake included.
+    await t.console(`op ${name}`);
     await t.console("difficulty easy");
     await t.console(`gamemode survival ${name}`);
     await t.console(`clear ${name}`);
@@ -138,12 +141,7 @@ export default defineBehavior(async (t) => {
       (block) => block === "cake",
     );
     from = bot.mark();
-    // Click until the food level shows the click landed (a lost click
-    // leaves it at 15); only then check the exact announcement.
-    for (let attempt = 0; attempt < 4 && bot.food() < 17; attempt++) {
-      await bot.activateBlockAt(...cake);
-      await t.sleep(1500);
-    }
+    await bot.activateBlockAt(...cake);
     await bot.waitNew(from, "food: 1 eating");
     await food(17);
     from = bot.mark();
@@ -198,6 +196,7 @@ export default defineBehavior(async (t) => {
     await bot.startGliding();
     await doing("glides");
   } finally {
+    await t.console(`deop ${name}`);
     bot.disconnect();
     await t.console(`setblock ${cake.join(" ")} air`);
     await t.console("gamerule natural_health_regeneration true");
