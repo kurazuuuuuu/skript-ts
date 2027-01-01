@@ -1,0 +1,48 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c7005f65f55e6ead4e5a8b364349d5dfbb7fcf0fb73083121c79ee6db365af12",
+  "summary": "`src/behavior.ts` の待ちと確認の道具、`src/cli.ts` の `logLines` の受け渡し、追加の単体テスト、文書3件を確かめました。Crit と Major に当たるものは見つかりません。生成する `.sk`・エミッタ・エンジン・golden・既存スイートは変わっておらず、テストの関所を緩める変更もありません。`sync` が待つ「不明なコマンド」の応答の形は、`examples/behavior/commands.behavior.ts` の期待値と一致します。指摘は、切断時に即座に失敗しない待ちが1つ残っている点 (minor) だけです。実サーバーでの挙動は PR の本文の報告によるもので、この判定では実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "fishOnce はキックや切断で即座に失敗しない",
+      "detail": "docs/verification.md と docs/verification.ja.md は、ボットがキックされるか切断されると「そのボットの待ち」が理由を付けてすぐ失敗すると書いています。PR の本文も、今ある待ちが同じように失敗すると述べています。ほかの待ちループは `this.pause` に置き換わりましたが、`fishOnce` は `bot.fish()` とタイマー (既定90秒) の `Promise.race` のままで、`this.failure` を見ていません。",
+      "failureScenario": "釣りのスイートでボットが待ち中にキックされると、最大90秒待ったあと `fishOnce timed out` で失敗し、キックの理由がエラーに出ません。",
+      "file": "src/behavior.ts",
+      "line": 1358
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 170680,
+    "outputTokens": 6530,
+    "durationMs": 50474
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 672,
+        "files": [
+          "src/behavior.ts",
+          "src/cli.ts",
+          "tests/behavior-tools.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "skills/skript-ts/verification.md"
+        ]
+      }
+    ]
+  }
+}
