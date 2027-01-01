@@ -49,6 +49,11 @@ describe("defineNpc", () => {
     expect(kinds(loose({ hello: { say: ["Hi"] } }))).toEqual(["extEvent", "event"]);
   });
 
+  it("points at the line that called defineNpc", () => {
+    const { definitions } = loose({ hello: { say: ["Hi"] } });
+    for (const { loc } of definitions) expect(loc?.file).toContain("npc.test.ts");
+  });
+
   it("can be hurt by nobody and says its name before each line", () => {
     const ir = irOf(loose({ hello: { say: ["Hi"] } }));
     expect(nodesOf(ir)).toContainEqual(expect.objectContaining({ invulnerable: true }));

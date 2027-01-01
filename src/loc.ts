@@ -13,6 +13,7 @@ const LIB_BUILDERS: readonly string[] = [
   "./features/",
   "./quest/",
   "./boss/",
+  "./npc/",
   "./builder.ts",
   "./builder.js",
 ].flatMap((name) => {
