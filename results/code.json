@@ -1,0 +1,57 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "146e451b72d052ab5596ef0aabd7b1ec72744cab273cd422ba8c34c65b426da2",
+  "summary": "`Blocks.emptyBefore` と4つの呼び出し元、3つの振る舞いテスト、changelog を確認しました。エンジン内のブロックの種類を書き換える経路は、Grep で見た範囲ではこの4か所で漏れがありません。追加されたテストは上書き範囲の内側に入れ物を置いていて、既存の期待値を緩めてもいません。Crit に当たる問題は見つかりませんでした。指摘は minor 2件で、新しい Paper でのコンパレーターの挙動が文書に無いことと、`InventoryHolder` でないキャンプファイヤーの扱いの確認漏れの疑いです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "キャンプファイヤーの中身は空にされない可能性がある",
+      "detail": "`emptyBefore` はブロックの状態が `InventoryHolder` のときだけ中身を消します。Bukkit の `Campfire` は調理中のアイテムを持ちますが `InventoryHolder` ではありません。バニラは 1.21.5 以降、キャンプファイヤーを取り除くときに中身を落とす作りだと理解していますが、このチェックアウトからは確かめられません。PR の計測でキャンプファイヤーにアイテムを入れたかは本文からは分からず、テストにもありません。26.4.1 で確認し、落ちるなら `Campfire` のスロットも消してください。",
+      "failureScenario": "26.4.1 で、肉を焼いている最中のキャンプファイヤーを `fillBlocks` や `paint` で上書きすると、肉が辺りに落ちるおそれがあります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Blocks.java",
+      "line": 35
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "新しい Paper でコンパレーターが反応することが文書に無い",
+      "detail": "`docs/reference/fill-blocks.md`: PR の本文には、新しい Paper では `physics: false` でも、上書きした入れ物の隣のコンパレーターの信号が 0 になるとあります。一方 `docs/reference/fill-blocks.md` は「With `physics: false` nothing around it reacts」のままです (`.ja.md` も同じ範囲を説明しています)。`docs/changelog/overwritten-containers.md` もこの挙動に触れていません。例外を英語版と日本語版の文書に書く必要があります。",
+      "failureScenario": "26.4.1 のサーバーで、周りは反応しないと考えて入れ物を含む範囲を `physics: false` で上書きすると、隣のコンパレーターの出力が変わり、つないだ回路が動きます。"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 94644,
+    "outputTokens": 5382,
+    "durationMs": 36839
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 79,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Blocks.java",
+          "engine/src/main/java/net/krz/skriptts/FillBlocksFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Paint.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java",
+          "examples/behavior/fillblocks.behavior.ts",
+          "examples/behavior/paint.behavior.ts",
+          "examples/behavior/world.behavior.ts",
+          "docs/changelog/overwritten-containers.md"
+        ]
+      }
+    ]
+  }
+}
