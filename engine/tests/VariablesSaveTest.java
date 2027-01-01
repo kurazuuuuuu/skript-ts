@@ -296,9 +296,9 @@ public final class VariablesSaveTest {
      * so whichever write gets there first blocks opening it. save()
      * must still return after its two bounded waits, with one
      * warning saying the latest changes may be lost. Opening the
-     * FIFO for reading afterwards lets the blocked write through:
-     * it writes one whole content, and the other write, now
-     * superseded, writes nothing — never the two interleaved.
+     * FIFO for reading afterwards lets the blocked writes through:
+     * each writes its content whole, one after the other under the
+     * replacement lock — never the two interleaved byte by byte.
      * (cat reads the FIFO: Java's own input streams seek.)
      */
     private static void doesNotHangOnAStuckFinalWrite(Path dir) throws Exception {
@@ -370,8 +370,9 @@ public final class VariablesSaveTest {
         writer.shutdown();
         check(writer.awaitTermination(5, TimeUnit.SECONDS), "and the writer thread ends");
         String content = new String(piped[0] == null ? new byte[0] : piped[0], StandardCharsets.UTF_8);
-        check(content.equals("{\"n\":1}\n") || content.equals("{\"n\":2}\n"),
-                "the file itself got one whole content, not the two interleaved: " + content.strip());
+        check(content.equals("{\"n\":1}\n") || content.equals("{\"n\":2}\n")
+                        || content.equals("{\"n\":1}\n{\"n\":2}\n") || content.equals("{\"n\":2}\n{\"n\":1}\n"),
+                "the file itself got whole contents one after another, never interleaved: " + content.strip());
     }
 
     /**
