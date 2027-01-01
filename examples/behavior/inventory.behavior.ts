@@ -65,6 +65,18 @@ export default defineBehavior(async (t) => {
     await t.console("item replace entity InvBot weapon.offhand with diamond 4");
     await ask("/invcount", "invcount: count=6", "invcount: can2240 yes", "invcount: can2241 no");
     await ask("/invremoveall", "invremoveall: count=0 iron=6");
+    // Items with no item form (issue #269), measured on Skript
+    // 2.17.1: writing one clears the slot / equipment (air),
+    // exactly like writing no value; giving one adds nothing.
+    await ask(
+      "/invwall",
+      "invwall: slot0=diamond",
+      "invwall: after-wall slot0 set type=air",
+      "invwall: after-unset slot0 set type=air",
+      "invwall: after-wall-equip set type=air",
+      "invwall: give-wall torch-count=0",
+      "invwall: done",
+    );
   } finally {
     bot.disconnect();
   }

@@ -20,7 +20,10 @@ persisted across restarts.
 
 Shapes (positions are block positions; a location
 contributes its block coordinates, and the first
-location's world anchors the whole shape):
+location's world anchors the whole shape). A corner or
+center with **no world** makes the shape have no value, so
+nothing is painted — a worldless corner never borrows the
+anchor's world:
 
 | TS builder                         | Shape                                                                                                                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

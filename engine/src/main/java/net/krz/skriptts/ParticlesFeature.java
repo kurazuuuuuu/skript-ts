@@ -73,7 +73,8 @@ final class ParticlesFeature extends Feature {
                         Location target = asLocation(evalExpr(node(trail.get("target")), ctx));
                         String trailColor = str(trail.get("color"));
                         Color color = trailColor == null ? null : parseHexColor(trailColor);
-                        if (target != null) {
+                        // A worldless target has nowhere to go either.
+                        if (target != null && target.getWorld() != null) {
                             show(stmt, ctx, particle, loc, count, spread, speed,
                                     new Particle.Trail(target, color == null ? Color.WHITE : color,
                                             Math.max(1, (int) num(trail.get("ticks")))));

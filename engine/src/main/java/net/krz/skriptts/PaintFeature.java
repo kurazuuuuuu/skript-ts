@@ -37,17 +37,21 @@ final class PaintFeature extends Feature {
             }
             cont.run();
         });
+        // A corner or center with no world makes the shape
+        // valueless: painting writes in the anchor's world, so a
+        // worldless corner would otherwise borrow it (issue #283).
         on.expression("cuboidShape", (expr, ctx) -> {
             Object a = evalExpr(node(expr.get("from")), ctx);
             Object b = evalExpr(node(expr.get("to")), ctx);
-            return a instanceof Location la && b instanceof Location lb
+            return a instanceof Location la && la.getWorld() != null
+                    && b instanceof Location lb && lb.getWorld() != null
                     ? new Paint.Cuboid(la, lb)
                     : null;
         });
         on.expression("sphereShape", (expr, ctx) -> {
             Object c = evalExpr(node(expr.get("center")), ctx);
             Object r = evalExpr(node(expr.get("radius")), ctx);
-            return c instanceof Location lc && r instanceof Number rn
+            return c instanceof Location lc && lc.getWorld() != null && r instanceof Number rn
                     ? new Paint.Sphere(lc, rn.doubleValue())
                     : null;
         });
@@ -55,14 +59,15 @@ final class PaintFeature extends Feature {
             Object c = evalExpr(node(expr.get("center")), ctx);
             Object r = evalExpr(node(expr.get("radius")), ctx);
             Object h = evalExpr(node(expr.get("height")), ctx);
-            return c instanceof Location lc && r instanceof Number rn && h instanceof Number hn
+            return c instanceof Location lc && lc.getWorld() != null && r instanceof Number rn && h instanceof Number hn
                     ? new Paint.Cylinder(lc, rn.doubleValue(), hn.doubleValue())
                     : null;
         });
         on.expression("lineShape", (expr, ctx) -> {
             Object a = evalExpr(node(expr.get("from")), ctx);
             Object b = evalExpr(node(expr.get("to")), ctx);
-            return a instanceof Location la && b instanceof Location lb
+            return a instanceof Location la && la.getWorld() != null
+                    && b instanceof Location lb && lb.getWorld() != null
                     ? new Paint.Line(la, lb)
                     : null;
         });

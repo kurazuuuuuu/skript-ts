@@ -87,7 +87,8 @@ joined with `.`.
 | `date`                               | `Date`, `Instant`                                                                | the same                  |
 
 - Nothing is called when an argument has no value, or is a player who is
-  offline where the method needs a `Player`.
+  offline where the method needs a `Player`. A location with no world
+  counts as no value, both ways.
 - Nothing is called, and the log says so, when a method takes a whole
   number and gets 1.5 or one that is too large, or gets NaN or an infinite
   number.
