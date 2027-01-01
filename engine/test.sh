@@ -76,6 +76,7 @@ find src/main/java tests -name '*.java' | sort > "$OUT/sources.txt"
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.AreasTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.ListIndexTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.MobControlTest
+"$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.ScoreDeckTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.JsonTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.EventOrderTest
 "$JDK/bin/java" -cp "$OUT/classes:$CP" net.krz.skriptts.TablesSegmentsTest

@@ -167,7 +167,8 @@ can add up to 25 ms of its own, but no more however long the loop runs.
 `maxErrorMs` (within a pass), `loopErrorMs` (what a pass's start can
 add) and `mergedNotes` (notes too close together to get ticks of their
 own). With `maxErrorMs` in the options, a larger error within a pass
-fails the build. A quarter note is `1200 / bpm` ticks: sixteenths are
+fails the build. `songNotes(name, options)` gives the notes themselves as
+plain data, each on its tick, for a preview or a check. A quarter note is `1200 / bpm` ticks: sixteenths are
 exact at bpm 50, 60, 75, 100, 150 and 300, and eighths also at bpm 120
 and 200. On a server below 20 ticks per second the whole song slows
 down.
@@ -181,4 +182,6 @@ waits exactly that many.
 
 Not covered: note blocks placed in the world (reading or setting their
 instrument and note), tempo changes inside a song, cutting a note at
-the end of its duration, and asking whether a song is playing.
+the end of its duration, and asking whether a song is playing. For music
+that fades or changes into other music, see [Scores](scores.md)
+(engine-only).

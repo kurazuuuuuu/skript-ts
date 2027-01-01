@@ -11,7 +11,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static net.krz.skriptts.Values.*;
@@ -30,7 +29,7 @@ final class AudioFeature extends Feature {
         });
         on.statement("stopSound", (stmt, ctx, cont) -> {
             SoundCategory category = soundCategory(stmt);
-            String name = stmt.get("name") == null ? null : soundKey(str(stmt.get("name")));
+            String name = stmt.get("name") == null ? null : Sounds.key(str(stmt.get("name")));
             for (Player listener : playersOf(evalExpr(node(stmt.get("target")), ctx))) {
                 if (name != null) {
                     // Without a category the original stops
@@ -61,7 +60,7 @@ final class AudioFeature extends Feature {
         Entity source = at instanceof Entity e ? e : null;
         Location loc = asLocation(at);
         if (loc == null || loc.getWorld() == null) return;
-        String key = soundKey(str(stmt.get("name")));
+        String key = Sounds.key(str(stmt.get("name")));
         NamespacedKey id = NamespacedKey.fromString(key);
         if (id == null) return; // not a resource key: the builder rejects it
         Sound sound = Registry.SOUNDS.get(id);
@@ -94,26 +93,8 @@ final class AudioFeature extends Feature {
         return slot != null && evalExpr(node(slot), ctx) instanceof Number n ? n.floatValue() : 1.0f;
     }
 
-    /** The full key of a sound name: lower case, "minecraft:" when it has no namespace. */
-    private static String soundKey(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.contains(":") ? lower : "minecraft:" + lower;
-    }
-
     /** The category a sound statement names, or null when it names none. */
     private static SoundCategory soundCategory(Map<String, Object> stmt) {
-        return switch (String.valueOf(stmt.get("category"))) {
-            case "master" -> SoundCategory.MASTER;
-            case "music" -> SoundCategory.MUSIC;
-            case "record" -> SoundCategory.RECORDS;
-            case "weather" -> SoundCategory.WEATHER;
-            case "block" -> SoundCategory.BLOCKS;
-            case "hostile" -> SoundCategory.HOSTILE;
-            case "neutral" -> SoundCategory.NEUTRAL;
-            case "player" -> SoundCategory.PLAYERS;
-            case "ambient" -> SoundCategory.AMBIENT;
-            case "voice" -> SoundCategory.VOICE;
-            default -> null;
-        };
+        return Sounds.category(String.valueOf(stmt.get("category")));
     }
 }

@@ -84,6 +84,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   (engine-only)
 - [Particles and fireworks](reference/particles.md)
 - [Sound and music](reference/audio.md)
+- [Scores](reference/scores.md) (engine-only) — music that begins, ends
+  and fades on bar lines, and changes without a break
 - [Display effects and boss bars](reference/titles-and-boss-bars.md) —
   titles, action bars, boss bars
 - [Resource packs](reference/resource-packs.md)

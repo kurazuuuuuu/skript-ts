@@ -630,6 +630,16 @@ export interface SongTiming {
   readonly loopErrorMs: number;
   /** How many notes fell on the same tick as an earlier note of their track that is written before them. */
   readonly mergedNotes: number;
+  /** The length of one measure in ticks; it may be a fraction. */
+  readonly measureTicks: number;
+}
+
+/** One note of a song, placed on its game tick. */
+export interface SongNote extends PitchedSound {
+  /** Ticks from the start of the song. */
+  readonly tick: number;
+  readonly volume: number;
+  readonly category: SoundCategoryName;
 }
 
 /** Whom a playback is for. The same target names it again in stop(). */
@@ -672,11 +682,6 @@ const SERIAL_VARIABLE = "skts_song_serial";
 /** Number of ticks a rounded time falls on. */
 const roundTicks = (ticks: number): number => Math.floor(ticks + 0.5 + EPSILON);
 
-interface TickNote extends PitchedSound {
-  volume: number;
-  category: SoundCategoryName;
-}
-
 function measureLength(signature: number | readonly [number, number]): number {
   const quarters =
     typeof signature === "number" ? signature : (signature[0] * 4) / (signature[1] as number);
@@ -686,11 +691,15 @@ function measureLength(signature: number | readonly [number, number]): number {
   return quarters;
 }
 
-/** Expand a song's tracks to the notes of every tick. */
-function scheduleSong(
+/**
+ * The notes of a song as plain data, each on its tick: what defineSong
+ * plays. For a player of your own, a check or a rendering to a file. They
+ * come in the order of time, those of one tick in the order of the tracks.
+ */
+export function songNotes(
   name: string,
   options: SongOptions,
-): { steps: Map<number, TickNote[]>; timing: SongTiming } {
+): { notes: readonly SongNote[]; timing: SongTiming } {
   const bpm = options.bpm ?? 120;
   if (!Number.isFinite(bpm) || bpm <= 0) {
     throw new RangeError(`song "${name}": bpm must be more than 0: ${String(bpm)}`);
@@ -738,7 +747,7 @@ function scheduleSong(
   const lastTick = Math.floor(ticks);
   if (lastTick < 1) throw new RangeError(`song "${name}" is shorter than one tick (50 ms)`);
 
-  const steps = new Map<number, TickNote[]>();
+  const notes: SongNote[] = [];
   let maxError = 0;
   let mergedNotes = 0;
   options.tracks.forEach((track, index) => {
@@ -761,11 +770,9 @@ function scheduleSong(
             const tick = Math.min(roundTicks(exact), lastTick);
             maxError = Math.max(maxError, Math.abs(tick - exact));
             written.push({ exact, tick });
-            let step = steps.get(tick);
-            if (step === undefined) steps.set(tick, (step = []));
             for (const note of n.notes) {
               const volume = Math.round(trackVolume * n.velocity * 1e4) / 1e4;
-              step.push({ ...track.instrument.resolve(note), volume, category });
+              notes.push({ tick, ...track.instrument.resolve(note), volume, category });
             }
           }
         }
@@ -779,7 +786,7 @@ function scheduleSong(
       });
     });
   });
-  if (steps.size === 0) throw new RangeError(`song "${name}" has no notes`);
+  notes.sort((a, b) => a.tick - b.tick); // stable: the tracks keep their order
 
   const maxErrorMs = Math.round(maxError * 50 * 1000) / 1000;
   if (options.maxErrorMs !== undefined && maxErrorMs > options.maxErrorMs) {
@@ -789,13 +796,14 @@ function scheduleSong(
     );
   }
   return {
-    steps,
+    notes,
     timing: {
       seconds: (length * 60) / bpm,
       ticks,
       maxErrorMs,
       loopErrorMs: ticks === lastTick ? 0 : 25,
       mergedNotes,
+      measureTicks: clock.quartersPerMeasure * ticksPerQuarter,
     },
   };
 }
@@ -824,7 +832,14 @@ export function defineSong(name: string, options: SongOptions): Song {
       `invalid song name: ${String(name)} (lower-case letters, digits and "_", starting with a letter)`,
     );
   }
-  const { steps, timing } = scheduleSong(name, options);
+  const { notes: played, timing } = songNotes(name, options);
+  if (played.length === 0) throw new RangeError(`song "${name}" has no notes`);
+  const steps = new Map<number, SongNote[]>();
+  for (const note of played) {
+    const step = steps.get(note.tick);
+    if (step === undefined) steps.set(note.tick, [note]);
+    else step.push(note);
+  }
   const base = `skts_song_${name}`;
 
   // The playback. Its token variable holds the serial number of the
@@ -841,7 +856,7 @@ export function defineSong(name: string, options: SongOptions): Song {
 
   const passBody: Stmt[] = [];
   let now = 0;
-  for (const [tick, notes] of [...steps.entries()].sort(([a], [b]) => a - b)) {
+  for (const [tick, notes] of steps) {
     if (tick > now) passBody.push(wait(tick - now, "ticks"), stopIfReplaced());
     now = tick;
     const play = (listener?: Expr): Stmt[] =>

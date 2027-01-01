@@ -79,6 +79,8 @@
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
   演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)
+- [スコア](reference/scores.ja.md)（エンジン専用）— 小節の頭で始まり、
+  終わり、途切れずに替わる音楽
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
