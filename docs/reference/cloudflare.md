@@ -1,6 +1,7 @@
 # Cloudflare
 
-Part of the [supported subset](../reference.md).
+Part of the [supported subset](../reference.md), and an
+[addon](addons.md): import it from `skript-ts/addons/cloudflare`.
 
 ## Cloudflare: R2 objects (CF-3)
 

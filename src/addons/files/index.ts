@@ -1,5 +1,6 @@
-import type { Cond, NumArg, NumExpr, Stmt, TextExpr } from "../../ast.js";
-import { toNumExpr } from "../../builder.js";
+import type { Cond, NumArg, NumExpr, Stmt, TextExpr } from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 // ---------------------------------------------------------------------------
@@ -82,7 +83,7 @@ export function fileContents(path: TextExpr): TextExpr {
 
 /** Construct a file-line expression (engine builtin): the 1-based line of a file, or no value when out of range / missing. */
 export function fileLine(path: TextExpr, line: NumArg): TextExpr {
-  return fileCore.fileLine({ path, line: toNumExpr(line) });
+  return fileCore.fileLine({ path, line });
 }
 
 /** Construct a file-line-count expression (engine builtin): the number of lines in a file, or no value when it is missing. */

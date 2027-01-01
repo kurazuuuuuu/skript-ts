@@ -3,6 +3,15 @@ import {
   command,
   emit,
   emitIr,
+  isEngineOnlyScript,
+  player,
+  script,
+  send,
+  set,
+  str,
+  variable,
+} from "../src/index.js";
+import {
   env,
   httpBody,
   httpDownload,
@@ -12,15 +21,8 @@ import {
   httpOk,
   httpSavedPath,
   httpStatus,
-  isEngineOnlyScript,
   onHttpResponse,
-  player,
-  script,
-  send,
-  set,
-  str,
-  variable,
-} from "../src/index.js";
+} from "../src/addons/http/index.js";
 import { welcomeScript } from "../examples/welcome.js";
 
 describe("http/env builtin slice (phase 26, engine-only)", () => {

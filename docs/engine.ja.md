@@ -38,6 +38,8 @@ bin/skript-ts.mjs verify --engine [--json]
 
 ### MundoSK 第1弾: WebSocket クライアント
 
+`skript-ts/addons/websockets` から import します。
+
 WebSocket 接続はスクリプトが選んだ id で名前付けされ、エンジン内に保持されます（実体は JDK 標準の `java.net.http.WebSocket`）。接続が開く前に送信されたメッセージはキューに入り、開いた順に送られます。close イベントは、どちらが切断しても発火します。
 
 | TypeScript           | 意味                                                                                                                              |
@@ -58,6 +60,8 @@ WebSocket 接続はスクリプトが選んだ id で名前付けされ、エン
 
 ### SharpSK 第1弾: タイマー
 
+`skript-ts/addons/timers` から import します。
+
 SharpSK の大半は他プラグインへのフックで、単独で効く看板機能は名前付きカウントダウンタイマーです。ここでは Bukkit スケジューラの上で再実装しています。タイマーは1秒ごとに進みます。先に残り時間を減らし、残りが正の間は tick イベントが発火し、0 に達すると complete イベントが発火してタイマーは消滅します。停止は complete を発火せずに除去し、一時停止は凍結します（active のまま、tick は止まります）。同名で作り直すとリスタートします。スクリプトのリロードで全タイマーは破棄されます。サンプルは `examples/sharpsk.ts` です。
 
 | TypeScript                 | 意味                                                       |
@@ -76,6 +80,8 @@ SharpSK の大半は他プラグインへのフックで、単独で効く看板
 
 ### skript-db 第1弾: SQL データソース
 
+`skript-ts/addons/database` から import します。
+
 データソースは値です。ドキュメント化された URL から作って変数に入れて使います（`set(variable("sql"), dataSource(str("sqlite:data.db")))`。skript-db がドキュメントに示す形と同じです）。対応する URL 形式は `sqlite:<パス>`（相対パスは `plugins/skript-ts/data/` 配下に解決）、`mysql://ホスト[:ポート]/db?user=..&password=<redacted> と `postgresql://...` で、認証情報はクエリパラメータで渡します。データソースは実行時のみの値で、`variables.json` には書き出されません（認証情報がファイルに残りません）。作るだけでは接続は開きません。
 
 `dbExecute` は文を1つ実行します。クエリはテキスト式で、リテラル部分は作者自身の SQL、`fmt(...)` の式部分はすべて JDBC パラメータとしてエンジンが束縛し、SQL テキストへは決して埋め込みません。SQL のように見える値もデータとして格納されるため、skript-db の `unsafe` のようなオプトアウトは必要ありません。格納先の変数を渡すと、結果セットは `<変数>::<列名>::<行番号>` の形のエントリに対応付けられ（行は1始まり、変数配下の旧エントリは先に消去されます）、変数自体には行数が入ります。結果セットのない文では、変数に影響行数が入ります。実行は呼び出しスレッドで同期的に行われ、接続は実行ごとに開閉します。失敗は例外にならず、`dbLastError()` で読み取れます。JDBC ドライバはサーバー側が提供します（Paper は SQLite と MySQL のドライバを同梱しています）ので、エンジン jar には同梱しません。サーバーが持たないドライバのデータソースは、最終エラー式を通じて綺麗に失敗します。サンプルは `examples/skriptdb.ts` です。
@@ -90,6 +96,8 @@ SharpSK の大半は他プラグインへのフックで、単独で効く看板
 検証は `examples/behavior/skriptdb.behavior.ts` でローカルの SQLite ファイルに対して行います（DDL、パラメータ束縛の insert、格納結果の読み戻し、インジェクション試行のデータ化、エラーの経路）。この環境ではサーバープロセスからの外向き TCP が制限されているためネットワーク DB は実地検証できず、MySQL 等はドキュメント化された URL 契約から実装した未検証の扱いです。検証済みの経路は SQLite です。
 
 ### skUtilities 第1弾: テキストファイル中核
+
+`skript-ts/addons/files` から import します。
 
 skUtilities は GPL-3.0 のアドオンのため、このスライスもエンジン本体と同じく、ドキュメント化された振る舞いのみからのクリーンルーム再実装です（アドオンのコードは参照していません）。看板領域はファイル操作で、今回はその中核（作成、削除、全書き、追記、読み取り、行数と行の取得、存在確認）を対象にします。
 
@@ -111,6 +119,8 @@ skUtilities は GPL-3.0 のアドオンのため、このスライスもエン�
 
 ### Ersatz 第1弾: PlaceholderAPI 連携
 
+`skript-ts/addons/placeholders` から import します。
+
 Ersatz は Skript と PlaceholderAPI の橋渡しアドオンで、このスライスはその橋渡しをエンジンへ内蔵するクリーンルーム再実装です（GPL-3.0 のためアドオンのコードは参照していません。着手前に出所も確定させました。原著作者は Pikachu920 で、現存リポジトリは改名済みアカウント配下にある著者本人のもので、初日から GPL-3.0 です。詳細は `docs/addon-inventory.md`）。PlaceholderAPI 自体は外部プラグインのままです。エンジンは `softdepend` で任意依存とし、検証ハーネスは公式 2.12.3 の jar（`engine/fetch-libs.sh` がチェックサム固定で取得）をエンジンと並べてサンドボックスへ配置します。PlaceholderAPI の無いサーバーでは橋渡しは単に無効で、取得式は値なし、リクエストイベントは発火しません。
 
 読み取り側: `placeholderValue(player, text)` は、そのプレイヤーについてテキスト中の PAPI プレースホルダを評価します。`%...%` を含まないテキストは単一のプレースホルダ名として扱い（文書化された裸名の形。例: `player_ping`）、トークンを含むテキストは文字列全体を置換します。誰も解決できないプレースホルダは、PAPI 自身の契約通り文字列にそのまま残ります。
@@ -128,6 +138,8 @@ Ersatz は Skript と PlaceholderAPI の橋渡しアドオンで、このスラ�
 検証は `examples/behavior/ersatz.behavior.ts` で、実物の PlaceholderAPI を通した往復として行います（自前の2つの prefix を提供し、裸名・前後にリテラルを持つ全体置換・対象プレイヤー名の解決を読み戻し、解決できないプレースホルダがリテラルのまま残ることも確認）。relational プレースホルダ（後継アドオンで追加された発展機能）と MVdWPlaceholderAPI（別プラグイン）は今回の対象外です。コア言語に文字列の等値条件が加わった（フェーズ11）ため、ハンドラは identifier で分岐もできます。サンプルでは `%skriptts_name%` にプレイヤー自身の名前を返し、それ以外の identifier はエコーします。
 
 ### フェーズ26: HTTP リクエストと `env()`（skript-ts 独自拡張）
+
+`skript-ts/addons/http` から import します。
 
 原典 Skript に HTTP クライアントは無いため、このスライスは skript-ts の独自拡張です。形は既存のイベント／継続実行モデルに合わせ、リクエストは非同期に発射され、完了がイベントとしてスクリプトへ戻ります。
 

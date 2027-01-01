@@ -4,14 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   broadcast,
-  cfR2Delete,
-  cfR2Get,
-  cfR2Head,
-  cfR2List,
-  cfR2Presign,
-  cfR2Put,
-  cfR2Size,
-  cfSignedUrl,
   colored,
   command,
   emit,
@@ -21,7 +13,6 @@ import {
   ifElse,
   isEngineOnlyScript,
   num,
-  onCfResponse,
   onResourcePackStatus,
   packRequired,
   packSha1,
@@ -35,6 +26,17 @@ import {
 } from "../src/index.js";
 import { builtinView } from "./builtin-view.js";
 import { deployPacks, type BuiltPack } from "../src/cli/project.js";
+import {
+  cfR2Delete,
+  cfR2Get,
+  cfR2Head,
+  cfR2List,
+  cfR2Presign,
+  cfR2Put,
+  cfR2Size,
+  cfSignedUrl,
+  onCfResponse,
+} from "../src/addons/cloudflare/index.js";
 import { packdistScript } from "../examples/packdist.js";
 import { welcomeScript } from "../examples/welcome.js";
 

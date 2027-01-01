@@ -4,22 +4,24 @@ import {
   broadcast,
   command,
   fmt,
-  onWsClose,
-  onWsMessage,
-  onWsOpen,
   player,
   script,
   send,
   setBorderSize,
   str,
   worldOf,
+} from "../src/index.js";
+import type { Script } from "../src/index.js";
+import {
+  onWsClose,
+  onWsMessage,
+  onWsOpen,
   wsConnect,
   wsDisconnect,
   wsId,
   wsMessage,
   wsSend,
-} from "../src/index.js";
-import type { Script } from "../src/index.js";
+} from "../src/addons/websockets/index.js";
 
 // MundoSK builtin slice (phase 6). This script is engine-only: the
 // websocket features live in the skript-ts engine jar, so there is no

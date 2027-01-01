@@ -1,15 +1,8 @@
+import { broadcast, command, fmt, ifElse, num, player, script, send, str } from "../src/index.js";
+import type { Script } from "../src/index.js";
 import {
-  broadcast,
-  command,
-  fmt,
-  ifElse,
-  num,
   onTimerComplete,
   onTimerTick,
-  player,
-  script,
-  send,
-  str,
   timerActive,
   timerCreate,
   timerId,
@@ -17,8 +10,7 @@ import {
   timerResume,
   timerStop,
   timerTimeLeft,
-} from "../src/index.js";
-import type { Script } from "../src/index.js";
+} from "../src/addons/timers/index.js";
 
 // SharpSK builtin slice (phase 7). This script is engine-only: the
 // named countdown timers live in the skript-ts engine jar, so there

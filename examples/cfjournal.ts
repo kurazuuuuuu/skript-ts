@@ -1,18 +1,11 @@
 import {
   broadcast,
-  cfD1Query,
-  cfId,
-  cfOk,
-  cfR2Presign,
-  cfR2Put,
-  cfSignedUrl,
   command,
   equals,
   fmt,
   ifElse,
   nameOf,
   num,
-  onCfResponse,
   onJoin,
   onResourcePackStatus,
   packRequired,
@@ -26,6 +19,15 @@ import {
   variable,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import {
+  cfD1Query,
+  cfId,
+  cfOk,
+  cfR2Presign,
+  cfR2Put,
+  cfSignedUrl,
+  onCfResponse,
+} from "../src/addons/cloudflare/index.js";
 
 // Integrated Cloudflare sample (M4 CF-4): D1 and R2 working
 // together in one flow — a join journal with resource-pack

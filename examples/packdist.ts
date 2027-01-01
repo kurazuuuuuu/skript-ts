@@ -1,17 +1,10 @@
 import {
   broadcast,
-  cfError,
-  cfId,
-  cfOk,
-  cfR2Presign,
-  cfR2Put,
-  cfSignedUrl,
   colored,
   command,
   equals,
   fmt,
   ifElse,
-  onCfResponse,
   onJoin,
   onResourcePackStatus,
   packRequired,
@@ -24,6 +17,15 @@ import {
   str,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import {
+  cfError,
+  cfId,
+  cfOk,
+  cfR2Presign,
+  cfR2Put,
+  cfSignedUrl,
+  onCfResponse,
+} from "../src/addons/cloudflare/index.js";
 
 // Resource-pack distribution (RP-3) over the R2 client (CF-3).
 // This script is engine-only: presigned URLs and the Adventure

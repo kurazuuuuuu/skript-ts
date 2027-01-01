@@ -1,20 +1,12 @@
+import { argument, command, equals, fmt, ifElse, player, script, send, str } from "../src/index.js";
+import type { Script } from "../src/index.js";
 import {
-  argument,
-  command,
-  equals,
-  fmt,
-  ifElse,
   onPlaceholderRequest,
   placeholderIdentifier,
   placeholderPrefix,
   placeholderValue,
-  player,
-  script,
-  send,
   setPlaceholderResult,
-  str,
-} from "../src/index.js";
-import type { Script } from "../src/index.js";
+} from "../src/addons/placeholders/index.js";
 
 // Ersatz builtin slice (phase 10). This script is engine-only: the
 // PlaceholderAPI bridge lives in the skript-ts engine jar, so there
