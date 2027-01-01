@@ -26,6 +26,21 @@ const loose = (
 const kinds = (npc: { definitions: readonly { kind: string }[] }) =>
   npc.definitions.map(({ kind }) => kind);
 
+/** Every object in the IR of an NPC's definitions, however it is written to the file. */
+const nodesOf = (value: unknown): Record<string, unknown>[] =>
+  value === null || typeof value !== "object"
+    ? []
+    : [
+        ...(Array.isArray(value) ? [] : [value as Record<string, unknown>]),
+        ...Object.values(value).flatMap(nodesOf),
+      ];
+const irOf = (npc: ReturnType<typeof loose>): { body: { id?: string; body: unknown[] }[] } =>
+  JSON.parse(emitIr(script(...npc.definitions)));
+const ofKind = (ir: unknown, kind: string) => nodesOf(ir).filter((node) => node.kind === kind);
+/** The texts in it, and the names of variables and the like. */
+const textsOf = (ir: unknown): unknown[] =>
+  nodesOf(ir).flatMap((node) => Object.values(node).flat());
+
 describe("defineNpc", () => {
   it("is engine-only, and made of ordinary events", () => {
     expect(isEngineOnlyScript(npcScript)).toBe(true);
@@ -35,23 +50,24 @@ describe("defineNpc", () => {
   });
 
   it("can be hurt by nobody and says its name before each line", () => {
-    const ir = emitIr(script(...loose({ hello: { say: ["Hi"] } }).definitions));
-    expect(ir).toContain('"invulnerable": true');
-    expect(ir).toContain('"&6Smith&r: "');
-    expect(ir).toContain('"npc_smith"');
+    const ir = irOf(loose({ hello: { say: ["Hi"] } }));
+    expect(nodesOf(ir)).toContainEqual(expect.objectContaining({ invulnerable: true }));
+    expect(textsOf(ir)).toContain("&6Smith&r: ");
+    expect(textsOf(ir)).toContain("npc_smith");
   });
 
   it("waits between the lines only", () => {
     const waits = (say: string[], secondsPerLine?: number): number =>
-      emitIr(
-        script(
-          ...loose(
+      ofKind(
+        irOf(
+          loose(
             { hello: { say } },
             ["hello"],
             secondsPerLine === undefined ? {} : { secondsPerLine },
-          ).definitions,
+          ),
         ),
-      ).split('"kind": "wait"').length - 1;
+        "wait",
+      ).length;
     expect(waits(["a"])).toBe(0);
     expect(waits(["a", "b", "c"])).toBe(2);
     expect(waits(["a", "b", "c"], 0)).toBe(0);
@@ -59,23 +75,23 @@ describe("defineNpc", () => {
 
   it("lets the script decide what a line looks like, how long and from how far", () => {
     const hello = { say: ["Hi"], choices: { yes: { label: "[Yes]", to: null } } };
-    const ir = (options: Parameters<typeof loose>[2]): string =>
-      emitIr(script(...loose({ hello }, ["hello"], options).definitions));
+    const ir = (options: Parameters<typeof loose>[2]) => irOf(loose({ hello }, ["hello"], options));
+    const seconds = (value: number) =>
+      expect.objectContaining({ seconds: expect.objectContaining({ kind: "number", value }) });
     const plain = ir({});
-    expect(plain).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 60/);
-    expect(plain).toContain('"kind": "distanceBetween"');
+    expect(nodesOf(plain)).toContainEqual(seconds(60));
+    expect(ofKind(plain, "distanceBetween")).not.toEqual([]);
     const own = ir({
       format: (line) => fmt("<Smith> ", line),
       secondsToChoose: 20,
       range: Infinity,
     });
-    expect(own).toContain('"<Smith> "');
-    expect(own).not.toContain('"&6Smith&r: "');
-    expect(own).toMatch(/"seconds": \{\s*"kind": "number",\s*"value": 20/);
-    expect(own).not.toContain('"kind": "distanceBetween"');
+    expect(textsOf(own)).toContain("<Smith> ");
+    expect(textsOf(own)).not.toContain("&6Smith&r: ");
+    expect(nodesOf(own)).toContainEqual(seconds(20));
+    expect(ofKind(own, "distanceBetween")).toEqual([]);
     // Even then the first thing a choice does is to see whether the NPC is there.
-    const { body } = JSON.parse(own) as { body: { id?: string; body: unknown[] }[] };
-    const handler = body.find(({ id }) => id === "skript-ts:choice");
+    const handler = own.body.find(({ id }) => id === "skript-ts:choice");
     expect(handler?.body[0]).toMatchObject({
       kind: "if",
       cond: { kind: "not", cond: { kind: "isSet", target: { id: "skript-ts:actor" } } },
@@ -89,15 +105,13 @@ describe("defineNpc", () => {
 
   it("takes an answer only from the node that offered it", () => {
     const both = { yes: { label: "[Yes]", to: null } };
-    const ir = emitIr(
-      script(
-        ...loose({ a: { say: ["A"], choices: both }, b: { say: ["B"], choices: both } }, ["a"], {
-          open: () => [[equals(player(), str("x")), "a"], "b"],
-        }).definitions,
-      ),
+    const ir = irOf(
+      loose({ a: { say: ["A"], choices: both }, b: { say: ["B"], choices: both } }, ["a"], {
+        open: () => [[equals(player(), str("x")), "a"], "b"],
+      }),
     );
-    expect(ir).toContain('"smith/a"');
-    expect(ir).toContain('"smith/b"');
+    expect(textsOf(ir)).toContain("smith/a");
+    expect(textsOf(ir)).toContain("smith/b");
   });
 
   it("checks names of nodes while typing", () => {
