@@ -57,6 +57,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
 - [World operations and periodical events](reference/world.md)
+- [Game rules](reference/gamerules.md) (engine-only) — read and write by name
 - [Loading chunks](reference/load-chunk.md) — in the background
   (engine-only)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one

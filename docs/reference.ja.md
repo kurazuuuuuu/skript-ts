@@ -55,6 +55,7 @@
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
 - [ワールド操作と周期イベント](reference/world.ja.md)
+- [ゲームルール](reference/gamerules.ja.md)(エンジン専用) — 名前で読み書きする
 - [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに
   裏で読み込む(エンジン専用)
 - [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの

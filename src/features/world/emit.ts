@@ -40,6 +40,8 @@ export const emitters: Emitters<Nodes> = {
     clockTime: (e) => e.text,
     worldWeather: (e) => `weather in ${emitValue(e.world)}`,
     weatherType: (e) => e.name,
+    // Engine-only (probed: Skript 2.17.1 has no working form on Paper 1.21.11).
+    gameRuleOf: "engine-only",
   },
   stmt: {
     teleport: (s, prefix, path) => [
@@ -54,5 +56,6 @@ export const emitters: Emitters<Nodes> = {
     setWorldWeather: (s, prefix, path) => [
       own(`${prefix}set weather in ${emitValue(s.world)} to ${s.name}`, path, s.loc),
     ],
+    setGameRule: "engine-only",
   },
 };

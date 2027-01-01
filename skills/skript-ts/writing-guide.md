@@ -220,6 +220,7 @@ a complete program that doubles as a golden-test fixture:
 | Gameplay events and filters                    | `examples/gameplay.ts`, `examples/events2.ts`, `examples/events3.ts`         |
 | Items and chest GUIs                           | `examples/gui.ts`                                                            |
 | World operations, periodical triggers          | `examples/world.ts`                                                          |
+| Game rules by name (engine)                    | `examples/gamerule.ts`                                                       |
 | Loading chunks in the background (engine)      | `examples/loadchunk.ts`                                                      |
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
 | The height of the ground, biomes               | `examples/terrain.ts`                                                        |

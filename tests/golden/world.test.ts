@@ -9,6 +9,7 @@ import {
   eventBlock,
   eventPlayer,
   fmt,
+  gameRuleOf,
   ifElse,
   isEngineOnlyScript,
   item,
@@ -23,6 +24,7 @@ import {
   script,
   set,
   setBlockAt,
+  setGameRule,
   setWorldTime,
   setWorldWeather,
   str,
@@ -46,6 +48,36 @@ describe("whole sample programs (golden fixtures)", () => {
   });
   it("world", () => {
     expect(emit(worldScript)).toBe(fixture("world.sk"));
+  });
+});
+
+describe("game rules (engine-only)", () => {
+  it("builds the read and the write by command name, world optional", () => {
+    expect(gameRuleOf("advance_time")).toMatchObject({ kind: "gameRuleOf", name: "advance_time" });
+    expect(gameRuleOf("advance_time", world("world"))).toMatchObject({
+      kind: "gameRuleOf",
+      name: "advance_time",
+      world: { kind: "world", name: "world" },
+    });
+    expect(setGameRule("maxEntityCramming", 7)).toMatchObject({
+      kind: "setGameRule",
+      name: "maxEntityCramming",
+      value: { kind: "number", value: 7 },
+    });
+    expect(setGameRule("advance_time", false, world("world"))).toMatchObject({
+      kind: "setGameRule",
+      value: { kind: "boolean", value: false },
+      world: { kind: "world", name: "world" },
+    });
+  });
+
+  it("the .sk emitter refuses both, and the script is engine-only", () => {
+    const read = script(onJoin([set(localVar("v"), gameRuleOf("advance_time"))]));
+    const write = script(onJoin([setGameRule("advance_time", false)]));
+    expect(isEngineOnlyScript(read)).toBe(true);
+    expect(isEngineOnlyScript(write)).toBe(true);
+    expect(() => emit(read)).toThrow(/engine-only/);
+    expect(() => emit(write)).toThrow(/engine-only/);
   });
 });
 

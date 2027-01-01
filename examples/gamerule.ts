@@ -1,0 +1,55 @@
+import type { Script } from "../src/index.js";
+import {
+  command,
+  fmt,
+  gameRuleOf,
+  localVar,
+  player,
+  script,
+  send,
+  set,
+  setGameRule,
+  world,
+} from "../src/index.js";
+import type { Expr, Stmt } from "../src/index.js";
+
+// Reading and writing game rules (engine-only): Skript 2.17.1 on Paper
+// 1.21.11 has no working form for them (probed), so this sample has no
+// .sk form. The names are the ones the /gamerule command takes.
+//
+//   /grshow  (player) say some rules of the main world
+//   /grset   (player) change two rules, then say them again
+//   /grwrite (player) write and read back, also in a named world
+
+const tell = (name: string, value: Expr): Stmt[] => [
+  set(localVar("value"), value),
+  send(player(), fmt(`gamerule ${name}: `, localVar("value"))),
+];
+
+export const gameRuleScript: Script = script(
+  command("grshow", null, [
+    ...tell("advance_time", gameRuleOf("advance_time")),
+    ...tell("doDaylightCycle", gameRuleOf("doDaylightCycle")),
+    ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming")),
+    ...tell("unknown", gameRuleOf("noSuchRuleXYZ")),
+    ...tell("no world", gameRuleOf("advance_time", world("nowhere"))),
+    ...tell("main world", gameRuleOf("advance_time", world("world"))),
+  ]),
+  command("grset", null, [
+    setGameRule("advance_time", false),
+    setGameRule("doDaylightCycle", false),
+    setGameRule("maxEntityCramming", 7),
+    ...tell("advance_time", gameRuleOf("advance_time")),
+    ...tell("doDaylightCycle", gameRuleOf("doDaylightCycle")),
+    ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming")),
+  ]),
+  command("grwrite", null, [
+    setGameRule("maxEntityCramming", 24, world("world")),
+    ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming", world("world"))),
+    // A value of the wrong kind leaves the rule unchanged.
+    setGameRule("advance_time", 3),
+    ...tell("advance_time", gameRuleOf("advance_time")),
+    setGameRule("noSuchRuleXYZ", true),
+    ...tell("unknown", gameRuleOf("noSuchRuleXYZ")),
+  ]),
+);
