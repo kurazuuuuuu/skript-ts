@@ -220,7 +220,7 @@ export default defineBehavior(async (t) => {
     check("cut", heard(m).length === 0, m);
 
     // -- A variation that has to wait out a far scene just left (bgm3,
-    //    fade 2, a measure of 800ms there): the scene it varies fades
+    //    fade 3, a measure of 800ms there): the scene it varies fades
     //    over the wait, so the shared bass never stops for a measure. --
     m = mark();
     bot.chat("/bgm3go x");
@@ -229,9 +229,18 @@ export default defineBehavior(async (t) => {
     const aStart = mark();
     await waitFor(aStart, "harp", 1);
     const bassMark = mark();
+    const chatAt = Date.now();
     bot.chat("/bgm3go a2");
     await waitFor(bassMark, "pling", 2);
-    await waitFor(bassMark, "bass", 6);
+    // The wait really was in the change: without it the variation would
+    // begin at the next bar line after the settle (under 2 seconds),
+    // with it only after fade + 1 measures from there (over 4 seconds).
+    check(
+      "the variation really waited out the far fade",
+      heard(bassMark, "pling")[0]!.receivedAt - chatAt > 3000,
+      bassMark,
+    );
+    await waitFor(bassMark, "bass", 5);
     const bassNotes = heard(bassMark, "bass");
     for (let i = 1; i < bassNotes.length; i++) {
       check(
@@ -242,7 +251,7 @@ export default defineBehavior(async (t) => {
     }
     unbroken("into a2 over the wait", bassMark, "bass");
     bot.chat("/bgm3stop");
-    await t.sleep(MEASURE);
+    await t.sleep(800);
 
     // -- No silent scene defined (bgm2): an unknown name is the internal
     //    silence, the game's own music stays hushed through it, and a
