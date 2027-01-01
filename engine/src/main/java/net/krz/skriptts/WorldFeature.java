@@ -1,6 +1,8 @@
 package net.krz.skriptts;
 
 import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
+import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -18,6 +20,76 @@ final class WorldFeature extends Feature {
         super(engine);
     }
 
+    /** The game rule with a command name ("advance_time", "doDaylightCycle"), or null. */
+    @SuppressWarnings("unchecked")
+    private static GameRule<Object> gameRuleByName(String name) {
+        if (name == null) return null;
+        for (Class<?> constants : List.of(GameRules.class, GameRule.class)) {
+            for (java.lang.reflect.Field field : constants.getFields()) {
+                if (field.getType() == GameRule.class) {
+                    GameRule<?> rule;
+                    try {
+                        rule = (GameRule<?>) field.get(null);
+                    } catch (IllegalAccessException e) {
+                        continue;
+                    }
+                    if (sameRuleName(name, rule.getName()) || sameRuleName(name, rule.getKey().getKey())
+                            || sameRuleName(name, field.getName())) {
+                        return (GameRule<Object>) rule;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // The legacy rules (the GameRule class's own constants) do not always
+    // read back through the typed API on this Paper build; the string form
+    // by command name still does. Deprecated-for-removal, pinned 1.21.11.
+    @SuppressWarnings("removal")
+    private static Object gameRuleStringValue(World world, String name) {
+        String value = name == null ? null : world.getGameRuleValue(name);
+        if ("true".equals(value)) return Boolean.TRUE;
+        if ("false".equals(value)) return Boolean.FALSE;
+        if (value == null) return null;
+        try {
+            return (double) Long.parseLong(value.trim());
+        } catch (RuntimeException e) {
+            return value;
+        }
+    }
+
+    @SuppressWarnings("removal")
+    private static void setGameRuleStringValue(World world, String name, String value) {
+        if (name != null) world.setGameRuleValue(name, value);
+    }
+
+    /**
+     * Command names, registry keys and constant names differ only in case,
+     * underscores and namespace ("maxEntityCramming", "max_entity_cramming",
+     * "minecraft:max_entity_cramming", MAX_ENTITY_CRAMMING).
+     */
+    private static boolean sameRuleName(String a, String b) {
+        String left = a.replaceAll("[^A-Za-z0-9]", "");
+        String right = b.replaceAll("[^A-Za-z0-9]", "");
+        String path = b.substring(b.lastIndexOf(':') + 1).replaceAll("[^A-Za-z0-9]", "");
+        return left.equalsIgnoreCase(right) || left.equalsIgnoreCase(path);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> void setGameRule(World world, GameRule<T> rule, Object value) {
+        world.setGameRule(rule, (T) value);
+    }
+
+    /** The world a game-rule node names: its expression, or the main world when it has none. */
+    private World gameRuleWorld(Object worldNode, Engine.Ctx ctx) {
+        if (worldNode == null) {
+            List<World> worlds = Bukkit.getWorlds();
+            return worlds.isEmpty() ? null : worlds.get(0);
+        }
+        return evalExpr(node(worldNode), ctx) instanceof World w ? w : null;
+    }
+
     @Override
     void register(Kinds on) {
         on.statement("teleport", (stmt, ctx, cont) -> {
@@ -25,6 +97,42 @@ final class WorldFeature extends Feature {
             Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
             if (target instanceof Entity e && l != null) {
                 e.teleport(l);
+            }
+            cont.run();
+        });
+        on.expression("gameRuleOf", (expr, ctx) -> {
+            World world = gameRuleWorld(expr.get("world"), ctx);
+            String name = str(expr.get("name"));
+            GameRule<?> rule = gameRuleByName(name);
+            if (world == null || rule == null) return null;
+            Object value = world.getGameRuleValue(rule);
+            if (value == null) {
+                value = gameRuleStringValue(world, name);
+                if (value == null) value = gameRuleStringValue(world, rule.getKey().getKey());
+            }
+            return value instanceof Number n ? (double) n.doubleValue() : value;
+        });
+        on.statement("setGameRule", (stmt, ctx, cont) -> {
+            World world = gameRuleWorld(stmt.get("world"), ctx);
+            String name = str(stmt.get("name"));
+            GameRule<?> rule = gameRuleByName(name);
+            Object value = evalExpr(node(stmt.get("value")), ctx);
+            if (world != null && rule != null) {
+                Object typed = null;
+                if (value instanceof Boolean b && world.getGameRuleDefault(rule) instanceof Boolean) {
+                    typed = b;
+                } else if (value instanceof Number n && world.getGameRuleDefault(rule) instanceof Integer) {
+                    double d = n.doubleValue();
+                    if (Double.isFinite(d) && d >= Integer.MIN_VALUE && d <= Integer.MAX_VALUE) typed = n.intValue();
+                } else if (value instanceof String s && world.getGameRuleDefault(rule) instanceof String) {
+                    typed = s;
+                }
+                if (typed != null) {
+                    setGameRule(world, rule, typed);
+                    if (!typed.equals(world.getGameRuleValue(rule))) {
+                        setGameRuleStringValue(world, rule.getKey().getKey(), String.valueOf(typed));
+                    }
+                }
             }
             cont.run();
         });
@@ -113,9 +221,11 @@ final class WorldFeature extends Feature {
             Object dx = evalExpr(node(expr.get("dx")), ctx);
             Object dy = evalExpr(node(expr.get("dy")), ctx);
             Object dz = evalExpr(node(expr.get("dz")), ctx);
-            if (l == null
-                    || !(dx instanceof Number nx) || !(dy instanceof Number ny) || !(dz instanceof Number nz)) {
-                return null;
+            if (l == null) return null;
+            // Without three numbers there is no way to go, and the
+            // place stays the same (probed).
+            if (!(dx instanceof Number nx) || !(dy instanceof Number ny) || !(dz instanceof Number nz)) {
+                return l.clone();
             }
             return l.clone().add(nx.doubleValue(), ny.doubleValue(), nz.doubleValue());
         });
@@ -123,7 +233,8 @@ final class WorldFeature extends Feature {
             Location base = asLocation(evalExpr(node(expr.get("target")), ctx));
             if (base == null || base.getWorld() == null) return null;
             Object amount = evalExpr(node(expr.get("amount")), ctx);
-            double n = amount instanceof Number num ? num.doubleValue() : 1;
+            // Without a number the block itself (probed).
+            double n = amount instanceof Number num ? num.doubleValue() : 0;
             return relativeBlock(base, str(expr.get("direction")), n);
         });
         on.expression("world", (expr, ctx) -> Bukkit.getWorld(str(expr.get("name"))));
@@ -152,27 +263,26 @@ final class WorldFeature extends Feature {
 
     /**
      * The block `amount` blocks in `direction` from a place. The
-     * cardinals and above / below are absolute steps; front /
-     * behind go from the exact place where it looks, up and down,
-     * too (probed for entities, locations and blocks).
+     * cardinals and above / below are absolute; front / behind go
+     * where it looks, up and down, too. All go from the exact
+     * place, so 2.5 above the feet of a player is 2 blocks up, but
+     * 3 from the center of a block (probed for entities, locations
+     * and blocks).
      */
     private static Block relativeBlock(Location from, String direction, double amount) {
         if (direction == null) return null;
-        Block base = from.getBlock();
-        int n = (int) Math.round(amount);
-        return switch (direction) {
-            case "above" -> base.getRelative(0, n, 0);
-            case "below" -> base.getRelative(0, -n, 0);
-            case "north" -> base.getRelative(0, 0, -n);
-            case "south" -> base.getRelative(0, 0, n);
-            case "east" -> base.getRelative(n, 0, 0);
-            case "west" -> base.getRelative(-n, 0, 0);
-            case "front", "behind" -> {
-                double sign = "front".equals(direction) ? amount : -amount;
-                yield from.clone().add(from.getDirection().multiply(sign)).getBlock();
-            }
+        Vector one = switch (direction) {
+            case "above" -> new Vector(0, 1, 0);
+            case "below" -> new Vector(0, -1, 0);
+            case "north" -> new Vector(0, 0, -1);
+            case "south" -> new Vector(0, 0, 1);
+            case "east" -> new Vector(1, 0, 0);
+            case "west" -> new Vector(-1, 0, 0);
+            case "front" -> from.getDirection();
+            case "behind" -> from.getDirection().multiply(-1);
             default -> null;
         };
+        return one == null ? null : from.clone().add(one.multiply(amount)).getBlock();
     }
 
     /**

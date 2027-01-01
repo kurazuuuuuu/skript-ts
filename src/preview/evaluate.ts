@@ -33,7 +33,7 @@ import {
   runBlockCommand,
 } from "./console.js";
 import { mixFill, noiseFill, uniformFill } from "./fill.js";
-import { corners, javaRound, paintShape, walkSize, type Point, type Shape } from "./region.js";
+import { corners, paintShape, walkSize, type Point, type Shape } from "./region.js";
 import { Store, indexSegment } from "./store.js";
 import {
   Unknown,
@@ -46,6 +46,7 @@ import {
   isLocation,
   isObject,
   math,
+  numberRelation,
   scalar,
   spread,
   stringify,
@@ -225,6 +226,8 @@ interface Entry {
   periodical?: boolean;
 }
 
+const isLoad = (entry: Entry): boolean => entry.label === "on load";
+
 export function evaluate(
   sources: readonly PreviewSource[],
   options: EvaluateOptions = {},
@@ -267,7 +270,6 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
     }
   }
   // Loading comes before anything else, whatever the order in the file.
-  const isLoad = (entry: Entry): boolean => entry.label === "on load";
   return [...entries.filter(isLoad), ...entries.filter((entry) => !isLoad(entry))];
 }
 
@@ -307,6 +309,8 @@ class Evaluator {
    * where they run at once (events, periodicals, after a wait).
    */
   private held: (() => void)[] | null = null;
+  /** Is an onLoad handler running that has not waited yet? Skript does not know the scripts' own commands then. */
+  private loading = false;
   /** Can the running entry change the picture? If not, its assumptions do not matter. */
   private placing = false;
   /** How many commands deep the running one was dispatched by another. */
@@ -408,10 +412,12 @@ class Evaluator {
     const { placing } = this;
     this.placing = this.matters(entry.body);
     if (entry.commands.length > 0) this.held = [];
+    this.loading = isLoad(entry);
     try {
       if (this.placing) this.runBody(entry, args, player);
     } finally {
       this.releaseHeld();
+      this.loading = false;
       this.placing = placing;
     }
   }
@@ -630,6 +636,7 @@ class Evaluator {
       case "waitFor":
       case "loadChunk":
         this.runNested(stmt, ctx);
+        this.loading = false;
         if (ctx.depth === 0) this.releaseHeld();
         else if (this.placing) {
           this.notes.add(
@@ -784,6 +791,13 @@ class Evaluator {
     const name = commandName(text);
     const own = this.entries.find((entry) => entry.commands.includes(name));
     if (own !== undefined) {
+      if (this.loading && own.playersOnly !== true) {
+        this.forget(own.body, null, `${own.label}, run while the scripts load`);
+        return this.skip(
+          stmt,
+          `Skript cannot run ${own.label} while the scripts load, only the engine can: put a wait(1, "ticks") before it`,
+        );
+      }
       this.dispatch(() => this.runOwnCommand(own, text, stmt));
       return undefined;
     }
@@ -834,7 +848,10 @@ class Evaluator {
     const locals = ctx.locals.copy();
     const globals = this.globals.copy();
     const cancelled = ctx.event?.cancelled;
+    const { loading } = this;
     const first = this.execute(stmt.then, ctx);
+    const loadingAfter = this.loading;
+    this.loading = loading;
     const cancelledAfter = ctx.event?.cancelled;
     const localsAfter = ctx.locals.copy();
     const globalsAfter = this.globals.copy();
@@ -842,6 +859,10 @@ class Evaluator {
     this.globals.restore(globals);
     if (ctx.event !== null && cancelled !== undefined) ctx.event.cancelled = cancelled;
     const second = this.execute(otherwise, ctx);
+    // Only a wait in every branch that goes on is one for what follows.
+    if (first === undefined) {
+      this.loading = loadingAfter || (second === undefined && this.loading);
+    }
     let assumption: string | null = null;
     if (this.shows(stmt.then) || this.shows(otherwise)) {
       assumption =
@@ -1249,7 +1270,10 @@ class Evaluator {
       // A value of the wrong type leaves the parameter unset.
       if (hasType(param.type, value)) frame.locals.set(param.name.toLowerCase(), value);
     });
+    // The caller goes on while the function waits, so a wait in it is none for the caller.
+    const { loading } = this;
     const ended = this.execute(fn.body, frame);
+    this.loading = loading;
     if (ended === undefined || fn.returnType === null) return null;
     const { value } = ended;
     if (value === null || value instanceof Unknown) return value;
@@ -1317,9 +1341,11 @@ class Evaluator {
         const unknown = firstUnknown(left, right);
         if (unknown !== null) return unknown;
         if (typeof left !== "number" || typeof right !== "number") return false;
-        if (cond.kind === "greaterThan") return left > right;
-        if (cond.kind === "greaterOrEqual") return left >= right;
-        return cond.kind === "lessThan" ? left < right : left <= right;
+        const relation = numberRelation(left, right);
+        if (relation === null) return false;
+        if (cond.kind === "greaterThan") return relation > 0;
+        if (cond.kind === "greaterOrEqual") return relation >= 0;
+        return cond.kind === "lessThan" ? relation < 0 : relation <= 0;
       }
       case "and":
       case "or": {
@@ -1512,7 +1538,7 @@ class Evaluator {
         const unknown = firstUnknown(at, dx, dy, dz);
         if (unknown !== null) return unknown;
         if (!isLocation(at)) return null;
-        if (typeof dx !== "number" || typeof dy !== "number" || typeof dz !== "number") return null;
+        if (typeof dx !== "number" || typeof dy !== "number" || typeof dz !== "number") return at;
         return { ...at, x: at.x + dx, y: at.y + dy, z: at.z + dz };
       }
       case "xOf":
@@ -1651,10 +1677,10 @@ class Evaluator {
     const unknown = firstUnknown(base, amount);
     if (unknown !== null) return unknown;
     if (!isObject(base) || (base.type !== "location" && base.type !== "block")) return null;
-    const [x, y, z] = blockOf(base);
-    const by = typeof amount === "number" ? amount : 1;
-    const n = javaRound(by);
-    // The engine steps from the block, whose own location faces south.
+    // From the exact place, which is the center of a block. Without a number there is no step.
+    const center = base.type === "block" ? 0.5 : 0;
+    const n = typeof amount === "number" ? amount : 0;
+    // Where it looks is not known here: a block without a facing faces south.
     const offsets = {
       above: [0, n, 0],
       below: [0, -n, 0],
@@ -1662,11 +1688,16 @@ class Evaluator {
       south: [0, 0, n],
       east: [n, 0, 0],
       west: [-n, 0, 0],
-      front: [0, 0, Math.floor(by)],
-      behind: [0, 0, Math.floor(-by)],
+      front: [0, 0, n],
+      behind: [0, 0, -n],
     } as const;
     const [dx, dy, dz] = offsets[expr.direction];
-    return { type: "block", x: x + dx, y: y + dy, z: z + dz, world: base.world };
+    const [x, y, z] = blockOf({
+      x: base.x + center + dx,
+      y: base.y + center + dy,
+      z: base.z + center + dz,
+    });
+    return { type: "block", x, y, z, world: base.world };
   }
 }
 

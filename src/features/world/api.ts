@@ -14,7 +14,7 @@ import type {
   WorldExpr,
   WorldExprInput,
 } from "../../ast.js";
-import { toNumExpr, withLoc } from "../../builder.js";
+import { toExpr, toNumExpr, withLoc, type Value } from "../../builder.js";
 import { num } from "../values/api.js";
 import type { RelativeDirection, WeatherName } from "./ast.js";
 
@@ -157,7 +157,7 @@ export function relativeBlock(
   }
   // The amount stays a builder-level plain number (validated here):
   // accepting a number *expression* would open an unverified path —
-  // the engine reads a missing/non-number amount as 1, while the
+  // the engine reads a missing/non-number amount as 0, while the
   // .sk form with an unset variable has no value, so the two
   // runtimes could diverge. Expression amounts wait for a probe.
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
@@ -226,6 +226,31 @@ export function setBlockAt(location: PlaceExprInput, itemValue: ItemExprInput): 
 /** Construct a set-world-time statement: set a world's clock (`set time in <world> to <time>`). The value is a clockTime literal or an expression carrying a clock text. */
 export function setWorldTime(world: WorldExprInput, value: TextExprInput): Stmt {
   return withLoc({ kind: "setWorldTime", world, value });
+}
+
+/**
+ * Construct a game-rule read (ENGINE-ONLY): the value of a game rule in a
+ * world — a boolean for the on/off rules, a number for the integer ones.
+ * The name is the one the `/gamerule` command takes, such as
+ * "advance_time" or "maxEntityCramming". Without a world it is the
+ * server's main world. No value for an unknown rule or world. Skript
+ * 2.17.1 on Paper 1.21.11 cannot read or write game rules (probed: no
+ * read expression parses, and its write effect applies no real rule),
+ * so a script using this has no `.sk` form.
+ */
+export function gameRuleOf(name: string, world?: WorldExprInput): Expr {
+  return world === undefined ? { kind: "gameRuleOf", name } : { kind: "gameRuleOf", name, world };
+}
+
+/**
+ * Construct a set-game-rule statement (ENGINE-ONLY, see gameRuleOf):
+ * write a boolean or a number to a game rule by its command name, in a
+ * world (the main world by default). A value of the wrong kind for the
+ * rule leaves it unchanged; an unknown rule or world does nothing.
+ */
+export function setGameRule(name: string, value: Value, world?: WorldExprInput): Stmt {
+  const stmt = { kind: "setGameRule" as const, name, value: toExpr(value) };
+  return withLoc(world === undefined ? stmt : { ...stmt, world });
 }
 
 /** Construct a set-world-weather statement: set a world's weather by name (`set weather in <world> to rain`). */

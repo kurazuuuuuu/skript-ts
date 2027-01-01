@@ -15,6 +15,8 @@ export interface Known {
   /** Where the documents say so: a file, and the words to look for in it. */
   doc: string;
   says: string;
+  /** Skript does not differ on every start, so that no match means nothing. */
+  sometimes?: true;
   matches(difference: Difference): boolean;
 }
 

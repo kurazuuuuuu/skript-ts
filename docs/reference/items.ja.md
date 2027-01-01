@@ -102,7 +102,9 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   壊したブロックを返す。[ゲームプレイイベント](events.ja.md#ゲームプレイイベント)を参照）。
 - **値としてのインベントリ**: `chestInventory(rows[,
   title])` は新しい仮想チェストインベントリを作ります
-  （行数は 1..6 に丸め）。プレイヤーとは独立に存在します。
+  （7行以上は6行。1行より少ないと、エンジンでは1行になり、
+  Skript ではスクリプトがそこで終わります）。プレイヤーとは
+  独立に存在します。
   `currentInventoryOf(player)` はプレイヤーが開いている
   インベントリ（何も開いていなければ本家同様に本人の
   クラフトインベントリ）、`eventInventory()` は
@@ -117,6 +119,11 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   値を開き、`openGui(player, rows[, title])` はチェスト
   GUI を作って開く一文形式、`closeInventory(player)` は
   表示を閉じます。
+  テキストの中のインベントリは持ち主を示します
+  （`inventory of Alex`、`inventory of 'chest' at 0.5, 64.5,
+  0.5 in world 'world'`、スクリプトが作ったものは
+  `inventory of <none>`）。`nameOf` はタイトルで、だれかが
+  見ているあいだだけ値があります。
 - **インベントリイベント**: `onInventoryClick` は、スクリプト
   GUI でもバニラのコンテナでも、全てのインベントリ
   クリックで発火します。中では `eventItem()` がクリック

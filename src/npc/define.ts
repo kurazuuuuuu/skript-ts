@@ -35,7 +35,7 @@ export interface NpcNode<Node extends string = string> {
 
 export interface NpcOptions<D extends Record<string, NpcNode>> extends Pick<
   ActorOptions,
-  "world" | "skin"
+  "world" | "skin" | "lookAtPlayers"
 > {
   /** Where the NPC stands, as for `defineActor()`: x, y, z, and optionally its direction. */
   at: NonNullable<ActorOptions["at"]>;
@@ -121,6 +121,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
     at,
     world,
     skin,
+    lookAtPlayers,
     name,
     onSpawn,
     secondsPerLine = 1.5,
@@ -230,7 +231,7 @@ export function defineNpc<const D extends Record<string, NpcNode>>(
   );
 
   const definitions: TopLevel[] = [
-    defineActor(own, { at, world, skin, invulnerable: true }, (self) => [
+    defineActor(own, { at, world, skin, invulnerable: true, lookAtPlayers }, (self) => [
       add(bodies, 1),
       setCustomName(self, str(name)),
       setCustomNameVisible(self, true),

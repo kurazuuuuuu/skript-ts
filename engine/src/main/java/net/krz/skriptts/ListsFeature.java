@@ -83,7 +83,7 @@ final class ListsFeature extends Feature {
             spreadInto(values, value);
             if (values.isEmpty()) return null;
             if (values.stream().allMatch(v -> v instanceof Number)) {
-                values.sort(Comparator.comparingDouble(v -> ((Number) v).doubleValue()));
+                values.sort(Comparator.comparingDouble(v -> ((Number) v).doubleValue() + 0.0)); // -0 is no less than 0
                 return values;
             }
             if (values.stream().allMatch(v -> v instanceof String)) {

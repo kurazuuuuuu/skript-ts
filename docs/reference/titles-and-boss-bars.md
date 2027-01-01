@@ -46,6 +46,10 @@ development log).
   ("a boss bar cannot be saved"), so bars live in locals;
   the engine keeps the value in memory and drops it on
   variable save instead of erroring (recorded divergence).
+  With a title that is missing or no text there is no bar at
+  all. A bar in a text reads `boss bar titled 'Hello'`, or
+  `boss bar with id 'minecraft:raid' titled 'Hello'` with a
+  key; `nameOf(bar)` is its title, too.
 
 - **Keyed boss bars, styles, flags, sections** (phase 24,
   probed on 2.17.1): `keyedBossBar(key, { title?, color? })`

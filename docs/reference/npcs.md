@@ -32,18 +32,18 @@ const baker = defineNpc("baker", {
 export default script(...baker.definitions);
 ```
 
-| Option            | Default      | Meaning                                                                                                            |
-| ----------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `at`              |              | where it stands: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                                            |
-| `world`, `skin`   |              | as for [`defineActor`](actors.md)                                                                                  |
-| `name`            |              | over its head, and in front of each line as `name: line`                                                           |
-| `onSpawn`         | nothing      | `(self) => Stmt[]`, each time the body appears: equipment, for example                                             |
-| `open`            |              | `(player) => [...]`, the node a conversation starts with                                                           |
-| `dialog`          |              | the nodes: `{ say, choices? }` by name                                                                             |
-| `secondsPerLine`  | `1.5`        | the time between two lines; 0 sends them at once                                                                   |
-| `secondsToChoose` | `60`         | how long the choices can be clicked                                                                                |
-| `range`           | `8`          | how near the player has to be when they click a choice, in blocks; `Infinity` for anywhere while the body is there |
-| `format`          | `name: line` | `(line) => text`, what a line looks like: `(line) => fmt("&7<Baker> &f", line)`                                    |
+| Option                           | Default      | Meaning                                                                                                            |
+| -------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `at`                             |              | where it stands: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                                            |
+| `world`, `skin`, `lookAtPlayers` |              | as for [`defineActor`](actors.md)                                                                                  |
+| `name`                           |              | over its head, and in front of each line as `name: line`                                                           |
+| `onSpawn`                        | nothing      | `(self) => Stmt[]`, each time the body appears: equipment, for example                                             |
+| `open`                           |              | `(player) => [...]`, the node a conversation starts with                                                           |
+| `dialog`                         |              | the nodes: `{ say, choices? }` by name                                                                             |
+| `secondsPerLine`                 | `1.5`        | the time between two lines; 0 sends them at once                                                                   |
+| `secondsToChoose`                | `60`         | how long the choices can be clicked                                                                                |
+| `range`                          | `8`          | how near the player has to be when they click a choice, in blocks; `Infinity` for anywhere while the body is there |
+| `format`                         | `name: line` | `(line) => text`, what a line looks like: `(line) => fmt("&7<Baker> &f", line)`                                    |
 
 - `open` lists `[condition, node]` pairs and takes the first that holds. A
   node without a condition can only be the last entry. When nothing holds, the

@@ -1,11 +1,13 @@
 package net.krz.skriptts;
 
 import com.destroystokyo.paper.entity.ai.VanillaGoal;
+import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.krz.skriptts.api.Extension;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -16,6 +18,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Parrot;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Silverfish;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -47,6 +50,9 @@ final class ActorsFeature extends Feature implements Listener {
     private static final long PERIOD = 10;
     /** Looks at an empty home before the actor returns: more than a second, so that a dying body is gone. */
     private static final int PAUSE = 3;
+    /** Ticks between two turns to the players, and how near they must be, in blocks. */
+    private static final int TURN = 2;
+    private static final double SIGHT = 8;
 
     private static final class Actor {
         final String id;
@@ -54,6 +60,9 @@ final class ActorsFeature extends Feature implements Listener {
         final Map<String, Object> args;
         /** Its last entity, which may be gone. */
         Entity body;
+        /** Whether the body has turned to a player, and how it stood before. */
+        Location place;
+        boolean turned;
         /** Taken away by the program: not brought back home. */
         boolean dismissed;
         /** Looks left before it returns home. */
@@ -283,6 +292,7 @@ final class ActorsFeature extends Feature implements Listener {
         }
         actor.refused = false;
         actor.body = entity;
+        actor.turned = false;
         actor.appearing = true;
         try {
             // Of two definitions with this id only the first counts.
@@ -318,6 +328,43 @@ final class ActorsFeature extends Feature implements Listener {
                         actor.args.get("signature") instanceof String signature ? signature : null)).build());
             }
         }
+    }
+
+    @EventHandler
+    public void onTickEnd(ServerTickEndEvent event) {
+        if (event.getTickNumber() % TURN != 0) return;
+        for (Actor actor : actors.values()) {
+            if (Boolean.TRUE.equals(actor.args.get("lookAtPlayers")) && body(actor) != null) turn(actor);
+        }
+    }
+
+    /** Turn to the nearest player, or back when nobody is near any more. */
+    private static void turn(Actor actor) {
+        Entity body = actor.body;
+        Player nearest = null;
+        double distance = SIGHT * SIGHT;
+        for (Player player : body.getWorld().getPlayers()) {
+            if (player.getGameMode() == GameMode.SPECTATOR || player.isDead()) continue;
+            double d = player.getLocation().distanceSquared(body.getLocation());
+            if (d > distance) continue;
+            nearest = player;
+            distance = d;
+        }
+        if (nearest == null && !actor.turned) return;
+        // Not at the spawn: a script may have turned the body since.
+        if (!actor.turned) actor.place = body.getLocation();
+        actor.turned = nearest != null;
+        if (body instanceof Mob mob && mob.hasAI()) {
+            // It turns its own head, and looks elsewhere by itself later.
+            if (nearest != null) LookGoal.give(mob, nearest, null);
+            return;
+        }
+        Location to = actor.place;
+        if (nearest != null) {
+            Location eyes = body instanceof LivingEntity living ? living.getEyeLocation() : body.getLocation();
+            to = eyes.setDirection(nearest.getEyeLocation().subtract(eyes).toVector());
+        }
+        body.setRotation(to.getYaw(), to.getPitch());
     }
 
     /** A copy of a body that got into the world by other means, such as a structure block. */
