@@ -726,6 +726,8 @@ class MineflayerBehaviorBot implements BehaviorBot {
   private pings = 0;
   /** The number of the last ping that was answered. */
   private ponged = 0;
+  /** Teleported, and the answer has not left yet: the bot sends it at its next tick. */
+  private answerDue = false;
   /** The last chat message whose effect no check has waited for, and the mark at that time. */
   private openChat: { text: string; from: number } | null = null;
   private closing = false;
@@ -861,6 +863,12 @@ class MineflayerBehaviorBot implements BehaviorBot {
     this.bot._client.on("ping_response", ({ id }: { id: bigint }) => {
       this.ponged = Number(id);
     });
+    this.bot._client.on("position", () => {
+      this.answerDue = true;
+    });
+    this.bot.on("forcedMove", () => {
+      this.answerDue = false;
+    });
     this.bot.on("messagestr", (raw, _position, component) => {
       const msg = stripColor(raw);
       this.messages.push(msg);
@@ -921,17 +929,28 @@ class MineflayerBehaviorBot implements BehaviorBot {
   /**
    * Wait until the bot has received everything the server has sent it so
    * far: a round trip on its connection, as the client's ping display
-   * makes. The server does nothing else for it. Ends as well when the
-   * connection does.
+   * makes. The server does nothing else for it. After a teleport, the
+   * server has the bot's answer as well: it repeats the place and the
+   * look, and would undo what a script has changed of them meanwhile.
+   * Ends as well when the connection does.
    */
   async received(): Promise<void> {
-    const id = ++this.pings;
-    if (this.failure === null) this.bot._client.write("ping_request", { id: BigInt(id) });
     const deadline = Date.now() + 15_000;
-    while (this.ponged < id && this.failure === null) {
-      if (Date.now() >= deadline) throw new Error(`${this.username} got no answer within 15s`);
+    const roundTrip = async (): Promise<void> => {
+      const id = ++this.pings;
+      if (this.failure === null) this.bot._client.write("ping_request", { id: BigInt(id) });
+      while (this.ponged < id && this.failure === null) {
+        if (Date.now() >= deadline) throw new Error(`${this.username} got no answer within 15s`);
+        await sleep(5);
+      }
+    };
+    await roundTrip();
+    if (!this.answerDue) return;
+    while (this.answerDue && this.failure === null) {
+      if (Date.now() >= deadline) throw new Error(`${this.username} did not answer a teleport`);
       await sleep(5);
     }
+    await roundTrip();
   }
 
   /** One step of a loop that waits; ends it when the connection is gone. */

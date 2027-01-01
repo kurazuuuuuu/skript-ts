@@ -9,10 +9,12 @@ import { setupCliEntryFixture } from "./fixture.js";
 const fixture = setupCliEntryFixture();
 
 it("passes when Skript loaded every script of the build that it does not skip", () => {
-  const { status, failed, output } = fixture.verifySkriptLoad(1);
+  const { status, failed, output, properties } = fixture.verifySkriptLoad(1);
   expect(failed, output).toEqual([]);
   expect(status).toBe(0);
   expect(output).toContain("Skript: 1 script, 0 errors");
+  // Before the start, with the other settings as they were.
+  expect(properties).toBe("level-seed=1\nview-distance=4\nspawn-protection=0\n");
 }, 120_000);
 
 it("fails when Skript loaded fewer, although it reports no error", () => {
