@@ -88,7 +88,12 @@ export const vaultScript: Script = script(
     returnValue(fmt("object:", localVar("a"))),
   ]),
   defineFunction("vtextStone", [], "text", [returnValue(str("stone"))]),
+  // Engine-only return probe: a text value naming a material,
+  // returned from an item function, gives its stack here (no value
+  // under Skript — see functions.md).
+  defineFunction("vret", [], "item", [returnValue(call("vtextStone"))]),
   command("vaultov", null, [send(player(), fmt("vov=", call("vov", call("vtextStone"))))]),
+  command("vaultret", null, [send(player(), fmt("vret=", call("vret")))]),
   command("vaultcheck", null, [
     ifElse(
       economy.available(),

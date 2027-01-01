@@ -25,6 +25,8 @@ export default defineBehavior(async (t) => {
     await says("/vaultitems", "bare=stone_pickaxex1", "counted=stone_pickaxex3", "air=airx0");
     // A text-valued call picks the object overload over item.
     await says("/vaultov", "vov=object:stone");
+    // A text value returned from an item function gives its stack.
+    await says("/vaultret", "vret=stone");
 
     await says("/vaultbuy", "A diamond costs 50 coins.");
     await says("/vaultpay VaultBot 70.5", "now 70.5");

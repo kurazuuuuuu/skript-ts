@@ -169,7 +169,9 @@ scripts, in value and string positions alike):
   item/text tag on a string, so a text variable holding a material
   name also binds to an `item` parameter there (Skript leaves it
   unset); between overloads such a string still loses to `text`
-  and `object`.
+  and `object`. The same holds on the way out: a text value naming
+  a material returned from an `item` function gives a stack under
+  the engine, where Skript gives no value.
 - **Defaults** apply only to omitted trailing arguments. They
   are arbitrary expressions, evaluated at call time _before_ any
   parameter is bound: they can read globals, but they cannot see
