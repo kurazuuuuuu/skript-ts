@@ -66,8 +66,10 @@ describe("coverage data", () => {
       }
     }
     if (stale.length > 0) {
+      // A GitHub Actions warning annotation, so the staleness shows up
+      // in the run summary instead of drowning in the log.
       console.warn(
-        `coverage: ${stale.length} evidence snippet(s) no longer match an asserting line in their suite; ` +
+        `::warning title=Stale coverage evidence::${stale.length} evidence snippet(s) no longer match an asserting line in their suite; ` +
           `re-run tools/coverage/extract.sh and regenerate when convenient: ${stale.join(", ")}`,
       );
     }
