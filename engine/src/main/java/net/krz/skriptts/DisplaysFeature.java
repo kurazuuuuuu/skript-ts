@@ -1,6 +1,7 @@
 package net.krz.skriptts;
 
 import net.krz.skriptts.Engine.Ctx;
+import net.krz.skriptts.api.Extension;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -93,6 +94,15 @@ final class DisplaysFeature extends Feature {
                 asLocation(evalExpr(node(cond.get("location")), ctx)) instanceof Location at
                         && at.getWorld() != null
                         && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4));
+    }
+
+    @Override
+    void registerBuiltins(Extension on) {
+        on.statement("hideDisplay", call -> {
+            for (Display display : only(Display.class, call.value("target"))) display.setVisibleByDefault(false);
+        }).statement("showDisplay", call -> {
+            for (Display display : only(Display.class, call.value("target"))) display.setVisibleByDefault(true);
+        });
     }
 
     private Object tag(Map<String, Object> expr, Ctx ctx) {

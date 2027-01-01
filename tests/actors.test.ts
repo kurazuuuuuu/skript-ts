@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   actor,
+  actorDisplay,
   addEntityTag,
   argument,
   defineActor,
   emit,
   emitIr,
+  hideDisplay,
   isActor,
   isEngineOnlyScript,
   removeActor,
@@ -13,6 +15,7 @@ import {
   setDisplay,
   summonActor,
   victim,
+  type ActorDisplay,
 } from "../src/index.js";
 import { actorsScript } from "../examples/actors.js";
 
@@ -67,6 +70,47 @@ describe("actors (engine-only)", () => {
     expect(plain(given)).toBe(plain(looked));
     // A display is an entity like any other.
     defineActor("sign", { type: "text display" }, (self) => [setDisplay(self, { text: "Open" })]);
+  });
+
+  it("set up their displays before the spawn handler", () => {
+    const top = defineActor(
+      "smith",
+      {
+        displays: {
+          name: { text: "Smith", offset: [0, 2.1, 0], billboard: "center" },
+          mark: { block: "gold_block", offset: [0, 0, 0], hidden: true },
+        },
+      },
+      (self) => [addEntityTag(self, "npc")],
+    );
+    const display = { kind: "extExpr", id: "skript-ts:actorDisplay" };
+    expect(nodeOf(top).body).toMatchObject([
+      {
+        id: "skript-ts:attachActorDisplay",
+        args: { id: "smith", display: "name", type: "text", x: 0, y: 2.1, z: 0, hidden: false },
+      },
+      { kind: "setDisplay", target: display, props: [{ prop: "text" }, { prop: "billboard" }] },
+      {
+        id: "skript-ts:attachActorDisplay",
+        args: { display: "mark", type: "block", hidden: true },
+      },
+      { kind: "setDisplay", target: display, props: [{ prop: "block" }] },
+      { kind: "addEntityTag" },
+    ]);
+  });
+
+  it("refuse displays that cannot be", () => {
+    const withDisplay = (name: string, display: object) => () =>
+      defineActor("a", { displays: { [name]: display as ActorDisplay } });
+    const offset = [0, 0, 0];
+    expect(withDisplay("My Name", { text: "x", offset })).toThrow(/invalid display name/);
+    expect(withDisplay("sign", { text: "x", offset: [0, 1] })).toThrow(/offset must be/);
+    expect(withDisplay("sign", { text: "x", offset: [0, Number.NaN, 0] })).toThrow(/offset/);
+    expect(withDisplay("sign", { offset })).toThrow(/needs one of text, block and item/);
+    expect(withDisplay("sign", { text: "x", block: "stone", offset })).toThrow(/needs one of/);
+    const named = { text: "x", offset, persistent: true };
+    expect(withDisplay("sign", named)).toThrow(/persistent/);
+    expect(() => hideDisplay(actorDisplay("a", "No"))).toThrow(/invalid display name/);
   });
 
   it("refuse what cannot work", () => {

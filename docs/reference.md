@@ -58,6 +58,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
 - [Actors](reference/actors.md) (engine-only) — entities the engine
   puts into the world and takes out again, such as shopkeepers
+- [Displays on actors](reference/actor-displays.md) (engine-only) — name
+  tags, speech bubbles and marks that move along
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
 - [Reading the terrain](reference/terrain.md) — the height of the ground,

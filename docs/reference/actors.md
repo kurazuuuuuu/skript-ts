@@ -29,14 +29,15 @@ export default script(
 | `actor(id)`                          | its entity; no value while it is not in the world                               |
 | `isActor(entity, id)`                | condition: is this entity that actor                                            |
 
-| Option          | Default          | Meaning                                                                         |
-| --------------- | ---------------- | ------------------------------------------------------------------------------- |
-| `type`          | `"mannequin"`    | the entity type, as in `spawnEntity`; a mannequin is a player-shaped body       |
-| `at`            | none             | its home: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                |
-| `world`         | the main world   | the world of `at`                                                               |
-| `skin`          | the default skin | mannequins only: a player name, or `{ texture, signature }` from a skin service |
-| `invulnerable`  | `false`          | only creative players, `/kill` and the void can hurt it                         |
-| `lookAtPlayers` | `false`          | it turns to the nearest player within 8 blocks                                  |
+| Option          | Default          | Meaning                                                                              |
+| --------------- | ---------------- | ------------------------------------------------------------------------------------ |
+| `type`          | `"mannequin"`    | the entity type, as in `spawnEntity`; a mannequin is a player-shaped body            |
+| `at`            | none             | its home: `[x, y, z]` or `[x, y, z, yaw, pitch]`                                     |
+| `world`         | the main world   | the world of `at`                                                                    |
+| `skin`          | the default skin | mannequins only: a player name, or `{ texture, signature }` from a skin service      |
+| `invulnerable`  | `false`          | only creative players, `/kill` and the void can hurt it                              |
+| `lookAtPlayers` | `false`          | it turns to the nearest player within 8 blocks                                       |
+| `displays`      | none             | texts, blocks and items that move along; see [Displays on actors](actor-displays.md) |
 
 - An id is made of lower-case letters, digits and `_`, and starts with a
   letter. If two scripts define the same id, the first one wins and the
@@ -100,8 +101,9 @@ defineActor("sign", { type: "text display", at: [10.5, 66.5, -3.5] }, (self) => 
 ]);
 ```
 
-A display that is mounted on an actor stays behind when the actor dies or
-is taken away, but is lost when the chunk unloads. Give it a home of its
-own as above, or remove it yourself and mount a new one in `onSpawn`.
-The same goes for every other entity that rides an actor, such as a
-villager in a boat.
+A display that should stay with another actor, such as a name tag, belongs
+into the `displays` of that actor: see
+[Displays on actors](actor-displays.md). One that is mounted with
+`mountDisplay` stays behind when the actor dies or is taken away, but is
+lost when the chunk unloads. The same goes for every other entity that
+rides an actor, such as a villager in a boat.

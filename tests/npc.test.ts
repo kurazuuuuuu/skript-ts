@@ -66,6 +66,23 @@ describe("defineNpc", () => {
     );
   });
 
+  it("has a name over its head, or a display with its role under the name", () => {
+    const names = (npc: ReturnType<typeof loose>) => ofKind(irOf(npc), "setCustomName").length;
+    const plain = loose({ hello: { say: ["Hi"] } });
+    expect(names(plain)).toBe(1);
+    expect(ofKind(irOf(plain), "setDisplay")).toEqual([]);
+    const sign = { text: "Open", offset: [0, 3, 0] } as const;
+    const titled = loose({ hello: { say: ["Hi"] } }, ["hello"], {
+      role: "&7Smithy",
+      displays: { sign },
+    });
+    expect(names(titled)).toBe(0);
+    expect(ofKind(irOf(titled), "setDisplay")).toHaveLength(2);
+    expect(() =>
+      loose({ hello: { say: ["Hi"] } }, ["hello"], { role: "x", displays: { nameplate: sign } }),
+    ).toThrow(/nameplate/);
+  });
+
   it("waits between the lines only", () => {
     const waits = (say: string[], secondsPerLine?: number): number =>
       ofKind(
