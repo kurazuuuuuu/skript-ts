@@ -80,9 +80,19 @@ command("reward", null, [
   `wait(1, "ticks")` を置くか、同じことをする文（`give`、
   `setBlockAt`）があればそちらを使ってください。文はいつも
   その場で動きます。
-- `wait` のあと、`every(...)` の中、測ったイベント（`onJoin` と
-  `onToggleSneak`）の中では、その場で実行されます。
+- `wait` のあと、`every(...)` の中、イベントの中では、その場で
+  実行されます。
+- コマンドが起こしたイベントは、そのコマンドの中にあたるので、
+  本体のコマンドはやはり後回しになります。`/damage` による
+  `onDamage`、`/kill` による `onDeath`、`/skript-ts reload` に
+  よる `onLoad` がそうです。同じイベントでも、落下のように
+  コマンドが原因でないときは、その場で実行されます。
 
-（Paper 1.21.11 の Skript 2.17.1 とエンジンで測り、結果は同じ
-でした。コマンドの本体での順序は
+（Paper 1.21.11 の Skript 2.17.1 とエンジン、Paper 26.4.1 の
+エンジンで測り、結果は同じでした。測ったのは、プレイヤー、
+コンソール、`execute run`、ほかのコマンドのそれぞれから実行した
+コマンドと、`onJoin`・`onQuit`・`onToggleSneak`・`onChat`・
+`onLeftClick`・`onRightClick`・`onBlockBreak`・`onDrop`・
+`onInventoryClose`・`onDamage`・`onDeath`・`onRespawn` です。
+`onLoad` はエンジン専用です。コマンドの本体での順序は
 `examples/behavior/consolehold.behavior.ts` で固定しています。）
