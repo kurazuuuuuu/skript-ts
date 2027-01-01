@@ -40,10 +40,11 @@ export type PlayerStateExpr =
   | { kind: "experienceOf"; target: Expr }
   | { kind: "levelOf"; target: Expr };
 
-export type PlayerStateCond = {
-  kind: "isSprinting" | "isGliding" | "isInWater" | "isRiding";
-  target: Expr;
-};
+export type PlayerStateCond =
+  | { kind: "isSprinting"; target: Expr }
+  | { kind: "isGliding"; target: Expr }
+  | { kind: "isInWater"; target: Expr }
+  | { kind: "isRiding"; target: Expr };
 
 export type PlayerStateStmt =
   // Core-language state changes and effects (phase 19), mirroring
