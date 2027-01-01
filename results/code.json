@@ -1,0 +1,47 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "332d51d0dbe79e641c5b4287b7e4413f06c6c2ad9123b6a094ba27fa97274f4c",
+  "summary": "素の `give()` の溢れの説明追加、`/giveplain` コマンド、golden の追記、動作テストの第 2 フェーズを確認し、Crit・Major に当たるものはありません。エンジンの `give` は `addItem` の残りを捨てており、英日の文書の記述と一致します。golden の変更は追加した 1 コマンド分だけで本文の説明どおりで、既存の期待値は緩めていません。指摘はテストの書き方の nit 1 件だけです。既存の問題として、`engine/src/main/java/net/krz/skriptts/ItemsFeature.java` の `giveItem` のコメントは足元へのドロップが本家の `give` の挙動に合わせたものと書いていますが、文書とテストでは Skript 側は消えるとされています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "第 2 フェーズの fillbags 待ちが古いメッセージに一致する",
+      "detail": "`bot.waitForMessage(/fillbags: done/)` はメッセージの全バッファを走査します (このファイルの冒頭のコメントにも書かれています)。そのため第 2 フェーズの待ちは、第 1 フェーズの `fillbags: done` に即座に一致します。いまは直後の `expectInventoryItem(\"dirt\")` とサーバーのコマンド処理順で実害はありませんが、送信前に mark を取り、既にある `waitNew(bot, mark, \"fillbags: done\")` を使うと意図どおりの待ちになります。",
+      "failureScenario": "後で `/fillbags` に遅延を入れると、第 2 フェーズは完了を待たずに先へ進み、持ち物が満杯になる前に `/giveplain` を送ってテストが不安定に落ちることがあります。",
+      "file": "examples/behavior/giveoverflow.behavior.ts",
+      "line": 198
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 64340,
+    "outputTokens": 3599,
+    "durationMs": 24609
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 70,
+        "files": [
+          "examples/behavior/giveoverflow.behavior.ts",
+          "examples/giveoverflow.ts",
+          "docs/changelog/give-overflow.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "tests/fixtures/giveoverflow.sk"
+        ]
+      }
+    ]
+  }
+}
