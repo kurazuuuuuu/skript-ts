@@ -2,6 +2,7 @@ import {
   broadcast,
   command,
   dropItem,
+  give,
   giveItem,
   item,
   loopTimes,
@@ -30,6 +31,12 @@ import type { Script } from "../src/index.js";
 // The filtered pickup handler broadcasts the marker the
 // behavior test waits for once a dropped sword is collected
 // after a clear.
+//
+// Plain give() differs again: what does not fit VANISHES in
+// both runtimes (the engine discards the addItem leftovers
+// of give(), and Skript's give effect drops nothing). The
+// suite's second phase drives /giveplain into full bags and
+// pins the empty ground in both modes.
 export const giveoverflowScript: Script = script(
   command("fillbags", null, [
     // 36 storage slots x a full stack of 64 dirt each.
@@ -39,6 +46,10 @@ export const giveoverflowScript: Script = script(
   command("giveprize", null, [
     giveItem(player(), item("diamond sword")),
     send(player(), str("giveprize: done")),
+  ]),
+  command("giveplain", null, [
+    give(player(), "diamond sword", 1),
+    send(player(), str("giveplain: done")),
   ]),
   // More than 99 in one piece cannot be saved, so the engine drops
   // what does not fit in pieces of 64. dropItem makes one piece.
