@@ -1,0 +1,94 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e8bd9b85918c7c30e792de6565d9a0652b2a983f25c945b0bd3c944bbab83fe2",
+  "summary": "エンジンのアイテム周りの修正（名前・個数・空気・`droppedItemEntity`・`customModelDataOf`）と、例・振る舞いテスト・比較の道具・文書を確認しました。`toItemStack` が空気を個数1の `AirItemStack` にする変更は、持ち物への追加・削除やドロップの呼び出し元を見る限り空気を弾いていて、Crit に当たる問題は見つかりませんでした。本文では `itemedges` などの Skript とエンジンの verify が通ったと書かれています。指摘は、文書の抜け、空気の `canHoldItem` の副作用、テストと比較の道具の甘さといった Minor 以下です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "クラフト欄の canHoldItem が偽になる規則が reference に無い",
+      "detail": "`InventoriesFeature.java` の `canHoldItem` は、`InventoryType.CRAFTING` のインベントリに対して空気以外を偽にするようになりました。この規則は changelog にしかありません。`docs/reference/items.md` と `items.ja.md` の `canHoldItem` の容量ルールにも、`value-conversions(.ja).md` にも書かれていません。後者には「`canHoldItem` はどのインベントリにも使える」という趣旨の記述があります。engine-only の `freeSpaceFor` はクラフト欄でも容量を返したままです。",
+      "failureScenario": "利用者が reference を読んで `canHoldItem(currentInventoryOf(player()), item(\"dirt\"))` を書くと、何も開いていないプレイヤーでは常に偽になりますが、その理由が文書から分かりません。",
+      "file": "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+      "line": 295
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "満杯の持ち物で canHoldItem(air) が真から偽に変わる",
+      "detail": "`toItemStack` が `item(\"air\")` を、個数0の空スタックではなく個数1の `AirItemStack` にするようになりました。`canHoldItem` では、空きスロットの無いインベントリの `storageCapacity` が 0 になり、`0 >= 1` で偽になります。以前は `0 >= 0` で真でした。本文にも文書にもこの変化の記載が無く、Skript で測った結果かどうか分かりません。",
+      "failureScenario": "持ち物が満杯のプレイヤーに `canHoldItem(player(), item(\"air\"))` を使うと、この PR の前はエンジンで真だったものが偽になります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Items.java",
+      "line": 85
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "customModelDataOf の修正を確かめるテストが無い",
+      "detail": "本文は `customModelDataOf(item(\"stone\"))` が `0` になると述べていますが、追加した `examples/itemedges.ts` と `itemedges.behavior.ts` にはこの式がありません。本文の verify に挙がったスイートで確かめているかも読み取れません。",
+      "failureScenario": "`ResourcePacksFeature` の `toItemStack` の呼び出しが元の `instanceof ItemStack` に戻っても、itemedges のテストは通ります。",
+      "file": "examples/itemedges.ts",
+      "line": 47
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "比較の道具の既知の一覧がエンジン側の値を見ていない",
+      "detail": "`known.ts` に足した項目の多くは、Skript 側の結果と入力名だけで一致を決め、エンジン側の値を確かめません。例は、`nothing(d.skript)` と TEXT_EXPRESSIONS の組み合わせ、`itemWithName` の名前が NAMED にある場合、`itemWithAmount` の `/^0 .*s/`、`hasItem` の empty hand です。文書に書いた「`0 airs` と表示する」「偽になる」から外れた結果も、既知として隠れます。",
+      "failureScenario": "後の変更でエンジンの `withAmount(item(\"dirt\"), 0)` が誤った値を返すようになっても、比較の道具は既知の違いに数えて報告しません。",
+      "file": "tools/parity/known.ts",
+      "line": 70
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "customModelDataOf のコメントが実装と合わない",
+      "detail": "コメントは「アイテムでない対象は値なし」としていますが、`toItemStack` を通すようになったため、ブロックやアイテム名のテキストも `0` などの値を返します。",
+      "failureScenario": "コメントを信じて保守する人が、ブロックを渡すと値なしになると誤解します。",
+      "file": "engine/src/main/java/net/krz/skriptts/ResourcePacksFeature.java",
+      "line": 106
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 210998,
+    "outputTokens": 8954,
+    "durationMs": 59402
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tools/parity",
+          "docs",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 283,
+        "files": [
+          "examples/behavior/itemedges.behavior.ts",
+          "examples/itemedges.ts",
+          "tools/parity/config.ts",
+          "tools/parity/known.ts",
+          "docs/changelog/item-edges.md",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/value-conversions.ja.md",
+          "docs/reference/value-conversions.md",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ResourcePacksFeature.java"
+        ]
+      }
+    ]
+  }
+}
