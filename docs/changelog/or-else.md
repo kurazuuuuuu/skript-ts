@@ -1,3 +1,5 @@
 ### Added: orElse
 
 `orElse(value, fallback)` (feedback #9) reads the value when it has one and the fallback when it has none — `orElse(variable("coin", player()), 0)` instead of a set followed by an is-set fix-up. It is Skript's own `x otherwise y`, always emitted parenthesized because `otherwise` binds looser than Skript's arithmetic (probed on 2.17.1); the value expression evaluates exactly once either way, only a genuinely absent value falls back (a set `""`, `0` or `false` stands), and the result type comes from the fallback. See [the reference](/docs/reference/expressions.md).
+
+**Fixed:** the refusal of expressions that cannot sit inside a message interpolation now covers only the emitted forms probed to fail loading on Skript 2.17.1 (a `%` inside a string literal, a quoted string as a first-level variable index). A nested `fmt(...)` of literals, for example `orElse(v, fmt("total::", num(1)))` in a broadcast, loads and reads back, so it builds again; the same index in a value position always did.

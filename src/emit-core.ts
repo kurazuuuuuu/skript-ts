@@ -141,17 +141,16 @@ export function emitString(e: Expr): string {
         );
       }
       const emitted = emitValue(e);
-      // A string literal carrying a "%" (or a nested format with
-      // expression parts) inside the %-wrapped form breaks
-      // Skript's own parsing of the message (probed on 2.17.1:
-      // the inner %% is read as the end of the interpolation).
-      // In a value position the same literal is fine, so this is
-      // a build error with the workaround, not a silent mis-emit.
-      // Checked after emitValue so an engine-only node's own
-      // refusal still surfaces first.
-      if (hasUnembeddableString(e)) {
+      // Only the emitted shapes probed to break Skript's parsing
+      // of the message on 2.17.1 are refused (see
+      // hasUnembeddableEmitted): in a value position the same
+      // expressions are fine, so this is a build error with the
+      // workaround, not a silent mis-emit. Checked after
+      // emitValue so an engine-only node's own refusal still
+      // surfaces first.
+      if (hasUnembeddableEmitted(emitted)) {
         throw new Error(
-          'Unhandled Expr in emitString: a string literal containing "%" (or a nested fmt(...)) cannot be embedded in a message expression; assign it to a variable first and interpolate the variable',
+          'Unhandled Expr in emitString: this expression cannot be embedded in a message expression (its emitted form carries a "%" inside a string literal or a quoted string inside a variable index); assign it to a variable first and interpolate the variable',
         );
       }
       // Inside a string, a variable must be %-wrapped to interpolate
@@ -161,24 +160,54 @@ export function emitString(e: Expr): string {
 }
 
 /**
- * Whether an expression subtree carries a string literal that
- * cannot sit inside a message's %...% interpolation: a literal
- * containing "%", or a nested format with expression parts
- * (its own %...% wrappers would close the outer interpolation).
+ * Whether an emitted expression, placed inside a message's
+ * %...% interpolation, is one Skript 2.17.1 fails to load
+ * (all probed on the real server):
+ *
+ * - a "%" inside a string literal: `({r} otherwise "50%%")`
+ *   and `({r} otherwise "guest %player%")` both fail to load,
+ *   while a quoted literal without "%" there (`"plain"`,
+ *   `"total::1"` from a nested fmt of literals) loads and
+ *   reads back — the AST shape alone (a nested fmt, a "%" in
+ *   some literal) is not what breaks it;
+ * - a string literal inside a first-level variable index:
+ *   `%{s::%"bread"%}%`, `%{s::%pf("bread")%}%` and
+ *   `%{s::%"total::1"%}%` all fail to load in a message (the
+ *   same forms load in a value position). A quoted index one
+ *   level deeper — a variable used as the index of another
+ *   variable — does load.
+ *
+ * Braces and "%" inside string literals do not count as
+ * structure here, and a doubled `""` inside a literal is an
+ * escaped quote, not its end.
  */
-function hasUnembeddableString(node: unknown): boolean {
-  if (Array.isArray(node)) return node.some(hasUnembeddableString);
-  if (typeof node !== "object" || node === null) return false;
-  const record = node as Record<string, unknown>;
-  if (record.kind === "string" && typeof record.value === "string" && record.value.includes("%")) {
-    return true;
+function hasUnembeddableEmitted(emitted: string): boolean {
+  let braceDepth = 0;
+  let inQuotes = false;
+  for (let i = 0; i < emitted.length; i++) {
+    const ch = emitted[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (emitted[i + 1] === '"') {
+          i++;
+          continue;
+        }
+        inQuotes = false;
+      } else if (ch === "%") {
+        return true;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      if (braceDepth === 1) return true;
+      inQuotes = true;
+    } else if (ch === "{") {
+      braceDepth++;
+    } else if (ch === "}") {
+      braceDepth = Math.max(0, braceDepth - 1);
+    }
   }
-  if (record.kind === "format" && Array.isArray(record.parts)) {
-    return record.parts.some((part) => typeof part !== "string" || part.includes("%"));
-  }
-  return Object.entries(record).some(
-    ([key, value]) => key !== "loc" && hasUnembeddableString(value),
-  );
+  return false;
 }
 
 export function emitStringParts(parts: readonly (string | Expr)[]): string {

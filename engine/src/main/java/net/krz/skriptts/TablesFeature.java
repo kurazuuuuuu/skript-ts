@@ -13,17 +13,25 @@ final class TablesFeature extends Feature {
     @Override
     void register(Kinds on) {
         // One lookup in a build-time table (feedback #8): the
-        // key evaluates once and normalizes by indexSegment —
-        // the variable-index rules (case-insensitive, numbers
-        // and numeric texts unified) — into the map allocated
-        // once from the definition at load. A miss yields no
-        // value, or the fallback when one is written.
+        // key evaluates once into the map allocated once from
+        // the definition at load. A literal key takes the
+        // entry's canonical form, as the bare index the emitter
+        // writes for it does under Skript; a runtime key is
+        // used verbatim apart from case (probed on 2.17.1: "05"
+        // from a variable misses the 5 entry, where a literal
+        // "05" hits it). A miss yields no value, or the
+        // fallback when one is written.
         on.expression("tableGet", (expr, ctx) -> {
-            Object key = evalExpr(node(expr.get("key")), ctx);
+            Map<String, Object> keyNode = node(expr.get("key"));
+            Object key = evalExpr(keyNode, ctx);
             String tableName = str(expr.get("name"));
             Map<String, Object> table = tableName == null ? null
                     : engine.tables.get(tableName.toLowerCase(java.util.Locale.ROOT));
-            Object value = table == null ? null : table.get(engine.indexSegment(key));
+            String keyKind = str(keyNode.get("kind"));
+            String segment = "string".equals(keyKind) || "number".equals(keyKind)
+                    ? Engine.tableLiteralSegment(key)
+                    : engine.tableRuntimeSegment(key);
+            Object value = table == null ? null : table.get(segment);
             if (value != null) return value;
             Object fallback = expr.get("fallback");
             return fallback == null ? null : evalExpr(node(fallback), ctx);

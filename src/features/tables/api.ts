@@ -102,6 +102,37 @@ function requireTableKey(tableName: string, key: string): void {
   if (/["%{}:*]/.test(key)) {
     throw new RangeError(`table "${tableName}": key must not contain ", %, {, }, * or :: ${key}`);
   }
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(key)) {
+    // A control character (a newline, a tab, ...) would split
+    // the emitted `set {-name::key}` line in the .sk file.
+    throw new RangeError(
+      `table "${tableName}": key must not contain control characters: ${JSON.stringify(key)}`,
+    );
+  }
+}
+
+/**
+ * The constant text of a literal key expression (`str(...)`,
+ * or a `fmt(...)` whose parts are all literals), or undefined
+ * for a genuinely runtime key. A constant key is a literal key
+ * however it was written, so it takes the literal-key rules
+ * and emits in the bare canonical form — a quoted runtime
+ * index would miss the canonical entry under Skript and
+ * break inside a message interpolation.
+ */
+function literalKeyText(keyExpr: Expr): string | undefined {
+  if (keyExpr.kind === "string") return keyExpr.value;
+  if (keyExpr.kind !== "format") return undefined;
+  let text = "";
+  for (const part of keyExpr.parts) {
+    if (typeof part === "string") text += part;
+    else if (part.kind === "string") text += part.value;
+    else if (part.kind === "number") text += String(part.value);
+    else if (part.kind === "boolean") text += String(part.value);
+    else if (part.kind === "item") text += part.name;
+    else return undefined;
+  }
+  return text;
 }
 
 /**
@@ -110,8 +141,10 @@ function requireTableKey(tableName: string, key: string): void {
  * `price.get(id)` wherever the price is needed. All values
  * must share one scalar type (string, number or boolean); the
  * handle's lookups are typed from it. Keys match by the
- * variable-index rules (case-insensitive; a number and its
- * numeric text are the same key), so two keys that differ only
+ * variable-index rules (case-insensitive; literal numeric
+ * keys canonicalize the way JavaScript reads a number, so
+ * "05" and 5 are one key and "0x10" is the 16 key, while a runtime text key
+ * is used verbatim), so two keys that differ only
  * by case or numeric form are a build error. Include the
  * handle (or its definition) in script(): under Skript the
  * definition emits one `on load` trigger filling memory-only
@@ -169,11 +202,16 @@ export function table<V extends TableValue>(
     if (typeof key === "number" && !Number.isFinite(key)) {
       throw new RangeError(`table "${validName}".get: the key must be a finite number`);
     }
-    const keyExpr = toExpr(key as Value);
+    let keyExpr = toExpr(key as Value);
     if (!isExprValue(keyExpr)) {
       throw new TypeError(
         `table "${validName}".get: the key must be a string, number or expression`,
       );
+    }
+    const literalText = literalKeyText(keyExpr);
+    if (literalText !== undefined) {
+      requireTableKey(validName, literalText);
+      keyExpr = { kind: "string", value: literalText };
     }
     if (fallback === undefined) {
       return { kind: "tableGet", name: validName, key: keyExpr } as TableResult<V>;

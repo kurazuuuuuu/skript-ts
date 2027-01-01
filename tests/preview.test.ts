@@ -709,6 +709,27 @@ describe("choosing what to preview", () => {
   });
 });
 
+describe("preview of table keys", () => {
+  it("canonicalizes a literal numeric key but uses a runtime text key verbatim", () => {
+    const nums = t.table("previewnums", { "5": 50, "0x10": 99 });
+    const result = preview(
+      [
+        nums,
+        t.command("go", null, [
+          t.set(t.variable("want"), "05"),
+          // Literal "05" and 16 address their entries.
+          t.ifElse(t.equals(nums.get("05"), t.num(50)), [place(0, 64, 0)]),
+          t.ifElse(t.equals(nums.get(16), t.num(99)), [place(1, 64, 0)]),
+          // The text "05" arriving from a variable misses, as under Skript.
+          t.ifElse(t.equals(nums.get(t.variable("want")), t.num(50)), [place(2, 64, 0)]),
+        ]),
+      ],
+      { run: ["/go"] },
+    );
+    expect(blocks(result)).toEqual(["0,64,0 stone", "1,64,0 stone"]);
+  });
+});
+
 describe("block colors", () => {
   it("covers the blocks of 1.21.11", () => {
     // The count is the server's own (its generated blocks report).

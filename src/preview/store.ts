@@ -172,3 +172,32 @@ export function indexSegment(index: Value): string | Unknown {
   const n = numeric(text);
   return n === null ? text.toLowerCase() : formatNumber(n);
 }
+
+/** The builder's table number form (whole numbers bare, others at most two decimals). */
+function tableFormatNumber(n: number): string {
+  if (Number.isFinite(n) && Number.isInteger(n) && Math.abs(n) < 1e15) {
+    return String(Math.trunc(n));
+  }
+  let formatted = n.toFixed(2);
+  if (formatted.includes(".")) {
+    formatted = formatted.replace(/0+$/, "").replace(/\.$/, "");
+  }
+  return formatted;
+}
+
+/** The segment of a literal table key: the canonical entry form the emitter writes bare. */
+export function tableLiteralSegment(index: Value): string | Unknown {
+  if (typeof index === "number") return tableFormatNumber(index);
+  const text = stringify(index);
+  if (text instanceof Unknown) return text;
+  const n = numeric(text);
+  return n === null ? text.toLowerCase() : tableFormatNumber(n);
+}
+
+/** The segment of a runtime table key: numbers in plain form, other texts verbatim (lowercased) — "05" from a variable misses the 5 entry, as under Skript. */
+export function tableRuntimeSegment(index: Value): string | Unknown {
+  if (index === null) return "";
+  if (typeof index === "number") return formatNumber(index);
+  const text = stringify(index);
+  return text instanceof Unknown ? text : text.toLowerCase();
+}
