@@ -97,7 +97,7 @@ final class BlockChangesFeature extends Feature implements Listener {
         Engine.Ctx ctx = ctx(event.getPlayer(), event.getBlock(), null, event);
         Material type = event.getBlock().getType();
         // Milking a cow comes here as well, with the air it stands in and an item of air.
-        ctx.eventItem = type.isItem() ? new ItemStack(type) : null;
+        ctx.eventItem = Items.blockItem(type);
         ctx.eventEntity = event.getPlayer();
         engine.fireEvents(ctx, "bucketFill", "blockBreak");
     }

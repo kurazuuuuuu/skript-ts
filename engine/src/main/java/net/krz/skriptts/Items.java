@@ -82,7 +82,25 @@ final class Items {
     }
 
     private static ItemStack oneOf(Material material) {
-        return material.isAir() ? new AirItemStack() : new ItemStack(material, 1);
+        if (material.isAir()) return new AirItemStack();
+        // A material with no item form (a potted plant, a wall torch,
+        // fire, ...) has no stack to build: `new ItemStack` would throw
+        // for it, so the value is absent instead (the same rule the
+        // break event-item follows, probed against Skript 2.17.1).
+        return material.isItem() ? new ItemStack(material, 1) : null;
+    }
+
+    /**
+     * A block's material in item form, or no value when the material has
+     * no item form (potted plants, wall torches, fire, filled cauldrons,
+     * redstone wire, ... — probed against the real Skript 2.17.1: those
+     * breaks report no event-item at all, never a mapped item like the
+     * torch of a wall torch). Never throws: it runs while an event's
+     * context is assembled, where an exception would keep every
+     * handler — cancellation included — from running.
+     */
+    static ItemStack blockItem(Material material) {
+        return material.isItem() ? new ItemStack(material, 1) : null;
     }
 
     /**

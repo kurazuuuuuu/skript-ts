@@ -132,7 +132,17 @@ scripts and the behavior test):
   is the broken block _in item form_, **not** the tool in hand
   (pinned live: digging grass with a sword in hand reported
   `grass block`). An empty hand means the value is _absent_ —
-  inside a string it reads `<none>`, not `air`.
+  inside a string it reads `<none>`, not `air`. In a break the
+  value exists only when the broken block's material is itself an
+  item; probed live against Skript 2.17.1 (`%event-item%` beside
+  `event-item is set`), it is _absent_ for a potted allium or fern,
+  a wall torch (never the `torch` it would place), carrots at full
+  growth (never `carrot` — wheat is the opposite: its block material
+  is the item too, and reads `wheat`), fire, a cauldron holding
+  water, lava or powder snow (never `cauldron`), redstone wire
+  (never `redstone`), and a grown sweet berry bush (never
+  `sweet berries`). The handlers still run for those breaks and can
+  cancel them; only the value is absent.
 - `toolOf(player())` is the item in the player's **main hand** —
   the tool the event-item of a break is not. It is not an event
   value: it reads the live hand in any context that has a player
