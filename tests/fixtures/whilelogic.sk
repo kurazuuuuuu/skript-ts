@@ -1,0 +1,54 @@
+function wlAsk(who: player, label: text, answer: boolean) :: boolean:
+    send "asked %{_label}%" to {_who}
+    return {_answer}
+
+command /whilelogic:
+    trigger:
+        set {_n} to 0
+        while ((whether {_n} is less than 10) and (whether {_n} is not 4)) is true:
+            add 1 to {_n}
+        send "rounds and: %{_n}%" to player
+        set {_n} to 0
+        while ((whether {_n} is 0) or (whether {_n} is 1) or (whether {_n} is 2)) is true:
+            add 1 to {_n}
+        send "rounds or: %{_n}%" to player
+        set {_n} to 0
+        while ((whether ((whether {_n} is less than 3) or (whether {_n} is 3)) is true) and (whether {_n} is not 7)) is true:
+            add 1 to {_n}
+        send "rounds nested: %{_n}%" to player
+        set {_n} to 0
+        while ((whether {_n} is less than 5) or (whether {_nobody} is set)) is true:
+            add 1 to {_n}
+        send "rounds not and: %{_n}%" to player
+        set {_n} to 0
+        while ((whether {_n} is not 6) and (whether {_nobody} is not set)) is true:
+            add 1 to {_n}
+        send "rounds not or: %{_n}%" to player
+        set {_n} to 0
+        while ((whether {_nobody} is 1) or (whether ((whether {_n} is less than 2) and (whether {_nobody} is not 1)) is true)) is true:
+            add 1 to {_n}
+        send "rounds unset: %{_n}%" to player
+        set {_never} to 0
+        set {_n} to 0
+        while ((whether {_n} is less than 5) and (whether (whether chance of {_never}) is false)) is true:
+            add 1 to {_n}
+        send "rounds no chance: %{_n}%" to player
+        set {_name} to "a"
+        while ((whether {_name} starts with "a") and (whether length of {_name} is less than 4)) is true:
+            set {_name} to "%{_name}%b"
+            wait 1 ticks
+        send "rounds name: %{_name}%" to player
+        send "whilelogic: done" to player
+
+command /whileasks:
+    trigger:
+        set {_asked} to 0
+        while ((whether {_asked} is less than 1) and (whether ((whether wlAsk(player, "or 1", true) is true) or (whether wlAsk(player, "or 2", true) is true)) is true)) is true:
+            add 1 to {_asked}
+        set {_asked} to 0
+        while ((whether {_asked} is less than 1) and (whether wlAsk(player, "and 1", false) is true) and (whether wlAsk(player, "and 2", true) is true)) is true:
+            add 1 to {_asked}
+        set {_asked} to 0
+        while ((whether {_asked} is less than 1) and (whether wlAsk(player, "both 1", true) is true) and (whether wlAsk(player, "both 2", false) is true)) is true:
+            add 1 to {_asked}
+        send "whileasks: done" to player

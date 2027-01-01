@@ -1,7 +1,7 @@
 import { defineBehavior } from "../../src/behavior.js";
 
 // The order in which console commands issued by a command() body
-// take effect, seen by the player who typed it. Both runtimes.
+// take effect. Both runtimes.
 export default defineBehavior(async (t) => {
   const bot = await t.connect("ConsoleHoldBot");
   try {
@@ -24,6 +24,30 @@ export default defineBehavior(async (t) => {
     );
     // Held back until the body ends.
     await expectOrder("/holdend", "[hold] script 3", "[hold] console 3");
+
+    // What the next statement sees of a `give`, for a command typed by a
+    // player and on the console.
+    const run = {
+      player: async (command: string) => bot.chat(`/${command}`),
+      console: (command: string) => t.console(command),
+    };
+    for (const [who, issue] of Object.entries(run)) {
+      for (const [command, expected] of [
+        ["holdcount", "[hold] command: 0"],
+        ["holdcountfn", "[hold] function: 0"],
+        ["holdcountwait", "[hold] after a wait: 5"],
+      ] as const) {
+        await t.console("clear ConsoleHoldBot");
+        await t.sleep(600); // pace commands
+        const mark = bot.messages.length;
+        await issue(command);
+        await t.sleep(600);
+        const seen = bot.messages.slice(mark).filter((m) => m.startsWith("[hold]"));
+        if (seen.join() !== expected) {
+          throw new Error(`${command} by the ${who}: expected ${expected}; saw ${seen.join()}`);
+        }
+      }
+    }
   } finally {
     bot.disconnect();
   }

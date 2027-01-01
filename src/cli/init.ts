@@ -133,8 +133,18 @@ export function missingPackageJsonEntries(contents: string): string[] {
     return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   };
   const missing: string[] = [];
-  if (section("dependencies")["skript-ts"] === undefined) missing.push("dependencies.skript-ts");
-  if (section("devDependencies")["typescript"] === undefined)
+  // Either dependency section counts: `pnpm add -D skript-ts` puts it
+  // in devDependencies, and typescript may sit in dependencies just
+  // as well. Reporting those as missing would duplicate the entry.
+  if (
+    section("dependencies")["skript-ts"] === undefined &&
+    section("devDependencies")["skript-ts"] === undefined
+  )
+    missing.push("dependencies.skript-ts");
+  if (
+    section("dependencies")["typescript"] === undefined &&
+    section("devDependencies")["typescript"] === undefined
+  )
     missing.push("devDependencies.typescript");
   for (const script of ["build", "watch", "typecheck"]) {
     if (section("scripts")[script] === undefined) missing.push(`scripts.${script}`);

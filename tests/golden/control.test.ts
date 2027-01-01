@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Cond } from "../../src/index.js";
 import {
+  chance,
+  localVar,
   add,
   and,
   argument,
@@ -8,7 +11,6 @@ import {
   equals,
   every,
   fmt,
-  isOp,
   lessThan,
   loopPlayer,
   loopPlayers,
@@ -19,7 +21,6 @@ import {
   num,
   onJoin,
   or,
-  player,
   script,
   send,
   str,
@@ -27,6 +28,8 @@ import {
   wait,
   whileLoop,
 } from "../../src/index.js";
+import { whileLogicScript } from "../../examples/whilelogic.js";
+import { fixture } from "./fixture.js";
 
 describe("conditions and control flow", () => {
   it("loop all players exposes loop-player", () => {
@@ -73,13 +76,34 @@ describe("loops, while and wait (phase 12)", () => {
 });
 
 describe("api guards", () => {
-  it("whileLoop rejects composite conditions", () => {
-    expect(() => whileLoop(and(isOp(player()), equals(variable("a"), num(1))), [])).toThrow(
-      RangeError,
+  it("and / or / not in a while head become a list of booleans", () => {
+    const head = (cond: Cond): string =>
+      emit(script(onJoin([whileLoop(cond, [broadcast(str("x"))])])))
+        .split("\n")[1]!
+        .trim();
+    const [a, b, c] = ["a", "b", "c"].map((name) => equals(localVar(name), 1)) as [
+      Cond,
+      Cond,
+      Cond,
+    ];
+    expect(head(and(a, b))).toBe("while ((whether {_a} is 1) and (whether {_b} is 1)) is true:");
+    expect(head(or(a, b, not(c)))).toBe(
+      "while ((whether {_a} is 1) or (whether {_b} is 1) or (whether {_c} is not 1)) is true:",
     );
-    expect(() => whileLoop(or(isOp(player()), isOp(player())), [])).toThrow(RangeError);
-    expect(() => whileLoop(not(and(isOp(player()), isOp(player()))), [])).toThrow(RangeError);
-    expect(() => whileLoop(not(not(isOp(player()))), [])).toThrow(RangeError);
+    expect(head(and(or(a, b), c))).toBe(
+      "while ((whether ((whether {_a} is 1) or (whether {_b} is 1)) is true) and (whether {_c} is 1)) is true:",
+    );
+    // The negation goes into the operands: "(...) is false" would mean "one of them is false".
+    expect(head(not(and(a, not(b))))).toBe(
+      "while ((whether {_a} is not 1) or (whether {_b} is 1)) is true:",
+    );
+    expect(head(not(or(a, and(b, c))))).toBe(
+      "while ((whether {_a} is not 1) and (whether ((whether {_b} is not 1) or (whether {_c} is not 1)) is true)) is true:",
+    );
+    expect(head(not(not(a)))).toBe("while {_a} is 1:");
+    expect(head(and(a, not(chance(localVar("p")))))).toBe(
+      "while ((whether {_a} is 1) and (whether (whether chance of {_p}) is false)) is true:",
+    );
   });
 });
 
@@ -92,5 +116,11 @@ describe("world operations and periodical events (phase 18)", () => {
     );
     expect(emit(script(every(40, "ticks", body)))).toBe('every 40 ticks:\n    broadcast "x"\n');
     expect(emit(script(every(1, "minutes", body)))).toBe('every 1 minutes:\n    broadcast "x"\n');
+  });
+});
+
+describe("whilelogic.ts", () => {
+  it("the sample program", () => {
+    expect(emit(whileLogicScript)).toBe(fixture("whilelogic.sk"));
   });
 });

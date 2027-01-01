@@ -94,11 +94,6 @@ export function condKinds(): ReadonlySet<string> {
   return new Set(installed.cond.keys());
 }
 
-/** The kinds of the conditions other than and/or/not. */
-export function leafCondKinds(): ReadonlySet<string> {
-  return new Set([...installed.cond].filter(([, e]) => e !== "logic").map(([kind]) => kind));
-}
-
 const engineOnly = (table: Map<string, unknown>): string[] =>
   [...table].filter(([, e]) => e === "engine-only").map(([kind]) => kind);
 
@@ -308,15 +303,48 @@ export function emitIfLines(
 }
 
 /**
- * Emit a while-loop head condition. A while head cannot lower
- * logic to control flow the way emitIfLines does, and Skript has
- * no textual conjunction, so only leaf conditions and not(leaf)
- * have a .sk form (the whileLoop builder rejects the rest; the
- * emitLeafCond calls below reject them again for hand-built ASTs).
+ * Emit a while-loop head condition. A head cannot lower logic to
+ * control flow the way emitIfLines does. Skript has no condition
+ * for a conjunction either, but `whether <condition>` makes a
+ * boolean, and a list of booleans can be compared with true (all
+ * probed on 2.17.1, also that the list stops at the first operand
+ * that decides, like the engine):
+ *
+ *   while ((whether {a} is 1) and (whether {b} is 2)) is true:
+ *
+ * A list compared with FALSE means something else ("or" is false
+ * when any of them is), so a negation moves into the operands.
  */
 export function emitWhileCond(c: Cond): string {
-  if (c.kind === "not") return emitLeafCond(c.cond, true);
-  return emitLeafCond(c, false);
+  let inner = c;
+  let negated = false;
+  for (; inner.kind === "not"; inner = inner.cond) negated = !negated;
+  return inner.kind === "and" || inner.kind === "or" || (inner.kind === "chance" && negated)
+    ? `${whileOperand(inner, negated)} is true`
+    : emitLeafCond(inner, negated);
+}
+
+/** A condition of a while head as a boolean, or as a list of booleans that is to be compared with true. */
+function whileOperand(c: Cond, negated: boolean): string {
+  if (c.kind === "not") return whileOperand(c.cond, !negated);
+  if (c.kind === "and" || c.kind === "or") {
+    const word = (c.kind === "and") === negated ? "or" : "and";
+    return `(${whileChain(c, word, negated).join(` ${word} `)})`;
+  }
+  // `chance` is the one leaf without a negated form.
+  if (c.kind === "chance" && negated)
+    return `(whether (whether ${emitLeafCond(c, false)}) is false)`;
+  return `(whether ${emitLeafCond(c, negated)})`;
+}
+
+/** The operands of a chain with one word; a chain with the other word in it is one operand. */
+function whileChain(c: Cond, word: "and" | "or", negated: boolean): string[] {
+  if (c.kind === "not") return whileChain(c.cond, word, !negated);
+  if (c.kind !== "and" && c.kind !== "or") return [whileOperand(c, negated)];
+  if (((c.kind === "and") === negated ? "or" : "and") !== word) {
+    return [`(whether ${whileOperand(c, negated)} is true)`];
+  }
+  return [...whileChain(c.left, word, negated), ...whileChain(c.right, word, negated)];
 }
 
 export function invalidNameError(what: string, value: unknown, loc?: SourceLoc): Error {

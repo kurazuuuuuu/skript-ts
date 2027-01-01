@@ -27,6 +27,47 @@ export interface BehaviorBot {
   waitForMessage(pattern: RegExp | string, timeoutMs?: number): Promise<string>;
   /** Send a chat message or a `/command`. */
   chat(text: string): void;
+  // Checks that look only at what arrives after a point. A message of
+  // the same text may have arrived earlier, and waitForMessage would
+  // take that for the answer. In all of these a string has to be the
+  // whole message; use a RegExp for a part of it.
+  /** The point in `messages` where the next one will be, to pass as `from`. */
+  mark(): number;
+  /** Resolve with the first message from `from` on that matches. */
+  waitNew(from: number, pattern: RegExp | string, timeoutMs?: number): Promise<TimedMessage>;
+  /**
+   * Send a command and wait for each expected message, whatever their
+   * order. Resolves with the mark from just before the command.
+   */
+  run(command: string, ...expected: (RegExp | string)[]): Promise<number>;
+  /**
+   * Wait until the server has dealt with every command and click this
+   * bot has sent. What it sent the bot meanwhile has then arrived as
+   * well. Chat is different: the server handles it on the side, so a
+   * later command can overtake it. After a chat message this throws
+   * until waitNew (or run) has found something that came after it; wait
+   * for what the script does with the message.
+   */
+  sync(): Promise<void>;
+  /**
+   * Assert that no message since `from` matches. This sends a marker
+   * (see sync) and looks at what arrives before it, so it needs no
+   * fixed delay. It cannot see what comes later: let the time pass
+   * first when the script waits, or when a mob or a timer acts.
+   */
+  expectNone(from: number, pattern: RegExp | string): Promise<void>;
+  /**
+   * Click the newest chat text since `from` whose wording is exactly
+   * `label`, waiting for it if necessary. A `run_command` runs and a
+   * `custom` click (sendChoices) is sent, as if the player had clicked;
+   * for any other action (`suggest_command`, `open_url`, ...) see what
+   * is returned.
+   */
+  clickChat(from: number, label: string, timeoutMs?: number): Promise<ChatClick>;
+  /** Every entity the bot sees, players included and itself excluded, nearest first. */
+  visibleEntities(): VisibleEntity[];
+  /** Why the connection is gone (the reason of a kick, for example), or null while it is up. */
+  lost(): string | null;
   /** Poll the bot's inventory until an item with this name appears. Throws on timeout. */
   expectInventoryItem(itemName: string, timeoutMs?: number): Promise<void>;
   /** The first inventory item with this name, with its components (RP-2), or null. Polls briefly. */
@@ -261,6 +302,28 @@ export interface WindowSlotItem {
   lore: string[];
 }
 
+export interface TimedMessage {
+  msg: string;
+  /** When it arrived (Date.now()). */
+  at: number;
+}
+
+/** What a click on a chat text does. */
+export interface ChatClick {
+  /** "run_command", "suggest_command", "open_url", "copy_to_clipboard", ... */
+  action: string;
+  /** The command, id, URL or text that goes with it. */
+  value: string;
+}
+
+export interface VisibleEntity {
+  /** Minecraft name of its type: "zombie", "player", "text_display", ... */
+  type: string;
+  /** The player's name, or the custom name without colors; null when it has none. */
+  name: string | null;
+  position: { x: number; y: number; z: number };
+}
+
 /** An item in the bot's own inventory, with its RP-2 components. */
 export interface InventoryItemInfo {
   name: string;
@@ -319,6 +382,33 @@ export interface BehaviorContext {
   /** Run a command on the server console (e.g. `op SomeBot`). Resolves after a short settle delay. */
   console(command: string): Promise<void>;
   sleep(ms: number): Promise<void>;
+  /**
+   * Call `read` until `ok` accepts what it returns, and resolve with
+   * that. Without `ok`, any truthy value will do. A timeout names `what`
+   * and shows the last value, so read something that explains itself:
+   *
+   *   await t.waitUntil("full health", () => bot.health(), (hp) => hp === 20);
+   *
+   * Fails at once when a bot is kicked or loses its connection during
+   * the wait, unless the test disconnected it or that was awaited.
+   */
+  waitUntil<T>(
+    what: string,
+    read: () => T | Promise<T>,
+    ok?: (value: T) => boolean,
+    timeoutMs?: number,
+  ): Promise<T>;
+  /**
+   * How many entities the server finds for a selector, for example
+   * `@e[type=zombie,tag=boss]`. Unlike what a bot sees, this reaches
+   * every loaded chunk; entities in unloaded ones do not count.
+   * Coordinates and distances are relative to the world spawn.
+   */
+  entityCount(selector: string): Promise<number>;
+  /** Wait until the server finds an entity for the selector (see entityCount). */
+  waitForEntity(selector: string, timeoutMs?: number): Promise<void>;
+  /** Wait until the server finds none any more. */
+  waitForNoEntity(selector: string, timeoutMs?: number): Promise<void>;
 }
 
 export type BehaviorTest = (t: BehaviorContext) => Promise<void>;
@@ -441,6 +531,8 @@ function componentPlainText(v: unknown): string {
     return componentPlainText(rec.value);
   }
   let out = "";
+  // A plain string among components arrives under an empty key.
+  if (typeof rec[""] === "string") out += rec[""];
   if (typeof rec.text === "string") out += rec.text;
   else if (rec.text !== undefined) out += componentPlainText(rec.text);
   if (Array.isArray(rec.extra)) out += rec.extra.map(componentPlainText).join("");
@@ -502,8 +594,52 @@ interface ProtocolData {
   };
 }
 
+/** Does a message match, as the checks from a mark understand it? */
+const matches = (pattern: RegExp | string, msg: string): boolean =>
+  typeof pattern === "string" ? msg === pattern : msg.search(pattern) >= 0;
+
+/** The answers to sync(), which are not what a test looks for. */
+const SYNC_ANSWER = /sync-\d+<--\[HERE\]$|^Chat disabled in client options\.$/;
+
+/** A kick reason as text: a component without any (a translation key) as JSON. */
+const reasonText = (reason: unknown): string =>
+  componentPlainText(reason) || JSON.stringify(reason) || String(reason);
+
+/** What a click on the text `label` inside a chat component does, or null. */
+function findClick(component: unknown, label: string): ChatClick | null {
+  if (Array.isArray(component)) {
+    for (const part of component) {
+      const hit = findClick(part, label);
+      if (hit !== null) return hit;
+    }
+    return null;
+  }
+  if (typeof component !== "object" || component === null) return null;
+  const record = component as Record<string, unknown>;
+  // Innermost first: its own click event wins over the one around it.
+  const inner = findClick(record["extra"], label) ?? findClick(record["with"], label);
+  if (inner !== null) return inner;
+  const event = record["click_event"];
+  if (typeof event !== "object" || event === null) return null;
+  if (stripColor(componentPlainText(component)) !== label) return null;
+  const { action, ...rest } = event as Record<string, unknown>;
+  const value =
+    rest["id"] ?? rest["command"] ?? rest["url"] ?? rest["value"] ?? rest["page"] ?? rest["path"];
+  return {
+    action: String(action),
+    value: typeof value === "string" ? value : JSON.stringify(rest),
+  };
+}
+
 class MineflayerBehaviorBot implements BehaviorBot {
   readonly messages: string[] = [];
+  private readonly arrivals: number[] = [];
+  /** The components of the messages, by the same index. */
+  private readonly components: unknown[] = [];
+  private syncs = 0;
+  /** The last chat message whose effect no check has waited for, and the mark at that time. */
+  private openChat: { text: string; from: number } | null = null;
+  private closing = false;
   private readonly sounds: SoundPacket[] = [];
   private readonly soundStopLog: SoundStopPacket[] = [];
   private readonly titleTextLog: string[] = [];
@@ -633,9 +769,11 @@ class MineflayerBehaviorBot implements BehaviorBot {
       this.packOffers.push({ url: String(p.url ?? ""), hash: p.hash ?? null });
       this.latestPackUuid = p.uuid ?? null;
     });
-    this.bot.on("messagestr", (raw) => {
+    this.bot.on("messagestr", (raw, _position, component) => {
       const msg = stripColor(raw);
       this.messages.push(msg);
+      this.arrivals.push(Date.now());
+      this.components.push((component as unknown as { json?: unknown } | undefined)?.json);
       // Retention must far exceed any test's message volume:
       // behavior tests delimit expectations by INDEX into this
       // array ("marks"), and dropping entries from the front
@@ -644,7 +782,9 @@ class MineflayerBehaviorBot implements BehaviorBot {
       // hurting each other, reported by the damage sample) filled
       // the buffer mid-test and later waits timed out on messages
       // that had in fact arrived (phase 16, events2 pickup).
-      if (this.messages.length > 100_000) this.messages.shift();
+      if (this.messages.length > 100_000) {
+        for (const log of [this.messages, this.arrivals, this.components]) log.shift();
+      }
       for (const w of this.waiters.slice()) {
         const hit = typeof w.pattern === "string" ? msg.includes(w.pattern) : w.pattern.test(msg);
         if (hit) {
@@ -655,7 +795,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
       }
     });
     this.bot.on("kicked", (reason) => {
-      this.setFailure(new Error(`bot was kicked: ${String(reason)}`));
+      this.setFailure(new Error(`bot was kicked: ${reasonText(reason)}`));
     });
     this.bot.on("error", (err) => {
       this.setFailure(err instanceof Error ? err : new Error(String(err)));
@@ -675,6 +815,21 @@ class MineflayerBehaviorBot implements BehaviorBot {
       clearTimeout(w.timer);
       w.reject(this.failure);
     }
+  }
+
+  lost(): string | null {
+    return this.failure?.message ?? null;
+  }
+
+  /** Lost without the test having asked for it. */
+  get dropped(): Error | null {
+    return this.closing ? null : this.failure;
+  }
+
+  /** One step of a loop that waits; ends it when the connection is gone. */
+  private async pause(ms: number): Promise<void> {
+    if (this.failure !== null) throw this.failure;
+    await sleep(ms);
   }
 
   waitForMessage(pattern: RegExp | string, timeoutMs = 20_000): Promise<string> {
@@ -700,7 +855,109 @@ class MineflayerBehaviorBot implements BehaviorBot {
   }
 
   chat(text: string): void {
+    if (!text.startsWith("/")) this.openChat = { text, from: this.mark() };
     this.bot.chat(text);
+  }
+
+  mark(): number {
+    return this.messages.length;
+  }
+
+  async waitNew(from: number, pattern: RegExp | string, timeoutMs = 15_000): Promise<TimedMessage> {
+    const deadline = Date.now() + timeoutMs;
+    for (let i = from; ;) {
+      for (; i < this.messages.length; i++) {
+        const msg = this.messages[i] as string;
+        if (!matches(pattern, msg)) continue;
+        if (this.openChat !== null && i >= this.openChat.from) this.openChat = null;
+        return { msg, at: this.arrivals[i] as number };
+      }
+      if (Date.now() >= deadline) {
+        const fresh = this.messages.slice(from).join(" | ") || "(none)";
+        throw new Error(
+          `timed out after ${timeoutMs}ms waiting for ${String(pattern)}; fresh messages: ${fresh}`,
+        );
+      }
+      await this.pause(10);
+    }
+  }
+
+  async run(command: string, ...expected: (RegExp | string)[]): Promise<number> {
+    const from = this.mark();
+    this.chat(command);
+    for (const pattern of expected) await this.waitNew(from, pattern);
+    return from;
+  }
+
+  async sync(): Promise<void> {
+    if (this.openChat !== null) {
+      throw new Error(
+        `the server may not have handled the chat message "${this.openChat.text}" yet; first wait for something it causes, with waitNew`,
+      );
+    }
+    // A command that does not exist: the answer repeats its name, goes to
+    // the sender alone, needs no permission and changes nothing. While
+    // the player respawns, the server drops what it sends and answers
+    // "Chat disabled in client options."; then ask again.
+    const deadline = Date.now() + 15_000;
+    for (;;) {
+      const name = `sync-${++this.syncs}`;
+      const from = this.mark();
+      this.chat(`/${name}`);
+      const answer = await this.waitNew(
+        from,
+        new RegExp(`\\b${name}<--\\[HERE\\]$|^Chat disabled in client options\\.$`),
+        Math.max(1, deadline - Date.now()),
+      );
+      if (answer.msg.includes(name)) return;
+      await this.pause(50);
+    }
+  }
+
+  async expectNone(from: number, pattern: RegExp | string): Promise<void> {
+    await this.sync();
+    const hit = this.messages
+      .slice(from)
+      .find((msg) => !SYNC_ANSWER.test(msg) && matches(pattern, msg));
+    if (hit !== undefined) throw new Error(`unexpected message: ${hit}`);
+  }
+
+  async clickChat(from: number, label: string, timeoutMs = 10_000): Promise<ChatClick> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      for (let i = this.components.length - 1; i >= from; i--) {
+        const click = findClick(this.components[i], label);
+        if (click === null) continue;
+        // The client accepts the command with and without its slash.
+        if (click.action === "run_command") this.chat(`/${click.value.replace(/^\//, "")}`);
+        if (click.action === "custom") this.pressChatButton(click.value);
+        return click;
+      }
+      if (Date.now() >= deadline) {
+        const fresh = this.messages.slice(from).join(" | ") || "(none)";
+        throw new Error(
+          `timed out after ${timeoutMs}ms waiting for the clickable text "${label}"; fresh messages: ${fresh}`,
+        );
+      }
+      await this.pause(50);
+    }
+  }
+
+  visibleEntities(): VisibleEntity[] {
+    const self = this.bot.entity;
+    return Object.values(this.bot.entities)
+      .filter((entity) => entity !== self)
+      .sort((a, b) => a.position.distanceTo(self.position) - b.position.distanceTo(self.position))
+      .map((entity) => {
+        // Slot 2 of every entity's data is its custom name.
+        const custom = stripColor(componentPlainText(entity.metadata[2]));
+        const { x, y, z } = entity.position;
+        return {
+          type: entity.name ?? "unknown",
+          name: entity.username ?? (custom === "" ? null : custom),
+          position: { x, y, z },
+        };
+      });
   }
 
   async expectInventoryItem(itemName: string, timeoutMs = 10_000): Promise<void> {
@@ -714,7 +971,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for inventory item "${itemName}"; inventory: ${names}`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -745,11 +1002,12 @@ class MineflayerBehaviorBot implements BehaviorBot {
         return { name: item.name, count: item.count, customName, itemModel, customModelData };
       }
       if (Date.now() >= deadline) return null;
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
   disconnect(): void {
+    this.closing = true;
     try {
       this.bot.quit();
     } catch {
@@ -805,7 +1063,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting to equip "${itemName}"; inventory: ${names}`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -954,7 +1212,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a sound near ${x}, ${y}, ${z}; heard ${this.sounds.length} packets`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -991,7 +1249,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for title text "${text}"; saw ${JSON.stringify(this.titleTextLog)}`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -1013,7 +1271,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for title times ${fadeIn}/${stay}/${fadeOut}; saw ${JSON.stringify(this.titleTimeLog)}`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -1026,7 +1284,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a title clear (reset=${reset}); saw ${JSON.stringify(this.titleClearLog)}`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -1039,7 +1297,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for action bar text "${text}"; saw ${JSON.stringify(this.actionBarLog)}`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -1057,7 +1315,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a boss bar packet with action ${action}; saw ${JSON.stringify(this.bossBarLog)}`,
         );
       }
-      await sleep(150);
+      await this.pause(150);
     }
   }
 
@@ -1075,7 +1333,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a visible "${entityName}" entity`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -1144,7 +1402,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a visible "${entityName}" entity`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -1214,7 +1472,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a usable "${itemName}" recipe (inventory: ${names})`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -1239,7 +1497,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for "${itemName}" to leave the inventory; inventory: ${names}`,
         );
       }
-      await sleep(250);
+      await this.pause(250);
     }
   }
 
@@ -1279,7 +1537,7 @@ class MineflayerBehaviorBot implements BehaviorBot {
           `timed out after ${timeoutMs}ms waiting for a window${titlePart ? ` titled "${titlePart}"` : ""}; current title: ${this.windowTitle() ?? "(none)"}`,
         );
       }
-      await sleep(200);
+      await this.pause(200);
     }
   }
 
@@ -1433,38 +1691,56 @@ export interface BehaviorContextOptions {
   mode?: "skript" | "engine";
   serverDir: string;
   javaPath: string;
+  /** The server log so far, where the answers to console commands are read. */
+  logLines?: () => readonly string[];
+}
+
+/**
+ * Load mineflayer, saying how to install it when it is missing.
+ * It is imported lazily, never at module load: this module is
+ * loaded by the CLI for every command, and an eager import forced
+ * a full dependency install of the skript-ts package even for
+ * build / watch, which never connect a bot (feedback A2). It is
+ * also an OPTIONAL peer dependency now: the ~500 MB
+ * minecraft-data tree only serves behavior tests, so production
+ * installs skip it entirely (measured: ~592 MB with it, ~46 MB
+ * without).
+ */
+export async function loadMineflayer(): Promise<typeof import("mineflayer")> {
+  try {
+    return await import("mineflayer");
+  } catch (err) {
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code === "ERR_MODULE_NOT_FOUND") {
+      throw new Error(
+        "mineflayer is not installed, and behavior tests need it. " +
+          "Install it with: pnpm add -D mineflayer  (npm: npm install -D mineflayer)",
+        { cause: err },
+      );
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fail now if mineflayer cannot be loaded, so a missing install
+ * stops `verify` before the server boots instead of failing every
+ * behavior suite in turn, after the server already started.
+ */
+export async function assertMineflayerAvailable(): Promise<void> {
+  await loadMineflayer();
 }
 
 export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorContext {
-  return {
+  const bots: MineflayerBehaviorBot[] = [];
+  // One question at a time: the answer does not say what was asked.
+  let asked: Promise<unknown> = Promise.resolve();
+  const context: BehaviorContext = {
     mode: opts.mode ?? "skript",
     serverDir: opts.serverDir,
     javaPath: opts.javaPath,
     async connect(username, { respawn = true } = {}): Promise<BehaviorBot> {
-      // mineflayer is imported lazily, at first connect: this module
-      // is loaded by the CLI for every command, and an eager import
-      // forced a full dependency install of the skript-ts package
-      // even for build / watch, which never connect a bot
-      // (feedback A2). It is also an OPTIONAL peer dependency now:
-      // the ~500 MB minecraft-data tree only serves behavior tests,
-      // so production installs skip it entirely (measured: ~592 MB
-      // with it, ~46 MB without). Missing here means the caller is
-      // running behavior tests without it — say how to fix that
-      // instead of dying with a bare module-not-found.
-      let createBot: typeof import("mineflayer").createBot;
-      try {
-        ({ createBot } = await import("mineflayer"));
-      } catch (err) {
-        const code = (err as { code?: unknown } | null)?.code;
-        if (code === "ERR_MODULE_NOT_FOUND") {
-          throw new Error(
-            "mineflayer is not installed, and behavior tests need it. " +
-              "Install it with: pnpm add -D mineflayer  (npm: npm install -D mineflayer)",
-            { cause: err },
-          );
-        }
-        throw err;
-      }
+      const { createBot } = await loadMineflayer();
       const bot = createBot({
         host: opts.host,
         port: opts.port,
@@ -1498,9 +1774,10 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
         });
         bot.once("kicked", (reason) => {
           clearTimeout(timer);
-          reject(new Error(`bot "${username}" was kicked during login: ${String(reason)}`));
+          reject(new Error(`bot "${username}" was kicked during login: ${reasonText(reason)}`));
         });
       });
+      bots.push(wrapped);
       return wrapped;
     },
     async console(command: string): Promise<void> {
@@ -1508,5 +1785,63 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorCon
       await sleep(300);
     },
     sleep,
+    async waitUntil<T>(
+      what: string,
+      read: () => T | Promise<T>,
+      ok: (value: T) => boolean = Boolean,
+      timeoutMs = 10_000,
+    ): Promise<T> {
+      const deadline = Date.now() + timeoutMs;
+      // The test knows of those, or has got the reason from an earlier wait.
+      const lostBefore = new Set(bots.filter((bot) => bot.dropped !== null));
+      for (;;) {
+        // Before the last look, which may be at the loss itself.
+        const gone = bots.find((bot) => bot.dropped !== null && !lostBefore.has(bot));
+        const value = await read();
+        if (ok(value)) return value;
+        const last = `last seen: ${JSON.stringify(value) ?? String(value)}`;
+        if (gone !== undefined) {
+          throw new Error(
+            `lost ${gone.username} while waiting for ${what}: ${gone.lost()}; ${last}`,
+          );
+        }
+        if (Date.now() >= deadline) {
+          throw new Error(`timed out after ${timeoutMs}ms waiting for ${what}; ${last}`);
+        }
+        await sleep(50);
+      }
+    },
+    entityCount(selector: string): Promise<number> {
+      const ask = async (): Promise<number> => {
+        const { logLines } = opts;
+        if (logLines === undefined) throw new Error("this context cannot read the server log");
+        const command = `execute if entity ${selector}`;
+        const from = logLines().length;
+        opts.console(command);
+        const deadline = Date.now() + 15_000;
+        for (;;) {
+          for (const line of logLines().slice(from)) {
+            const passed = /\]: Test passed(?:\. Count: (\d+))?$/.exec(line);
+            if (passed !== null) return Number(passed[1] ?? 1);
+            if (line.endsWith("]: Test failed")) return 0;
+            if (line.endsWith("<--[HERE]")) throw new Error(`bad selector ${selector}: ${line}`);
+          }
+          if (Date.now() >= deadline) throw new Error(`the server did not answer "${command}"`);
+          await sleep(10);
+        }
+      };
+      const count = asked.then(ask, ask);
+      asked = count;
+      return count;
+    },
+    async waitForEntity(selector: string, timeoutMs?: number): Promise<void> {
+      const count = () => context.entityCount(selector);
+      await context.waitUntil(`an entity ${selector}`, count, (n) => n > 0, timeoutMs);
+    },
+    async waitForNoEntity(selector: string, timeoutMs?: number): Promise<void> {
+      const count = () => context.entityCount(selector);
+      await context.waitUntil(`no entity ${selector}`, count, (n) => n === 0, timeoutMs);
+    },
   };
+  return context;
 }

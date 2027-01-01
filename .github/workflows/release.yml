@@ -45,6 +45,7 @@ jobs:
       tgz_sha256: ${{ steps.stage.outputs.tgz_sha256 }}
       sums_sha256: ${{ steps.stage.outputs.sums_sha256 }}
       tgz_name: ${{ steps.pack.outputs.pack_file }}
+      pnpm_version: ${{ steps.pnpm-version.outputs.pnpm_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +56,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+
+      # The smoke job has no checkout to read packageManager from,
+      # so the pinned pnpm version travels through this output.
+      - name: Read the pnpm version from package.json
+        id: pnpm-version
+        run: |
+          set -eu
+          echo "pnpm_version=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")" >> "$GITHUB_OUTPUT"
 
       # Only tags that follow the project's versioning, match
       # package.json, and point at a commit on main may release.
@@ -175,6 +184,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Same pnpm the build job installs from package.json's
+      # packageManager, handed over through the build job's output
+      # (there is no checkout here to read it from, and a second
+      # literal copy would drift from packageManager unnoticed).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ needs.build.outputs.pnpm_version }}
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -233,6 +250,42 @@ jobs:
           test -f build/hello.sk
           test -f build/hello.ir.json
           echo "pack smoke OK: typecheck + build from $tarball"
+
+          # The tarball is also installed with pnpm (`pnpm add
+          # <tarball>`); prove that path too, in its own fresh
+          # folder.
+          # pnpm >= 11 does not run a transitive dependency's build
+          # scripts (tsx's esbuild) until they are approved, and a
+          # bare `pnpm add` then exits 1 (ERR_PNPM_IGNORED_BUILDS)
+          # after writing the files. Approve esbuild in the
+          # workspace file first — the non-interactive form of
+          # `pnpm approve-builds` — so the add itself must succeed
+          # cleanly. (The four-part version needs no special
+          # handling: a tarball dependency keeps its file:
+          # specifier.)
+          consumer_pnpm="$(mktemp -d)"
+          cp "$consumer/tsconfig.json" "$consumer_pnpm/"
+          cp -r "$consumer/src" "$consumer_pnpm/"
+          cat > "$consumer_pnpm/package.json" <<'JSON'
+          {
+            "name": "pack-smoke-pnpm",
+            "version": "0.0.0",
+            "private": true,
+            "type": "module"
+          }
+          JSON
+          cat > "$consumer_pnpm/pnpm-workspace.yaml" <<'YAML'
+          allowBuilds:
+            esbuild: true
+          YAML
+          cd "$consumer_pnpm"
+          pnpm add "$tarball"
+          pnpm add -D typescript@^7.1.2
+          ./node_modules/.bin/tsc --noEmit
+          ./node_modules/.bin/skript-ts build --src src
+          test -f build/hello.sk
+          test -f build/hello.ir.json
+          echo "pack smoke OK (pnpm): add + typecheck + build from $tarball"
 
   publish:
     name: Attest and publish release

@@ -19,7 +19,7 @@
 | `loopList(list, body)`                            | `loop {list::*}:`                                                               |
 | `loopTimes(count, body)`                          | `loop <n> times:`                                                               |
 | `loopRange(from, to, body)`                       | `loop numbers from <a> to <b>:`                                                 |
-| `whileLoop(cond, body)`                           | `while <cond>:`（葉条件のみ、[ループ](lists-and-loops.ja.md)を参照）            |
+| `whileLoop(cond, body)`                           | `while <cond>:`（どの条件でも。[while の条件の論理](while-logic.ja.md)を参照）  |
 | `wait(amount, unit)`                              | `wait <n> ticks` / `seconds` / `minutes`                                        |
 | `returnValue(value)`                              | `return <value>`（`defineFunction` 内）                                         |
 | `stopTrigger()`                                   | `stop`（トリガー／関数からの早期終了）                                          |
@@ -61,12 +61,28 @@ no-op で、未知のコマンドがトリガーを止めることは
 
 `command()` の本体の中から実行したコンソールコマンドは、
 その場では動きません。本体が終わるか `wait` に達するまで
-Paper が保留します。そのため、同じ位置への `setblock` の
-あとに `setBlockAt` を書いても、最後に残るのは `setblock`
-の結果です。定期処理と `onJoin` の中、そして `wait` の
-あとでは、その場で実行されます（Paper 1.21.11 の Skript
-2.17.1 とエンジンで、外側のコマンドをコンソールとプレイ
-ヤーの両方から実行して実測し、結果は同じでした。ほかの
-イベントは未確認です。プレイヤーが打ったコマンドでの順序は
-`examples/behavior/consolehold.behavior.ts` で固定して
-います）。
+Paper が保留します。あとに続く文からは、その結果が見えません。
+
+```ts
+command("reward", null, [
+  loopPlayers([
+    executeConsoleCommand(fmt("give ", nameOf(loopPlayer()), " dirt 5")),
+    broadcast(itemCountIn(loopPlayer(), item("dirt"))), // 5 ではなく 0
+  ]),
+]),
+```
+
+- 同じ理由で、同じ位置への `setblock` のあとに `setBlockAt` を
+  書いても、最後に残るのは `setblock` の結果です。
+- 外側のコマンドを打ったのがプレイヤーでもコンソールでも同じ
+  です。本体から呼んだ関数の中も、本体の中と同じです。
+- **書いた順に動かすには**、最初のコマンドの前に
+  `wait(1, "ticks")` を置くか、同じことをする文（`give`、
+  `setBlockAt`）があればそちらを使ってください。文はいつも
+  その場で動きます。
+- `wait` のあと、`every(...)` の中、測ったイベント（`onJoin` と
+  `onToggleSneak`）の中では、その場で実行されます。
+
+（Paper 1.21.11 の Skript 2.17.1 とエンジンで測り、結果は同じ
+でした。コマンドの本体での順序は
+`examples/behavior/consolehold.behavior.ts` で固定しています。）

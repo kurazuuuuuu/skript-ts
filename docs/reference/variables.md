@@ -58,7 +58,11 @@ survives), and the engine mirrors it, including not scheduling
 a save at all when only memory variables change. The value
 lives for the session: it survives a script reload (probed
 under Skript; the engine's store likewise survives its own
-script reload) and is gone at a restart. `memoryList(name)` is the whole-list form —
+script reload) and is gone at a restart — silently: nothing
+is written anywhere, so after the restart the variable simply
+reads as not set, exactly like one that was never stored.
+Anything that must survive a restart belongs in `variable()`
+instead. `memoryList(name)` is the whole-list form —
 `listVar()` under the same `-` name, holding exactly the
 entries `memoryVar(name, index)` addresses.
 Both reject an empty name and a name that already starts with

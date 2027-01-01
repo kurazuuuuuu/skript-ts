@@ -44,11 +44,11 @@ unverified.
   semantics probed against the real Skript 2.17.1 (never guessed).
 - **Gameplay surface** — events with literal type filters, items /
   inventories / chest GUIs (including inventory drags, slot
-  add/remove and enchantments), world operations and periodical
-  triggers, player state and effects, typed command definitions,
+  add/remove and enchantments), world operations, world borders
+  and periodical triggers, player state and effects, typed command definitions,
   titles / action bars / boss bars, and timespans as values.
 - **Engine builtins** — major addon features reimplemented natively
-  inside the engine: a WebSocket client and world borders (MundoSK),
+  inside the engine: a WebSocket client (MundoSK),
   named timers (SharpSK), SQL data sources (skript-db), a sandboxed
   text-file core (skUtilities), PlaceholderAPI bridging (Ersatz),
   plus HTTP requests and `env()` — a skript-ts original extension.
@@ -122,7 +122,11 @@ beside the project and build it once — see the init output). Its
 `./server` with the engine jar placed (provision one there first);
 `build` needs no server. Behavior tests (`verify`) additionally need
 the optional `mineflayer` peer dependency (`pnpm add -D mineflayer`);
-production installs skip it.
+production installs skip it. With pnpm 11 or newer, installing
+skript-ts into a project stops with `ERR_PNPM_IGNORED_BUILDS` until
+dependency build scripts are approved — run `pnpm approve-builds`
+and approve `esbuild` (which tsx uses), or allow it beforehand in
+the project's `pnpm-workspace.yaml` (`allowBuilds: { esbuild: true }`).
 
 Sample programs live in [`examples/`](examples/): 28 programs covering
 the welcome flow, kit / spawn / custom commands, a chat-log relay, a

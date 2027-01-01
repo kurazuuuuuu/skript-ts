@@ -10,3 +10,25 @@ command /holdend:
     trigger:
         execute console command "tellraw @a ""[hold] console 3"""
         send "[hold] script 3" to player
+
+command /holdcount:
+    trigger:
+        loop all players:
+            execute console command "give %name of loop-player% dirt 5"
+            broadcast "[hold] command: %amount of dirt in loop-player%"
+
+command /holdcountwait:
+    trigger:
+        wait 1 ticks
+        loop all players:
+            execute console command "give %name of loop-player% diamond 5"
+            broadcast "[hold] after a wait: %amount of diamond in loop-player%"
+
+function hold_count():
+    loop all players:
+        execute console command "give %name of loop-player% stone 5"
+        broadcast "[hold] function: %amount of stone in loop-player%"
+
+command /holdcountfn:
+    trigger:
+        hold_count()
