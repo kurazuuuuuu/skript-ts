@@ -141,7 +141,9 @@ frame (`localVar(name, i1, i2, ...)`).
 One Skript-mode caveat, pinned by verify: a multi-level
 variable whose segments are string **literals** does not parse
 inside string interpolation under Skript 2.17.1
-(`%{vindex::%"a"%::%"b"%}%` is a load error); expression
+(`%{vindex::%"a"%::%"b"%}%` is a load error), so the emitter
+refuses that shape in a message at build time instead;
+expression
 segments (variables, arguments, player, ...) interpolate fine,
 and literal segments are fine in value positions. The engine
 has no such restriction.

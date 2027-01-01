@@ -117,6 +117,11 @@ describe("build-time tables (feedback #8)", () => {
     expect(() => table("t", { 'a"b': 1 })).toThrow(RangeError);
     expect(() => table("t", { " lead": 1 })).toThrow(RangeError);
     expect(() => table("t", { "": 1 })).toThrow(RangeError);
+    // A control character inside a key would split the emitted line.
+    expect(() => table("t", { "a\nb": 1 })).toThrow(RangeError);
+    expect(() => table("t", { "a\tb": 1 })).toThrow(RangeError);
+    expect(() => table("t", { "a\rb": 1 })).toThrow(RangeError);
+    expect(() => price.get("a\nb")).toThrow(RangeError);
   });
 
   it("rejects names it cannot store under", () => {
@@ -134,6 +139,36 @@ describe("build-time tables (feedback #8)", () => {
     expect(() => price.get(" lead")).toThrow(RangeError);
     expect(() => price.get(Number.NaN)).toThrow(RangeError);
     expect(() => price.get(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it("str()/fmt() literal keys take the literal-key rules and emit bare", () => {
+    expect(() => price.get(str("a:b"))).toThrow(RangeError);
+    expect(() => price.get(str("a%b"))).toThrow(RangeError);
+    expect(() => price.get(str("a\nb"))).toThrow(RangeError);
+    expect(() => price.get(fmt("a:b"))).toThrow(RangeError);
+    expect(price.get(str("bread"))).toEqual(price.get("bread"));
+    expect(price.get(fmt("bread"))).toEqual(price.get("bread"));
+    expect(price.get(fmt("05"))).toEqual(price.get("05"));
+    expect(
+      emit(
+        script(
+          price,
+          onJoin([
+            broadcast(fmt("x=", price.get(fmt("bread")))),
+            set(variable("b"), price.get(str("05"))),
+          ]),
+        ),
+      ),
+    ).toBe(
+      "on load:\n" +
+        "    delete {-price::*}\n" +
+        "    set {-price::bread} to 5\n" +
+        "    set {-price::apple} to 3\n" +
+        "\n" +
+        "on join:\n" +
+        '    broadcast "x=%{-price::bread}%"\n' +
+        "    set {b} to {-price::5}\n",
+    );
   });
 
   it("numeric keys emit in canonical form on both sides", () => {

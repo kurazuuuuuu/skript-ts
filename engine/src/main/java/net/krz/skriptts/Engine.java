@@ -579,33 +579,15 @@ final class Engine extends Evaluator {
             byName.computeIfAbsent(name, k -> new ArrayList<>()).add(top);
         }
         this.functions = byName;
-        // Area definitions (ext-events U3, engine-only): the
-        // corner expressions are evaluated once, here at load
-        // time, in a blank context (they are location expressions
-        // by contract). A definition whose corners do not both
-        // evaluate to locations in the same world is dropped with
-        // a warning.
-        List<AreaDef> areas = new ArrayList<>();
-        for (Map<String, Object> top : topLevels) {
-            if (!"defineArea".equals(kind(top))) continue;
-            String name = str(top.get("name"));
-            Ctx blank = new Ctx();
-            Object c1 = evalExpr(node(top.get("corner1")), blank);
-            Object c2 = evalExpr(node(top.get("corner2")), blank);
-            if (name == null || !(c1 instanceof Location a) || !(c2 instanceof Location b)
-                    || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
-                logger.warning("skript-ts: defineArea '" + name + "' ignored; its corners are not two locations in one world");
-                continue;
-            }
-            areas.add(new AreaDef(name, a, b));
-        }
-        this.areaDefs = areas;
         // Table definitions (feedback #8): each is allocated
         // once here into a normalized-key map; lookups read
-        // through it however many there are. Keys normalize by
-        // indexSegment — the variable-index rules — so a lookup
-        // by "BREAD", 5 or "5" lands on the same entry as under
-        // Skript. A duplicate definition replaces the earlier one;
+        // through it however many there are. Entry keys take
+        // the builder's canonical form (tableEntrySegment), so
+        // a literal lookup by "BREAD", 5 or "05" lands on the
+        // same entry as under Skript, while a runtime text key
+        // is used verbatim (probed on 2.17.1: "05" arriving
+        // from a variable misses the 5 entry). A duplicate
+        // definition replaces the earlier one;
         // within one, a normalized duplicate keeps its first
         // entry (the builder rejects both at build time, so
         // this only guards hand-written IR).
@@ -637,11 +619,33 @@ final class Engine extends Evaluator {
                 // into formatting at load, exactly as a string
                 // literal node does under both runtimes.
                 if (value instanceof String text) value = Texts.colorize(text);
-                entries.putIfAbsent(indexSegment(key), value);
+                entries.putIfAbsent(tableEntrySegment(key), value);
             }
             tableDefs.put(name, entries);
         }
         this.tables = tableDefs;
+        // Area definitions (ext-events U3, engine-only): the
+        // corner expressions are evaluated once, here at load
+        // time, in a blank context (they are location expressions
+        // by contract). A definition whose corners do not both
+        // evaluate to locations in the same world is dropped with
+        // a warning. Tables are built first (above), so a corner
+        // may read one.
+        List<AreaDef> areas = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"defineArea".equals(kind(top))) continue;
+            String name = str(top.get("name"));
+            Ctx blank = new Ctx();
+            Object c1 = evalExpr(node(top.get("corner1")), blank);
+            Object c2 = evalExpr(node(top.get("corner2")), blank);
+            if (name == null || !(c1 instanceof Location a) || !(c2 instanceof Location b)
+                    || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
+                logger.warning("skript-ts: defineArea '" + name + "' ignored; its corners are not two locations in one world");
+                continue;
+            }
+            areas.add(new AreaDef(name, a, b));
+        }
+        this.areaDefs = areas;
     }
 
     /** A named cuboid area (ext-events U3): the two corners normalized to min/max block coordinates. */
@@ -1219,6 +1223,168 @@ final class Engine extends Evaluator {
         String s = stringify(index).toLowerCase(Locale.ROOT);
         Double numeric = parseNumberText(s);
         return numeric != null ? formatNumber(numeric) : s;
+    }
+
+    /**
+     * The storage segment of a table entry key: the builder's
+     * canonical form, which the emitted .sk writes bare. Entry
+     * keys are literals, so numeric texts canonicalize exactly
+     * as the builder reads them (JavaScript Number): "05" and
+     * "0x10" land on "5" and "16", while "1d" — a number to
+     * Double.parseDouble but not to JavaScript — stays "1d".
+     * Other texts store lowercased.
+     */
+    static String tableEntrySegment(String key) {
+        Double numeric = parseJsFiniteNumber(key);
+        return numeric != null ? tableFormatNumber(numeric) : key.toLowerCase(Locale.ROOT);
+    }
+
+    /** The segment of a literal table lookup key (a string or number node): the entry form it addresses in the .sk. */
+    static String tableLiteralSegment(Object key) {
+        if (key instanceof Number n) return tableFormatNumber(n.doubleValue());
+        if (key instanceof String s) return tableEntrySegment(s);
+        return String.valueOf(key).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The segment of a runtime table lookup key, matching what
+     * the emitted .sk does with an expression index: a number
+     * stores in its plain form, any other value in its text
+     * form lowercased, verbatim — a numeric text arriving from
+     * a variable is NOT canonicalized ("05" misses the 5
+     * entry, probed on Skript 2.17.1), unlike a literal key.
+     */
+    String tableRuntimeSegment(Object key) {
+        if (key == null) return "";
+        if (key instanceof Number n) return formatNumber(n.doubleValue());
+        if (playerKeysUseUuid && key instanceof OfflinePlayer op) {
+            return op.getUniqueId().toString();
+        }
+        return stringify(key).toLowerCase(Locale.ROOT);
+    }
+
+    /** The builder's table number form: whole numbers bare below 1e15, others at most two decimals (or JS exponential at 1e21+). */
+    private static String tableFormatNumber(double n) {
+        if (Double.isFinite(n) && n == Math.rint(n) && Math.abs(n) < 1e15) {
+            return Long.toString((long) n);
+        }
+        if (!Double.isFinite(n)) return formatNumber(n);
+        if (Math.abs(n) >= 1e21) return jsExponential(n);
+        // JavaScript's toFixed rounds the exact binary value
+        // (1.005 -> "1.00"), which String.format's decimal
+        // rounding does not (it prints "1.01"), so round the
+        // exact value the way toFixed does.
+        String formatted = new java.math.BigDecimal(n)
+                .setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+        if (formatted.indexOf('.') >= 0) {
+            formatted = formatted.replaceAll("0+$", "").replaceAll("\\.$", "");
+        }
+        // JavaScript's toFixed keeps the sign of a value that
+        // rounds to zero ("-0.001" -> "-0"); BigDecimal has no
+        // negative zero, so restore it.
+        if (formatted.equals("0") && n < 0) return "-0";
+        return formatted;
+    }
+
+    /** JavaScript's Number-to-string exponential form, as `toFixed` falls back to it at 1e21 and above. */
+    private static String jsExponential(double n) {
+        String raw = Double.toString(n);
+        int e = raw.indexOf('E');
+        if (e < 0) return raw;
+        String mantissa = raw.substring(0, e).replaceAll("\\.0$", "").replaceAll("0+$", "").replaceAll("\\.$", "");
+        int exponent = Integer.parseInt(raw.substring(e + 1));
+        return mantissa + "e" + (exponent < 0 ? "-" : "+") + Math.abs(exponent);
+    }
+
+    /**
+     * The finite number JavaScript's Number() reads from this
+     * text, or null: decimal forms, 0x/0b/0o integers and a
+     * sign are numbers; suffixes ("1d"), underscores, hex
+     * floats and non-finite results are not. Surrounding
+     * JavaScript whitespace is trimmed.
+     */
+    private static Double parseJsFiniteNumber(String s) {
+        if (s == null) return null;
+        String t = trimJsWhitespace(s);
+        if (t.isEmpty()) return null;
+        int start = 0;
+        boolean negative = false;
+        if (t.charAt(0) == '+' || t.charAt(0) == '-') {
+            negative = t.charAt(0) == '-';
+            start = 1;
+            if (t.length() == 1) return null;
+        }
+        String rest = t.substring(start);
+        if (rest.equals("Infinity")) return null;
+        if (rest.length() > 2 && rest.charAt(0) == '0') {
+            char kind = rest.charAt(1);
+            int radix = kind == 'x' || kind == 'X' ? 16
+                    : kind == 'b' || kind == 'B' ? 2
+                    : kind == 'o' || kind == 'O' ? 8 : 0;
+            if (radix != 0) {
+                // JavaScript signs only the decimal form:
+                // Number("-0x10") is NaN, so a signed radix
+                // form is a text key here, not a number.
+                if (start > 0) return null;
+                String digits = rest.substring(2);
+                for (int i = 0; i < digits.length(); i++) {
+                    if (Character.digit(digits.charAt(i), radix) < 0) return null;
+                }
+                double value = new java.math.BigInteger(digits, radix).doubleValue();
+                if (!Double.isFinite(value)) return null;
+                return negative ? -value : value;
+            }
+        }
+        // Decimal grammar: digits with an optional fraction, or
+        // a fraction, then an optional exponent — at least one
+        // digit overall. Validated by hand so Java-only forms
+        // ("1d", hex floats) never reach Double.parseDouble.
+        int i = 0;
+        int digits = 0;
+        while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+            i++;
+            digits++;
+        }
+        if (i < rest.length() && rest.charAt(i) == '.') {
+            i++;
+            while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+                i++;
+                digits++;
+            }
+        }
+        if (digits == 0) return null;
+        if (i < rest.length() && (rest.charAt(i) == 'e' || rest.charAt(i) == 'E')) {
+            i++;
+            if (i < rest.length() && (rest.charAt(i) == '+' || rest.charAt(i) == '-')) i++;
+            int exponentDigits = 0;
+            while (i < rest.length() && rest.charAt(i) >= '0' && rest.charAt(i) <= '9') {
+                i++;
+                exponentDigits++;
+            }
+            if (exponentDigits == 0) return null;
+        }
+        if (i != rest.length()) return null;
+        try {
+            double value = Double.parseDouble(t);
+            return Double.isFinite(value) ? value : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /** Trim the whitespace JavaScript's Number() trims (StringNumericLiteral). */
+    private static String trimJsWhitespace(String s) {
+        int start = 0;
+        int end = s.length();
+        while (start < end && isJsWhitespace(s.charAt(start))) start++;
+        while (end > start && isJsWhitespace(s.charAt(end - 1))) end--;
+        return s.substring(start, end);
+    }
+
+    private static boolean isJsWhitespace(char c) {
+        return c == ' ' || (c >= '\t' && c <= '\r') || c == '\u00a0' || c == '\u1680'
+                || (c >= '\u2000' && c <= '\u200a') || c == '\u2028' || c == '\u2029'
+                || c == '\u202f' || c == '\u205f' || c == '\u3000' || c == '\ufeff';
     }
 
     /** Inverse of indexSegment: a numeric segment decodes to a number, anything else to text. */

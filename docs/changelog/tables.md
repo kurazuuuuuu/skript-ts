@@ -1,3 +1,5 @@
 ### Added: tables
 
 `table(name, entries)` (feedback #8) defines a build-time read-only table — `const price = table("price", { bread: 5, apple: 3 })`, then `price.get(id)` or `price.get(id, 0)`. The entries are stored once (an `on load` fill of memory variables under Skript, one map in the engine) however often they are read, instead of a `when` chain per lookup. Keys follow Skript's variable-index rules (case-insensitive, numeric texts unified), and keys differing only by case are a build error. See [the reference](/docs/reference/tables.md).
+
+**Fixed:** table keys now match in both runtimes for the forms Skript was probed on (2.17.1). Literal numeric keys canonicalize as the builder reads them in the engine too (`"0x10"` is the `16` entry, `"1d"` stays its own key), while a numeric text arriving from a variable is used verbatim in both (`"05"` held in a variable misses the `5` entry). Keys with control characters are a build error, `str(...)`/`fmt(...)` literal keys take the literal-key rules and emit bare, and a `defineArea` corner may now read a table in the engine, since the tables are built first.

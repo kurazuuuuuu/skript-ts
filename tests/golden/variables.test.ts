@@ -187,7 +187,7 @@ describe("multi-level variable indices (ext-varindex)", () => {
           onJoin([
             scratch.set(str("a"), str("b"), 7),
             scratch.delete(str("a"), str("b")),
-            send(player(), fmt("s=", scratch.get(str("a"), str("b")))),
+            set(localVar("out"), scratch.get(str("a"), str("b"))),
           ]),
         ),
       ),
@@ -195,8 +195,14 @@ describe("multi-level variable indices (ext-varindex)", () => {
       "on join:\n" +
         '    set {_scratch::%"a"%::%"b"%} to 7\n' +
         '    delete {_scratch::%"a"%::%"b"%}\n' +
-        '    send "s=%{_scratch::%"a"%::%"b"%}%" to player\n',
+        '    set {_out} to {_scratch::%"a"%::%"b"%}\n',
     );
+    // The same quoted indices inside a message interpolation
+    // fail to load on Skript 2.17.1 (probed), so they refuse
+    // at build time instead.
+    expect(() =>
+      emit(script(onJoin([send(player(), fmt("s=", scratch.get(str("a"), str("b"))))]))),
+    ).toThrow(/cannot be embedded in a message/);
   });
 });
 
