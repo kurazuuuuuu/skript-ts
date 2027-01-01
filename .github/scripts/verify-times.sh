@@ -9,10 +9,14 @@
 set -uo pipefail
 
 mkdir -p "$1"
-# Nobody but this repository starts these events, whatever a fork calls
-# its branch. A daily run that had nothing to do left no results.
-runs="$(gh api "repos/$REPO/actions/workflows/verify.yml/runs?branch=main&status=completed&per_page=50" --jq \
-    '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id][:5][]')" || runs=""
+# Looked up by the name of the results: there can be any number of daily
+# runs in between that had nothing to do. Pull requests leave none, and a
+# fork may call its branch main, but not be this repository.
+runs="$(for name in engine-1 engine; do
+    gh api "repos/$REPO/actions/artifacts?name=verify-results-$name&per_page=100" --jq \
+        '[.artifacts[] | select(.expired | not) | .workflow_run
+          | select(.head_branch == "main" and .head_repository_id == .repository_id) | .id][:3][]'
+done)" || runs=""
 for run in $runs; do
     if gh run download "$run" --repo "$REPO" --pattern 'verify-results-*' --dir "$1"; then
         echo "times: run $run"

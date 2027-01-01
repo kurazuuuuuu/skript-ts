@@ -1,5 +1,7 @@
 import { defineBehavior } from "../../src/behavior.js";
 
+// samples: none
+
 // The tools of src/behavior.ts themselves, against the real server:
 // what they assume of its answers and packets (the wording of
 // `execute if entity`, the unknown-command reply, click events, names,

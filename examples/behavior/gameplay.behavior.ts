@@ -1,5 +1,8 @@
 import { defineBehavior, type BehaviorBot, type ClickTarget } from "../../src/behavior.js";
 
+// eventctx.ts sets the damage of every hit, which is measured here.
+// samples: eventctx
+
 // gameplay.ts (phase 14): gameplay events — block break / place,
 // right / left click, damage — exercised with real bot actions:
 // the bot digs, places, clicks and fights, and the world's state
