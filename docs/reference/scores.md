@@ -64,6 +64,9 @@ by default, and there are two differences:
 | `fadeOut`        | 0       | how many measures it fades over, from the bar line on |
 | `now`            | `false` | at once, without waiting for the bar line             |
 
+For music that follows the players from place to place, see
+[Background music](bgm.md), which is made of scores.
+
 ## When it changes
 
 - A score begins and ends on the next bar line of what the player is

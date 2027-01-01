@@ -88,6 +88,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Sound and music](reference/audio.md)
 - [Scores](reference/scores.md) (engine-only) — music that begins, ends
   and fades on bar lines, and changes without a break
+- [Background music](reference/bgm.md) (engine-only) — scenes that follow
+  the players from place to place
 - [Display effects and boss bars](reference/titles-and-boss-bars.md) —
   titles, action bars, boss bars
 - [Resource packs](reference/resource-packs.md)

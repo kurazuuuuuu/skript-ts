@@ -31,3 +31,5 @@ export { defineNpc } from "./npc/define.js";
 export type { Npc, NpcChoice, NpcNode, NpcOptions, NpcPath } from "./npc/define.js";
 export { defineBoss } from "./boss/define.js";
 export type { Boss, BossArena, BossCtx, BossOptions, BossPhase, BossSkill } from "./boss/define.js";
+export { defineBgm, keysBlend } from "./bgm/define.js";
+export type { Bgm, BgmOptions, BgmScene, MusicKey } from "./bgm/define.js";
