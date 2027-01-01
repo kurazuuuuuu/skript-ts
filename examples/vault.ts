@@ -6,11 +6,14 @@ import {
   fmt,
   give,
   ifElse,
+  item,
+  num,
   player,
   script,
   send,
   stopTrigger,
   unless,
+  withAmount,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 
@@ -45,6 +48,17 @@ export const economy = definePluginApi({
       args: { player: "player", amount: "number" },
       call: "withdrawPlayer($player, $amount).transactionSuccess()",
     },
+  },
+});
+
+// The test plugin's own statics, for the item-argument probe: what
+// stack a call receives when the script passes a bare item name.
+const items = definePluginApi({
+  namespace: "testitems",
+  plugin: "SkriptTsTest",
+  statics: "net.krz.skriptts.testplugin.TestPlugin",
+  expressions: {
+    describe: { args: { item: "item" }, returns: "text", call: "describeItem($item)" },
   },
 });
 
@@ -88,6 +102,14 @@ export const vaultScript: Script = script(
       ),
     ],
   ),
+  command("vaultitems", null, [
+    send(player(), fmt("bare=", items.describe({ item: item("stone pickaxe") }))),
+    send(
+      player(),
+      fmt("counted=", items.describe({ item: withAmount(item("stone pickaxe"), num(3)) })),
+    ),
+    send(player(), fmt("air=", items.describe({ item: item("air") }))),
+  ]),
   command("vaultbuy", null, [
     unless(
       economy.take({ player: player(), amount: 50 }),

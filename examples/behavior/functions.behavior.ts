@@ -143,6 +143,14 @@ export default defineBehavior(async (t) => {
     // literal the text one (both probed on Skript).
     m = await cmd("/ovitem");
     await waitNew(bot, m, "ov=item:stone pickaxe", 8000);
+
+    // With the item overload declared first, a text command
+    // argument still picks the text overload, and a bare item
+    // name still picks the item one.
+    m = await cmd("/ov2t stone");
+    await waitNew(bot, m, "ov2=text:stone", 8000);
+    m = await cmd("/ov2item");
+    await waitNew(bot, m, "ov2=item:stone pickaxe", 8000);
   } finally {
     bot.disconnect();
   }

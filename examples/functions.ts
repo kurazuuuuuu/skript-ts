@@ -130,6 +130,10 @@ export const functionsScript: Script = script(
   defineFunction("ov", [param("a", "number")], "text", [returnValue(fmt("num:", localVar("a")))]),
   defineFunction("ov", [param("a", "text")], "text", [returnValue(fmt("text:", localVar("a")))]),
   defineFunction("ov", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  // The item overload declared first: a text-typed argument must
+  // still pick the text overload (Skript resolves it statically).
+  defineFunction("ov2", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  defineFunction("ov2", [param("a", "text")], "text", [returnValue(fmt("text:", localVar("a")))]),
   // A bare item name binds to an item parameter (probed on Skript:
   // inside, it is a stack of one whose type is the material and
   // whose amount is 1; a bare `air` is the empty stack).
@@ -218,4 +222,6 @@ export const functionsScript: Script = script(
     send(player(), fmt("tool=[", call("itemDesc", toolOf(player())), "]")),
   ]),
   command("ovitem", null, [send(player(), fmt("ov=", call("ov", item("stone pickaxe"))))]),
+  command("ov2t", "text", [send(player(), fmt("ov2=", call("ov2", argument(1))))]),
+  command("ov2item", null, [send(player(), fmt("ov2=", call("ov2", item("stone pickaxe"))))]),
 );

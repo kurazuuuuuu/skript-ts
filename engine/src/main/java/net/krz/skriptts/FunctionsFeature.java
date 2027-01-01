@@ -3,7 +3,6 @@ package net.krz.skriptts;
 import net.krz.skriptts.Engine.Ctx;
 import net.krz.skriptts.Engine.Store;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -196,9 +195,7 @@ final class FunctionsFeature extends Feature {
     private static ItemStack asItemValue(Object value, String kind) {
         if (value instanceof ItemStack stack) return stack;
         if (value instanceof String name && !"string".equals(kind) && !"format".equals(kind)) {
-            Material material = Items.resolveMaterial(name);
-            if (material == null) return null;
-            return material.isAir() ? new ItemStack(material) : Items.toItemStack(name);
+            return Items.itemNameStack(name);
         }
         return null;
     }
@@ -272,9 +269,20 @@ final class FunctionsFeature extends Feature {
         }
         if ("object".equals(ptype)) return 1;
         // A bare item name scores for `item` and against `text`, a
-        // text literal the other way (probed overload dispatch);
-        // an item name from any other expression scores by shape.
-        if ("item".equals(ptype)) return asItemValue(value, kind) != null ? 3 : -10;
+        // text literal the other way (probed overload dispatch).
+        // A material name from any other expression (a variable, a
+        // text argument, a text local) scores for both shapes but
+        // below an exact text: where Skript knows the type
+        // statically it picks the text overload, and a variable
+        // call is ambiguous there, so the text overload wins the
+        // tie the runtime shape cannot settle.
+        if ("item".equals(ptype)) {
+            if (value instanceof ItemStack) return 3;
+            if (value instanceof String && asItemValue(value, kind) != null) {
+                return "item".equals(kind) ? 3 : 2;
+            }
+            return -10;
+        }
         if ("text".equals(ptype)) return value instanceof String && !"item".equals(kind) ? 3 : -10;
         return typeMatches(ptype, value) ? 3 : -10;
     }

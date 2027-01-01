@@ -154,9 +154,10 @@ final class ExtensionsFeature extends Feature {
 
         @Override
         public ItemStack item(String arg) {
-            // A bare item name materializes to its stack of one,
-            // as a stack is cloned: both are the script's item value.
-            return Items.toItemStack(value(arg));
+            // A bare item name materializes to its stack of one;
+            // a stack passes through, anything else is no item.
+            Object v = value(arg);
+            return v instanceof ItemStack i ? i : v instanceof String s ? Items.itemNameStack(s) : null;
         }
 
         @Override
