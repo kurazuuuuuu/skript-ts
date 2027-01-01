@@ -306,6 +306,9 @@ export default defineBehavior(async (t) => {
   await t.console("difficulty easy");
   await t.console("time set 1000");
   await t.console("kill @e[type=minecraft:slime]");
+  // A fed player has the first health back half a second after a hit,
+  // which on a slow server is before the health is read below.
+  await t.console("gamerule natural_health_regeneration false");
   const attacker = await t.connect("AttackBot");
   try {
     // Bare fists only: the welcome sample's wooden sword would
@@ -381,6 +384,7 @@ export default defineBehavior(async (t) => {
     }
   } finally {
     attacker.disconnect();
+    await t.console("gamerule natural_health_regeneration true");
   }
   await t.sleep(1000); // let the player slot free up
 
