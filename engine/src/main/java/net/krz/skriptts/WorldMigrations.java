@@ -483,6 +483,7 @@ final class WorldMigrations {
                     // Equal blocks stay as they are, contents of chests included.
                     if (block.getBlockData().equals(data)) continue;
                     // No physics, like paint(): sand stays up, water stays put.
+                    Blocks.emptyBefore(data.getMaterial(), block);
                     block.setBlockData(data, false);
                     written++;
                 }

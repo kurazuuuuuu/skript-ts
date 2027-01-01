@@ -67,9 +67,14 @@ export default defineBehavior(async (t) => {
     // A container disappears with what is in it.
     await t.console("setblock 1205 -60 1201 chest");
     await t.console("item replace block 1205 -60 1201 container.0 with diamond 5");
+    await t.console(
+      'setblock 1206 -60 1201 furnace{RecipesUsed:{"minecraft:iron_ingot_from_smelting_raw_iron":64}}',
+    );
     await run("fbbuild", "320");
     await expectBlock([1205, -60, 1201], "stone");
     if (bot.countEntities("item") !== 0) throw new Error("the chest dropped its content");
+    if (bot.countEntities("experience_orb") !== 0)
+      throw new Error("the furnace dropped experience");
 
     await run("fbcollapse", "16"); // the lowest layer, filled last
     await expectBlock([1204, -41, 1200], null);
@@ -116,6 +121,7 @@ export default defineBehavior(async (t) => {
     // Blocks that react would look into the next chunk, and load it.
     await t.console("forceload add 9600 1208");
     await t.sleep(3000);
+    await t.console("setblock 9647 -60 1208 air"); // from an earlier run
     await run("fbedge", "loaded", "0", "1", "still not loaded");
     await t.console("forceload remove 9600 1208");
     await run("fbbeyond", "0", "0");
