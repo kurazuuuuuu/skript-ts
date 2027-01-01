@@ -32,14 +32,15 @@ async function waitNew(
 export default defineBehavior(async (t) => {
   const bot = await t.connect("Fish2Bot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
     await t.console("clear Fish2Bot");
     await t.console("difficulty peaceful");
     await t.console("time set 1000");
     // Own pond, east of part 1's (teleport first so the
     // chunks load and the fills land).
     await t.console("tp Fish2Bot 560.5 -50 499.5");
-    await t.sleep(1500);
+    await t.waitForLoaded(548, 488, 572, 512);
+    await t.passTicks(30);
     await t.console("fill 548 -64 488 572 -64 512 stone");
     // Clear the natural terrain above the floor (this site's
     // surface is ~y=-60) so the basin is the artificial one —
@@ -51,11 +52,11 @@ export default defineBehavior(async (t) => {
     // diagnosis).
     await t.console("fill 548 -63 498 550 -61 500 stone");
     await t.console("tp Fish2Bot 549.5 -60 499.5");
-    await t.sleep(800);
+    await t.passTicks(16);
     await t.console("give Fish2Bot fishing_rod 1");
     await bot.equipItem("fishing_rod");
     await t.console("enchant Fish2Bot minecraft:lure 3");
-    await t.sleep(500);
+    await t.passTicks(10);
 
     // ---------------------------------------------------------
     // Escape: cast, wait for the bite broadcast, then do NOT
@@ -63,17 +64,17 @@ export default defineBehavior(async (t) => {
     // original, probed) and the fish gets away on its own.
     // ---------------------------------------------------------
     await bot.lookAtPoint(560, -61.3, 499.5);
-    await t.sleep(500); // let the rotation settle before casting
+    await t.passTicks(10); // let the rotation settle before casting
     const m = bot.messages.length;
     bot.activateItem();
     await waitNew(bot, m, "fish bite", 75_000);
-    await t.sleep(2500);
+    await t.passTicks(50);
     await waitNew(bot, m, "fish escaped", 15_000);
     await waitNew(bot, m, "fish state fish escape", 10_000);
     bot.activateItem(); // reel the empty line back in
-    await t.sleep(400);
+    await t.passTicks(8);
     bot.deactivateItem();
-    await t.sleep(500);
+    await t.passTicks(10);
 
     // ---------------------------------------------------------
     // Entity hooked: a zombie stands in the pond a few
@@ -84,28 +85,28 @@ export default defineBehavior(async (t) => {
     // ---------------------------------------------------------
     await t.console("difficulty easy");
     await t.console("tp Fish2Bot 549.5 -60 499.5");
-    await t.sleep(400);
+    await t.passTicks(8);
     await t.console("setblock 552 -62 499 stone");
     await t.console("summon zombie 552.5 -61 499.5 {NoAI:1b}");
-    await t.sleep(800);
+    await t.passTicks(16);
     // Three blocks out, exactly the geometry the probes
     // hooked with: at four blocks the cast overshoots the
     // zombie and the reel-in sweep misses it.
     await bot.lookAtPoint(552.5, -60.6, 499.5);
-    await t.sleep(500);
+    await t.passTicks(10);
     let hooked = false;
     for (let i = 0; i < 3 && !hooked; i++) {
       const h = bot.messages.length;
       bot.activateItem();
-      await t.sleep(1600);
+      await t.passTicks(32);
       bot.activateItem();
-      await t.sleep(400);
+      await t.passTicks(8);
       bot.deactivateItem();
       try {
         await waitNew(bot, h, "hooked zombie", 6_000);
         hooked = true;
       } catch {
-        await t.sleep(1000); // not this cast; try again
+        await t.passTicks(20); // not this cast; try again
       }
     }
     if (!hooked) throw new Error("the hook never caught the zombie in 3 casts");

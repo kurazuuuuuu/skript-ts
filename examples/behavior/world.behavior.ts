@@ -17,11 +17,12 @@ export default defineBehavior(async (t) => {
     // loaded and the fills land.
     await t.console("difficulty peaceful");
     await t.console("tp WorldBot 300.5 -60 300.5");
-    await t.sleep(500);
+    await t.waitForLoaded(296, 296, 304, 304);
+    await t.passTicks(10);
     await t.console("fill 296 -61 296 304 -61 304 stone");
     await t.console("fill 296 -60 296 304 -56 304 air");
     await t.console("tp WorldBot 300.5 -60 300.5");
-    await t.sleep(500);
+    await t.passTicks(10);
     await t.console("clear WorldBot");
 
     // Messages are matched only after a mark: the buffer keeps
@@ -45,7 +46,7 @@ export default defineBehavior(async (t) => {
     };
     const chat = async (text: string): Promise<void> => {
       bot.chat(text);
-      await t.sleep(600); // pace commands (Paper command-spam kick)
+      await t.passTicks(12); // pace commands (Paper command-spam kick)
     };
 
     // -- Periodical heartbeat: two fresh firings, ~3s apart. --
@@ -141,7 +142,7 @@ export default defineBehavior(async (t) => {
             `timed out waiting for block at ${x}, ${y}, ${z} to become ${name ?? "air"}; saw ${bot.blockNameAt(x, y, z) ?? "air"}`,
           );
         }
-        await t.sleep(200);
+        await t.passTicks(4);
       }
     };
     await waitBlock(302, -60, 300, "stone");
@@ -157,7 +158,7 @@ export default defineBehavior(async (t) => {
     await waitMsg(mark, /cleared/);
     await waitBlock(302, -60, 300, null);
     await waitBlock(302, -59, 300, null);
-    await t.sleep(300);
+    await t.passTicks(6);
     if (bot.visibleEntities().some((e) => e.type === "item")) throw new Error("the chest dropped");
 
     await t.console("difficulty easy");

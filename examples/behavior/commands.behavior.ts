@@ -15,7 +15,7 @@ export default defineBehavior(async (t) => {
   const b = await t.connect("CmdB");
   try {
     await t.console("op CmdA");
-    await t.sleep(500);
+    await t.passTicks(10);
 
     // Messages are matched only after a mark: the buffer keeps
     // everything a bot has ever received, including ambient
@@ -44,7 +44,7 @@ export default defineBehavior(async (t) => {
     const chat = async (bot: BehaviorBot, text: string): Promise<number> => {
       const mark = bot.messages.length;
       bot.chat(text);
-      await t.sleep(800); // pace commands (Paper command-spam kick)
+      await t.passTicks(16); // pace commands (Paper command-spam kick)
       return mark;
     };
     const expectNone = async (
@@ -53,7 +53,7 @@ export default defineBehavior(async (t) => {
       pattern: RegExp,
       what: string,
     ): Promise<void> => {
-      await t.sleep(700);
+      await t.passTicks(14);
       for (let i = mark; i < bot.messages.length; i++) {
         if (pattern.test(bot.messages[i]!)) {
           throw new Error(`unexpected ${what}: ${bot.messages[i]}`);

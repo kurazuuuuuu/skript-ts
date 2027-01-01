@@ -47,7 +47,7 @@ function expectGap(actualMs: number, minMs: number, what: string): void {
 export default defineBehavior(async (t) => {
   const bot = await t.connect("ListBot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
 
     // This test is command-dense: an unpaced burst gets the bot
     // kicked by the server's command-spam protection (observed in
@@ -57,7 +57,7 @@ export default defineBehavior(async (t) => {
     // full second of pacing after it.
     const cmd = async (text: string): Promise<void> => {
       bot.chat(text);
-      await t.sleep(1000);
+      await t.passTicks(20);
     };
 
     let mark = bot.messages.length;

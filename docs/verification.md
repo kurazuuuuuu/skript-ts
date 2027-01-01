@@ -290,6 +290,15 @@ await t.waitUntil(
   pass first. After a chat message (not a command) wait for what the
   script does with it, because the server handles chat on the side and
   the marker could overtake it; `expectNone` insists on that.
+- To let a script's `wait` or `every`, or an effect, go by, use
+  `t.passTicks(n)`: the server runs those ticks as fast as it can
+  (`/tick sprint`), 100 of them in about 0.1 s, and skips none. What goes
+  by the clock does not pass with them: a bot that walks, falls or digs, a
+  web request, `now()`, a command's cooldown. Wait for what these cause,
+  or by the clock, with `t.sleep(ms)`.
+- Before a `fill` or the like that follows a teleport or `/forceload`,
+  wait for the chunks with `t.waitForLoaded(x1, z1, x2, z2)`. Loading goes
+  by the clock, too, and a `fill` fails until it is done.
 - `waitForEntity` and `waitForNoEntity` count entities in loaded chunks
   only, and measure distances from the world spawn.
 - A timeout shows what was seen last. When a bot is kicked or loses its
