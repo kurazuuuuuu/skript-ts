@@ -191,8 +191,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // ChoicesFeature fires the event.
         builtins.event("choice").expression("choiceKey", call -> call.eventValue("choiceKey"));
         addons = new Addons(this, configMap != null ? configMap : Map.of());
-        addons.register(name -> builtins);
-        addons.start();
+        addons.register((namespace, version) -> extensions.registerAddon(this, namespace, version));
         // The wait statement's continuations run on the main thread
         // through the Bukkit scheduler (phase 12).
         engine.setDelayHost((ticks, task) ->
@@ -323,6 +322,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                         pluginApis.rollback(checkpoint);
                         throw new IllegalArgumentException(refusal);
                     }
+                    if (root.get("extensions") instanceof Map<?, ?> used) addons.start(used.keySet());
                     Object order = root.get("loadOrder");
                     double loadOrder = order instanceof Number num ? num.doubleValue() : 0;
                     parsedScripts.add(new ParsedScript(name, loadOrder, bodyList));

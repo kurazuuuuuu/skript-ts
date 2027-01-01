@@ -8,8 +8,16 @@ import net.krz.skriptts.api.Extension;
  * The Java half of one addon in src/addons. It is written like an
  * extension of another plugin: it sees the engine only through
  * net.krz.skriptts.api (and Json). Everything runs on the main thread.
+ *
+ * An addon is always registered, but it starts only when a script that
+ * uses it is loaded, and then runs until the server stops.
  */
 abstract class Addon {
+
+    /** The version in the addon's index.ts: a script asks for this one or a later minor version. */
+    String version() {
+        return "1.0.0";
+    }
 
     /** Declare the addon's constructs; their handlers do not run before {@link #start}. */
     abstract void register(Extension on);

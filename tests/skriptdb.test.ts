@@ -10,7 +10,7 @@ describe("skript-db builtin slice (phase 8, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR carries skript-db as builtin extension nodes (namespace skript-ts)", () => {
+  it("the IR carries skript-db as extension nodes of its addon", () => {
     const ir = JSON.parse(emitIr(skriptdbScript)) as {
       body: { kind: string; body: { kind: string; id?: string }[] }[];
       extensions?: unknown;
@@ -24,13 +24,17 @@ describe("skript-db builtin slice (phase 8, engine-only)", () => {
     ]);
     const ids = (n: number): string[] => ir.body[n]?.body.map((s) => s.id ?? s.kind) ?? [];
     // /dbsetup: set the data source, then two executes without a store.
-    expect(ids(0)).toEqual(["setVar", "skript-ts:dbExecute", "skript-ts:dbExecute", "send"]);
+    expect(ids(0)).toEqual([
+      "setVar",
+      "skript-ts-database:dbExecute",
+      "skript-ts-database:dbExecute",
+      "send",
+    ]);
     // /dbadd: set, execute with a store, send.
-    expect(ids(1)).toEqual(["setVar", "skript-ts:dbExecute", "send"]);
+    expect(ids(1)).toEqual(["setVar", "skript-ts-database:dbExecute", "send"]);
     // /dbbad ends by reporting the last error.
-    expect(ids(4)).toEqual(["setVar", "skript-ts:dbExecute", "send"]);
-    // Builtins ship with the engine: no extensions record.
-    expect(ir.extensions).toBeUndefined();
+    expect(ids(4)).toEqual(["setVar", "skript-ts-database:dbExecute", "send"]);
+    expect(ir.extensions).toEqual({ "skript-ts-database": "1.0.0" });
   });
 
   it("the IR carries the data source URL and the optional store variable", () => {
@@ -44,7 +48,7 @@ describe("skript-db builtin slice (phase 8, engine-only)", () => {
       }[];
     };
     const setNode = ir.body[0]?.body[0];
-    expect(setNode?.value?.id).toBe("skript-ts:dataSource");
+    expect(setNode?.value?.id).toBe("skript-ts-database:dataSource");
     expect(setNode?.value?.args?.url?.value).toBe("sqlite:skriptdb-test.db");
     const addExec = ir.body[1]?.body[1];
     expect(addExec?.args?.store).toEqual({ kind: "variable", name: "added" });
@@ -71,6 +75,6 @@ describe("skript-db builtin slice (phase 8, engine-only)", () => {
     } as const;
     expect(isEngineOnlyScript(withDb)).toBe(true);
     const ir = JSON.parse(emitIr(withDb)) as { body: { body: { id?: string }[] }[] };
-    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts:dbExecute");
+    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts-database:dbExecute");
   });
 });

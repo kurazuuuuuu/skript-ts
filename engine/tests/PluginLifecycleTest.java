@@ -18,18 +18,25 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import net.krz.skriptts.api.RuntimeValue;
+import net.krz.skriptts.api.SkriptTsApi;
+import net.krz.skriptts.api.Template;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
@@ -64,6 +71,9 @@ public final class PluginLifecycleTest {
 
     /** What the plugin has done, in order. */
     private static final List<String> done = new ArrayList<>();
+    /** What the extension of another plugin was given. */
+    private static final List<Object> probed = new ArrayList<>();
+    private static SkriptTsApi api;
     /** What waits for the next tick; other threads add to it, too. */
     private static final Deque<Runnable> nextTick = new ArrayDeque<>();
 
@@ -131,7 +141,10 @@ public final class PluginLifecycleTest {
             default -> unexpected(method);
         });
         ServicesManager services = fake(ServicesManager.class, (method, args) -> switch (method) {
-            case "register" -> done.add("serve " + ((Class<?>) args[0]).getSimpleName());
+            case "register" -> {
+                api = (SkriptTsApi) args[1];
+                yield done.add("serve " + ((Class<?>) args[0]).getSimpleName());
+            }
             case "unregisterAll" -> done.add("serve nothing");
             default -> unexpected(method);
         });
@@ -257,8 +270,12 @@ public final class PluginLifecycleTest {
     }
 
     private static Object variable(String name) {
+        return variables().get(name);
+    }
+
+    private static Variables variables() {
         try {
-            return ((Variables) held("Variables").getFirst()).get(name);
+            return (Variables) held("Variables").getFirst();
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
@@ -267,7 +284,7 @@ public final class PluginLifecycleTest {
     // --- scripts -----------------------------------------------------------
 
     private static String id(String addon, String name) {
-        return "skript-ts:" + name;
+        return "skript-ts-" + addon + ":" + name;
     }
 
     private static Map<String, Object> text(String value) {
@@ -299,7 +316,12 @@ public final class PluginLifecycleTest {
     private static void writeScript(Path dataFolder, Object... tops) throws IOException {
         Path file = dataFolder.resolve("scripts/all.ir.json");
         Files.createDirectories(file.getParent());
-        Files.writeString(file, Json.write(Map.of("kind", "script", "body", List.of(tops))));
+        String body = Json.write(List.of(tops));
+        Map<String, String> extensions = new TreeMap<>();
+        Matcher id = Pattern.compile("\"id\":\"([a-z-]+):").matcher(body);
+        while (id.find()) extensions.put(id.group(1), "1.0.0");
+        Files.writeString(file, "{\"kind\":\"script\",\"body\":" + body
+                + ",\"extensions\":" + Json.write(extensions) + "}");
     }
 
     /** What was done since the last call. */
@@ -311,20 +333,27 @@ public final class PluginLifecycleTest {
 
     private static void checkAll(Path dataFolder) throws Exception {
         Map<String, Object> timeLeft = expression("timers", "timerTimeLeft", Map.of("name", text("t")));
+        Map<String, Object> dataSource = expression("database", "dataSource",
+                Map.of("url", text("mysql://host/db?user=u&password=secret")));
         writeScript(dataFolder,
-                // Every addon answers a script from the first statement on.
+                // An addon answers a script that uses it from the first statement on.
                 onLoad(List.of(
                         statement("files", "fileWrite", Map.of("path", text("a.txt"), "text", text("hello"))),
                         note("files", expression("files", "fileContents", Map.of("path", text("a.txt")))),
                         statement("timers", "timerCreate",
                                 Map.of("id", "t", "seconds", Map.of("kind", "number", "value", 3))),
                         note("timers", timeLeft),
-                        note("database", expression("database", "dataSource",
-                                Map.of("url", text("mysql://host/db?user=u&password=secret")))),
+                        note("database", dataSource),
                         statement("websockets", "wsSend", Map.of("id", "nobody", "message", text("x"))),
                         statement("http", "httpFetch", Map.of("id", "h", "url", text("ftp://x"))),
                         statement("cloudflare", "cfD1Query",
-                                Map.of("id", "c", "handle", "unset", "sql", text("select 1"))))),
+                                Map.of("id", "c", "handle", "unset", "sql", text("select 1"))),
+                        note("rows::name::1", "old"),
+                        note("rows::name::2", "old"),
+                        Map.of("kind", "extStmt", "id", "probe:store", "args", Map.of(
+                                "text", Map.of("kind", "format", "parts", List.of("a = ",
+                                        Map.of("kind", "number", "value", 2), " and b = ", dataSource)),
+                                "into", Map.of("kind", "variable", "name", "rows"))))),
                 on("http", "httpResponse", note("http", expression("http", "httpError", Map.of()))),
                 on("cloudflare", "cfResponse", note("cloudflare", expression("cloudflare", "cfError", Map.of()))),
                 on("timers", "timerTick", note("tick", timeLeft)));
@@ -333,15 +362,28 @@ public final class PluginLifecycleTest {
         plugin.onEnable();
         check("enabling", doneNow(), List.of(
                 "serve SkriptTsApi",
-                "every 20 ticks: Timers",
-                "log: skript-ts: PlaceholderAPI bridge active",
                 "listen: SkriptTsPlugin",
                 "every 10 ticks: SkriptTsPlugin",
                 "every 10 ticks: WorldMigrations",
                 "log: skript-ts engine enabled"));
 
+        // What a plugin of somebody else gets is all that the addons have, too.
+        api.register(new ExtensionsTest.NamedPlugin("Probe"), "probe", "1.0.0").statement("store", call -> {
+            Template text = call.template("text");
+            probed.add(text.join("?"));
+            probed.addAll(text.parameters());
+            probed.add(((RuntimeValue) text.values().get(1)).typeName());
+            Map<String, Object> entries = new HashMap<>();
+            entries.put("name::1", "first");
+            entries.put("count::1", 7);
+            entries.put("nothing::1", null);
+            call.variable("into").setWithEntries(1, entries);
+        });
+        check("a plugin registers", doneNow(), List.of("log: skript-ts: extension 'probe' 1.0.0 registered by Probe"));
+
         tick(null);
         check("the first load waits for the first tick", doneNow(), List.of(
+                "every 20 ticks: Timers",
                 "log: Loaded 1 script(s), 4 top-level structure(s)",
                 "log: No WebSocket connection registered for nobody",
                 "log: HTTP request {0} failed ({1}): {2} [{3}]",
@@ -349,6 +391,11 @@ public final class PluginLifecycleTest {
         check("files answer", variable("files"), "hello");
         check("timers answer", variable("timers"), "3");
         check("databases answer", variable("database"), "mysql://host/db?user=u&password=****");
+        check("a template gives its values apart from its text", probed,
+                List.of("a = ? and b = ?", 2.0, "mysql://host/db?user=u&password=****", "data source"));
+        check("a variable gets a value", variable("rows"), 1.0);
+        check("and entries in the place of those before", variables().keysWithPrefix("rows::").stream().sorted()
+                .map(name -> name + "=" + variable(name)).toList(), List.of("rows::count::1=7.0", "rows::name::1=first"));
         tickUntil("http");
         check("HTTP answers", variable("http"), "policy");
         tickUntil("cloudflare");
@@ -356,10 +403,13 @@ public final class PluginLifecycleTest {
         tick("Timers");
         check("a timer runs", variable("tick"), "2");
 
-        writeScript(dataFolder, onLoad(List.of(note("timers", timeLeft))));
+        writeScript(dataFolder, onLoad(List.of(note("timers", timeLeft),
+                note("prefix", expression("placeholders", "placeholderPrefix", Map.of())))));
         Files.writeString(dataFolder.resolve("reload.request"), "{}");
         tick("SkriptTsPlugin");
-        check("loading again", doneNow(), List.of("log: Loaded 1 script(s), 1 top-level structure(s)"));
+        check("loading again starts the addon that is new, and no other a second time", doneNow(), List.of(
+                "log: skript-ts: PlaceholderAPI bridge active",
+                "log: Loaded 1 script(s), 1 top-level structure(s)"));
         check("ends the timers of the scripts before", variable("timers"), "<none>");
 
         // Every step of the end is taken, also when those before it have failed.

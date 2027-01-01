@@ -55,9 +55,10 @@ const few = (added: Record<string, string> = {}): Suites =>
 const suitesWith = (added: Record<string, string>): Suites =>
   new Suites(new Map([...files, ...Object.entries(added)]), samples);
 const engine: EngineSources = new Map(
-  readdirSync(engineDir)
+  readdirSync(engineDir, { recursive: true, encoding: "utf8" })
     .filter((name) => name.endsWith(".java"))
-    .map((name) => [basename(name, ".java"), readFileSync(join(engineDir, name), "utf8")]),
+    .sort()
+    .map((name) => [name.slice(0, -".java".length), readFileSync(join(engineDir, name), "utf8")]),
 );
 const javaSource = (name: string): string => engine.get(name) as string;
 /** The engine's classes with some of them replaced (null: removed). */
@@ -889,16 +890,23 @@ describe("engine changes", () => {
     const changed = (name: string): string | null =>
       planEngine(name, engine, engineWith({ [name]: `${javaSource(name)};` }));
     expect(Object.keys(MODULE_FEATURES).map((name) => `${name}: ${changed(name)}`)).toEqual([
-      "Cloudflare: cfjournal,cloudflare,packdist",
-      "Database: skriptdb",
-      "Files: http,skutil",
       "Paint: paint",
-      "Placeholders: ersatz",
-      "R2Signer: cfjournal,cloudflare,packdist",
-      "Timers: sharpsk",
-      "UrlPolicy: http",
-      "Urls: http",
-      "WebSockets: mundosk,mundosk-border",
+      "addons/Cloudflare: cfjournal,cloudflare,packdist",
+      "addons/CloudflareAddon: cfjournal,cloudflare,packdist",
+      "addons/Database: skriptdb",
+      "addons/DatabaseAddon: skriptdb",
+      "addons/Files: http,skutil",
+      "addons/FilesAddon: http,skutil",
+      "addons/HttpAddon: http",
+      "addons/Placeholders: ersatz",
+      "addons/PlaceholdersAddon: ersatz",
+      "addons/R2Signer: cfjournal,cloudflare,packdist",
+      "addons/Timers: sharpsk",
+      "addons/TimersAddon: sharpsk",
+      "addons/UrlPolicy: http",
+      "addons/Urls: http",
+      "addons/WebSockets: mundosk,mundosk-border",
+      "addons/WebSocketsAddon: mundosk,mundosk-border",
     ]);
   });
 
@@ -909,27 +917,52 @@ describe("engine changes", () => {
     const code = new Map(
       names.map((name) => [name, javaSource(name).replace(/\/\*[^]*?\*\/|\/\/.*|^import.*/gm, "")]),
     );
-    const users = (module: string): string =>
-      names
-        .filter((name) => name !== module && new RegExp(`\\b${module}\\b`).test(code.get(name)!))
+    // The classes in addons/ are closed to the other packages, but for Addons.
+    const users = (module: string): string => {
+      const [folder, className] = module.startsWith("addons/")
+        ? ["addons/", module.slice("addons/".length)]
+        : ["", module];
+      return names
+        .filter((name) => name.startsWith(folder) && name !== module)
+        .filter((name) => new RegExp(`\\b${className}\\b`).test(code.get(name)!))
+        .filter((name) => !javaSource(name).includes(`import java.nio.file.${className};`))
         .join(" ");
-    const pinned = Object.keys(MODULE_FEATURES)
-      .filter((name) => name !== "Files") // shares its name with java.nio.file.Files
-      .map((name) => `${name}: ${users(name)}`);
-    expect(pinned).toEqual([
-      "Cloudflare: SkriptTsPlugin",
-      "Database: SkriptTsPlugin Texts Variables", // the DataSource type
+    };
+    expect(Object.keys(MODULE_FEATURES).map((name) => `${name}: ${users(name)}`)).toEqual([
       "Paint: PaintFeature Variables", // the Shape and Fill types
-      "Placeholders: SkriptTsPlugin",
-      "R2Signer: Cloudflare",
-      "Timers: SkriptTsPlugin",
-      "UrlPolicy: Urls",
-      "Urls: SkriptTsPlugin",
-      "WebSockets: SkriptTsPlugin",
+      "addons/Cloudflare: addons/CloudflareAddon",
+      "addons/CloudflareAddon: addons/Addons",
+      "addons/Database: addons/DatabaseAddon",
+      "addons/DatabaseAddon: addons/Addons",
+      "addons/Files: addons/FilesAddon",
+      "addons/FilesAddon: addons/Addons",
+      "addons/HttpAddon: addons/Addons",
+      "addons/Placeholders: addons/PlaceholdersAddon",
+      "addons/PlaceholdersAddon: addons/Addons",
+      "addons/R2Signer: addons/Cloudflare",
+      "addons/Timers: addons/TimersAddon",
+      "addons/TimersAddon: addons/Addons",
+      "addons/UrlPolicy: addons/Urls",
+      "addons/Urls: addons/HttpAddon",
+      "addons/WebSockets: addons/WebSocketsAddon",
+      "addons/WebSocketsAddon: addons/Addons",
     ]);
-    expect(names.filter((name) => code.get(name)!.includes("net.krz.skriptts.Files"))).toEqual([
+  });
+
+  it("keeps the addons apart from the core", () => {
+    const addons = [...engine.keys()].filter((name) => name.startsWith("addons/"));
+    expect(
+      addons.filter((name) => /^public .*\b(class|interface)\b/m.test(javaSource(name))),
+    ).toEqual(["addons/Addons"]);
+    const core = [...engine.keys()].filter((name) => !name.startsWith("addons/"));
+    expect(core.filter((name) => /skriptts\.addons\b/.test(javaSource(name)))).toEqual([
       "SkriptTsPlugin",
     ]);
+    // What an addon gets of the engine is what a plugin of anybody else gets.
+    const used = addons.flatMap((name) =>
+      [...javaSource(name).matchAll(/net\.krz\.skriptts\.(?!addons;)(\w+)/g)].map((m) => m[1]),
+    );
+    expect([...new Set(used)].sort()).toEqual(["Json", "api"]);
   });
 });
 

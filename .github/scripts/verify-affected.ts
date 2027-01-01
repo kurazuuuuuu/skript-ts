@@ -516,16 +516,23 @@ export function changedKinds(
  * class that is not listed goes by changedKinds.
  */
 export const MODULE_FEATURES: Readonly<Record<string, RegExp>> = {
-  Cloudflare: /^ext:cf/,
-  Database: /^ext:(db|dataSource)/,
-  Files: /^ext:(file|dir)/,
   Paint: /^(paint|\w+Fill|(cuboid|cylinder|line|sphere)Shape)$/,
-  Placeholders: /^ext:(placeholder|setPlaceholder)/,
-  R2Signer: /^ext:cf/,
-  Timers: /^ext:timer/,
-  UrlPolicy: /^ext:http/,
-  Urls: /^ext:http/,
-  WebSockets: /^ext:ws/,
+  "addons/Cloudflare": /^ext:cf/,
+  "addons/CloudflareAddon": /^ext:cf/,
+  "addons/Database": /^ext:(db|dataSource)/,
+  "addons/DatabaseAddon": /^ext:(db|dataSource)/,
+  "addons/Files": /^ext:(file|dir)/,
+  "addons/FilesAddon": /^ext:(file|dir)/,
+  "addons/HttpAddon": /^ext:(http|env$)/,
+  "addons/Placeholders": /^ext:(placeholder|setPlaceholder)/,
+  "addons/PlaceholdersAddon": /^ext:(placeholder|setPlaceholder)/,
+  "addons/R2Signer": /^ext:cf/,
+  "addons/Timers": /^ext:timer/,
+  "addons/TimersAddon": /^ext:timer/,
+  "addons/UrlPolicy": /^ext:http/,
+  "addons/Urls": /^ext:http/,
+  "addons/WebSockets": /^ext:ws/,
+  "addons/WebSocketsAddon": /^ext:ws/,
 };
 
 /**

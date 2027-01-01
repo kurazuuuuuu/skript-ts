@@ -1,7 +1,5 @@
 import type { Cond, NumArg, NumExpr, Stmt, TextExpr } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 // ---------------------------------------------------------------------------
 // Engine builtins (skUtilities slice, phase 9): the text file core
@@ -33,7 +31,9 @@ import { defineBuiltins } from "../../extension.js";
 
 // The file core is builtin extension constructs (namespace
 // "skript-ts", see docs/extensions.md).
-const fileCore = defineBuiltins({
+const fileCore = defineExtension({
+  namespace: "skript-ts-files",
+  version: "1.0.0",
   statements: {
     fileCreate: { args: { path: "text" } },
     dirCreate: { args: { path: "text" } },

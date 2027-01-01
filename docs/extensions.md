@@ -231,9 +231,13 @@ the other accessors evaluate an expression slot (or return a
 literal slot as written) and return null when the slot is absent,
 has no value, or holds another type. `call.template(...)` returns
 the literal text joined around a hole of your choosing
-(`join("?")`) and the values in order (`values()`).
+(`join("?")`) and the values in order (`values()`). `parameters()`
+has the values as a prepared statement takes them: what is not a
+text, number or boolean is the text a script shows for it.
 `call.variable(...)` returns the variable resolved to its storage
 name, with `get()` and `set(value)` (null deletes it).
+`setWithEntries(value, entries)` also replaces its entries: for
+the variable `rows`, the key `name::1` is the entry `rows::name::1`.
 `call.textList(...)` returns a `textListLiteral` slot.
 `call.eventPlayer()` is the
 running trigger's player, and `call.eventValue(key)` reads a value
@@ -268,7 +272,11 @@ The builtin PlaceholderAPI bridge works this way: the
 expansions exist, and `setPlaceholderResult` is the answer.
 
 Return values of expression handlers: any `Number` (stored as a
-Double), String, Boolean, a Bukkit object, or null for no value.
+Double), String, Boolean, a Bukkit object, or null for no value. An
+object of your own that scripts only pass on, like a connection,
+implements `RuntimeValue`: `display()` is its text, and
+`typeName()` its name in messages. A variable keeps it until the
+server stops, but it is not saved.
 An exception from a handler is logged; a statement then does
 nothing, an expression has no value, a condition is false.
 
@@ -291,27 +299,25 @@ its registrations are removed.
 
 ## Builtins on the same mechanism
 
-The library's own engine builtins are moving onto this mechanism,
-one slice at a time, under the reserved namespace `skript-ts`. Those
-that connect to something outside are imported as
-[addons](reference/addons.md). The public builders keep their names and signatures (`timerCreate(id,
-seconds)` and so on); only the IR changes: a builtin is an
-`extStmt` / `extExpr` / `extCond` / `extEvent` node with an id such
-as `skript-ts:timerCreate`, and the engine registers its handlers
-itself. Builtins never appear in a script's `extensions` record,
-and no plugin can register the `skript-ts` namespace.
+Parts of skript-ts itself are made with this mechanism, too. No plugin can
+register their namespaces.
 
-Moved so far: the SharpSK timers, the MundoSK WebSocket client
-and world borders, skript-db (`dataSource`, `dbExecute`,
-`dbLastError`), the skUtilities file core (`fileCreate` and the
-rest of the file constructs), HTTP with `env()` (`httpFetch`,
-`httpDownload`, `onHttpResponse` and its accessors), and the
-Cloudflare D1 / R2 operations (`cfD1Query`, `cfR2*`,
-`onCfResponse` and its accessors), the PlaceholderAPI bridge
-(`placeholderValue`, `onPlaceholderRequest`, its accessors and
-`setPlaceholderResult`; the event is `skript-ts:placeholderRequest`
-with a `prefixes` list), and the
-[actors](reference/actors.md). The received-text expression `wsMessage()` is
-`skript-ts:wsText` in the IR, because `wsMessage` is the event.
-IR written before a slice moved uses the old node kinds and must be rebuilt (`build` / `watch` do
-this on every deploy).
+- Each [addon](reference/addons.md) that needs Java has a namespace of its own,
+  `skript-ts-<name>`: `timerCreate` is `skript-ts-timers:timerCreate` in the
+  IR. A script that uses an addon has it in its `extensions` record. The Java
+  is in the engine jar, and starts when a script that uses it is loaded.
+- Builtins of the core, such as the [actors](reference/actors.md), are in the
+  namespace `skript-ts`. They are never in the `extensions` record.
+
+### Scripts and a jar of different versions
+
+Build the scripts again whenever you replace `skript-ts.jar`, and take the jar
+of the same version. Otherwise the load-time check refuses the scripts that use
+what the other side does not know:
+
+- `the script was built with another version of skript-ts than this
+  skript-ts.jar`: build the script again, and use the jar of that version.
+- `extension 'skript-ts-http' 1.0.0 is not registered by any plugin`, or
+  another name that begins with `skript-ts-`: the jar is older than the script.
+  Replace the jar and restart the server. This is not a plugin that you have to
+  install.
