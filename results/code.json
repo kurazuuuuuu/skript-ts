@@ -1,0 +1,50 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "c29c7dc3dc9789fd3c9d9471dffd6ab5311565290f396539805118030b6c2908",
+  "summary": "CI の検証を 2 ジョブに分ける変更で、ワークフロー、分割・時間取得・報告のスクリプト、テスト、英日の文書を確認しました。Crit に当たる問題は見つかりません。必須チェック `Verify (Skript + engine)` の名前と合格条件、`local/verify` の扱い、制限時間は変わっておらず、分割後もスイートは漏れも重なりもなく割り当てられます。指摘は、日次の失敗 Issue がログを残さなかった組を挙げない端のケース 1 件 (minor) です。既存の問題として、`clicks` スイートは本文の説明では実行順しだいで落ちることがあり、この PR では直していません。実測時間を使う分割と失敗時の Issue は、本文のとおり CI 上ではまだ通しで確かめられていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ログを残さず落ちた組が日次の Issue に出ない",
+      "detail": "`verify-report.sh` は、ダウンロードできた `verify-logs-*` のディレクトリだけを順に見ます。artifact を残さずに終わった組は列挙されません。例は、依存の取得やサンドボックス準備で落ちて `server/logs/` も `verify-results/` も無い場合や、ジョブ全体の時間切れで `failure()` の upload が動かない場合です。本文の「結果の無い組(時間切れなど)も、そう書きます」は、artifact がある組にしか当てはまりません。`tests/verify-report` の該当テストも、artifact がある場合だけを確かめています。必須チェックの合否には影響しません。",
+      "failureScenario": "日次実行で engine-1 のスイートが落ち、engine-2 がサンドボックス準備で落ちると、Issue には engine-1 だけが書かれます。直す側は engine-2 のスイートが動かなかったことに気づけません。",
+      "file": ".github/scripts/verify-report.sh",
+      "line": 24
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 142643,
+    "outputTokens": 7321,
+    "durationMs": 50284
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github",
+          "tests",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 443,
+        "files": [
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-report.sh",
+          ".github/scripts/verify-split.ts",
+          ".github/scripts/verify-times.sh",
+          ".github/workflows/verify.yml",
+          "tests/verify-affected.test.ts",
+          "tests/verify-split.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
