@@ -29,6 +29,36 @@ parameters (variable targets, a whole location, inventories,
 players, …) are not value positions and still take built
 expressions. See `examples/literals.ts`.
 
+`orElse(value, fallback)` (feedback #9) is the value when it
+has one and `fallback` when it has none:
+`orElse(variable("coin", player()), 0)`. It is Skript's own
+`x otherwise y` (probed on the real 2.17.1 in value and
+string positions), emitted parenthesized —
+`({coin::%player%} otherwise 0)` — because `otherwise` binds
+looser than Skript's arithmetic, so a bare form inside a
+larger expression would swallow the following operator
+(probed: `{v} otherwise 2 * 3` with `{v}` set to 10 reads the
+10, not 30). The value expression is evaluated exactly once
+whether it stands or not (probed with a counting function),
+and only the absence of a value falls back: a variable
+holding an empty text `""`, `0` or `false` is set and stands
+(probed). In the engine an empty multi-value also counts as
+none, like `isSet` treats it. The result's type
+comes from the fallback: a number literal (or `num()`)
+fallback gives a `NumExpr`, and likewise for text and
+boolean; an expression fallback gives its own type.
+One embedding limit of message interpolation in general
+(probed on 2.17.1): an expression that carries a string
+literal containing "%" — a fallback here, a variable index,
+a call argument, any of them — or a nested `fmt(...)` with
+expression parts cannot sit inside a `%...%` message
+interpolation, where Skript reads the inner `%` as the end
+of the expression and the script fails to load. The emitter
+therefore refuses such embeddings at build time (in value
+positions the same literals are fine). Assign the value to
+a variable first and interpolate the variable.
+`examples/orelse.ts` shows all of it.
+
 | TypeScript                                                                 | value position                                               | inside a string                        |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------- |
 | `player()`                                                                 | `player`                                                     | `%player%`                             |
@@ -48,6 +78,7 @@ expressions. See `examples/literals.ts`.
 | `localVar(name)` / `localVar(name, index)` / `localVar(name, i1, i2, ...)` | `{_name}` / `{_name::%<index>%}` / `{_name::%<i1>%::%<i2>%}` | `%{_name}%`                            |
 | `localList(name)`                                                          | `{_name::*}`                                                 | `%{_name::*}%`                         |
 | `call(name, ...args)`                                                      | `<name>(<args>)`                                             | `%<name>(<args>)%`                     |
+| `orElse(value, fallback)`                                                  | `(<value> otherwise <fallback>)`                             | `%(<value> otherwise <fallback>)%`     |
 | `listSize(list)`                                                           | `size of {name::*}`                                          | `%size of {name::*}%`                  |
 | `sortedList(list)`                                                         | `sorted {name::*}`                                           | `%sorted {name::*}%`                   |
 | `loopValue()`                                                              | `loop-value`                                                 | `%loop-value%`                         |
