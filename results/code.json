@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "52bb9872b29c0e1762e078657c9cdedef26516015d1ef678d2e6804717c91259",
+  "summary": "`examples/behavior/actormobs.behavior.ts` の変更は、呼ばれるシルバーフィッシュの虫食い石を高さ -55 に移し、その下にガラスの床を敷くだけです。匹数が 2 になるという確認は変わっておらず、テストの削除・skip・期待値の緩和はないので、関所は緩んでいません。差分は本文の概要と合っていて、エミッタ・IR・エンジンには触れていません。今回は実サーバーでの実行はしておらず、本文の `verify --engine` 5 回成功という記録を読んだだけです。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 21307,
+    "outputTokens": 1110,
+    "durationMs": 9750
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 4,
+        "files": [
+          "examples/behavior/actormobs.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
