@@ -90,8 +90,8 @@ export function spread(value: Value): readonly Value[] {
 export function formatNumber(n: number): string {
   if (Number.isNaN(n)) return "NaN";
   if (!Number.isFinite(n)) return n > 0 ? "Infinity" : "-Infinity";
-  if (Number.isInteger(n)) return String(n === 0 ? 0 : n);
-  return String(roundDecimals(n, 2));
+  const rounded = Number.isInteger(n) ? n : roundDecimals(n, 2);
+  return Object.is(rounded, -0) ? "-0" : String(rounded);
 }
 
 /** Round the shortest decimal form of `n` half away from zero, as Java's BigDecimal does. */
@@ -125,6 +125,19 @@ export function stringify(value: Value): string | Unknown {
   return new Unknown(`the text form of a ${value.type} is only known at run time`);
 }
 
+/** A product; whole numbers have no negative zero, as in the engine. */
+function product(a: number, b: number): number {
+  const isWhole = (n: number): boolean => Number.isInteger(n) && !Object.is(n, -0);
+  const result = a * b;
+  return result === 0 && isWhole(a) && isWhole(b) ? 0 : result;
+}
+
+/** How two numbers relate, as in the engine: less than 1e-10 apart is equal. Null when one is NaN. */
+export function numberRelation(a: number, b: number): number | null {
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  return a === b || Math.abs(a - b) < 1e-10 ? 0 : a < b ? -1 : 1;
+}
+
 export function arithmetic(op: ArithOp, a: Value, b: Value): Value {
   const unknown = firstUnknown(a, b);
   if (unknown !== null) return unknown;
@@ -140,7 +153,7 @@ export function arithmetic(op: ArithOp, a: Value, b: Value): Value {
     case "-":
       return a - b;
     case "*":
-      return a * b;
+      return product(a, b);
     case "/":
       return a / b;
     case "mod":
@@ -200,6 +213,7 @@ export function equalValues(a: Value, b: Value): boolean | Unknown {
       return new Unknown("comparing this value by its type is only possible at run time");
     }
   }
+  if (typeof a === "number" && typeof b === "number") return numberRelation(a, b) === 0;
   if (typeof a !== typeof b) return false;
   if (!isObject(a) || !isObject(b)) return a === b;
   if (a.type !== b.type) return false;

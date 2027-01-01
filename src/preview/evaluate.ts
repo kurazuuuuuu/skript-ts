@@ -46,6 +46,7 @@ import {
   isLocation,
   isObject,
   math,
+  numberRelation,
   scalar,
   spread,
   stringify,
@@ -1315,9 +1316,11 @@ class Evaluator {
         const unknown = firstUnknown(left, right);
         if (unknown !== null) return unknown;
         if (typeof left !== "number" || typeof right !== "number") return false;
-        if (cond.kind === "greaterThan") return left > right;
-        if (cond.kind === "greaterOrEqual") return left >= right;
-        return cond.kind === "lessThan" ? left < right : left <= right;
+        const relation = numberRelation(left, right);
+        if (relation === null) return false;
+        if (cond.kind === "greaterThan") return relation > 0;
+        if (cond.kind === "greaterOrEqual") return relation >= 0;
+        return cond.kind === "lessThan" ? relation < 0 : relation <= 0;
       }
       case "and":
       case "or": {
