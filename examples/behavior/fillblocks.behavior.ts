@@ -80,6 +80,33 @@ export default defineBehavior(async (t) => {
     await t.console("setblock 1205 -60 1206 oak_stairs[facing=south]");
     await run("fbstairs", "1");
 
+    // What a block has from its neighbours is no change, and is kept.
+    const expectJoined = async (): Promise<void> => {
+      const mark = bot.messages.length;
+      await t.console(
+        'execute if block 1205 -60 1208 oak_fence[east=true,west=true,waterlogged=false] run tellraw FillBot "joined"',
+      );
+      await t.sleep(600);
+      if (!bot.messages.slice(mark).includes("joined")) throw new Error("the fence stands alone");
+    };
+    await run("fbfence", "4");
+    await expectJoined();
+    await run("fbfence", "0");
+    await run("fbpost", "0");
+    await expectJoined();
+    await t.console(
+      "setblock 1205 -60 1208 oak_fence[east=true,west=true,waterlogged=true] strict",
+    );
+    await run("fbpost", "1");
+    await expectJoined();
+    await run("fbwall", "4");
+    await run("fbwall", "0");
+    // The wire is lit by the block at its end.
+    await run("fbwire", "4");
+    await t.console("setblock 1203 -60 1204 redstone_block");
+    await run("fbwire", "0");
+    await t.console("fill 1203 -60 1204 1207 -60 1204 air");
+
     await run("fbdeep", "4");
     await expectBlock([1210, -61, 1200], "glass");
 

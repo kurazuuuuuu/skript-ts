@@ -20,8 +20,7 @@ export type ListsStmt =
   // listRemove deletes the first matching entry (in iteration
   // order); deleteVar removes a variable, one list entry, or a
   // whole list; the loops expose loopValue (and list loops also
-  // loopIndex); while accepts leaf conditions only (the builder
-  // enforces it — a while head has no control-flow lowering);
+  // loopIndex); while accepts any condition;
   // wait suspends the rest of the trigger for the duration.
   | { kind: "listAdd"; list: AnyListExpr; value: Expr; loc?: SourceLoc }
   | { kind: "listRemove"; list: AnyListExpr; value: Expr; loc?: SourceLoc };

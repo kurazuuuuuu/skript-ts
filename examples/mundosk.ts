@@ -22,8 +22,8 @@ import {
 import type { Script } from "../src/index.js";
 
 // MundoSK builtin slice (phase 6). This script is engine-only: the
-// websocket and world-border features live in the skript-ts engine
-// jar, so there is no .sk form of this file. The build emits only
+// websocket features live in the skript-ts engine jar, so there is no
+// .sk form of this file (the world border alone would have one). The build emits only
 // mundosk.ir.json and Skript-mode deployment skips it.
 //
 // Commands:

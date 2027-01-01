@@ -4,9 +4,16 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.MultipleFacing;
+import org.bukkit.block.data.type.Fence;
+import org.bukkit.block.data.type.GlassPane;
+import org.bukkit.block.data.type.RedstoneWire;
+import org.bukkit.block.data.type.Wall;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static net.krz.skriptts.Values.*;
@@ -82,13 +89,21 @@ final class FillBlocksFeature extends Feature {
             }
         }
         BlockData data = material.createBlockData();
+        boolean air = material.isAir(); // every kind of air is the same
         int changed = 0;
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
                 for (int z = z0; z <= z1; z++) {
                     Block block = world.getBlockAt(x, y, z);
-                    if (holds(block, material, data)) continue;
-                    block.setBlockData(data, physics);
+                    BlockData wanted = data;
+                    if (block.getType() == material) {
+                        BlockData current = block.getBlockData();
+                        if (physics) wanted = joined(data, current);
+                        if (current.equals(wanted)) continue;
+                    } else if (air && block.getType().isAir()) {
+                        continue;
+                    }
+                    block.setBlockData(wanted, physics);
                     changed++;
                 }
             }
@@ -101,11 +116,28 @@ final class FillBlocksFeature extends Feature {
         return Math.abs(corner.getX()) <= WORLD_EDGE && Math.abs(corner.getZ()) <= WORLD_EDGE;
     }
 
-    /** Whether a write would change nothing. Every kind of air is the same. */
-    private static boolean holds(Block block, Material material, BlockData data) {
-        Material current = block.getType();
-        if (current.isAir()) return material.isAir();
-        return current == material && block.getBlockData().equals(data);
+    /**
+     * The state to write over the same block: with what the block has from
+     * its neighbours. The server works that out for the blocks around a
+     * write, but not for the written block, which would stand alone.
+     */
+    private static BlockData joined(BlockData data, BlockData current) {
+        BlockData result = data.clone();
+        if (result instanceof MultipleFacing to && (result instanceof Fence || result instanceof GlassPane)) {
+            MultipleFacing from = (MultipleFacing) current;
+            for (BlockFace face : from.getAllowedFaces()) to.setFace(face, from.hasFace(face));
+        } else if (result instanceof Wall to) {
+            Wall from = (Wall) current;
+            for (BlockFace face : List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST)) {
+                to.setHeight(face, from.getHeight(face));
+            }
+            to.setUp(from.isUp());
+        } else if (result instanceof RedstoneWire to) {
+            RedstoneWire from = (RedstoneWire) current;
+            for (BlockFace face : from.getAllowedFaces()) to.setFace(face, from.getFace(face));
+            to.setPower(from.getPower());
+        }
+        return result;
     }
 
     private void warnOnce(String reason, String detail) {

@@ -47,6 +47,17 @@ function joins(self: BlockState, family: Family, other: BlockState, facing: Dire
   return isFullCube(other);
 }
 
+const JOINTS: ReadonlySet<string> = new Set(["north", "south", "east", "west", "up"]);
+
+/** The state to write over a block with updates: over the same block, with the joints it has. */
+export function keepJoints(map: VoxelMap, current: number, lone: number): number {
+  const { states } = map.palette;
+  const { name, props } = states[current] as BlockState;
+  if (familyOf(name) === null || name !== (states[lone] as BlockState).name) return lone;
+  const joints = Object.entries(props).filter(([prop]) => JOINTS.has(prop));
+  return map.palette.id({ name, props: Object.fromEntries(joints) });
+}
+
 /**
  * Settle connections around a block that was just written: its
  * neighbours look at it again and, when `self`, it looks at them. A

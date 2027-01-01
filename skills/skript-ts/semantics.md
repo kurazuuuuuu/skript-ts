@@ -48,8 +48,7 @@ questions is the same: probe, don't guess (see
   `50%` literal is the number 0.5). 1 or more always succeeds;
   negative, missing, or non-number never does. There is no
   negated chance form: `not(chance(...))` needs an `else`
-  branch to lower by branch swap, and a `whileLoop` head
-  rejects it.
+  branch to lower by branch swap (a `whileLoop` head takes it).
 
 ## Math functions
 
@@ -86,8 +85,9 @@ questions is the same: probe, don't guess (see
   the emitter. They behave exactly — conditions in this subset
   are pure — but deeply nested composites duplicate blocks in
   the emitted `.sk`.
-- `whileLoop` heads accept only a leaf condition or `not(leaf)`,
-  because a while head cannot be lowered that way.
+- A `whileLoop` head takes composite conditions as well; they are
+  emitted as a list of booleans, `((whether …) and (whether …)) is
+  true`.
 
 ## Lists
 

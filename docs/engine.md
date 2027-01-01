@@ -165,8 +165,8 @@ script whose extensions are not all served. See
 Major addons are not separate plugins here: their features are being
 reimplemented natively inside the engine, one addon at a time, from
 documented behavior only (clean-room, same rule as the engine
-itself). Builtin constructs have **no `.sk` form**: a script using
-any of them is _engine-only_ — the build writes its IR but no `.sk`,
+itself). Builtin constructs have **no `.sk` form**, but for the
+[world borders](reference/world-border.md): a script using any other is _engine-only_ — the build writes its IR but no `.sk`,
 Skript-mode deployment skips it, and calling `emit()` on it throws.
 Behavior tests for builtins run only under `verify --engine` (the
 test context exposes `t.mode`; under Skript mode they pass without

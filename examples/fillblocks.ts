@@ -64,6 +64,25 @@ export const fillBlocksScript: Script = script(
     report,
   ]),
 
+  // Fences stay joined when they are written again.
+  command("fbfence", null, [
+    fillBlocks(location(1204, -60, 1208), location(1207, -60, 1208), item("oak fence")),
+    report,
+  ]),
+  command("fbpost", null, [
+    fillBlocks(location(1205, -60, 1208), location(1205, -60, 1208), item("oak fence")),
+    report,
+  ]),
+
+  command("fbwall", null, [
+    fillBlocks(location(1204, -58, 1208), location(1207, -58, 1208), item("cobblestone wall")),
+    report,
+  ]),
+  command("fbwire", null, [
+    fillBlocks(location(1204, -60, 1204), location(1207, -60, 1204), item("redstone wire")),
+    report,
+  ]),
+
   // Nothing changes: too many blocks, a chunk that is not loaded, no block.
   command("fbbig", null, [
     fillBlocks(location(1150, 0, 1150), location(1250, 9, 1250), item("stone"), { physics: false }),

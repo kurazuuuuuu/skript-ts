@@ -9,7 +9,6 @@ import type {
 } from "../../ast.js";
 import type { CondLike, EventBody } from "../../builder.js";
 import { bodyOf, toCond, toNumExpr, withLoc } from "../../builder.js";
-import { leafCondKinds } from "../../emit.js";
 import { not } from "../conditions/api.js";
 import type { TimeUnit } from "../time/ast.js";
 
@@ -110,38 +109,13 @@ export function loopRange(from: NumArg, to: NumArg, body: readonly Stmt[]): Stmt
   return withLoc({ kind: "loopRange", from: toNumExpr(from), to: toNumExpr(to), body });
 }
 
-const WHILE_LEAF_KINDS: ReadonlySet<string> = leafCondKinds();
-
 /**
- * Construct a while loop. The condition must be a leaf condition
- * or the negation of one: an if head can lower and/or/not to
- * control flow, but a loop head cannot, and Skript has no textual
- * conjunction form — so composite conditions are rejected here
- * instead of diverging between the two runtimes. A boolean
- * expression is accepted as the condition: it lowers to
- * `equals(expr, true)`, which is a leaf, so it heads a while loop
- * as `<expr> is true` (probed against the real Skript 2.17.1).
+ * Construct a while loop: the body runs again and again as long as the condition holds, which is tested before
+ * every round. Any condition works, with and() / or() / not() as well, and a boolean expression means that it is
+ * true. Without a wait() in the body, all rounds run in one tick.
  */
 export function whileLoop(cond: CondLike, body: readonly Stmt[]): Stmt {
-  const normalized = toCond(cond);
-  const inner = normalized.kind === "not" ? normalized.cond : normalized;
-  if (!WHILE_LEAF_KINDS.has(inner.kind)) {
-    throw new RangeError(
-      "whileLoop condition must be a leaf condition or not(leaf): " +
-        "and/or conditions cannot head a while loop in this subset",
-    );
-  }
-  if (normalized.kind === "not" && inner.kind === "chance") {
-    // A loop head cannot swap branches the way an if can, and
-    // the original has no negated chance form, so there is no
-    // .sk text for this head. Loop on the positive chance and
-    // structure the body around it instead.
-    throw new RangeError(
-      "whileLoop cannot negate a chance condition: " +
-        "chance has no negated .sk form — loop on chance(...) itself instead",
-    );
-  }
-  return withLoc({ kind: "while", cond: normalized, body });
+  return withLoc({ kind: "while", cond: toCond(cond), body });
 }
 
 /** Construct a wait statement: suspend the rest of the trigger for the given duration. */

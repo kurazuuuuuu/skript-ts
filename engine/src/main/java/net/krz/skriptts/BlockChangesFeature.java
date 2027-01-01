@@ -5,8 +5,6 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -42,13 +40,11 @@ import static net.krz.skriptts.Values.*;
  * feet and brewing stands, and item frames and paintings that break: the
  * handlers of their node kinds and the server events they fire. The
  * values of every event were probed against the real Skript 2.17.1
- * (docs/reference/block-changes.md).
+ * (docs/reference/block-changes.md). Liquids flow and fire spreads in
+ * every loaded chunk: a program that does not ask for an event pays for
+ * one look into a map.
  */
 final class BlockChangesFeature extends Feature implements Listener {
-    /** The program that {@link #used} was read from. */
-    private List<Map<String, Object>> program;
-    private final Set<String> used = new HashSet<>();
-
     BlockChangesFeature(Engine engine) {
         super(engine);
     }
@@ -76,23 +72,6 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     private static List<Object> snapshot(List<?> values) {
         return values == null ? null : new ArrayList<>(values);
-    }
-
-    /**
-     * Whether the program has a handler for the event. Liquids flow and
-     * fire spreads in every loaded chunk; a program that does not ask for
-     * them pays for a look into this set.
-     */
-    private boolean uses(String event) {
-        List<Map<String, Object>> current = engine.topLevels();
-        if (current != program) {
-            program = current;
-            used.clear();
-            for (Map<String, Object> top : current) {
-                if ("event".equals(kind(top))) used.add(str(top.get("event")));
-            }
-        }
-        return used.contains(event);
     }
 
     private void fire(String event, Player player, Block block, BlockChange change, Cancellable cancellable) {
@@ -184,12 +163,12 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onPistonExtend(BlockPistonExtendEvent event) {
-        if (uses("pistonExtend")) fire("pistonExtend", null, event.getBlock(), moving(event.getBlocks()), event);
+        if (engine.handles("pistonExtend")) fire("pistonExtend", null, event.getBlock(), moving(event.getBlocks()), event);
     }
 
     @EventHandler
     public void onPistonRetract(BlockPistonRetractEvent event) {
-        if (uses("pistonRetract")) fire("pistonRetract", null, event.getBlock(), moving(event.getBlocks()), event);
+        if (engine.handles("pistonRetract")) fire("pistonRetract", null, event.getBlock(), moving(event.getBlocks()), event);
     }
 
     private static BlockChange moving(List<Block> blocks) {
@@ -201,7 +180,7 @@ final class BlockChangesFeature extends Feature implements Listener {
     /** Skript's `on explode` is about entities only: beds and respawn anchors explode without it. */
     @EventHandler
     public void onExplode(EntityExplodeEvent event) {
-        if (!uses("explode")) return;
+        if (!engine.handles("explode")) return;
         BlockChange change = new BlockChange();
         change.blocks = event.blockList();
         change.explosion = true;
@@ -217,7 +196,7 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onFlow(BlockFromToEvent event) {
-        if (!uses("blockFlow")) return;
+        if (!engine.handles("blockFlow")) return;
         BlockChange change = new BlockChange();
         change.future = event.getToBlock();
         fire("blockFlow", null, event.getBlock(), change, event);
@@ -225,12 +204,12 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onIgnite(BlockIgniteEvent event) {
-        if (uses("blockIgnite")) fire("blockIgnite", event.getPlayer(), event.getBlock(), null, event);
+        if (engine.handles("blockIgnite")) fire("blockIgnite", event.getPlayer(), event.getBlock(), null, event);
     }
 
     @EventHandler
     public void onBurn(BlockBurnEvent event) {
-        if (uses("blockBurn")) fire("blockBurn", null, event.getBlock(), null, event);
+        if (engine.handles("blockBurn")) fire("blockBurn", null, event.getBlock(), null, event);
     }
 
     // ------------------------------------------------------------------
@@ -247,7 +226,7 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
-        if (!uses("entityChangeBlock")) return;
+        if (!engine.handles("entityChangeBlock")) return;
         Entity entity = event.getEntity();
         Engine.Ctx ctx = ctx(entity instanceof Player player ? player : null, event.getBlock(), null, event);
         ctx.eventEntity = entity;
@@ -256,7 +235,7 @@ final class BlockChangesFeature extends Feature implements Listener {
 
     @EventHandler
     public void onBrew(BrewEvent event) {
-        if (!uses("brew")) return;
+        if (!engine.handles("brew")) return;
         BlockChange change = new BlockChange();
         change.results = event.getResults();
         fire("brew", null, event.getBlock(), change, event);

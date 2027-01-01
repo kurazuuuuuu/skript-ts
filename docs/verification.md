@@ -22,6 +22,9 @@ Two stages, both required:
    `server/plugins/Skript/scripts/` for manual runs; the CLI's
    `build --deploy` and `verify` deploy the full sample set.
 
+What no test covers yet is looked for by hand: [tools/parity](parity.md)
+runs one generated program in both runtimes and lists what differs.
+
 ## Build & verify CLI
 
 `bin/skript-ts.mjs` (run from the project root) drives the whole
@@ -47,7 +50,12 @@ the current directory. The package is not published to npm, so the
 scaffold's dependency is a sibling checkout (`file:../skript-ts` — the
 current distribution form: clone this repository beside the project
 and build it once there). Swap it for a local pack (`npm pack`
-tarball) when working offline.
+tarball) when working offline. Installing skript-ts with
+pnpm 11 or newer stops once with
+`ERR_PNPM_IGNORED_BUILDS` until dependency build scripts are
+approved: run `pnpm approve-builds` and approve `esbuild` (which
+tsx uses), or allow it beforehand in the project's
+`pnpm-workspace.yaml` (`allowBuilds: { esbuild: true }`).
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
 compiler) from the skript-ts package itself — a project that merely

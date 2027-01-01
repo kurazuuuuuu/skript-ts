@@ -28,6 +28,8 @@
 - [式](reference/expressions.ja.md) — 基本の式、算術、数学関数、乱数
 - [条件](reference/conditions.ja.md)
 - [リスト・ループ・while・wait](reference/lists-and-loops.ja.md)
+- [while の条件の論理](reference/while-logic.ja.md) — 頭に書く `and`、`or`、
+  `not`
 - [変数ハンドル](reference/variables.ja.md)
 - [メソッドチェーン](reference/method-chains.md)（英語）
 - [カスタム関数](reference/functions.ja.md)
