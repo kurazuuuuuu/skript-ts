@@ -175,8 +175,13 @@ final class WorldMigrations {
             }
         }
 
-        private static Path path(World world) {
-            return world.getWorldFolder().toPath().resolve(STATE_FILE);
+        private static Path path(World world) throws IOException {
+            Path path = world.getWorldFolder().toPath().resolve(STATE_FILE);
+            // Updating a server to a Paper that keeps each dimension in a
+            // folder of its own moves the blocks there, but not our file.
+            Path before = Bukkit.getWorldContainer().toPath().resolve(world.getName()).resolve(STATE_FILE);
+            if (!Files.exists(path) && Files.exists(before)) Files.move(before, path);
+            return path;
         }
 
         Map<String, Object> toMap() {
