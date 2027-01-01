@@ -9,13 +9,14 @@ Build-time only: a project exports one pack definition and
 built scripts. Nothing is deployed or sent to players yet — the zip
 is placed into a client's `resourcepacks` folder by hand.
 
-| TS builder                                                                                      | Result in the pack                                                                                                               |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `defineTexture({ id, palette, map, size?, transparentChar? })`                                  | a PNG rendered from the pixel map at `assets/<ns>/textures/<path>.png`                                                           |
-| `defineTexture({ id, source: { kind: "png", path } })`                                          | the PNG file copied to the same place (path resolves against the defining file's directory)                                      |
-| `defineItem({ id, baseItem, texture?, model?, modelParent?, displayName? })`                    | a data-driven item definition at `assets/<ns>/items/<path>.json`, plus a model JSON when a texture is given                      |
-| `defineFontChar({ id, texture, char, height?, ascent })`                                        | one bitmap provider in the pack's own font, `assets/<packNs>/font/default.json` (mirrored into `minecraft:default` since fb3 H1) |
-| `definePack({ namespace, description, required?, packFormat?, textures?, items?, fontChars? })` | the pack itself: `<namespace>.zip` + `<namespace>.resourcepack.json` in the build output (`packFormat` is fb3 H2)                |
+| TS builder                                                                                                   | Result in the pack                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `defineTexture({ id, palette, map, size?, transparentChar? })`                                               | a PNG rendered from the pixel map at `assets/<ns>/textures/<path>.png`                                                           |
+| `defineTexture({ id, source: { kind: "png", path } })`                                                       | the PNG file copied to the same place (path resolves against the defining file's directory)                                      |
+| `defineItem({ id, baseItem, texture?, model?, modelParent?, displayName? })`                                 | a data-driven item definition at `assets/<ns>/items/<path>.json`, plus a model JSON when a texture is given                      |
+| `defineFontChar({ id, texture, char, height?, ascent })`                                                     | one bitmap provider in the pack's own font, `assets/<packNs>/font/default.json` (mirrored into `minecraft:default` since fb3 H1) |
+| `defineFontSpace({ id, advance })`                                                                           | one blank character in a `space` provider in both font files (see the font-spaces section below)                                 |
+| `definePack({ namespace, description, required?, packFormat?, textures?, items?, fontChars?, fontSpaces? })` | the pack itself: `<namespace>.zip` + `<namespace>.resourcepack.json` in the build output (`packFormat` is fb3 H2)                |
 
 Semantics, pinned against the real 1.21.11 client jar (the formats
 are Mojang's, so the jar files themselves are the probe):
@@ -200,6 +201,118 @@ window's title contains U+E001), the registry rules are pinned
 in `tests/resourcepack.test.ts`, and resolution, emission and
 the sample's golden fixture are pinned in
 `tests/fontchar-resolve.test.ts`.
+
+## Resource packs: font spaces and negative ascent
+
+A font space is a character with no picture at all: it only moves
+the text cursor. That is the primitive title and GUI art is built
+from — draw one glyph, step back over it with a negative advance,
+and draw the next one on top, or step forward to a fixed column.
+
+| TS builder                         | Meaning                                                                                                                                                                                            |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineFontSpace({ id, advance })` | a blank font character bound to an advance width, in the pack's `space` provider (the character is auto-allocated, like a glyph's)                                                                 |
+| `fontCharOf(ref)`                  | a text expression for a pack font character's character — a glyph's or a space's: the id as written (a bare path resolves against the pack namespace) or the `FontCharDef` / `FontSpaceDef` itself |
+| `definePack({ ..., fontSpaces? })` | declares the pack's font spaces alongside `fontChars`                                                                                                                                              |
+
+Semantics:
+
+- **Generation.** All of a pack's spaces go into one provider,
+  `{ "type": "space", "advances": { "<char>": <advance>, ... } }`
+  with entries sorted by code point, appended after the bitmap
+  providers in both font files (`assets/<packNs>/font/default.json`
+  and the mirrored `minecraft:default` copy, fb3 H1), so a space
+  moves untagged text exactly like a glyph renders in it. A pack
+  with only spaces still emits both font files; a pack with neither
+  emits none, as before. Pack generation refuses a space whose
+  character is still unresolved, like a glyph's.
+- **`advance` is in font pixels.** Positive moves the following
+  text right by that many pixels; negative moves it back left, so
+  the next glyph overlaps what precedes it (or lands on a fixed
+  position). Fractional values are allowed: the 1.21.11 client's
+  space provider reads its advances as floats (`SpaceFont.Loader`
+  holds a `Map<Integer, Float>`; the Minecraft Wiki documents the
+  values as floats), so `1.5` is a legal advance. No maximum
+  advance could be verified for the client, so the builder carries
+  a strict sanity cap of its own — a finite, non-zero number
+  between -4096 and 4096 (`MAX_FONT_SPACE_ADVANCE`). Zero, a
+  non-finite or non-number value, and anything outside that range
+  are build errors; the cap is ours, not a Minecraft limit.
+- **One registry.** Spaces allocate their characters from the same
+  `fontchar-registry.json` as the glyphs (RP-4), so a space and a
+  glyph can never share a character and every assignment is stable
+  and append-only. Within a build the spaces allocate **after**
+  the glyphs, in declaration order — a pack that gains spaces
+  keeps every existing glyph's character, and its generated font
+  output for those glyphs, unchanged. Running out of private-use
+  code points is the same build error as for glyphs.
+- **Duplicates are build errors.** `definePack` rejects two spaces
+  with the same resolved id, a space id that a glyph already
+  declares, and a resolved space character that duplicates a
+  glyph's (or another space's) explicit character.
+- **Resolution is the glyphs' path.** A space goes through
+  `fontCharOf` — the one accessor for both kinds, since a space is
+  a font character once resolved. The node starts unresolved; the
+  project build replaces it with a string literal carrying the
+  space's character before emit and IR, so it composes into
+  `fmt()` parts, GUI titles, item names and lore like any other
+  font character, and an unknown ref is a build error. There is no
+  width-combining helper and no text measurement: combining is
+  spelled out in the script, as in the example below.
+- **Negative `ascent`.** A bitmap glyph's `ascent` may now be
+  negative: the client's bitmap provider reads it as an integer
+  (`BitmapFont.Loader` in 1.21.11) with no documented lower bound,
+  and a negative value shifts the glyph down from where it would
+  otherwise sit. Only values the client cannot use are refused —
+  a non-integer or non-finite ascent, or one above the glyph's
+  `height`. The value passes through to the provider JSON as
+  written.
+
+Example — the sixteen spaces ±1, 2, 4, 8, 16, 32, 64, 128, combined
+by hand to step by any amount (every width 1–255 is a sum of the
+forward set), drawing the next glyph back over the previous one:
+
+```ts
+import { defineFontSpace, definePack, fontCharOf, fmt } from "skript-ts";
+
+const steps = [1, 2, 4, 8, 16, 32, 64, 128];
+const fontSpaces = steps.flatMap((n) => [
+  defineFontSpace({ id: `ui/fwd${n}`, advance: n }),
+  defineFontSpace({ id: `ui/back${n}`, advance: -n }),
+]);
+
+export const pack = definePack({
+  namespace: "example",
+  description: "Example resource pack",
+  fontChars: [bannerChar],
+  fontSpaces,
+});
+
+// Overlap: step back 128 over the banner, then forward 16, so the
+// label sits 16px into it instead of after it.
+fmt(
+  fontCharOf(bannerChar),
+  fontCharOf("ui/back128"),
+  fontCharOf("ui/fwd16"),
+  fontCharOf(labelChar),
+);
+```
+
+What is **not** checked: there is no rendering client in this
+environment, so the on-screen result (the overlap landing where
+expected at a given GUI scale) has not been verified — the provider
+JSON, the registry assignments, the resolution into text, and
+`checkPack`'s reading of the generated font files are covered by
+unit tests, the pixels are a manual check, as with glyphs.
+
+`tests/resourcepack.test.ts` pins the validation, the exact space
+provider JSON (including the mirrored `minecraft:default` copy, a
+negative ascent, the ±1–128 set, and a spaces-only pack),
+`tests/fontchar-resolve.test.ts` pins the allocation order after
+the glyphs and the resolution of spaces into text, and
+`tests/rp5.test.ts` pins `checkPack` accepting a valid space
+provider and finding a duplicated character, a non-number advance,
+a multi-character advances key, and non-object advances.
 
 ## Resource packs: distribution and status branching (RP-3)
 

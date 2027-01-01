@@ -1,0 +1,3 @@
+### Added: font spaces, and negative glyph ascent
+
+Resource packs gain blank font characters that only move the text cursor: `defineFontSpace({ id, advance })` declares one (in font pixels, negative to step back and overlap), declared on the pack as `fontSpaces`, and `fontCharOf(ref)` composes it into text just like a glyph — the character comes from the same font-char registry, allocated after the glyphs so existing assignments never move. A glyph's `ascent` may also now be negative, shifting the glyph down; only a non-integer or an ascent above the glyph's height is refused. See [Resource packs](/docs/reference/resource-packs.md).

@@ -100,7 +100,7 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [スコア](reference/scores.ja.md)（エンジン専用）— 小節の頭で始まり、
   終わり、途切れずに替わる音楽
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
-- [リソースパック](reference/resource-packs.md)（英語）
+- [リソースパック](reference/resource-packs.ja.md)
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
 - [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—
