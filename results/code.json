@@ -1,0 +1,40 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1f4c5ee398022736be659e44d702da49ef1b591912db76cd4db7f2316a750778",
+  "summary": "この範囲では指摘はありません。エンジンの `stacksIn` は対象が `contentsOf` のときだけリストを数えるように戻っていて、`.sk` 側の probe 結果(リスト変数では 0 と偽)に合う形です。`bags` の `contentsOf` を使う経路は、そのまま数えられます。enderchest の例・golden・動作テストは追加だけで、期待値の緩和はありません。動作テストは `slot` で始まる応答を拾うので、`hasItem` が真になった場合も検出できます。文書は英語版と日本語版がそろっていて、本文には `verify` と `verify --engine` の通過が書かれています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 96395,
+    "outputTokens": 2931,
+    "durationMs": 22130
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "engine",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 53,
+        "files": [
+          "docs/reference/containers.ja.md",
+          "docs/reference/containers.md",
+          "docs/reference/parse-number.ja.md",
+          "docs/reference/parse-number.md",
+          "examples/behavior/enderchest.behavior.ts",
+          "examples/enderchest.ts",
+          "engine/src/main/java/net/krz/skriptts/InventoriesFeature.java",
+          "tests/fixtures/enderchest.sk"
+        ]
+      }
+    ]
+  }
+}
