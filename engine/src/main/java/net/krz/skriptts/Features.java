@@ -53,6 +53,7 @@ final class Features {
             new SidebarsFeature(engine),
             new SmeltingFeature(engine),
             new TablesFeature(engine),
+            new TabListFeature(engine),
             new TerrainFeature(engine),
             new TextFeature(engine),
             new TimeFeature(engine),
