@@ -2,15 +2,16 @@ name: Verify
 
 # Server-backed behavior verification: `bin/skript-ts.mjs verify` boots
 # a real Paper server and drives mineflayer bots against it, once with
-# the Skript plugin and once with the engine jar instead, as two jobs
-# side by side.
+# the Skript plugin and once with the engine jar instead, as jobs side
+# by side.
 #
-# All suites of a mode take about ten minutes, so Plan picks those the
-# pull request can affect (see verify-plan.ts), and merging does not run
-# them again. Neither does a commit that already passed on the owner's
-# machine (.githooks/gate.sh) run here. The daily run covers every
-# suite: it catches what two pull requests break together, and what
-# Plan misjudged. When it fails, an issue says so.
+# All suites of a mode take about twenty minutes, so Plan picks those
+# the pull request can affect (see verify-plan.ts), and merging does not
+# run them again. Neither does a commit that already passed on the
+# owner's machine (.githooks/gate.sh) run here. What still takes long is
+# divided between two jobs for the mode (see verify-split.ts). The daily
+# run covers every suite: it catches what two pull requests break
+# together, and what Plan misjudged. When it fails, an issue says so.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -37,12 +38,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # The daily run looks up the last one that passed.
+      # The daily run looks up the last one that passed, and every run
+      # how long the suites took.
       actions: read
       statuses: read
     outputs:
-      # [{"mode": "skript"|"engine", "suites": "all"|"a,b"|""}, ...]
-      plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.plan.outputs.plan }}
+      # [{"name": "engine"|"engine-1"|..., "mode": "skript"|"engine",
+      #   "suites": "all"|"a,b"|""}, ...]
+      plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.split.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +61,14 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: echo "pass=$(bash .github/scripts/local-pass.sh verify "$SHA")" | tee -a "$GITHUB_OUTPUT"
+
+      # Before the pull request's code runs, which must not see the token.
+      - name: Fetch how long the suites took
+        if: steps.local.outputs.pass != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash .github/scripts/verify-times.sh "$RUNNER_TEMP/verify-times"
 
       - if: steps.local.outputs.pass != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -80,12 +91,18 @@ jobs:
           # builds the pull request's code.
           GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
 
+      - id: split
+        if: steps.local.outputs.pass != 'true'
+        run: node .github/scripts/verify-split.ts "$RUNNER_TEMP/verify-times"
+        env:
+          PLAN: ${{ steps.plan.outputs.plan }}
+
   verify:
-    name: Verify ${{ matrix.mode }}
+    name: Verify ${{ matrix.name }}
     needs: plan
     if: needs.plan.outputs.plan != '[]'
     strategy:
-      # One run reports both modes.
+      # One run reports everything that fails.
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.plan) }}
@@ -136,21 +153,23 @@ jobs:
         timeout-minutes: 25
         env:
           SUITES: ${{ matrix.suites }}
+          RESULT: verify-results/${{ matrix.name }}.json
         run: |
           mkdir -p verify-results
-          bin/skript-ts.mjs verify --suites "$SUITES" --json >verify-results/skript.json
+          bin/skript-ts.mjs verify --suites "$SUITES" --json >"$RESULT"
 
       - name: Verify (engine mode)
         if: matrix.mode == 'engine'
         timeout-minutes: 25
         env:
           SUITES: ${{ matrix.suites }}
+          RESULT: verify-results/${{ matrix.name }}.json
         run: |
           mkdir -p verify-results
           set -a
           . .github/scripts/verify-engine.env
           set +a
-          bin/skript-ts.mjs verify --engine --suites "$SUITES" --json >verify-results/engine.json
+          bin/skript-ts.mjs verify --engine --suites "$SUITES" --json >"$RESULT"
 
       # The JSON goes to files, so show the outcome in the log as well.
       # A failed suite or stage also becomes an error annotation, so
@@ -160,18 +179,18 @@ jobs:
       - name: Results
         if: ${{ !cancelled() && hashFiles('verify-results/*.json') != '' }}
         env:
-          mode: ${{ matrix.mode }}
+          name: ${{ matrix.name }}
         run: |
-          file="verify-results/$mode.json"
-          echo "== $mode"
+          file="verify-results/$name.json"
+          echo "== $name"
           if [ ! -s "$file" ]; then
-            echo "::error title=verify $mode::$file is missing or empty"
+            echo "::error title=verify $name::$file is missing or empty"
             exit 0
           fi
           if ! jq -e . "$file" >/dev/null 2>&1; then
             # Show what got in front of the JSON, then try the
             # document from its first top-level "{" line on.
-            echo "::error title=verify $mode::$file is not valid JSON; the lines before its JSON document follow"
+            echo "::error title=verify $name::$file is not valid JSON; the lines before its JSON document follow"
             sed -n '/^{$/q;p' "$file"
             sed -n '/^{$/,$p' "$file" >"$file.recovered"
             if ! jq -e . "$file.recovered" >/dev/null 2>&1; then
@@ -187,19 +206,29 @@ jobs:
             (.skriptErrors[] | tojson),
             (.behavior[] | "\(.status) \(.name) \(.durationMs)ms \(.error // "")")
           ' "$file"
-          jq -r --arg mode "$mode" '
+          jq -r --arg job "$name" '
             def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
             (.stages[] | select(.status == "failed")
-              | "::error title=verify \($mode) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
+              | "::error title=verify \($job) stage \(.name)::\((.errors // []) | join("\n") | esc)"),
             (.behavior[] | select(.status == "failed")
-              | "::error title=verify \($mode) suite \(.name)::\(.error // "" | esc)")
+              | "::error title=verify \($job) suite \(.name)::\(.error // "" | esc)")
           ' "$file"
+
+      # For verify-times.sh, which reads only those of main.
+      - name: Upload the results
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-results-${{ matrix.name }}
+          path: verify-results/
+          if-no-files-found: ignore
+          overwrite: true # when the job is run again
 
       - name: Upload server logs and results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-logs-${{ matrix.mode }}
+          name: verify-logs-${{ matrix.name }}
           path: |
             server/logs/
             verify-results/

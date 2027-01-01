@@ -214,6 +214,14 @@ describe("effectOfPath", () => {
     }
   });
 
+  it("starts a few suites when the jobs are planned or divided in another way", () => {
+    for (const name of ["verify-plan.ts", "verify-split.ts", "verify-times.sh"]) {
+      const effect = { suites: SMOKE_SUITES, modes: MODES };
+      expect(effectOfPath(`.github/scripts/${name}`)).toMatchObject(effect);
+    }
+    expect(effectOfPath(".github/workflows/verify.yml")).toMatchObject({ suites: SMOKE_SUITES });
+  });
+
   it("runs a set of suites for the bot library", () => {
     expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: BOT_SUITES, modes: MODES });
   });
