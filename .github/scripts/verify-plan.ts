@@ -17,6 +17,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,7 +36,7 @@ import {
   type EngineSources,
   type Mode,
 } from "./verify-affected.ts";
-import { Suites } from "./verify-suites.ts";
+import { libraryFiles, Suites } from "./verify-suites.ts";
 
 type Plans = Record<Mode, ModePlan>;
 
@@ -129,7 +130,10 @@ function planPullRequest(plans: Plans): void {
   const paths = git("diff", "-z", "--name-only", "--no-renames", "HEAD^1", "HEAD")
     .split("\0")
     .filter((path) => path !== "");
-  const effects = new Map(paths.map((path) => [path, effectOfPath(path)]));
+  const ofLibrary = libraryFiles((path) =>
+    statSync(path, { throwIfNoEntry: false })?.isFile() ? readFileSync(path, "utf8") : null,
+  );
+  const effects = new Map(paths.map((path) => [path, effectOfPath(path, ofLibrary)]));
   const suites = readSuites();
   const existing = suites.names();
   const library = readFileSync("src/behavior.ts", "utf8");

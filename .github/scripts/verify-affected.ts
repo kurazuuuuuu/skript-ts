@@ -55,7 +55,7 @@ export function suitesOfSample(sample: string, suites: Suites): string[] | null 
 const PACK = /example\.(zip|resourcepack\.json)/;
 
 /** Suites that .github/scripts/verify-engine.env switches on. */
-const CREDENTIALS = /process\.env\.SKRIPTTS_CF_/;
+const CREDENTIALS = /SKRIPTTS_CF_/;
 
 /**
  * For a change to the part of the CLI that sets up a run. Every suite
@@ -70,10 +70,10 @@ export const SMOKE_SUITES: readonly string[] = ["ersatz", "fontui", "kit", "pack
 /**
  * Suites by name, or how to find them: what covers the bot library, what
  * drives the world migrations (`skript-ts world` reads the drawing, and
- * the build emits nothing for it), what uses the credentials, and what
- * imports the file.
+ * the build emits nothing for it), what uses the credentials, and the
+ * suite that the file is, with those that import it.
  */
-export type SuiteChoice = readonly string[] | "library" | "world" | "credentials" | "importing";
+export type SuiteChoice = readonly string[] | "library" | "world" | "credentials" | "file";
 
 export type Effect =
   | { kind: "none" }
@@ -128,12 +128,23 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   [/^\.github\//, { kind: "none" }],
 ];
 
-export function effectOfPath(path: string): Effect {
-  const suite = /^examples\/behavior\/([^/]+)\.behavior\.ts$/.exec(path)?.[1];
-  if (suite !== undefined) return { kind: "suites", suites: [suite], modes: MODES };
-  // Anything else in there is a helper.
+/** `library`: the files that the bot library consists of (see libraryFiles). */
+export function effectOfPath(path: string, library: ReadonlySet<string> = new Set()): Effect {
+  const effect = effectByPath(path);
+  if (!library.has(path) || (effect.kind === "suites" && effect.suites === "library")) {
+    return effect;
+  }
+  // A part of the bot library in a file of its own, which may serve the
+  // build as well.
+  return effect.kind === "emit"
+    ? { kind: "suites", suites: "library", modes: MODES, emit: true }
+    : { kind: "all", modes: MODES };
+}
+
+function effectByPath(path: string): Effect {
+  // A suite or a helper of suites.
   if (path.startsWith("examples/behavior/")) {
-    return { kind: "suites", suites: "importing", modes: MODES };
+    return { kind: "suites", suites: "file", modes: MODES };
   }
   if (path.startsWith(ENGINE_SOURCES) && path.endsWith(".java")) {
     return { kind: "java", name: path.slice(ENGINE_SOURCES.length, -".java".length) };
@@ -156,8 +167,7 @@ export function chosenSuites(
   if (choice === "library") return suites.ofLibrary(library, mode);
   if (choice === "world") return suites.ofSample("worldmap");
   if (choice === "credentials") return suites.using(CREDENTIALS, mode);
-  const importing = suites.importing(path);
-  return importing.length > 0 ? importing : null;
+  return suites.ofFile(path);
 }
 
 /** Does it take both sides, built, to judge the effect? */

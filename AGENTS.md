@@ -102,11 +102,13 @@ of `tools/ai-review` run on GitHub in any case. Notes for agents:
   to ten of them itself, counting both modes together (five suites in
   both modes are ten); a longer plan it leaves to CI, and says so.
   Run the push in the background.
-- A new suite needs no entry anywhere. When its name is not that of the
-  sample it drives, it names the samples in a line `// samples: a, b`
-  (`none` for one without a sample); a unit test says so. Only a sample
-  that no suite drives needs an entry, in
-  `.github/scripts/verify-affected.ts`.
+- A suite belongs to the sample of its name. When it drives others, also
+  besides that one, it names them in a line `// samples: a, b` (`none`
+  for a suite without a sample). A unit test asks for the line only when
+  there is no sample of its name, so check this yourself.
+- Two things need an entry in `.github/scripts/verify-affected.ts`, and a
+  unit test says so: a sample that no suite drives, and a file outside
+  `examples/behavior/` that a suite imports and no rule there covers.
 - Write the pull request body to a file first and push with
   `PR_BODY_FILE=<file> git push`; without a body the AI review is
   left to GitHub. Later pushes read the open pull request. For a new
