@@ -71,7 +71,9 @@ rounds in the lane findings):
   unitless raw values (movement speed 0.23 is a zombie's,
   attack damage is in half-hearts as Bukkit counts them).
   An entity lacking the attribute (attack damage on a cow)
-  reads no value and ignores writes.
+  reads no value and ignores writes. The value with the
+  modifiers, and modifiers of your own, are
+  [engine-only](vitals.md#modifiers-of-an-attribute).
 - **Velocity**: the original's velocity is a vector and the
   subset has no vector type, so reads are per-component —
   `velocityComponentOf(entity, "x" | "y" | "z")`, in blocks

@@ -21,6 +21,7 @@ export const emitters: Emitters<Nodes> = {
     },
     customNameOf: (e) => `custom name of ${emitValue(e.target)}`,
     attributeOf: (e) => `${e.attribute} attribute of ${emitValue(e.target)}`,
+    totalAttributeOf: "engine-only",
     velocityComponentOf: (e) => `${e.axis} component of velocity of ${emitValue(e.target)}`,
   },
   cond: {
@@ -100,6 +101,8 @@ export const emitters: Emitters<Nodes> = {
         s.loc,
       ),
     ],
+    setAttributeModifier: "engine-only",
+    removeAttributeModifier: "engine-only",
     setVelocity: (s, prefix, path) => [
       own(
         `${prefix}set velocity of ${emitValue(s.target)} to vector(${emitValue(s.x)}, ${emitValue(s.y)}, ${emitValue(s.z)})`,

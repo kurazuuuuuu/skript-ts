@@ -315,23 +315,21 @@ describe("the bot library", () => {
   it("runs the suites about the library itself, and any that alone uses a part", () => {
     expect(suites.ofLibrary(library, "skript")).toContain("bottools");
     // The first use of a part, in a new suite or in a helper of one.
-    const unused = parts
-      .map((part) => part.join("."))
-      .filter((name) => !usedBy(suites.names()).includes(name) && !name.includes("."));
-    expect(unused).not.toEqual([]);
-    const call = `bot.${unused[0]}();`;
+    const withNew = library.replace("export interface BehaviorBot {\n", "$&  brandNew(): void;\n");
+    expect(libraryParts(withNew)).toContainEqual(["brandNew"]);
+    const call = "bot.brandNew();";
     const added = (extra: Record<string, string>, mode: Mode): string[] =>
-      suitesWith(extra).ofLibrary(library, mode);
+      suitesWith(extra).ofLibrary(withNew, mode);
     expect(added({ "another.behavior.ts": call }, "skript")).toContain("another");
     expect(added({ "another.behavior.ts": `// ${call}` }, "skript")).not.toContain("another");
     const shared = { "tool.ts": call, "another.behavior.ts": 'import "./tool.js";' };
     expect(added(shared, "skript")).toContain("another");
     // Written in another way, which might be something else.
     for (const code of [
-      `const { ${unused[0]} } = bot;`,
-      `const {\n  sync,\n  ${unused[0]}: other,\n} = bot;`,
-      `bot["${unused[0]}"]();`,
-      `bot?.${unused[0]}?.();`,
+      `const { brandNew } = bot;`,
+      `const {\n  sync,\n  brandNew: other,\n} = bot;`,
+      `bot["brandNew"]();`,
+      `bot?.brandNew?.();`,
       `if (t.mode === "skript") ${call}`,
       "bot[name]();",
     ]) {
@@ -834,6 +832,7 @@ describe("engine changes", () => {
         "gameModeType",
         "heal",
         "healthOf",
+        "isSprinting",
         "levelOf",
         "maxHealthOf",
         "removeFromExpr",
@@ -846,6 +845,8 @@ describe("engine changes", () => {
         "setLevel",
         "setMaxHealth",
         "setSaturation",
+        "showExperience",
+        "showRealExperience",
       ],
       "state",
     );

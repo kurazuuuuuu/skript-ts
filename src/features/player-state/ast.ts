@@ -40,6 +40,8 @@ export type PlayerStateExpr =
   | { kind: "experienceOf"; target: Expr }
   | { kind: "levelOf"; target: Expr };
 
+export type PlayerStateCond = { kind: "isSprinting"; target: Expr };
+
 export type PlayerStateStmt =
   // Core-language state changes and effects (phase 19), mirroring
   // the change / effect forms probed against the real Skript
@@ -98,13 +100,16 @@ export type PlayerStateStmt =
       durationSeconds?: number;
       loc?: SourceLoc;
     }
-  | { kind: "removePotion"; target: Expr; potion: string; loc?: SourceLoc };
+  | { kind: "removePotion"; target: Expr; potion: string; loc?: SourceLoc }
+  // What the experience bar shows; the experience itself stays.
+  | { kind: "showExperience"; target: Expr; progress: Expr; level: Expr; loc?: SourceLoc }
+  | { kind: "showRealExperience"; target: Expr; loc?: SourceLoc };
 
 /** What this feature adds to the AST (registered in ../nodes.ts). */
 export interface Nodes {
   event: never;
   expr: PlayerStateExpr;
-  cond: never;
+  cond: PlayerStateCond;
   stmt: PlayerStateStmt;
   top: never;
 }
