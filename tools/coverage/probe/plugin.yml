@@ -1,0 +1,5 @@
+name: CoverageProbe
+version: 0.1.0
+main: net.krz.coverageprobe.CoverageProbe
+api-version: "1.21"
+depend: [Skript]

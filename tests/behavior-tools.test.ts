@@ -327,6 +327,18 @@ describe("questions asked at the same time", () => {
 });
 
 describe("console", () => {
+  it("waits until the server has the bot's answer to a teleport", async () => {
+    answers = { "minecraft:seed": "Seed: [1]" };
+    fake._client.emit("position");
+    let done = false;
+    const command = t.console("tp Bot 0 0 0").then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 200));
+    expect([done, fake.sent]).toEqual([false, ["ping_request"]]);
+    fake.emit("forcedMove"); // the answer has left; the next ping follows it
+    await command;
+    expect(fake.sent).toEqual(["ping_request", "ping_request"]);
+  });
+
   it("resolves when two ticks have passed and the bot is up to date", async () => {
     answers = { "minecraft:seed": "Seed: [-42]" };
     answer = "Set the time to 5";

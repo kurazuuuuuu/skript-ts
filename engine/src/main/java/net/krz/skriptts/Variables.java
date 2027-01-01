@@ -928,8 +928,12 @@ final class Variables {
         }
         if (value instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get(LOCATION_TAG))) {
             String worldName = String.valueOf(map.get("world"));
-            World world = Bukkit.getWorld(worldName);
-            if (world == null) return null;
+            // "" is a worldless location (written that way on
+            // purpose): it comes back worldless instead of
+            // vanishing (issue #283). A named world that is not
+            // loaded stays unset, as before.
+            World world = worldName.isEmpty() ? null : Bukkit.getWorld(worldName);
+            if (!worldName.isEmpty() && world == null) return null;
             return new Location(
                     world,
                     num(map.get("x")), num(map.get("y")), num(map.get("z")),

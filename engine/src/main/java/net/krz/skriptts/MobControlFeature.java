@@ -34,15 +34,17 @@ final class MobControlFeature extends Feature {
         on.statement("moveTo", (stmt, ctx, cont) -> {
             Object to = evalExpr(node(stmt.get("to")), ctx);
             Object speed = evalExpr(node(stmt.get("speed")), ctx);
+            Location dest = asLocation(to);
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Mob mob
-                    && asLocation(to) != null) {
+                    && dest != null && dest.getWorld() != null) {
                 // As in the original: a speed without a value is 1, and the
-                // world of the destination is not looked at.
+                // world of the destination is not looked at (but a
+                // worldless one has no value to move to).
                 double factor = speed instanceof Number number ? number.doubleValue() : 1;
                 if (to instanceof LivingEntity goal) {
                     mob.getPathfinder().moveTo(goal, factor);
                 } else {
-                    mob.getPathfinder().moveTo(asLocation(to), factor);
+                    mob.getPathfinder().moveTo(dest, factor);
                 }
             }
             cont.run();

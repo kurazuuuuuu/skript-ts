@@ -118,7 +118,12 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   値なし）、`setSlot(inv, slot, item)` は
   書き込みます。インベントリとしてプレイヤーを渡すと
   本人のインベントリを指し、値なしのアイテムはスロットを
-  空にします。`openInventory(player, inv)` はインベントリ
+  空にします。アイテム形の無いもの（`wall torch`、`potted allium`）も
+  空にします。本家 Skript でも同じです(測定済み)。Skript では値として
+  存在しますが、スロット・装備・カーソルに書くと air が残り、渡しても
+  何も渡りません。未設定の値も同じで、どちらも警告はありません。
+  残したいスロットには、本当のアイテムだけを書いてください。
+  `openInventory(player, inv)` はインベントリ
   値を開き、`openGui(player, rows[, title])` はチェスト
   GUI を作って開く一文形式、`closeInventory(player)` は
   表示を閉じます。

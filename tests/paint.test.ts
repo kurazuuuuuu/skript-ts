@@ -14,8 +14,8 @@ describe("World paint family (engine-only)", () => {
       body: { kind: string; body: { kind: string }[] }[];
     };
     const stmtKinds = ir.body.flatMap((t) => t.body.map((s) => s.kind));
-    expect(stmtKinds.filter((k) => k === "paint")).toHaveLength(9);
-    expect(stmtKinds.filter((k) => k === "send")).toHaveLength(9);
+    expect(stmtKinds.filter((k) => k === "paint")).toHaveLength(10);
+    expect(stmtKinds.filter((k) => k === "send")).toHaveLength(10);
   });
 
   it("the IR carries the shape and fill structure of a noise paint", () => {

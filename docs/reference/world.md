@@ -26,7 +26,8 @@ development log):
   `location(x, y, z, { world, yaw, pitch })` also gives the location a
   [facing](facing.md); a teleport there turns the entity to it. A location prints
   as `x: <x>, y: <y>, z: <z>, yaw: <yaw>, pitch:
-  <pitch> in '<world>'`. `xOf` / `yOf` / `zOf` read
+  <pitch> in '<world>'` — a worldless one drops the
+  `in '<world>'` part in both runtimes. `xOf` / `yOf` / `zOf` read
   coordinates (`x-coordinate of ...`).
   `offsetLocation(loc, dx, dy, dz)` shifts a location
   by a vector (`%location% ~ vector(...)`); the

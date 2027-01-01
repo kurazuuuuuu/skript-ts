@@ -442,14 +442,14 @@ final class Texts {
         if (value instanceof Location l) {
             // A location prints in Skript's own form (probed
             // phase 18): "x: <x>, y: <y>, z: <z>, yaw: <yaw>,
-            // pitch: <pitch> in '<world>'".
-            String world = l.getWorld() == null ? "" : l.getWorld().getName();
-            return "x: " + formatNumber(l.getX())
+            // pitch: <pitch> in '<world>'". A worldless one
+            // drops the "in '<world>'" part (probed, issue #283).
+            String head = "x: " + formatNumber(l.getX())
                     + ", y: " + formatNumber(l.getY())
                     + ", z: " + formatNumber(l.getZ())
                     + ", yaw: " + formatAngle(l.getYaw())
-                    + ", pitch: " + formatAngle(l.getPitch())
-                    + " in '" + world + "'";
+                    + ", pitch: " + formatAngle(l.getPitch());
+            return l.getWorld() == null ? head : head + " in '" + l.getWorld().getName() + "'";
         }
         return String.valueOf(value);
     }
@@ -464,7 +464,9 @@ final class Texts {
         InventoryHolder holder = inv.getHolder(false);
         if (holder instanceof Entity) return stringify(holder);
         Location at = inv.getLocation();
-        return stringifyText(at == null ? null : at.getBlock());
+        // A worldless location has no block to name (and
+        // getBlock() would throw on its null world).
+        return stringifyText(at == null || at.getWorld() == null ? null : at.getBlock());
     }
 
     /**
