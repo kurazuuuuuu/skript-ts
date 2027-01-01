@@ -143,6 +143,20 @@ describe("evidence matching (synthetic suites)", () => {
       'await say(mark, "protected thing");',
     ].join("\n");
     expect(evidenceFound(ev(`await say(mark, "protected thing");`), inputOnly)).toBe(false);
+    // A one-line input helper followed by an unrelated throw in the
+    // next block is still only an input helper.
+    const oneLineInput = [
+      "const tp = (place: string) => bot.chat(place);",
+      'try { throw new Error("later"); } catch { }',
+      'await tp("somewhere");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await tp("somewhere");`), oneLineInput)).toBe(false);
+    // A one-line block-bodied helper that throws does assert.
+    const oneLineAsserting = [
+      'const say = async (m: number) => { if (!heard) throw new Error("no"); };',
+      'await say(mark, "protected thing");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await say(mark, "protected thing");`), oneLineAsserting)).toBe(true);
   });
 
   it("accepts a quoted table entry only when the table is asserted on", () => {

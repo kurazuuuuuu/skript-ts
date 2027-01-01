@@ -218,8 +218,8 @@ export const ASSERTING_LINE =
  * Whether text calls a local helper of the suite whose definition
  * throws — an asserting helper, whatever it is called. A helper that
  * only inputs (chats, runs a command) never throws, so its call
- * vouches for nothing. The definition looked at ends at the next
- * top-level helper or at its closing brace, whichever comes first.
+ * vouches for nothing. The definition looked at ends at its closing
+ * brace, or at its semicolon for a one-line expression body.
  */
 function callsAssertingHelper(text: string, suiteText: string): boolean {
   for (const call of text.matchAll(/\b([A-Za-z_$][\w$]*)\(/g)) {
@@ -228,10 +228,31 @@ function callsAssertingHelper(text: string, suiteText: string): boolean {
     if (at < 0) at = suiteText.indexOf(`function ${name}(`);
     if (at < 0) continue;
     const rest = suiteText.slice(at);
+    // The definition ends at its closing brace, or — for a one-line
+    // expression body — at its semicolon, whichever the definition
+    // has. Code after it is not part of the definition.
     let end = Math.min(1500, rest.length);
-    for (const marker of ["\n  const ", "\n  let ", "\n  function ", "\n  };", "\n};", "\n  }"]) {
-      const found = rest.indexOf(marker, 1);
-      if (found > 0) end = Math.min(end, found);
+    const brace = rest.indexOf("{");
+    const semi = rest.indexOf(";");
+    if (semi > 0 && (brace < 0 || semi < brace)) {
+      end = Math.min(end, semi + 1);
+    } else if (brace >= 0) {
+      let depth = 0;
+      let quote = "";
+      for (let i = brace; i < rest.length; i++) {
+        const ch = rest[i] as string;
+        if (quote) {
+          if (ch === "\\") i++;
+          else if (ch === quote) quote = "";
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+        else if (ch === "{") depth++;
+        else if (ch === "}" && --depth === 0) {
+          end = Math.min(end, i + 1);
+          break;
+        }
+      }
     }
     if (/\bthrow\b/.test(rest.slice(0, end))) return true;
   }
