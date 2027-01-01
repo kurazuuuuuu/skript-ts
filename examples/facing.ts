@@ -6,6 +6,7 @@ import {
   equals,
   fallDistanceOf,
   fmt,
+  ifElse,
   isSet,
   lastSpawnedEntity,
   localVar,
@@ -19,6 +20,7 @@ import {
   spawnEntity,
   teleport,
   when,
+  worldOf,
   yawOf,
 } from "../src/index.js";
 
@@ -61,6 +63,28 @@ export const facingScript: Script = script(
     teleport(player(), location(400.5, 101, 400.5)),
     send(player(), fmt("facing none: ", yawOf(player()), ", ", pitchOf(player()))),
     send(player(), "facenone: done"),
+  ]),
+  // A world with no value (or a name with no such world) leaves
+  // the location worldless, as in Skript (probed): the facing is
+  // still stored, and there is no world to read back.
+  command("faceworldnone", null, [
+    send(
+      player(),
+      fmt(
+        "facing world none: yaw ",
+        yawOf(location(400.5, 101, 400.5, { world: localVar("noworld"), yaw: 270, pitch: 45 })),
+        ", pitch ",
+        pitchOf(location(400.5, 101, 400.5, { world: localVar("noworld"), yaw: 270, pitch: 45 })),
+      ),
+    ),
+    ifElse(
+      isSet(
+        worldOf(location(400.5, 101, 400.5, { world: localVar("noworld"), yaw: 270, pitch: 45 })),
+      ),
+      [send(player(), "facing world: set")],
+      [send(player(), "facing world: none")],
+    ),
+    send(player(), "faceworldnone: done"),
   ]),
   // A location with a facing, read back before any teleport: the
   // angles are stored as given, so yaw reads wrapped to 0-360 and

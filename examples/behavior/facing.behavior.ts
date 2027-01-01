@@ -85,6 +85,7 @@ export default defineBehavior(async (t) => {
     await expect("faceeast", "facing east: 270, 45");
     await expect("facewrap", "facing wrap: 40, 90");
     await expect("facenone", "facing none: 0, 0");
+    await expect("faceworldnone", "facing world none: yaw 270, pitch 45 | facing world: none");
     await expect("faceloc", "facing loc: 40, 120");
 
     await expect("fallset 7.3", "fall: as set | fall: 7.3 | fall of a stand: 7.3");

@@ -45,6 +45,19 @@ teleport(player(), location(x, y, z, { yaw: 270, pitch: 45 })),
   without one it is the main world, spelled `world of location(0, 0, 0)`
   (bare `world` would be the event's world, and fails in a function —
   measured).
+- A world with **no value** — an unset variable, or a name with
+  no such world (`world "nowhere"`) — leaves the location
+  **worldless** in both runtimes (probed): the facing is still
+  stored, `worldOf` has no value, and `biomeOf` has none either.
+  Only the three-argument form (no world at all) builds in the
+  main world. So a location may carry no world: before a
+  statement writes or deletes blocks in another world, check
+  that it has one (`isSet(worldOf(loc))`).
+- A yaw or pitch with no value (or not a number) is where they part:
+  Skript fails with an error and the trigger stops there, while
+  the engine simply has no location — nothing teleports, and the
+  following statements still run (probed). Coordinates with no
+  value are no location in both.
 
 ## Fall distance
 

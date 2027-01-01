@@ -61,7 +61,12 @@ no-op or a skipped option in the engine.
   personal signpost, for example. `spawnParticles`,
   `particleShape` and `animateParticles` take it, too. They
   still have to be near enough (512 blocks) and in the same
-  world. Without a value, nobody sees anything.
+  world. Without a value, nobody sees anything. The
+  512-block range belongs to this `to` form, which is sent
+  with force: a client shows those particles past its own
+  distance and particle settings, too. Without `to`,
+  everyone near the place sees the particles only in
+  Bukkit's ordinary range (about 32 blocks).
 - **Trails**: a `"TRAIL"` particle glides in a straight line to
   `trail.target` and is gone after `trail.ticks`. It glows, so
   its `color` is as bright at night as by day. With the target
@@ -166,16 +171,16 @@ command("ring", null, [
 
 Options (all evaluated at build time):
 
-| Option                                          | Meaning                                                                                                                                                     |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `to?: Expr`                                     | who sees the shape: a player or a list of players (absent: everyone near; the 512-block same-world range above applies)                                     |
-| `points?: number`                               | samples along the curve (default 32; ignored for a point list)                                                                                              |
-| `count?: number`                                | particles spawned at each point (default 1)                                                                                                                 |
-| `closed?: boolean`                              | the curve closes on itself: sample at `i/points`, not `i/(points-1)`. Defaults to the curve's own `closed` (a `circleCurve`, a three.js curve built closed) |
-| `speed?: number`                                | initial speed per particle (default 0: the shape holds together; Bukkit's plain-call default is 1)                                                          |
-| `spread?: number`                               | random spread around each point, per axis (default 0). A Gaussian standard deviation, not a ±bound                                                          |
-| `color?: string \| (along, progress) => string` | dust colour (`"DUST"` only): `along` = position along the curve (0–1), `progress` = animation progress (0 for a static shape)                               |
-| `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                               |
+| Option                                          | Meaning                                                                                                                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to?: Expr`                                     | who sees the shape: a player or a list of players (absent: everyone near, in Bukkit's ordinary range of about 32 blocks; with `to`, the 512-block same-world range above applies, sent with force) |
+| `points?: number`                               | samples along the curve (default 32; ignored for a point list)                                                                                                                                     |
+| `count?: number`                                | particles spawned at each point (default 1)                                                                                                                                                        |
+| `closed?: boolean`                              | the curve closes on itself: sample at `i/points`, not `i/(points-1)`. Defaults to the curve's own `closed` (a `circleCurve`, a three.js curve built closed)                                        |
+| `speed?: number`                                | initial speed per particle (default 0: the shape holds together; Bukkit's plain-call default is 1)                                                                                                 |
+| `spread?: number`                               | random spread around each point, per axis (default 0). A Gaussian standard deviation, not a ±bound                                                                                                 |
+| `color?: string \| (along, progress) => string` | dust colour (`"DUST"` only): `along` = position along the curve (0–1), `progress` = animation progress (0 for a static shape)                                                                      |
+| `size?: number \| (along, progress) => number`  | dust size (`"DUST"` only), same arguments; without a colour the dust is white                                                                                                                      |
 
 `color`/`size` on a particle other than `"DUST"` warn once at
 build time and are dropped. Direct `spawnParticles` calls warn

@@ -29,7 +29,10 @@ final class WorldBorders {
                 })
                 .statement("setBorderCenter", call -> {
                     World world = call.world("world");
-                    if (world == null || !(call.value("center") instanceof Location center)) return;
+                    // A worldless center has no value, as before
+                    // worldless locations existed.
+                    if (world == null || !(call.value("center") instanceof Location center)
+                            || center.getWorld() == null) return;
                     WorldBorder border = world.getWorldBorder();
                     double max = border.getMaxCenterCoordinate();
                     double x = Math.clamp(center.getX(), -max, max);
