@@ -486,7 +486,11 @@ export function eventHeaderBase(t: EventNode): string {
 }
 
 /** The filter slots that no Skript header has: a handler with one exists only in the engine. */
-export const ENGINE_ONLY_FILTER_SLOTS: readonly (keyof EventFilter)[] = ["hand", "reasons", "causes"];
+export const ENGINE_ONLY_FILTER_SLOTS: readonly (keyof EventFilter)[] = [
+  "hand",
+  "reasons",
+  "causes",
+];
 
 export function emitTop(t: TopLevel, path: string): OwnedLine[] {
   if (t.kind === "event") {

@@ -12,6 +12,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Campfire;
+import org.bukkit.block.PistonMoveReaction;
 import org.bukkit.block.data.Directional;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -179,7 +180,13 @@ final class BlockWatchFeature extends Feature implements Listener {
      */
     private static Set<Block> moved(BlockPistonEvent event, List<Block> blocks) {
         Set<Block> changed = new LinkedHashSet<>(blocks);
-        for (Block block : blocks) changed.add(block.getRelative(event.getDirection()));
+        for (Block block : blocks) {
+            // A block the piston destroys (a flower, a torch, water) does
+            // not move, so the cell beyond it does not change either.
+            if (block.getPistonMoveReaction() != PistonMoveReaction.BREAK) {
+                changed.add(block.getRelative(event.getDirection()));
+            }
+        }
         return changed;
     }
 

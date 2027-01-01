@@ -33,7 +33,7 @@ onBlockChange([when(inPlot(eventBlock()), cancelEvent())], { cause: ["explosion"
 | `"place"`     | プレイヤーが置いた                                             | `player()`                                                                                       |
 | `"bucket"`    | プレイヤーがバケツでくむ、空ける                               | `player()`                                                                                       |
 | `"trample"`   | 誰かが畑を踏み荒らす                                           | `eventEntity()`、プレイヤーなら `player()`                                                       |
-| `"piston"`    | ピストンが動かす。ブロックや頭がそこへ来る場合も含む           | `changeSource()` はピストン                                                                      |
+| `"piston"`    | ピストンが動かす。ブロックや頭がそこへ来る場合も含む           | `changeSource()` はピストン（縮むときは移動中のピストン部分）                                    |
 | `"explosion"` | TNT、クリーパー、ベッドなどが壊す                              | `eventEntity()`、TNT に火をつけた `player()`、ベッドとリスポーンアンカーは `changeSource()`      |
 | `"flow"`      | 液体（とドラゴンの卵）がそこへ来る                             | `changeSource()` は流れの元                                                                      |
 | `"fire"`      | そこに火がつく、そのブロックが燃え尽きる                       | `player()`、`eventEntity()`、`changeSource()` は火をつけたもの                                   |
