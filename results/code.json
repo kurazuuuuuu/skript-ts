@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "f08c2d3637a7fc1deeeadcabe3d74419a4e8205ca042ec936316cee51db5beec",
+  "summary": "エンジンのゲームルール書き込みで例外を捕捉する変更と、その動作テスト・例・英日の文書を確認しました。Crit、Major、Minor に当たる問題は見つかりませんでした。エンジン専用の機能なので `.sk` との食い違いはなく、テストの緩和もありません。文書は英日とも実装と合っており、本文には `verify --engine --suites gamerule` の合格が書かれています。残る指摘は小さな改善の提案 2 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "拒否されたゲームルール値がログに残らない",
+      "detail": "`setGameRule` と `setGameRuleStringValue` は `RuntimeException` をすべて黙って捨てます。同じファイルでは、未知の天気名を `logger.warning` で知らせています。警告かデバッグログを 1 行残すと、範囲外の値や想定外の例外を追えます。",
+      "failureScenario": "スクリプト作者が範囲外の数を書くと、ルールが変わらないまま何のログも出ず、原因を探しにくくなります。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 87
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "例の冒頭コメントに /grlegacy が無い",
+      "detail": "`examples/gamerule.ts` の冒頭のコマンド一覧は `/grshow`・`/grset`・`/grwrite` だけで、今回足した `/grlegacy` が載っていません。",
+      "failureScenario": "例を読む人が、冒頭の一覧だけでは `/grlegacy` の目的を把握できません。",
+      "file": "examples/gamerule.ts",
+      "line": 22
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 58659,
+    "outputTokens": 2287,
+    "durationMs": 15601
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 48,
+        "files": [
+          "examples/behavior/gamerule.behavior.ts",
+          "examples/gamerule.ts",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "docs/reference/gamerules.ja.md",
+          "docs/reference/gamerules.md"
+        ]
+      }
+    ]
+  }
+}
