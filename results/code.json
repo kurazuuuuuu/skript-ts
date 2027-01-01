@@ -1,0 +1,55 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9600364049016ed9061907d305fef684b8fa576b7c5f6b190b8f8dfe7fb2b827",
+  "summary": "`yawOf`・`pitchOf`・`fallDistanceOf`・`setFallDistance` の builder、AST、エミッタ、エンジンの対応を照らし、4 つとも `.sk` の出力とエンジンの解釈が両側にそろっていることを確かめました。ブロックの向きは、既存の `Values.blockCenter` の処理と文書・動作テストの期待値が合っています。プレビューの負のゼロの修正は概要に理由があり、追加されたテストは期待を緩めていません。英語版と日本語版の文書もそろっています。本文には probe と `verify`・`verify --engine` の通過が書かれていますが、この判定ではコマンドを実行していません。この範囲に指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 84302,
+    "outputTokens": 3014,
+    "durationMs": 21756
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests",
+          "docs",
+          "src",
+          "engine",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 382,
+        "files": [
+          "examples/behavior/facing.behavior.ts",
+          "examples/facing.ts",
+          "tests/fixtures/facing.sk",
+          "tests/golden/facing.test.ts",
+          "tests/golden/number-compare.test.ts",
+          "docs/changelog/facing-and-falling.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/facing.ja.md",
+          "docs/reference/facing.md",
+          "src/features/entities/api.ts",
+          "src/features/entities/ast.ts",
+          "src/features/entities/emit.ts",
+          "src/features/world/api.ts",
+          "src/features/world/ast.ts",
+          "src/features/world/emit.ts",
+          "src/preview/values.ts",
+          "engine/src/main/java/net/krz/skriptts/EntitiesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "skills/skript-ts/type-map.md"
+        ]
+      }
+    ]
+  }
+}
