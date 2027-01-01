@@ -16,3 +16,7 @@ See [Scripts and a jar of different versions](/docs/extensions.md#scripts-and-a-
 ### Added: more of the Java API for extensions
 
 `VariableRef.setWithEntries` replaces the entries of a variable together with its value, `Template.parameters` has the values of a template ready for a prepared statement, and `RuntimeValue` is for objects of an extension that scripts pass on. See [Engine handlers](/docs/extensions.md#engine-handlers).
+
+### Fixed: SQL columns with capital letters
+
+After `dbExecute`, a script can read the values of a column whose name has capital letters, such as `Name`: `variable("rows", str("name"), num(1))`, in any case. Before, they were stored under a name that no script could reach.
