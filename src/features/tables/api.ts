@@ -79,7 +79,7 @@ function requireTableName(name: string): string {
       'table name must not start with "-": the prefix is added internally for its storage',
     );
   }
-  if (/[\s"%{}:]/.test(name)) {
+  if (/[\s"%{}:*]/.test(name)) {
     // The name becomes the {-name::key} storage prefix in the
     // emitted .sk, where these characters break the variable
     // name (a ":" truncates at the colon, quotes and % break
@@ -99,8 +99,8 @@ function requireTableKey(tableName: string, key: string): void {
       `table "${tableName}": key must not have leading or trailing whitespace: ${JSON.stringify(key)}`,
     );
   }
-  if (/["%{}:]/.test(key)) {
-    throw new RangeError(`table "${tableName}": key must not contain ", %, {, } or :: ${key}`);
+  if (/["%{}:*]/.test(key)) {
+    throw new RangeError(`table "${tableName}": key must not contain ", %, {, }, * or :: ${key}`);
   }
 }
 

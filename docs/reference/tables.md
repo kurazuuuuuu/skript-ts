@@ -23,8 +23,8 @@ reading — and each `get` is an indexed read of them; in the
 engine the definition allocates one map at load and each
 `get` reads through it. Define each table name once (names
 are case-insensitive storage): two scripts defining the
-same name share the Skript variables, while the engine
-keeps the first definition. However often the table is read, the entries are
+same name share the Skript variables, and in both runtimes
+the later definition in load order replaces the earlier. However often the table is read, the entries are
 stored once — not once per lookup, as a `when` chain in
 front of every read would (measured on an 80-entry table
 with three lookups: 1,706 bytes of IR against 15,805 for the

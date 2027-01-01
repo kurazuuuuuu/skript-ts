@@ -589,7 +589,7 @@ final class Engine extends Evaluator {
         // through it however many there are. Keys normalize by
         // indexSegment — the variable-index rules — so a lookup
         // by "BREAD", 5 or "5" lands on the same entry as under
-        // Skript. A duplicate definition keeps the first;
+        // Skript. A duplicate definition replaces the earlier one;
         // within one, a normalized duplicate keeps its first
         // entry (the builder rejects both at build time, so
         // this only guards hand-written IR).
@@ -597,11 +597,14 @@ final class Engine extends Evaluator {
         for (Map<String, Object> top : topLevels) {
             if (!"tableDef".equals(kind(top))) continue;
             String name = str(top.get("name"));
-            if (name == null || tableDefs.containsKey(name)) {
-                if (name != null) {
-                    logger.warning("skript-ts: duplicate table '" + name + "' ignored; the first definition wins");
-                }
-                continue;
+            if (name == null) continue;
+            if (tableDefs.containsKey(name)) {
+                // Under Skript both definitions' on-load triggers
+                // run in file order and the later fill replaces
+                // the earlier entries, so the later definition
+                // wins here too (the builder documents defining
+                // each name once).
+                logger.warning("skript-ts: duplicate table '" + name + "'; the later definition wins");
             }
             Map<String, Object> entries = new LinkedHashMap<>();
             for (Object pair : list(top.get("entries"))) {

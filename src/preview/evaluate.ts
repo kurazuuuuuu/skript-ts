@@ -327,7 +327,7 @@ class Evaluator {
           const overloads = this.functions.get(top.name) ?? [];
           overloads.push(top);
           this.functions.set(top.name, overloads);
-        } else if (top.kind === "tableDef" && !this.tables.has(top.name)) {
+        } else if (top.kind === "tableDef") {
           const entries = new Map<string, Value>();
           for (const [key, value] of top.entries) {
             const segment = indexSegment(key);
