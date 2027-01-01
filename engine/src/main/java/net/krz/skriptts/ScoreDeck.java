@@ -123,7 +123,7 @@ final class ScoreDeck {
         // other's tick count says nothing here when the measures differ.
         int offset = other != null
                 ? followedOffset(score, other.score.tickAt(other.offset + Math.max(0, start - other.start)),
-                        other.score.barTicks())
+                        other.score.barTicks(), false)
                 : Math.floorMod(fromBar, score.bars()) * score.barTicks();
         Part part = new Part(score, start, offset);
         part.ramp(fade > 0 ? ENTRY : 1, 1, start, fade);
@@ -140,13 +140,19 @@ final class ScoreDeck {
      * of {@code otherBarTicks} is: the same measure, and the same tick in
      * it in proportion. A measure number past the end wraps into the
      * repeating part, never back into the introduction, which is played
-     * once only.
+     * once only. With {@code intoRepeat} (a reload of a part that has
+     * begun) the result is in the repeating part even within the new
+     * introduction's measures.
      */
-    private static int followedOffset(Score score, int tick, int otherBarTicks) {
+    private static int followedOffset(Score score, int tick, int otherBarTicks, boolean intoRepeat) {
         int bar = tick / otherBarTicks;
         int bars = score.bars();
         int mapped;
-        if (bar < bars) {
+        if (intoRepeat && score.intro() < bars) {
+            // Already past the introduction once: stay in the repeating
+            // part, whatever the new introduction is.
+            mapped = score.intro() + Math.floorMod(bar - score.intro(), bars - score.intro());
+        } else if (bar < bars) {
             mapped = bar;
         } else if (score.intro() < bars) {
             mapped = score.intro() + Math.floorMod(bar - score.intro(), bars - score.intro());
@@ -188,8 +194,8 @@ final class ScoreDeck {
             // From the same measure, and tick in it, whatever the measures
             // and the introduction became: the count of ticks played would
             // land elsewhere once it wraps the new cycle.
-            int there = followedOffset(next, part.tick(now), part.score.barTicks());
             boolean begun = now >= part.start;
+            int there = followedOffset(next, part.tick(now), part.score.barTicks(), begun);
             part.score = next;
             part.offset = there;
             if (begun) part.start = now;

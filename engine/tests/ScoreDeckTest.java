@@ -161,6 +161,15 @@ public final class ScoreDeckTest {
         expect("shrinking past the playing measure stays in the repeat", run(deck, 25),
                 "0:a1@1.00 10:a2@1.00 20:a3@1.00");
 
+        // A longer introduction on reload, in the second repeat: the
+        // introduction does not play again.
+        deck = new ScoreDeck();
+        deck.play(score("a", 10, 4, 0), 0, null, 0, 0);
+        run(deck, 40);
+        deck.replaceScores(Map.of("a", score("a", 10, 4, 2))::get);
+        expect("a new introduction is not played again on a reload", run(deck, 25),
+                "0:a2@1.00 10:a3@1.00 20:a2@1.00");
+
         deck = new ScoreDeck();
         deck.play(a, 0, null, 0, 0);
         deck.play(score("c", 7, 4, 0), 0, null, 0, 0);
