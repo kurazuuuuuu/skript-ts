@@ -267,6 +267,21 @@ export function isSprinting(target: PlayerExprInput): Cond {
   return { kind: "isSprinting", target };
 }
 
+/** Test whether an entity is gliding with an elytra. ENGINE-ONLY. */
+export function isGliding(target: EntityExprInput): Cond {
+  return { kind: "isGliding", target };
+}
+
+/** Test whether an entity is in water, if only with its feet. ENGINE-ONLY. */
+export function isInWater(target: EntityExprInput): Cond {
+  return { kind: "isInWater", target };
+}
+
+/** Test whether an entity is riding another one: a horse, a boat, a minecart, ... ENGINE-ONLY. */
+export function isRiding(target: EntityExprInput): Cond {
+  return { kind: "isRiding", target };
+}
+
 /**
  * Construct a show-experience statement: the player's experience bar shows
  * this progress (0 to 1) and this level, for a stamina bar, say. Their real

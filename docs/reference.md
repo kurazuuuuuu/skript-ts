@@ -63,6 +63,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   buckets, pistons, explosions, liquids, fire, feet, brewing, item frames
 - [Health and stamina of your own](reference/vitals.md) (engine-only) — what
   a hit really takes, sprinting, temporary modifiers, the experience bar
+- [Regained health, food and exhaustion](reference/hunger.md) (engine-only)
+  — what healing costs, eating, tiredness, and what a player is doing
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
 - [Facing and falling](reference/facing.md) — yaw and pitch, the fall

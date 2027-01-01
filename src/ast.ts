@@ -318,6 +318,8 @@ export interface EventFilter {
   withTypes?: readonly string[];
   /** Right clicks: which hand's events run the handler. Engine-only: Skript's click header has no slot for it. */
   hand?: ClickHand;
+  /** Exhaust events, which exist only in the engine: what makes the player hungry. */
+  reasons?: readonly string[];
 }
 
 /** The `hand` option of onRightClick(). */
