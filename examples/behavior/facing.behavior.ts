@@ -36,7 +36,22 @@ export default defineBehavior(async (t) => {
   try {
     await t.console("difficulty peaceful");
     await t.console("gamemode survival FacingBot");
-    await t.console("forceload add 400 400");
+    // The floor lies in four chunks, and nothing is filled before they are there.
+    await t.console("forceload add 396 396 404 404");
+    await t.waitUntil(
+      "the chunks of the floor",
+      async () => {
+        const mark = bot.messages.length;
+        const corners = ["396 100 396", "404 100 396", "396 100 404", "404 100 404"];
+        const loaded = corners.map((at) => `if loaded ${at}`).join(" ");
+        await t.console(
+          `execute in overworld ${loaded} run tellraw FacingBot "the floor is loaded"`,
+        );
+        await bot.sync();
+        return bot.messages.slice(mark).includes("the floor is loaded");
+      },
+      (loaded) => loaded,
+    );
     await t.console("fill 396 100 396 404 100 404 stone");
     const look = (yaw: number, pitch: number): Promise<void> =>
       t.console(`execute in overworld run tp FacingBot 400.5 101 400.5 ${yaw} ${pitch}`);
@@ -70,7 +85,7 @@ export default defineBehavior(async (t) => {
     bot.disconnect();
     await t.console("fill 396 100 396 404 101 404 air");
     await t.console("kill @e[type=armor_stand,x=400,y=80,z=400,distance=..40]");
-    await t.console("forceload remove 400 400");
+    await t.console("forceload remove 396 396 404 404");
     await t.console("difficulty easy");
   }
 });
