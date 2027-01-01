@@ -1,0 +1,91 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "bdfba62137e7c146c78dfecefb58efe8764970843ea8581c72d31689d1229049",
+  "summary": "Crit に当たる問題は見つかりませんでした。粒の範囲の文書、キャンプファイヤーを空にする処理、釣りの優先度のサンプルとテスト、`/faceworldnone` と golden の追加を確認し、テストの関所を緩める変更はありません。ただし `location()` がワールドなしの位置を返すようになったため、位置が「値なし」になる前提だったエンジンの他の処理に影響があり、特に `paint` は書かなかった場所を書き換えるようになります。キャンプファイヤーの経路 (26.x) は PR の本文にあるとおり実行して確かめられておらず、`particles`・`fillblocks` の verify はこの判定の時点で結果がありません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "ワールドなしの終点で paint が別ワールドを書き換える",
+      "detail": "この PR から、値なし・存在しないワールドを指定した `locationAt` は null ではなくワールドなしの Location を返します。`PaintFeature` の `cuboidShape`・`lineShape` は `instanceof Location` しか見ません。`Paint.apply` が確かめるのは anchor (1 点目) のワールドだけです。そのため 2 点目がワールドなしでも、1 点目のワールドに 2 点目の座標を使ってブロックを書きます。以前は 2 点目が値なしになり、何も書きませんでした。`fillBlocks` は `world.equals(to.getWorld())` で弾くので、挙動が揃っていません。`paint` はエンジン専用なので parity には当たりません。`PaintFeature` か `Paint.apply` で、ワールドなしの角があれば何もしないようにする必要があります。",
+      "failureScenario": "`cuboid(location(0,60,0), location(100,80,100, localVar(\"w\")))` を `paint` するスクリプトで `w` が未設定だと、以前は何も起きませんでしたが、主ワールドの約 21 万ブロックが上書きされます。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 219
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "キャンプファイヤーを空にする経路が未検証",
+      "detail": "`Blocks.emptyBefore` の Campfire の分岐は `CONTENT_DROPS` が真の版でしか通らず、PR の本文は手元で実行できなかったと書いています。26.x でキャンプファイヤーの中身が落ちるか、この処理で落ちなくなるかは測られていません。それでも `docs/reference/fill-blocks.md` (と日本語版) と変更履歴は、中身ごと消えると断定しています。テストもありません。",
+      "failureScenario": "Paper 26.x で調理中のキャンプファイヤーを `fillBlocks` で上書きしたとき、この分岐が効かなければ、文書に反して食材が落ちても誰も気づけません。",
+      "file": "engine/src/main/java/net/krz/skriptts/Blocks.java",
+      "line": 50
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ワールドなし位置の表示と保存が未確認・未テスト",
+      "detail": "`Texts` はワールドなしの位置を `... in ''` と表示します。本家 Skript がこの場合にどう表示するかは、PR の本文にも文書にも測った記録がありません (` in '...'` を省く可能性があります)。また `Variables` は world を空文字で保存し、読み戻すと `getWorld(\"\")` が null になって値自体が消えます。追加したテスト `/faceworldnone` は yaw・pitch・worldOf だけを見ています。",
+      "failureScenario": "ワールドなしの位置をそのままメッセージに入れると、エンジンと Skript で表示が違う可能性があります。永続変数に入れた場合は、再起動後に値が消えます。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 219
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ワールドなしの位置が他の処理に渡るのを見直していない",
+      "detail": "直したのは teleport・setBorderCenter・actor の召喚だけで、以前は値なしで止まっていた他の処理にも非 null の Location が届きます。`ParticlesFeature` の trail の `target` は `target != null` しか見ないため、その座標へ粒が飛びます (文書では「行き先が無ければ何も出ない」)。`PluginCall` はワールドなしの Location を拡張に渡し、拡張が `getWorld()` を使うと NPE になりえます。`MobControlFeature` の `moveTo` も、行き先がワールドなしだと以前と違って移動の指示を出します。",
+      "failureScenario": "未設定のワールド変数を使った位置を trail の行き先にすると、以前は何も出ませんでしたが、今のワールドの同じ座標へ粒が飛びます。",
+      "file": "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+      "line": 239
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 436286,
+    "outputTokens": 10001,
+    "durationMs": 67774
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "examples",
+          "engine",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 300,
+        "files": [
+          "docs/changelog/block-changes.md",
+          "docs/changelog/overwritten-containers.md",
+          "docs/changelog/particles-to.md",
+          "docs/changelog/teleport-facing.md",
+          "docs/reference/facing.ja.md",
+          "docs/reference/facing.md",
+          "docs/reference/fill-blocks.ja.md",
+          "docs/reference/fill-blocks.md",
+          "docs/reference/particles.ja.md",
+          "docs/reference/particles.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "examples/behavior/facing.behavior.ts",
+          "examples/behavior/fishingprio.behavior.ts",
+          "examples/facing.ts",
+          "examples/fishingprio.ts",
+          "engine/src/main/java/net/krz/skriptts/ActorsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Blocks.java",
+          "engine/src/main/java/net/krz/skriptts/WorldBorders.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "tests/fixtures/facing.sk",
+          "tests/golden/fishing.test.ts"
+        ]
+      }
+    ]
+  }
+}
