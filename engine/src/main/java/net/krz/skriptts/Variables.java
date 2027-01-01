@@ -144,6 +144,8 @@ final class Variables {
 
     private final long storeGeneration = storeSequence.incrementAndGet();
     private final Path storeKey;
+    /** Whether a store for this file existed before this one (a re-enable): its writes must not share a temporary file with the previous store's. */
+    private final boolean previousStoreExisted;
     private final Path file;
     private final Logger logger;
     /** Runs a task on the server thread, later in this tick or in the next; null = save synchronously. */
@@ -189,7 +191,7 @@ final class Variables {
 
     Variables(Path file, Logger logger, Consumer<Runnable> deferrer, Executor writer) {
         storeKey = file.toAbsolutePath().normalize();
-        newestStoreByFile.put(storeKey, storeGeneration);
+        previousStoreExisted = newestStoreByFile.put(storeKey, storeGeneration) != null;
         replaceLock = replaceLocksByFile.computeIfAbsent(storeKey, key -> new Object());
         this.file = file;
         this.logger = logger;
@@ -345,8 +347,8 @@ final class Variables {
      * an abandonment): its own name by generation, so two writes
      * that run at the same time never share a temporary file.
      */
-    private static Path temporaryFinal(Path path, long generation) {
-        return path.resolveSibling(path.getFileName() + ".tmp-final-" + generation);
+    private static Path temporaryFinal(Path path, long store, long generation) {
+        return path.resolveSibling(path.getFileName() + ".tmp-final-" + store + "-" + generation);
     }
 
     private static String temporaryFinalPrefix(Path path) {
@@ -378,7 +380,9 @@ final class Variables {
 
     private static long generationOf(Path path, String prefix) {
         try {
-            return Long.parseLong(path.getFileName().toString().substring(prefix.length()));
+            String suffix = path.getFileName().toString().substring(prefix.length());
+            int dash = suffix.lastIndexOf('-');
+            return Long.parseLong(dash >= 0 ? suffix.substring(dash + 1) : suffix);
         } catch (RuntimeException e) {
             return -1;
         }
@@ -906,8 +910,8 @@ final class Variables {
         // replaced it. Until then save()'s write, like every write,
         // uses the usual copy: it starts only once no other write is
         // running, or after abandoning the one that was.
-        Path tmp = abandonedGeneration > 0
-                ? temporaryFinal(target, generation)
+        Path tmp = abandonedGeneration > 0 || previousStoreExisted
+                ? temporaryFinal(target, storeGeneration, generation)
                 : temporary(target);
         try {
             Files.deleteIfExists(tmp);

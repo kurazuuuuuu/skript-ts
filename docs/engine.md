@@ -37,12 +37,12 @@ programs by itself, and new features are added to it only
   one tries again. A save writes `variables.json.tmp` and puts it in
   place of the file, so a server killed meanwhile keeps the previous
   version. (The write a shutdown makes after abandoning a stuck one
-  uses `variables.json.tmp-final-<generation>` instead, its own copy.)
+  uses `variables.json.tmp-final-*` instead, its own copy.)
   (A file that cannot be replaced, such as one mounted into a
   container, is written directly; if that is cut short, the next
   start restores the variables from the most recently written
   complete copy, whichever of `variables.json.tmp` and
-  `variables.json.tmp-final-<generation>` that is. In a read-only
+  `variables.json.tmp-final-*` that is. In a read-only
   folder no copy can be made, so a direct write cut short there
   leaves the file itself cut short.)
   Variables whose name starts with `-` (`memoryVar`, `memoryList`)
