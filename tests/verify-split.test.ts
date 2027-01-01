@@ -188,6 +188,25 @@ describe("verify-times.sh", () => {
   });
 });
 
+describe("verify-plan.ts on a daily run", () => {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
+  /** The plan, when this commit passed the daily runs of one workflow alone. */
+  const planned = (paper: string, passed: string): string | undefined => {
+    const gh = `case "$*" in *"--workflow ${passed} "*) echo ${head.stdout.trim()} ;; esac`;
+    const env = { GITHUB_EVENT_NAME: "schedule", PAPER: paper, GITHUB_OUTPUT: "" };
+    const done = run("node", [".github/scripts/verify-plan.ts"], gh, env);
+    expect(done.status, done.stderr).toBe(0);
+    return /^plan=(.*)$/m.exec(done.stdout)?.[1];
+  };
+
+  it("skips a commit only when it passed on the same Paper", () => {
+    expect(planned("", "verify.yml")).toBe("[]");
+    expect(planned("newer", "verify-newer.yml")).toBe("[]");
+    expect(planned("", "verify-newer.yml")).toContain("all");
+    expect(planned("newer", "verify.yml")).toContain("all");
+  });
+});
+
 describe("verify-report.sh", () => {
   const report = (jobs: [name: string, conclusion: string, started: string][], paper = "") => {
     const at = (time: string): string => `2027-01-01T${time}:00Z`;
