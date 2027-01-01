@@ -42,22 +42,22 @@ fetches one URL:
 
 ## Fields
 
-| Field                | Source in the script                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engineOnly`         | the script has no `.sk` form (engine builtins, or extensions without `sk`)                                                                              |
-| `events`             | core event kinds and extension event ids it handles                                                                                                     |
-| `commands`           | `command(...)`: name, permission, aliases, executable-by                                                                                                |
-| `permissionsChecked` | `hasPermission(...)` names and command permissions                                                                                                      |
-| `consoleCommands`    | `executeConsoleCommand(...)` texts (these run with full console rights)                                                                                 |
-| `http`               | `httpFetch` / `httpDownload` URLs                                                                                                                       |
-| `websocket`          | `wsConnect` URLs                                                                                                                                        |
-| `resourcePacks`      | `sendResourcePack` URLs                                                                                                                                 |
-| `cloudflare`         | handles used by D1 queries and R2 operations                                                                                                            |
-| `env`                | `env(...)` variable names                                                                                                                               |
-| `databases`          | `dataSource(...)` as `scheme://host[:port]`, or `sqlite`; user, password and path are left out                                                          |
-| `files`              | file reads (`fileContents` ...) and writes (`fileWrite` ..., `httpDownload`, `cfR2Get`)                                                                 |
-| `placeholders`       | PlaceholderAPI prefixes served (`onPlaceholderRequest`), and whether `placeholderValue` is used                                                         |
-| `extensions`         | the IR `extensions` record: namespace → version ([extensions.md](extensions.md)); `skript-ts-*` are the [addons](reference/addons.md) in the engine jar |
+| Field                | Source in the script                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `engineOnly`         | the script has no `.sk` form (engine builtins, or extensions without `sk`)                                                                                         |
+| `events`             | core event kinds and extension event ids it handles                                                                                                                |
+| `commands`           | `command(...)`: name, permission, aliases, executable-by                                                                                                           |
+| `permissionsChecked` | `hasPermission(...)` names and command permissions                                                                                                                 |
+| `consoleCommands`    | `executeConsoleCommand(...)` texts (these run with full console rights)                                                                                            |
+| `http`               | `httpFetch` / `httpDownload` URLs                                                                                                                                  |
+| `websocket`          | `wsConnect` URLs; `null` for a `wsSend` to a connection that this script does not open                                                                             |
+| `resourcePacks`      | `sendResourcePack` URLs                                                                                                                                            |
+| `cloudflare`         | handles used by D1 queries and R2 operations                                                                                                                       |
+| `env`                | `env(...)` variable names                                                                                                                                          |
+| `databases`          | `dataSource(...)` as `scheme://host[:port]`, or `sqlite`; user, password and path are left out. `null` for a `dbExecute` whose data source is not from this script |
+| `files`              | file reads (`fileContents` ..., `cfR2Put`) and writes (`fileWrite` ..., `httpDownload`, `cfR2Get`)                                                                 |
+| `placeholders`       | PlaceholderAPI prefixes served (`onPlaceholderRequest`), and whether `placeholderValue` is used                                                                    |
+| `extensions`         | the IR `extensions` record: namespace → version ([extensions.md](extensions.md)); `skript-ts-*` are the [addons](reference/addons.md) in the engine jar            |
 
 A script that calls [other plugins](reference/plugin-apis.md) also has
 `pluginApis`, by namespace; `type` is the service or class, or null for

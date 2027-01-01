@@ -41,6 +41,7 @@ export interface ScriptCapabilities {
   /** Console commands the script runs with full console rights; null = built at runtime. */
   consoleCommands: (string | null)[];
   http: NetworkTarget[];
+  /** WebSockets the script connects or sends to; a null URL also stands for the connection of another script. */
   websocket: NetworkTarget[];
   /** Resource packs sent to players: their URL targets. */
   resourcePacks: NetworkTarget[];
@@ -48,7 +49,7 @@ export interface ScriptCapabilities {
   cloudflare: { d1: string[]; r2: string[] };
   /** Environment variables read with env(); null = name built at runtime. */
   env: (string | null)[];
-  /** Database data sources as scheme://host (credentials and paths dropped); null = built at runtime. */
+  /** Database data sources as scheme://host (credentials and paths dropped); null = built at runtime, or not in this script. */
   databases: (string | null)[];
   /** Whether the script reads / writes files under the engine files root. */
   files: { read: boolean; write: boolean };
@@ -151,6 +152,15 @@ function databaseOf(e: unknown): string | null {
   return originOf(url, true);
 }
 
+function isDataSource(e: unknown): boolean {
+  return (e as { id?: unknown } | undefined)?.id === "skript-ts-database:dataSource";
+}
+
+/** The same text for the same variable; names and indices have no case. */
+function variableKey(variable: unknown): string {
+  return JSON.stringify(variable).toLowerCase();
+}
+
 function sortUnique<T>(values: Iterable<T>, key: (v: T) => string): T[] {
   const byKey = new Map<string, T>();
   for (const v of values) byKey.set(key(v), v);
@@ -166,6 +176,7 @@ const FILE_READ_KINDS: ReadonlySet<string> = new Set([
   "skript-ts-files:fileLine",
   "skript-ts-files:fileLineCount",
   "skript-ts-files:fileExists",
+  "skript-ts-cloudflare:cfR2Put",
 ]);
 const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
   "skript-ts-files:fileCreate",
@@ -195,6 +206,10 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
   const http: NetworkTarget[] = [];
   const websocket: NetworkTarget[] = [];
   const resourcePacks: NetworkTarget[] = [];
+  const wsConnected = new Set<unknown>();
+  const wsSentTo = new Set<unknown>();
+  const sourceVariables = new Set<string>();
+  const sourcesUsed = new Set<string>();
   const d1 = new Set<string>();
   const r2 = new Set<string>();
   const env: (string | null)[] = [];
@@ -248,7 +263,14 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         // Builtins on the extension mechanism keep their capability
         // under the same name; their arguments sit in `args`.
         const args = (n["args"] ?? {}) as Record<string, unknown>;
-        if (n["id"] === "skript-ts-websockets:wsConnect") websocket.push(target(args["url"]));
+        if (n["id"] === "skript-ts-websockets:wsConnect") {
+          websocket.push(target(args["url"]));
+          wsConnected.add(args["id"]);
+        }
+        if (n["id"] === "skript-ts-websockets:wsSend") wsSentTo.add(args["id"]);
+        if (n["id"] === "skript-ts-database:dbExecute" && !isDataSource(args["datasource"])) {
+          sourcesUsed.add(variableKey(args["datasource"]));
+        }
         if (n["id"] === "skript-ts-http:httpFetch" || n["id"] === "skript-ts-http:httpDownload") {
           http.push(target(args["url"]));
         }
@@ -263,6 +285,9 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         if (n["id"] === "skript-ts-placeholders:placeholderValue") evaluates = true;
         break;
       }
+      case "setVar":
+        if (isDataSource(n["value"])) sourceVariables.add(variableKey(n["variable"]));
+        break;
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
         break;
@@ -276,6 +301,10 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
     for (const v of Object.values(n)) walk(v);
   };
   walk(ir["body"]);
+  // Connections and data sources belong to the server, not to the script
+  // that opened them: one from elsewhere is a destination unknown here.
+  if ([...wsSentTo].some((id) => !wsConnected.has(id))) websocket.push({ url: null, origin: null });
+  if ([...sourcesUsed].some((key) => !sourceVariables.has(key))) databases.push(null);
 
   const extensions = ir["extensions"];
   const pluginApis = ir["pluginApis"];

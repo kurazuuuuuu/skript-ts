@@ -1,18 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { expect, it, vi } from "vitest";
-import type { defineExtension } from "../src/index.js";
-
-type Definition = Parameters<typeof defineExtension>[0];
-
-const defined: Definition[] = [];
-vi.mock("../src/extension.js", async (original) => {
-  const real = await original<{ defineExtension: typeof defineExtension }>();
-  const spy = (definition: Definition) => {
-    defined.push(definition);
-    return real.defineExtension(definition);
-  };
-  return { ...real, defineExtension: spy };
-});
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { addonDefinitions } from "./addon-definitions.js";
 
 const java = (name: string): string =>
   readFileSync(
@@ -35,10 +23,7 @@ const argumentsOf = (constructs: Record<string, { args: object }> = {}) =>
 // The engine refuses every script of an addon whose constructs or
 // versions differ, and an argument of another name has no value.
 it("defines the same constructs, arguments and version in TypeScript and in Java", async () => {
-  for (const addon of readdirSync(new URL("../src/addons/", import.meta.url))) {
-    await import(`../src/addons/${addon}/index.ts`);
-  }
-  const typescript = defined.map((definition) => [
+  const typescript = (await addonDefinitions()).map((definition) => [
     definition.namespace,
     {
       version: definition.version,
