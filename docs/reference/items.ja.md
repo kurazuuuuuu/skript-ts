@@ -81,7 +81,12 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   プレイヤーに渡したアイテムは**消えます**（Skript 2.17.1 で
   実測。`examples/giveoverflow.ts` と
   `examples/behavior/giveoverflow.behavior.ts` が両方を
-  固定しています）。
+  固定しています）。素の `give(player, name, amount)` はここが
+  `giveItem` と異なり、入りきらない分は**両方のランタイムで
+  消えます** — エンジンでは `give()` の入りきらなかった残りを
+  落とさずに捨てます（フェーズ 2 で両モードを固定）。
+  溢れた分を失ってはならない店や報酬では、残りが足元に落ちる
+  エンジンの `giveItem` を使ってください。
 - **手持ちアイテム**: `toolOf(player)` はプレイヤーや
   ほかの生きているエンティティの
   メインハンドのアイテム（`tool of %player%`、本家の

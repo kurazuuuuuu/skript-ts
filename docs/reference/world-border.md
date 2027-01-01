@@ -29,6 +29,8 @@ setBorderSize(world("world"), 88, timespan(60, "seconds")), // closes in within 
 - It goes both ways: the border grows or shrinks to the size.
 - **Whole seconds count, and the rest is dropped**: 39 ticks are one
   second. Below one second, or without a value, the size changes at once.
+- The longest time is about three years. A longer one is an error under
+  Skript, which ends the trigger; the engine takes the longest instead.
 - Another `setBorderSize` takes over from where the border is; one without
   a time stops it.
 

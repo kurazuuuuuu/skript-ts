@@ -47,7 +47,12 @@ the current directory. The package is not published to npm, so the
 scaffold's dependency is a sibling checkout (`file:../skript-ts` — the
 current distribution form: clone this repository beside the project
 and build it once there). Swap it for a local pack (`npm pack`
-tarball) when working offline.
+tarball) when working offline. Installing skript-ts with
+pnpm 11 or newer stops once with
+`ERR_PNPM_IGNORED_BUILDS` until dependency build scripts are
+approved: run `pnpm approve-builds` and approve `esbuild` (which
+tsx uses), or allow it beforehand in the project's
+`pnpm-workspace.yaml` (`allowBuilds: { esbuild: true }`).
 
 The CLI resolves its own toolchain (the tsx loader, the TypeScript
 compiler) from the skript-ts package itself — a project that merely
@@ -218,6 +223,39 @@ chat-log relay, the death counter, and every later area (logic, lists,
 functions, gameplay, events, text, GUIs, world, player state, display,
 timespans, boss bars, command definitions, HTTP) plus the engine
 builtins.
+
+Wait for what you expect instead of sleeping, and look only at what
+arrived after the action. `waitForMessage` also finds messages from
+before, so a second check for the same text passes whatever happens.
+
+```ts
+const bot = await t.connect("QuestBot");
+// Send, then wait for each reply that arrives after the command.
+const from = await bot.run("/quest talk", "Guide: Hello!", /^Quest: /);
+await bot.clickChat(from, "[Accept]"); // runs its run_command
+await bot.waitNew(from, "Quest accepted");
+await bot.expectNone(from, /^Error/); // nothing of the kind until now
+await t.console('summon iron_golem 5 -60 5 {Tags:["boss"]}');
+await t.waitForEntity("@e[tag=boss]"); // asks the server
+await t.waitUntil(
+  "the boss in sight",
+  () => bot.visibleEntities(), // type, name and position
+  (seen) => seen.some((entity) => entity.type === "iron_golem"),
+);
+```
+
+- A string has to be the whole message; use a RegExp for a part of it.
+- `expectNone` sends a marker and looks at everything that arrives
+  before it. It needs no fixed delay, but it cannot see what happens
+  later: when the script waits, or a mob or a timer acts, let that time
+  pass first. After a chat message (not a command) wait for what the
+  script does with it, because the server handles chat on the side and
+  the marker could overtake it; `expectNone` insists on that.
+- `waitForEntity` and `waitForNoEntity` count entities in loaded chunks
+  only, and measure distances from the world spawn.
+- A timeout shows what was seen last. When a bot is kicked or loses its
+  connection, its waits and the running `waitUntil` fail at once with the
+  reason; `bot.lost()` returns it.
 
 The suites share one server, so `verify` keeps its world still
 (`src/cli/test-world.ts`): no mobs spawn by themselves, time and

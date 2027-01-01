@@ -30,6 +30,9 @@ send(player(), fmt(lastFillCount(), " blocks are gone"));
 - `lastFillCount()` is one number for the whole server. Read it before a
   `wait`. Blocks that were already the same do not count, and all kinds of
   air are the same.
+- Fences, panes, walls and redstone wire that are written again stay
+  joined to their neighbours, and that does not count, either. With
+  `physics: false` they are written as lone posts.
 
 ## When nothing changes
 

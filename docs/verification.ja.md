@@ -47,6 +47,10 @@ bin/skript-ts.mjs init [フォルダー] [--json]
 （`file:../skript-ts` — 現在の配布形態です。プロジェクトの隣にこの
 リポジトリを clone して一度ビルドしてください）です。オフラインで作業する
 場合はローカルの pack（`npm pack` の tarball）に置き換えてください。
+skript-ts を pnpm 11 以降で入れると、依存のビルドスクリプトが
+承認されるまで `ERR_PNPM_IGNORED_BUILDS` で一度止まります。`pnpm approve-builds` を
+実行して esbuild（tsx が使うもの）を承認するか、あらかじめプロジェクトの
+`pnpm-workspace.yaml` で許可してください（`allowBuilds: { esbuild: true }`）。
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
 skript-ts パッケージ自身から解決します。そのため skript-ts を
@@ -218,6 +222,41 @@ docker volume prune --all --filter label=dev.skript-ts.verify
 関数、ゲームプレイ、イベント、テキスト、GUI、ワールド、プレイヤー
 状態、表示、タイムスパン、ボスバー、コマンド定義、HTTP）と
 エンジン内蔵機能をカバーします。
+
+決まった時間を待つのではなく、起きるはずのことを待ち、操作のあとに
+届いたものだけを見てください。`waitForMessage` は前に届いたメッセージも
+見つけるので、同じ文を2回目に待つと、何が起きても通ります。
+
+```ts
+const bot = await t.connect("QuestBot");
+// 送ってから、そのあとに届く返事をそれぞれ待つ
+const from = await bot.run("/quest talk", "Guide: Hello!", /^Quest: /);
+await bot.clickChat(from, "[Accept]"); // run_command を実行する
+await bot.waitNew(from, "Quest accepted");
+await bot.expectNone(from, /^Error/); // ここまでにこの種の文は無い
+await t.console('summon iron_golem 5 -60 5 {Tags:["boss"]}');
+await t.waitForEntity("@e[tag=boss]"); // サーバーに尋ねる
+await t.waitUntil(
+  "the boss in sight",
+  () => bot.visibleEntities(), // 種類・名前・位置
+  (seen) => seen.some((entity) => entity.type === "iron_golem"),
+);
+```
+
+- 文字列はメッセージ全体と一致する必要があります。一部だけを見るときは
+  RegExp を使います。
+- `expectNone` は目印を送り、それより前に届いたものをすべて調べます。
+  決まった待ち時間は要りませんが、あとから起きることは見えません。
+  スクリプトが待つときや、モブやタイマーが動くときは、先にその時間を
+  待ってください。コマンドではない普通のチャットを送ったあとは、
+  スクリプトがそれに対して起こすことを先に待ちます。チャットは別に
+  処理されるので、目印が追い越すことがあるためです。待たずに
+  `expectNone` を呼ぶとエラーになります。
+- `waitForEntity` と `waitForNoEntity` が数えるのは、読み込まれている
+  チャンクのエンティティだけです。距離はワールドのスポーン地点から測ります。
+- 期限が切れたときは、最後に見た状態をエラーに出します。ボットが
+  キックされるか切断されると、そのボットの待ちと、実行中の
+  `waitUntil` は理由を付けてすぐ失敗します。理由は `bot.lost()` でも読めます。
 
 スイートは1つのサーバーを共有するので、`verify` はワールドを固定します
 （`src/cli/test-world.ts`）。モブは自然に湧かず、時刻と天気は進まず、
