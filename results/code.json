@@ -1,0 +1,90 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d5ca779a7cc6f76fe110d67a86ed4c5109f441cda9501bc63054d3744f9fca2f",
+  "summary": "エンジン専用の `defineScore` の追加 (ScoreDeck・ScoresFeature・builder・文書・テスト) を確認し、Crit に当たるものは見つからなかった。`.sk` の出力経路には手が入っておらず、`songNotes` への切り出しと `Sounds` への移動は読んだ限り挙動を変えていない。合意の「エンジンのみ」にも沿っている。指摘は、`from` に長さの違う小節を持つ別スコアを渡すと始まる小節がずれる点 (major) と、端のケース 2 件 (minor)、テストの書き方 1 件 (nit)。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "from に別スコアを渡すと bpm 違いで小節がずれる",
+      "detail": "`ScoreDeck.play` は、追従先のティック位置 `other.score.tickAt(...)` を、そのまま新しいスコアのオフセットにしている。builder (`src/features/scores/api.ts` の `play`) が揃いを確かめるのは `bars` と `intro` だけで、`barTicks` は見ない。`docs/reference/scores.md` は「同じ小節から始まる」と書き、bpm や拍子が違うスコア同士の切り替えも「新しいほうの小節に合わせる」として認めているので、実装が文書と食い違う。小節番号 (`tick / other.barTicks`) に `score.barTicks` を掛けるか、`barTicks` の違いを拒む必要がある。テストにもこの場合が無い。",
+      "failureScenario": "bpm 75 (1 小節 64 ティック) のスコアの小節 1 (0 起算) を聞いている人に、bpm 150 (32 ティック) の同じ小節数のスコアを `from` 指定で鳴らすと、小節 2 から始まる。3/4 と 4/4 の組では小節の途中から始まり、小節の頭がずれ続ける。",
+      "file": "engine/src/main/java/net/krz/skriptts/ScoreDeck.java",
+      "line": 122
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "再読み込みで小節数が変わると再生位置が飛ぶ",
+      "detail": "`replaceScores` は `barTicks` が同じなら `offset` と `start` を保つ。位置は累計の経過ティックを新しい `bars`・`intro` で剰余して決まる。そのため何周か繰り返した後に小節数や intro を変えると、別の小節へ飛ぶ。文書は「同じ場所から続く。定義が消えたか、小節の長さが変わったときは終わる」と書いている。",
+      "failureScenario": "8 小節の曲を何周も聞いている最中に、9 小節に書き換えて再読み込みすると、直前とは無関係な小節から鳴る。",
+      "file": "engine/src/main/java/net/krz/skriptts/ScoreDeck.java",
+      "line": 157
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "quit 中の play で古い Player の演奏状態が残る",
+      "detail": "`PlayerEventsFeature.onQuit` は `engine.playerQuits` を呼んだ後に `quit` イベントを発火する。その間はまだ `isOnline()` が true なので、`on quit` 内の `play` (全プレイヤーをループする形を含む) は、退出する人の `Listening` を作り直す。この項目は退出後も消えない。再参加後の `play` は `computeIfAbsent` で古い `Player` を持つ項目を使い回す。文書の「退出で終わる」とも食い違う。",
+      "failureScenario": "`on quit` で全員に `town.play` を実行すると、退出した人が再参加して `town.play` されても「もう鳴っている」扱いになり、`stop` するまで音が届かない。",
+      "file": "engine/src/main/java/net/krz/skriptts/ScoresFeature.java",
+      "line": 90
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "テストの期待値が replace の連鎖で読みにくい",
+      "detail": "「in step with the other」の期待値は、誤った文字列を書いてから `.replace` を 2 回かけて作っている。最終形 `7:a1@1.00 7:b1@1.00 17:a2@1.00 17:b2@1.00` をそのまま書くほうが、期待が読み取れる。",
+      "failureScenario": "後で直す人が期待値を読み違え、誤った値に合わせて書き換えるおそれがある。",
+      "file": "engine/tests/ScoreDeckTest.java",
+      "line": 88
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 301031,
+    "outputTokens": 9445,
+    "durationMs": 68711
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "src",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 1541,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/AudioFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/ScoreDeck.java",
+          "engine/src/main/java/net/krz/skriptts/ScoresFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Sounds.java",
+          "engine/test.sh",
+          "engine/tests/ScoreDeckTest.java",
+          "examples/behavior/scores.behavior.ts",
+          "examples/scores.ts",
+          "src/api.ts",
+          "src/audio-api.ts",
+          "src/features/scores/api.ts",
+          "docs/changelog/scores.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/audio.ja.md",
+          "docs/reference/audio.md",
+          "docs/reference/scores.ja.md",
+          "docs/reference/scores.md",
+          "tests/scores.test.ts"
+        ]
+      }
+    ]
+  }
+}
