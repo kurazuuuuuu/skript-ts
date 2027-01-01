@@ -11,8 +11,6 @@ import {
   attacker,
   dbExecute,
   defineExtension,
-  defineNpc,
-  defineQuest,
   deleteVar,
   emit,
   eventPlayer,
@@ -39,7 +37,9 @@ import {
   withAmount,
   withName,
 } from "../src/index.js";
-import type { ItemExpr, NpcOptions, PlayerExpr, Quest, Stmt } from "../src/index.js";
+import type { ItemExpr, PlayerExpr, Stmt } from "../src/index.js";
+import { defineNpc, type NpcOptions } from "../src/addons/npc/index.js";
+import { defineQuest, type Quest } from "../src/addons/quest/index.js";
 import { fixture } from "./golden/fixture.js";
 
 const reward = (p: PlayerExpr): Stmt[] => [send(p, "done")];
@@ -189,12 +189,12 @@ describe("defineQuest: mistakes the types stop", () => {
   it("names the stages there are when one is misspelled", () => {
     const dir = mkdtempSync(join(tmpdir(), "quest-types-"));
     try {
-      const api = JSON.stringify(resolve("src/index.js"));
+      const addon = JSON.stringify(resolve("src/addons/quest/index.js"));
       const quest = (first: string, stage: string): string =>
         `defineQuest("a", { title: "A", first: "${first}", reward: () => [], stages: {\n` +
         `hunt: ${stage}, report: { goal: "B", next: "done" } } });`;
       const source = [
-        `import { defineQuest } from ${api};`,
+        `import { defineQuest } from ${addon};`,
         quest("hunt", '{ goal: "A", next: "reprot" }'),
         quest("hunt", '{ goal: "A", cuont: 3, next: "report" }'),
         quest("hnut", '{ goal: "A", next: "report" }'),
@@ -304,7 +304,7 @@ describe("defineQuest: mistakes found when the script is built", () => {
   });
 
   // Which statements change a variable follows from their types: see
-  // CHANGES in src/quest/reward.ts, which does not compile without one.
+  // CHANGES in src/callbacks.ts, which does not compile without one.
   it("knows every way to change the variable of an item", () => {
     const prize = variable("prize");
     const [data, words] = [variable("data"), variable("words")];

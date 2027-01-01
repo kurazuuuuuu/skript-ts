@@ -2,8 +2,8 @@
 
 Part of the [supported subset](../reference.md).
 
-[Quests](quests.md), [bosses](bosses.md) and [NPCs](npcs.md) know nothing
-about each other. A story is made by handing the statements and conditions of
+[Quests](quests.md), [bosses](bosses.md) and [NPCs](npcs.md) are three
+[addons](addons.md) that know nothing about each other. A story is made by handing the statements and conditions of
 one to another. `examples/adventure.ts` is a whole one to copy and change: a
 farmer asks for help, the player defeats three zombies and reports back, the
 farmer calls a beast, everybody who fights it gets gold, and the farmer thanks

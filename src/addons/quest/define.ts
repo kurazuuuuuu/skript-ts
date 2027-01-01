@@ -7,26 +7,38 @@ import type {
   TextExpr,
   TopLevel,
   VariableExpr,
-} from "../ast.js";
-import { equals } from "../builder.js";
-import { requireOwnPlayer } from "../callbacks.js";
-import { and, not } from "../features/conditions/api.js";
-import { ifElse, stopIf, unless, when } from "../features/control/api.js";
+} from "../../index.js";
 import {
+  and,
   asPlayer,
   asText,
   call,
   callStmt,
+  canHoldItem,
+  chestInventory,
   defineFunction,
+  deleteVar,
+  equals,
+  fmt,
+  giveItem,
+  ifElse,
+  isSet,
+  localVar,
+  locationOf,
+  min,
+  not,
   param,
+  plus,
+  requireOwnPlayer,
   returnValue,
-} from "../features/functions/api.js";
-import { canHoldItem, chestInventory } from "../features/inventories/api.js";
-import { giveItem, uuidOf } from "../features/items/api.js";
-import { min, plus } from "../features/math/api.js";
-import { fmt, str } from "../features/values/api.js";
-import { deleteVar, isSet, localVar, set, variable } from "../features/variables/api.js";
-import { locationOf } from "../features/world/api.js";
+  set,
+  stopIf,
+  str,
+  unless,
+  uuidOf,
+  variable,
+  when,
+} from "../../index.js";
 import { amountIn, dropInStacks, givenItem, requireReadyItem } from "./reward.js";
 
 type Key<T> = Extract<keyof T, string>;

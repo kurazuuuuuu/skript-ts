@@ -71,6 +71,8 @@
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
+- [addon](reference/addons.ja.md) — `skript-ts/addons/...` から import する
+  もの、自分で書くときの決まり
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
   報酬

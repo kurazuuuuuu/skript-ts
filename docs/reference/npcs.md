@@ -1,6 +1,7 @@
 # NPCs (engine-only)
 
-Part of the [supported subset](../reference.md). To give an NPC a quest and a
+Part of the [supported subset](../reference.md), and an
+[addon](addons.md): import it from `skript-ts/addons/npc`. To give an NPC a quest and a
 boss, see [Combining](combining.md).
 
 `defineNpc(id, options)` describes a character that stands at its place and

@@ -24,6 +24,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./addons/*": {
+      "types": "./dist/addons/*/index.d.ts",
+      "import": "./dist/addons/*/index.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

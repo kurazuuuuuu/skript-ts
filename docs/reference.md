@@ -75,6 +75,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   over a time
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
+- [Addons](reference/addons.md) — what is imported from
+  `skript-ts/addons/...`, and how to write one
 - [Quests](reference/quests.md) — stages, counts and rewards
 - [Bosses](reference/bosses.md) (engine-only) — phases, skills, a boss bar
   and a reward
