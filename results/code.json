@@ -1,0 +1,32 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "6ae56659b458c1a9f5e2c7756b92dc0bef71bce3f616a3aa3476845346317cc4",
+  "summary": "`.githooks/gate.sh` の後片付け (`end_all`・`clear_up`・`enter_server`) と `tests/hook/gate-queue.test.ts` の追加分を、変更後のファイルと照らして確認しました。`set -euo pipefail` の下での空配列や `$run` が無い場合の扱い、2件の push が同時に片付ける場合の一覧の読み直し、`waited` の二重計上を静的に見て、指摘する問題は見つかりませんでした。テストは4件の追加と既存1件の強化で、関所を緩める変更はありません。合否の判定や GitHub への記録の流れも変わっておらず、本文の合意に反する点もありません。テストの実行はしていません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 43098,
+    "outputTokens": 4026,
+    "durationMs": 30529
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 138,
+        "files": [
+          "tests/hook/gate-queue.test.ts",
+          ".githooks/gate.sh"
+        ]
+      }
+    ]
+  }
+}
