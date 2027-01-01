@@ -89,6 +89,10 @@ joined with `.`.
 - Nothing is called when an argument has no value, or is a player who is
   offline where the method needs a `Player`. A location with no world
   counts as no value, both ways.
+- A `text` argument is the value as a text, the same text an extension's
+  `text()` argument would get: a literal or `fmt()` text has the color
+  codes at its very end dropped (they format nothing), while a value's
+  own trailing codes — from a variable, say — stay as they are.
 - Nothing is called, and the log says so, when a method takes a whole
   number and gets 1.5 or one that is too large, or gets NaN or an infinite
   number.

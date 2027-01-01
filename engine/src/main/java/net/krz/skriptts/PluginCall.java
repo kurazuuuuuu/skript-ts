@@ -404,11 +404,12 @@ final class PluginCall {
                 if (raw == null) return null;
                 // Not call.text(name): that would evaluate the
                 // argument a second time. The value already read,
-                // as text, with the same ending cut the extension
-                // rendering makes: codes at the very end format
-                // nothing, and a literal/format value() has
-                // already had them cut (issue #262).
-                value = Texts.stripTrailingCodes(raw instanceof String text ? text : Texts.stringify(raw));
+                // as text — exactly what an extension's text()
+                // argument gets (ExtensionsFeature): value() has
+                // already dropped the trailing codes of a literal
+                // or format (renderForExtension), while a value's
+                // own trailing codes (from a variable, say) stay.
+                value = Texts.stringify(raw);
             } else {
                 value = scalarValue(call.value(name));
             }
