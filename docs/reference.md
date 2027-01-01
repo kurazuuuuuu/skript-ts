@@ -60,6 +60,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   time without damage, distances
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
   biomes
+- [Leaves decaying](reference/leaves-decay.md) — `onLeavesDecay`, keeping leaves with `cancelEvent()`
 - [World operations and periodical events](reference/world.md)
 - [Game rules](reference/gamerules.md) (engine-only) — read and write by name
 - [Loading chunks](reference/load-chunk.md) — in the background
