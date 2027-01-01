@@ -204,5 +204,6 @@ asserts the identical expectations under both runtimes.
 The build warns about a call to a function that no script of the project
 defines, and says where the call is; likewise about an
 [actor](actors.md) without a definition. The usual reason is a quest or a
-boss whose `definitions` are in no script. The engine skips such a call, and
-Skript does not load the script.
+boss whose `definitions` are in no script. The engine skips such a call.
+Skript reports an error when it loads the script, leaves out the line with the
+call, and runs the rest (probed on 2.17.1).
