@@ -1,0 +1,23 @@
+function bump() :: number:
+    add 1 to {bumps}
+    return {bumps}
+
+function maybe() :: number:
+    add 1 to {maybes}
+
+command /orshow:
+    trigger:
+        delete {coin::%player%}
+        delete {orelse_empty}
+        delete {bumps}
+        delete {maybes}
+        set {orelse_empty} to ""
+        set {orelse_ten} to 10
+        broadcast "coin=%({coin::%player%} otherwise 0)% name=%({orelse_name} otherwise "anon")% empty=%({orelse_empty} otherwise "def")% ten=%(({orelse_ten} otherwise 2) * 3)% unsettimes=%(({orelse_missing} otherwise 2) * 3)% flag=%({orelse_flag} otherwise true)%"
+        broadcast "bump=%(bump() otherwise 7)% bumps=%{bumps}%"
+        broadcast "maybe=%(maybe() otherwise 7)% maybes=%{maybes}%"
+
+command /orbelow:
+    trigger:
+        set {coin::%player%} to 42
+        broadcast "coin=%({coin::%player%} otherwise 0)%"
