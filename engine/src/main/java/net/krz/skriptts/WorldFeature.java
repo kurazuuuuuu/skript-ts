@@ -104,7 +104,9 @@ final class WorldFeature extends Feature {
         on.statement("teleport", (stmt, ctx, cont) -> {
             Object target = evalExpr(node(stmt.get("target")), ctx);
             Location l = asLocation(evalExpr(node(stmt.get("location")), ctx));
-            if (target instanceof Entity e && l != null) {
+            // A worldless location goes nowhere (there is no
+            // world to arrive in; probed locations keep one).
+            if (target instanceof Entity e && l != null && l.getWorld() != null) {
                 e.teleport(l);
             }
             cont.run();
@@ -208,18 +210,24 @@ final class WorldFeature extends Feature {
             World w;
             if (expr.get("world") != null) {
                 Object wv = evalExpr(node(expr.get("world")), ctx);
-                if (!(wv instanceof World worldValue)) return null;
-                w = worldValue;
+                // A world argument with no value, or a name with
+                // no such world, keeps the location worldless, as
+                // in Skript (probed, issue #249): it is no
+                // location's world, and reads like one to
+                // worldOf() and biomeOf(). Only the omitted
+                // three-argument form builds in the main world.
+                w = wv instanceof World worldValue ? worldValue : null;
             } else {
-                // The three-argument form builds in the
-                // server's main world (probed: it printed
-                // 'world', the level world).
-                List<World> worlds = Bukkit.getWorlds();
-                if (worlds.isEmpty()) return null;
-                w = worlds.get(0);
+                w = mainWorld();
+                if (w == null) return null;
             }
             float yaw = 0;
             float pitch = 0;
+            // A yaw or pitch with no value (or not a number)
+            // makes the whole location valueless here. Skript
+            // instead fails with an error and stops the trigger
+            // (probed, issue #249); the difference is documented
+            // in docs/reference/facing.md.
             if (expr.get("yaw") != null) {
                 if (!(evalExpr(node(expr.get("yaw")), ctx) instanceof Number nyaw)) return null;
                 yaw = nyaw.floatValue();
@@ -293,6 +301,17 @@ final class WorldFeature extends Feature {
     // ------------------------------------------------------------------
     // World operations (phase 18)
     // ------------------------------------------------------------------
+
+    /**
+     * The server's main world: the three-argument location()
+     * form builds there (probed: it printed 'world', the level
+     * world). A location given a world with no value stays
+     * worldless instead (probed).
+     */
+    private static World mainWorld() {
+        List<World> worlds = Bukkit.getWorlds();
+        return worlds.isEmpty() ? null : worlds.get(0);
+    }
 
     /**
      * The block `amount` blocks in `direction` from a place. The
