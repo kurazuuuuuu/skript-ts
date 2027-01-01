@@ -876,8 +876,13 @@ final class Variables {
      * snapshot there is until another write starts.
      */
     private boolean isSuperseded(long generation) {
+        return generation != nextGeneration || supersededByNewerStore();
+    }
+
+    /** Whether a newer store instance has taken over this file (see {@link #newestStoreByFile}). */
+    private boolean supersededByNewerStore() {
         Long newest = newestStoreByFile.get(storeKey);
-        return generation != nextGeneration || newest == null || newest.longValue() != storeGeneration;
+        return newest == null || newest.longValue() != storeGeneration;
     }
 
     /**
@@ -927,10 +932,10 @@ final class Variables {
             // file mounted into a container). The complete copy stays
             // until that is done; load() goes back to it.
             boolean direct = writeDirectly(target, content, generation);
-            deleteQuietly(tmp);
+            if (direct || !supersededByNewerStore()) deleteQuietly(tmp);
             return direct;
         }
-        if (superseded) deleteQuietly(tmp);
+        if (superseded && !supersededByNewerStore()) deleteQuietly(tmp);
         return !superseded;
     }
 

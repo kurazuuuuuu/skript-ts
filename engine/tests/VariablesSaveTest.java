@@ -307,6 +307,15 @@ public final class VariablesSaveTest {
             System.out.println("ok - the stuck further write cannot be staged without POSIX permissions");
             return;
         }
+        Set<PosixFilePermission> writable = EnumSet.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE);
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        boolean stillWritable = Files.isWritable(sub);
+        Files.setPosixFilePermissions(sub, writable);
+        if (stillWritable) {
+            System.out.println("ok - the stuck further write cannot be staged where a read-only folder still writes (root?)");
+            return;
+        }
         Path file = sub.resolve("variables.json");
         Process mkfifo = new ProcessBuilder("mkfifo", file.toString()).start();
         if (mkfifo.waitFor() != 0) {
@@ -385,6 +394,14 @@ public final class VariablesSaveTest {
         Path sub = Files.createDirectory(dir.resolve("final-fails"));
         if (Files.getFileAttributeView(sub, PosixFileAttributeView.class) == null) {
             System.out.println("ok - the failing further write cannot be staged without POSIX permissions");
+            return;
+        }
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+        boolean stillWritable = Files.isWritable(sub);
+        Files.setPosixFilePermissions(sub, EnumSet.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        if (stillWritable) {
+            System.out.println("ok - the failing further write cannot be staged where a read-only folder still writes (root?)");
             return;
         }
         Path file = sub.resolve("variables.json");
