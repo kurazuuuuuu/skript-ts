@@ -33,6 +33,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [入れ物の中身](reference/containers.ja.md) — エンダーチェスト、
   インベントリのアイテムの一覧、バンドルとシュルカーボックス
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
+- [倒れる一撃](reference/lethal-damage.ja.md)（エンジン専用）— 鎧で減った後の
+  ダメージ、倒れるかどうか
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定
 - [コマンド](reference/commands.ja.md) — 引数、権限、クールダウン

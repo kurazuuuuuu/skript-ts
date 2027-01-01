@@ -32,6 +32,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Inside chests and bags](reference/containers.md) — ender chests, the
   items of an inventory as a list, bundles and shulker boxes
 - [Areas](reference/areas.md) — named boxes that players enter and leave
+- [Lethal damage](reference/lethal-damage.md) (engine-only) — the damage
+  after armor, whether it kills
 - [Right and left clicks](reference/clicks.md) — both hands, clicks into
   the air, the `hand` option
 - [Commands](reference/commands.md) — arguments, permissions, cooldowns

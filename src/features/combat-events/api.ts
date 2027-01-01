@@ -1,4 +1,5 @@
 import type {
+  Cond,
   EntityExpr,
   EventFilter,
   EventPriority,
@@ -23,7 +24,9 @@ import {
   toNumExpr,
   withLoc,
 } from "../../builder.js";
+import { greaterOrEqual } from "../conditions/api.js";
 import { eventBlock } from "../event-values/api.js";
+import { healthOf } from "../player-state/api.js";
 
 /** Construct a victim expression (the entity that died / was damaged, in death and damage events). */
 export function victim(): EntityExpr {
@@ -42,6 +45,7 @@ export interface DamageCtx {
   attacker(): MaybeEntityExpr;
   damageAmount(): NumExpr;
   finalDamage(): NumExpr;
+  damageIsLethal(): Cond;
   damageCause(): TextExpr;
 }
 
@@ -62,6 +66,7 @@ const damageCtx: DamageCtx = {
   attacker: () => attacker() as Expr as MaybeEntityExpr,
   damageAmount: () => damageAmount(),
   finalDamage: () => finalDamage(),
+  damageIsLethal: () => damageIsLethal(),
   damageCause: () => damageCause(),
 };
 
@@ -174,6 +179,11 @@ export function damageAmount(): NumExpr {
 /** Construct a final-damage expression: what the damage event being handled takes from the victim's health, in hearts, after armor, effects and absorption. After setFinalDamage() it is the amount given there. ENGINE-ONLY. */
 export function finalDamage(): NumExpr {
   return { kind: "finalDamage" } as NumExpr;
+}
+
+/** Test whether the damage event being handled takes all the health the victim has left. A totem of undying in its hand does not count: it saves the victim afterwards. ENGINE-ONLY (built on finalDamage()). */
+export function damageIsLethal(): Cond {
+  return greaterOrEqual(finalDamage(), healthOf(victim()));
 }
 
 /** Construct a damage-cause expression: the cause of a damage event as a text ("entity attack", "fall", ...). */
