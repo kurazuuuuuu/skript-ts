@@ -160,7 +160,9 @@ function planPullRequest(plans: Plans): void {
 
 /** Compared by commit, not by age: a delayed or dropped daily run must not let a commit slip through. */
 function verifiedToday(): boolean {
-  const args = ["run", "list", "--workflow", "verify.yml", "--event", "schedule"];
+  // Each Paper has daily runs of its own.
+  const workflow = process.env.PAPER === "newer" ? "verify-newer.yml" : "verify.yml";
+  const args = ["run", "list", "--workflow", workflow, "--event", "schedule"];
   const query = ["--status", "success", "--limit", "1", "--json", "headSha"];
   const verified = execFileSync("gh", [...args, ...query, "--jq", '.[0].headSha // ""'], {
     encoding: "utf8",

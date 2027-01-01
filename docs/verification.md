@@ -329,8 +329,7 @@ divides them so that both take about as long, by the times of the last
 full run on `main`; a suite that run did not have counts as an average
 one. Merging does not run them again; a
 daily run covers every suite when `main` has moved, and the workflow
-can be started by hand. Both also run engine mode on a newer Paper, in
-jobs called `newer-engine` (see below). The `Verify (Skript + engine)` job always
+can be started by hand. The `Verify (Skript + engine)` job always
 reports the combined result. The Cloudflare suites run against their
 local stubs there, so no credentials are needed. When a run fails, the server logs and the
 `--json` results are attached to it as a
@@ -340,9 +339,11 @@ A failed daily run opens an issue that names the job of each failed
 suite, or comments on the one that is still open; the next run that passes closes it.
 
 The sandbox and every pull request use Paper 1.21.11, the version this
-project is written for. The `newer-engine` jobs only give an early
-warning of what a newer Paper changes for the engine; they are no
-promise that it is supported. To run one here, give that server a
+project is written for. `.github/workflows/verify-newer.yml` runs the
+engine's suites on a newer Paper as well, daily and by hand on `main`.
+That is only an early warning of what a newer version changes, and no
+promise that it is supported. It has runs and an issue of its own, so
+neither Paper hides how the other did. To run it here, give that server a
 directory of its own. It needs Java 25, and ViaVersion and
 ViaBackwards, which the script installs, because the bots do not speak
 its protocol yet:

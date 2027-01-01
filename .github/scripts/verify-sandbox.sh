@@ -12,16 +12,20 @@
 # When bumping one, cross-check the new hash against the checksum its
 # upstream publishes (Paper: fill.papermc.io, Skript: the GitHub
 # release's asset digest, Via*: hangar.papermc.io) before committing it.
+#
+# With --version it only prints the version of Paper.
 set -euo pipefail
 
 paper="${SANDBOX_PAPER:-supported}"
 case "$paper" in
     supported)
-        PAPER_JAR="paper-1.21.11-132.jar"
+        PAPER_VERSION="1.21.11"
+        PAPER_BUILD="132"
         PAPER_SHA256="5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba"
         ;;
     newer)
-        PAPER_JAR="paper-26.4.1-94.jar"
+        PAPER_VERSION="26.4.1"
+        PAPER_BUILD="94"
         PAPER_SHA256="63ed116cc87ad2741044ee235b12f1bbcceddbf5699dfbfda6b528e2acf64010"
         ;;
     *)
@@ -29,6 +33,11 @@ case "$paper" in
         exit 1
         ;;
 esac
+if [ "${1:-}" = --version ]; then
+    echo "$PAPER_VERSION"
+    exit
+fi
+PAPER_JAR="paper-$PAPER_VERSION-$PAPER_BUILD.jar"
 PAPER_URL="https://fill-data.papermc.io/v1/objects/$PAPER_SHA256/$PAPER_JAR"
 SKRIPT_SHA256="ed91e01f4cac55e1349577d36bdd6d536fe5a02291aebbdcfe54b273505c2000"
 SKRIPT_URL="https://github.com/SkriptLang/Skript/releases/download/2.17.1/Skript-2.17.1.jar"

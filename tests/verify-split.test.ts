@@ -113,11 +113,9 @@ describe("onServers", () => {
     { skript: new Map(), engine: new Map() },
   );
 
-  it("repeats only the engine on a newer Paper, and only when asked to", () => {
-    const supported = jobs.map((job) => ({ ...job, paper: "", java: 21 }));
-    expect(onServers(jobs, false)).toEqual(supported);
+  it("runs the engine alone on a newer Paper", () => {
+    expect(onServers(jobs, false)).toEqual(jobs.map((job) => ({ ...job, paper: "", java: 21 })));
     expect(onServers(jobs, true)).toEqual([
-      ...supported,
       { name: "newer-engine", mode: "engine", suites: "gui", paper: "newer", java: 25 },
     ]);
   });
@@ -191,7 +189,7 @@ describe("verify-times.sh", () => {
 });
 
 describe("verify-report.sh", () => {
-  const report = (jobs: [name: string, conclusion: string, started: string][]) => {
+  const report = (jobs: [name: string, conclusion: string, started: string][], paper = "") => {
     const at = (time: string): string => `2027-01-01T${time}:00Z`;
     write(
       "jobs.json",
@@ -232,6 +230,7 @@ describe("verify-report.sh", () => {
     esac`;
     const done = run("bash", [".github/scripts/verify-report.sh"], gh, {
       RESULT: "failure",
+      PAPER: paper,
       SHA: "abc",
       RUN_ID: "1",
       RUN_URL: "https://example.invalid/1",
@@ -247,17 +246,36 @@ describe("verify-report.sh", () => {
       ["Plan verification", "success", "01:00"],
       ["Verify engine-1", "success", "01:01"],
       ["Verify engine-2", "failure", "01:01"],
-      ["Verify newer-engine-1", "failure", "01:01"],
       ["Verify skript-1", "failure", "01:01"],
       ["Verify skript-2", "timed_out", "01:01"],
       ["Verify (Skript + engine)", "failure", "01:30"],
     ]);
     expect(issue.match(/^- .*$/gm)).toEqual([
       "- engine-2: スイート `gui`",
-      "- newer-engine-1: スイート `paint`",
       "- skript-1: 結果を読み取れませんでした（failure）",
       "- skript-2: 結果を読み取れませんでした（timed_out）",
     ]);
+  });
+
+  it("keeps an issue of its own for the newer Paper, and says which one it is", () => {
+    const issue = report(
+      [
+        ["Newer Paper / Plan verification", "success", "01:00"],
+        ["Newer Paper / Verify newer-engine-1", "failure", "01:01"],
+        ["Newer Paper / Verify newer-engine-2", "cancelled", "01:01"],
+        ["Newer Paper / Verify (Skript + engine)", "failure", "01:30"],
+      ],
+      "newer",
+    );
+    expect(issue).toContain("--title 新しい Paper での日次の検証が失敗している");
+    expect(issue).toMatch(/（Paper (?!1\.21\.11)[\d.]+、コミット abc）/);
+    expect(issue.match(/^- .*$/gm)).toEqual([
+      "- newer-engine-1: スイート `paint`",
+      "- newer-engine-2: 結果を読み取れませんでした（cancelled）",
+    ]);
+    const supported = report([["Verify engine-2", "failure", "01:01"]]);
+    expect(supported).toContain("--title 日次の全スイート検証が失敗している");
+    expect(supported).toContain("（Paper 1.21.11、コミット abc）");
   });
 
   it("names a job that left nothing behind", () => {

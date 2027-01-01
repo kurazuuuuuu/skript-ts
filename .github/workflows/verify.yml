@@ -11,9 +11,8 @@ name: Verify
 # owner's machine (.githooks/gate.sh) run here. What still takes long is
 # divided between two jobs for the mode (see verify-split.ts). The daily
 # run covers every suite: it catches what two pull requests break
-# together, and what Plan misjudged. It also runs the engine on a newer
-# Paper, which pull requests do not wait for. When it fails, an issue
-# says so.
+# together, and what Plan misjudged. When it fails, an issue says so.
+# verify-newer.yml calls this file for a daily run on a newer Paper.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -23,6 +22,13 @@ on:
   schedule:
     - cron: "17 18 * * *"
   workflow_dispatch:
+  # verify-newer.yml runs the same on another Paper.
+  workflow_call:
+    inputs:
+      paper:
+        description: $SANDBOX_PAPER of verify-sandbox.sh; engine mode only, when it is set
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -30,7 +36,7 @@ permissions:
 # A new push to a pull request stops that pull request's older run.
 # Other runs each get a group of their own, so none is cancelled.
 concurrency:
-  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  group: verify-${{ inputs.paper }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -95,13 +101,14 @@ jobs:
           # Only the daily run needs it; on a pull request the script
           # builds the pull request's code.
           GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          PAPER: ${{ inputs.paper }}
 
       - id: split
         if: steps.local.outputs.pass != 'true'
         run: node .github/scripts/verify-split.ts "$RUNNER_TEMP/verify-times"
         env:
           PLAN: ${{ steps.plan.outputs.plan }}
-          NEWER_PAPER: ${{ github.event_name != 'pull_request' }}
+          PAPER: ${{ inputs.paper }}
 
   verify:
     name: Verify ${{ matrix.name }}
@@ -284,6 +291,7 @@ jobs:
 
       - run: bash .github/scripts/verify-report.sh
         env:
+          PAPER: ${{ inputs.paper }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
