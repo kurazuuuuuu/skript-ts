@@ -1,0 +1,54 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "cc282910cf865e627fb759f140c10b3ec756d63ba6ec9b0c12be83169fe1e0e7",
+  "summary": "engine と docs の 5 ファイルを読み、`Variables.java` の保存経路（上限付きの待ち、世代管理、置き換えの鍵、権限の引き継ぎ、復元）と `SkriptTsPlugin` の停止処理を確認しました。Crit に当たる問題は見つかりませんでした。変数の JSON の形と `.sk` の出力は変わらず、停止時の動きと一時ファイル名は `docs/engine.md` と `.ja.md` の両方に反映されています。テストの変更（`getFileStore` の置き換えと `load()` の追加）は新しい実装に合わせたもので、関所を緩めてはいません。指摘は、書き直しが失敗する端のケースとテストの抜けの minor 2 件です。テストとビルドは実行しておらず、読んで確認しただけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "再有効化後に古いストアが上書きしないことのテストが無い",
+      "detail": "この PR は `newestStoreByFile`、`replaceLocksByFile`、`previousStoreExisted` を足し、同じ JVM で作り直したストアが古い固まった書き込みに上書きされないようにしています。追加されたテストは 1 つのインスタンス内の世代だけを確かめています。`VariablesValuesTest` の `loaded.load()` は、この仕組みを避けるための調整です。",
+      "failureScenario": "後の変更で `supersededByNewerStore` の判定や一時ファイル名の分け方が壊れてもテストは通ります。再有効化の後に古い書き込みが戻り、新しい変数を古い内容で上書きするようになっても気づけません。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 891
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "書き直しの成功前に、捨てた書き込みの完全な写しを消す",
+      "detail": "`save()` は待ちが切れると新しい世代で書き直します。古い書き込みが固まっておらず遅いだけの場合、後から一時ファイルを書き終えても `isSuperseded` で置き換えをやめ、`replaceFile` の `if (superseded && !supersededByNewerStore()) deleteQuietly(tmp);` でその完全な写しを消します。置き換えに失敗して直接書き込みに回る経路も同じです。この時点で、新しい書き込みが成功したかは分かりません。",
+      "failureScenario": "遅いディスクで停止時に最初の書き込みが 30 秒を超え、書き直しも終わらないか失敗すると、最初の書き込みが完了していてもその内容は捨てられます。ファイルには 1 つ前の保存内容だけが残ります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 953
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 148566,
+    "outputTokens": 9902,
+    "durationMs": 69732
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 682,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesSaveTest.java",
+          "engine/tests/VariablesValuesTest.java",
+          "docs/engine.ja.md",
+          "docs/engine.md"
+        ]
+      }
+    ]
+  }
+}
