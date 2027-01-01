@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "f2724cb0757107512996249d52c3819d5254779aa719d4721fdbe34270fd88d5",
+  "summary": "エンジンの item() の値の変更、ビルドの名前検査 (ANY_VALUE)、example・golden・テスト・文書を確認し、Crit に当たる問題はありませんでした。zombie horse などは変数やリストを通しても種類の名前になり、直接の比較 (writtenTypeName) の結果も変わりません。golden は追記だけで、理由は本文から説明できます。テストの緩和は無く、英語と日本語の文書も揃っています。名前検査には端のケースの漏れが2つあります。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "値を受け渡す orElse などが ANY_VALUE に無い",
+      "detail": "`ANY_VALUE` のコメントは「値を保持する、または受け渡すノード」を対象にしていますが、`orElse` のノード (`otherwise`) が入っていません。親は直近の kind で決まるので、外側が `setVar` や `equals` でも、fallback の `item()` はアイテム必須の扱いになります。`broadcast` のように任意の値を取る文も入っておらず、本文の「何でも入る場所でだけ警告」と食い違います。",
+      "failureScenario": "`set(v, orElse(other, item(\"cow\")))` や `broadcast(item(\"cow\"))` と書くと、アイテムが要らない場所なのに、アイテム名の打ち間違いとしてビルドが失敗します。",
+      "file": "src/cli/type-names.ts",
+      "line": 51
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "同じ item() を使い回すとアイテム必須の箇所を見逃す",
+      "detail": "`collectItemNames` は `visited` (WeakSet) で、同じオブジェクトの2回目以降の出現を飛ばします (src/cli/type-names.ts 156行)。今回から警告かエラーかは親ノードの種類で決まります。そのため、1つの `item()` の値を比較と `setBlockAt` の両方で使い、比較が先に走査されると `anyValue: true` の1件しか記録されません。追加されたテストの「両方で使う」例は `compared()` が別のオブジェクトを作るので、この場合を通りません。",
+      "failureScenario": "`const cow = item(\"cow\")` を `equals(typeOf(e), cow)` に使ったあと `setBlockAt(loc, cow)` にも使うと、打ち間違いがエラーにならず、比較についての警告だけでビルドが通ります。",
+      "file": "src/cli/type-names.ts",
+      "line": 156
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 167942,
+    "outputTokens": 5769,
+    "durationMs": 40783
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs",
+          "examples",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 153,
+        "files": [
+          "tests/fixtures/entitytypes.sk",
+          "tests/type-names.test.ts",
+          "src/cli/type-names.ts",
+          "docs/changelog/entity-names.md",
+          "docs/reference/entity-types.ja.md",
+          "docs/reference/entity-types.md",
+          "examples/behavior/entitytypes.behavior.ts",
+          "examples/entitytypes.ts",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "engine/src/main/java/net/krz/skriptts/ValuesFeature.java"
+        ]
+      }
+    ]
+  }
+}
