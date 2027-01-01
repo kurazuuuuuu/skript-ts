@@ -134,23 +134,43 @@ describe("findItemNameIssues", () => {
     expect(issues.map((issue) => issue.hard)).toEqual([false, true]);
   });
 
+  const compared = (name: string): unknown => ({
+    kind: "equals",
+    left: { kind: "typeOf", target: { kind: "player" } },
+    right: { kind: "item", name },
+  });
+
   it("warns about an entity type, even one close to an item name", () => {
     for (const name of ["zombie", "cow", "llama", "Text_Display", "ender crystal"]) {
-      const [issue] = findItemNameIssues({ kind: "item", name });
+      const [issue] = findItemNameIssues(compared(name));
       expect(issue).toMatchObject({ name, hard: false, entity: true });
       expect(formatItemNameIssue("a.ts", issue!)).toContain(
         `warning: "${name}" is an entity type, not an item`,
       );
     }
     expect(
-      formatItemNameIssue(
-        "a.ts",
-        findItemNameIssues({ kind: "item", name: "zombified_piglin" })[0]!,
-      ),
+      formatItemNameIssue("a.ts", findItemNameIssues(compared("zombified_piglin"))[0]!),
     ).toContain('str("zombie pigmans")');
     // An item, too: nothing to tell.
     expect(findItemNameIssues({ kind: "item", name: "armor stand" })).toEqual([]);
     expect(findItemNameIssues({ kind: "give", itemName: "cow" })[0]).not.toHaveProperty("entity");
+  });
+
+  it("fails for an entity type where an item is needed", () => {
+    const cow = { kind: "item", name: "cow" };
+    for (const needs of [
+      { kind: "setBlockAt", location: { kind: "locationOf" }, block: cow },
+      { kind: "setVar", variable: {}, value: { kind: "itemWithAmount", base: cow, amount: 2 } },
+    ]) {
+      const [issue, ...rest] = findItemNameIssues(needs);
+      expect(rest).toEqual([]);
+      expect(issue).toMatchObject({ name: "cow", hard: true });
+      expect(issue).not.toHaveProperty("entity");
+      expect(issue!.suggestions).toContain("bow");
+    }
+    // Used in both ways, it is reported for each.
+    const both = findItemNameIssues([compared("cow"), { kind: "setSlot", item: cow }]);
+    expect(both.map((issue) => issue.hard)).toEqual([false, true]);
   });
 
   it("ignores non-string item names and unrelated kinds", () => {

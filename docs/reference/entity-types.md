@@ -37,7 +37,16 @@ llama, or a chest minecart from an empty one, use tags. A comparison with
 `item("zombie")` is never true in a command and in some events (see
 [events](events.md)), so the build warns about it and shows the text to
 compare with. It cannot warn about names that are items as well, such as
-`item("tnt")` or `item("arrow")`.
+`item("tnt")` or `item("arrow")`. Where an item is needed, as in
+`setBlockAt`, a name such as `item("cow")` fails the build, like a
+misspelt item.
+
+Where `item("zombie horse")` means the kind, it may also go through a
+variable or a list first; it is the type `undead horse` then, in both
+runtimes. Two names are exceptions in the engine: in a variable,
+`item("pufferfish")` is only the item, and a `trader llama` never equals
+the type of one, while Skript finds them equal with the variable on the
+left.
 
 **An event filter** (`onDamage(body, { victim: "llama" })`) takes both
 names, so `llama` and `trader llama` each match a trader llama. So does
