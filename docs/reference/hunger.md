@@ -51,9 +51,10 @@ getting hungry, or an effect.
   7.5 drumsticks fills 2.5, so `foodChange()` reads 2.5 there and 0.5 at
   9.5 (the level stops at ten drumsticks, 20 points).
 - **`eatingFood()`** is true when eating caused the change, whether from an
-  item in hand or from a cake — a candle cake (plain or coloured) included:
-  the bite that only takes the candle gives no food, the next ones count.
-  It is false for hunger and for effects.
+  item in hand or from a cake — a candle cake (plain or coloured) included,
+  from its first bite: that bite drops the candle, turns the block into a
+  cake and already raises the food level (by one drumstick), like the bites
+  after it. It is false for hunger and for effects.
 - **`eventItem()`** is the food when an item is eaten; a cake has no item
   here, and neither do the other changes.
 - `cancelEvent()` keeps both the food level and the saturation. The food is

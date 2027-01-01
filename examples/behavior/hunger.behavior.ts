@@ -147,39 +147,40 @@ export default defineBehavior(async (t) => {
     await bot.waitNew(from, "food: 1.5");
     await food(20);
 
-    // A candle cake eats the same way (issue #287): the first
-    // bite only takes the candle, the next gives food. Draining
-    // with tired first also spends the saturation, so the bot
-    // is still hungry when it bites.
-    from = bot.mark();
-    await bot.run("/htired 4.5", "tired: 4.5");
-    await bot.waitNew(from, "food: -0.5");
-    await food(19);
-    await bot.run("/htired 100", "tired: 40");
-    await food(10);
-    await t.console(`setblock ${cake.join(" ")} white_candle_cake`);
-    await t.waitUntil(
-      "the candle cake",
-      () => bot.blockNameAt(...cake),
-      (block) => block === "white_candle_cake",
-    );
-    await bot.rightClick({ x: cake[0], y: cake[1], z: cake[2] }, ["main"]);
-    await t.waitUntil(
-      "the candle gone",
-      () => bot.blockNameAt(...cake),
-      (block) => block === "cake",
-    );
-    from = bot.mark();
-    await t.sleep(400);
-    await bot.rightClick({ x: cake[0], y: cake[1], z: cake[2] }, ["main"]);
-    await bot.waitNew(from, "food: 1 eating");
-    await t.waitUntil(
-      "food 12 or more",
-      () => bot.food(),
-      (level) => level >= 12,
-    );
-    await effect("saturation 1 20");
-    await food(20);
+    // A candle cake eats the same way (issue #287), plain and
+    // coloured: measured on the sandbox, the first bite already
+    // gives food — the candle drops, the block becomes a cake and
+    // the food level rises by 2 points (foodChange 1, eating).
+    // The mark is taken before that first right click, so the
+    // bite checked is the candle bite itself. Draining with tired
+    // first also spends the saturation, so the bot is still
+    // hungry when it bites.
+    for (const candleCake of ["candle_cake", "white_candle_cake"] as const) {
+      from = bot.mark();
+      await bot.run("/htired 4.5", "tired: 4.5");
+      await bot.waitNew(from, "food: -0.5");
+      await food(19);
+      await bot.run("/htired 100", "tired: 40");
+      await food(10);
+      await t.console(`setblock ${cake.join(" ")} ${candleCake}`);
+      await t.waitUntil(
+        "the candle cake",
+        () => bot.blockNameAt(...cake),
+        (block) => block === candleCake,
+      );
+      from = bot.mark();
+      await bot.rightClick({ x: cake[0], y: cake[1], z: cake[2] }, ["main"]);
+      await bot.waitNew(from, "food: 1 eating");
+      await food(12);
+      await t.waitUntil(
+        "the candle gone",
+        () => bot.blockNameAt(...cake),
+        (block) => block === "cake",
+      );
+      await effect("saturation 1 20");
+      await food(20);
+      await t.sleep(400);
+    }
 
     // Nothing of it in the mode "own", although the bread is gone.
     await bot.run("/htired 16.5", "tired: 16.5");
