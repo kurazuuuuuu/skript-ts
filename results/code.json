@@ -1,0 +1,53 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "21f1eca1c0db17b01cd434e6a202c163f1cba3b94c1fdfa060e64dbe2f1dd89b",
+  "summary": "段階の型チェック (`CheckedStage`)、NPC の置き忘れ警告 (`created.ts`・`missing-definitions.ts`・`project.ts`)、追加テスト、英日の文書を確認しました。エミッタ・IR・エンジンは変わっておらず、生成する `.sk` やエンジンの挙動への影響は見当たりません。既存のテストを緩める変更もなく、変更は概要の 2 点で説明できます。指摘は、Windows で NPC の警告が出ないと読める点の 1 件 (minor) です。型エラーの文とテストは実行して確かめておらず、コードを読んだだけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "Windows では NPC の置き忘れ警告が出ない",
+      "detail": "`captureLoc()` (src/loc.ts) は `file://` の URL から先頭の `file://` を取るだけです。そのため Windows では `loc.file` が `/C:/...` の形になります (loc.ts のコメントと `LIB_BUILDERS` も、この違いを前提にしています)。新しい `isInside()` はこれを `resolve()` に渡すので、`C:\\C:\\...` のような別のパスになります。`relative()` の結果が `../` で始まるため、プロジェクト内の NPC がすべて対象外になります。`loc.file` を OS のパスに直してから比べる (`fileURLToPath` を使う) と直せます。",
+      "failureScenario": "Windows の利用者が `script(...)` に `farmer.definitions` を入れ忘れてビルドしても警告が出ず、NPC が現れない原因に気づけません。",
+      "file": "src/cli/project.ts",
+      "line": 143
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 184872,
+    "outputTokens": 5698,
+    "durationMs": 39896
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 221,
+        "files": [
+          "tests/missing-definitions.test.ts",
+          "tests/quest.test.ts",
+          "src/cli/missing-definitions.ts",
+          "src/cli/project.ts",
+          "src/npc/created.ts",
+          "src/npc/define.ts",
+          "src/quest/define.ts",
+          "docs/changelog/clearer-mistakes.md",
+          "docs/reference/combining.ja.md",
+          "docs/reference/combining.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md"
+        ]
+      }
+    ]
+  }
+}
