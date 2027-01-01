@@ -53,8 +53,8 @@ Probed against the real Skript 2.17.1, next to the server's own events.
   piston. A redstone clock tries again every time.
 - **Explosions.** `onExplode` is about entities: TNT, creepers, fireballs,
   the wither. Beds and respawn anchors that explode do not run it.
-  `spareBlock(block)` leaves one block standing; a cancel leaves all of
-  them, while the entity is gone in either case. Item frames and paintings
+  `spareBlock(block)` leaves one block, or the blocks of a list, standing
+  (blocks, not locations); a cancel leaves all of them, while the entity is gone in either case. Item frames and paintings
   in the blast come through `onHangingBreak`.
 - **Liquids.** A flow runs the handlers for **every block** it goes to.
   `futureBlock()` is that block, before the liquid is there. A dragon egg

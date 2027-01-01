@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  broadcast,
   brewingResults,
   cancelEvent,
   emit,
   explodedBlocks,
+  fmt,
   futureBlock,
   hangingEntity,
   hangingRemover,
   isEngineOnlyScript,
   isSet,
+  localList,
+  loopIndex,
   loopList,
   loopValue,
   movedBlocks,
@@ -61,6 +65,9 @@ describe("block changes", () => {
     expect(emit(script(onExplode([loopList(explodedBlocks(), [spareBlock(loopValue())])])))).toBe(
       "on explode:\n    loop exploded blocks:\n        remove loop-value from exploded blocks\n",
     );
+    expect(emit(script(onExplode([spareBlock(localList("keep"))])))).toBe(
+      "on explode:\n    remove {_keep::*} from exploded blocks\n",
+    );
     const heads = [
       [movedBlocks(), "moved blocks"],
       [brewingResults(), "brewing results"],
@@ -71,6 +78,14 @@ describe("block changes", () => {
     for (const [value, text] of heads) {
       expect(emit(script(onBrew([when(isSet(value), cancelEvent())])))).toContain(
         `if ${text} is set:`,
+      );
+    }
+  });
+
+  it("the lists have no index", () => {
+    for (const list of [movedBlocks(), explodedBlocks(), brewingResults()]) {
+      expect(() => loopList(list, [broadcast(fmt(loopIndex()))])).toThrow(
+        `loopIndex() is not known in a loop over ${list.kind}()`,
       );
     }
   });

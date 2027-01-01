@@ -84,7 +84,7 @@ export function explodedBlocks(): Expr {
   return { kind: "explodedBlocks" };
 }
 
-/** Construct a spare-block statement: the explosion of an onExplode event leaves this block, usually loopValue(), standing. */
+/** Construct a spare-block statement: the explosion of an onExplode event leaves this block, usually loopValue(), or the blocks of this list standing. */
 export function spareBlock(block: Expr): Stmt {
   return withLoc({ kind: "spareBlock", block });
 }

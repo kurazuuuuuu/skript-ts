@@ -14,6 +14,8 @@ import {
   hangingRemover,
   isSet,
   lessThan,
+  listAdd,
+  localList,
   loopList,
   loopValue,
   movedBlocks,
@@ -90,8 +92,9 @@ export const blockChangesScript: Script = script(
   onExplode([
     loopList(explodedBlocks(), [
       when(nearby(loopValue()), broadcast(fmt("an explosion hits ", typeOf(loopValue())))),
-      when(inPlot(loopValue()), spareBlock(loopValue())),
+      when(inPlot(loopValue()), listAdd(localList("plot"), loopValue())),
     ]),
+    spareBlock(localList("plot")),
   ]),
   onBlockFlow(quiet("flow", futureBlock())),
   onBlockIgnite(guard("ignite")),

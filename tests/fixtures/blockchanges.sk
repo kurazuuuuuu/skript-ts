@@ -59,7 +59,8 @@ on explode:
             if x-coordinate of loop-value is less than 790:
                 if z-coordinate of loop-value is greater than or equal to 780:
                     if z-coordinate of loop-value is less than 790:
-                        remove loop-value from exploded blocks
+                        add loop-value to {_plot::*}
+    remove {_plot::*} from exploded blocks
 
 on block flow:
     if x-coordinate of future event-block is greater than or equal to 780:

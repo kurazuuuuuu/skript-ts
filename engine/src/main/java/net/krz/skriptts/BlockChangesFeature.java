@@ -64,10 +64,11 @@ final class BlockChangesFeature extends Feature implements Listener {
         on.expression("hangingEntity", (expr, ctx) -> ctx.change == null ? null : ctx.change.hanging);
         on.expression("hangingRemover", (expr, ctx) -> ctx.change == null ? null : ctx.change.remover);
         on.statement("spareBlock", (stmt, ctx, cont) -> {
-            Location at = asLocation(evalExpr(node(stmt.get("block")), ctx));
-            if (at != null && ctx.change != null && ctx.change.explosion) {
-                Block spared = at.getBlock();
-                ctx.change.blocks.removeIf(spared::equals);
+            if (ctx.change != null && ctx.change.explosion) {
+                // One block or a list of them; a location is not a block to Skript (probed).
+                List<Object> spared = new ArrayList<>();
+                spreadInto(spared, evalExpr(node(stmt.get("block")), ctx));
+                ctx.change.blocks.removeIf(new HashSet<>(spared)::contains);
             }
             cont.run();
         });
