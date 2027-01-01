@@ -186,12 +186,16 @@ born() {
 # its parent goes the only trace of a server, should this be cut short or
 # another run look for it meanwhile.
 end_all() {
-    local noted="$1" job pid running list
+    local noted="$1" job pid new list running=""
     shift
-    running="$(for job in "$@"; do tree_of "$job"; done)"
-    [ -n "$running" ] || return 0
-    list="$(for pid in $running; do echo "$pid $(born "$pid")"; done)"
-    echo "$list" 2>/dev/null >>"$noted" || true
+    # Again for what they started meanwhile, until there is nothing new.
+    for _ in 1 2 3 4 5; do
+        new="$(for job in "$@"; do tree_of "$job"; done | grep -Fxv -e "$running" || true)"
+        [ -n "$new" ] || break
+        list="$(for pid in $new; do echo "$pid $(born "$pid")"; done)"
+        echo "$list" 2>/dev/null >>"$noted" || true
+        running="$new${running:+$'\n'$running}"
+    done
     for pid in $running; do kill "$pid" 2>/dev/null || true; done
     for _ in $(seq 20); do
         running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
@@ -213,18 +217,22 @@ remember() {
 # and its ref on GitHub. Another run may be at it, too, so each file can
 # be gone at any moment: read it once, then look at what came.
 clear_up() {
-    local old="$cache/runs/$1" pid since ref noted left
+    local old="$cache/runs/$1" round pid since ref noted left
     [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 0
     # Again when the list grew, by this or by another run: what had lost
     # its parent by now is found only there. Not for ever, though.
-    for _ in 1 2 3 4 5; do
+    for round in 1 2 3 4 5; do
         left=()
         noted="$(cat "$old/started" 2>/dev/null || true)"
         while read -r pid since; do
             if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
-        done <<<"$noted"
+        done <<<"$(sort -u <<<"$noted")"
         if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
         [ "$noted" != "$(cat "$old/started" 2>/dev/null || true)" ] || break
+        [ "$round" = 5 ] || continue
+        for pid in ${left[@]+"${left[@]}"}; do
+            if kill -0 "$pid" 2>/dev/null; then log "could not end pid $pid, left by the push $1"; fi
+        done
     done
     ref="$(cat "$old/ref" 2>/dev/null || true)"
     # Nothing but those: an empty name would push every branch.
@@ -235,6 +243,8 @@ gate_ref=""
 git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 # Leave no server behind, and only then let the next run have the ports.
 cleanup() {
+    trap '' INT TERM HUP
+    set +m # should start() have been cut short
     # shellcheck disable=SC2046 # one word per pid
     end_all "$run/started" $(jobs -p)
     leave_server
@@ -246,7 +256,9 @@ cleanup() {
     leave run
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM HUP
+# A terminal that is closed sends SIGHUP more than once. Nothing else ends
+# the checks, so only the first signal counts; cleanup() then runs to its end.
+trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
 # A run that was killed may have had this pid. Do not wait for it.
 leave_server
 leave tests
@@ -333,7 +345,12 @@ start() {
     local name="$1"
     shift
     log "$name ..."
-    (remember; "$@") >"$logs/$name.log" 2>&1 &
+    # In a process group of its own: Ctrl-C in a terminal then reaches only
+    # this script, which ends the rest in order. Otherwise the CLI would be
+    # gone at once, and nothing would lead to its server any more.
+    set -m
+    (remember; "$@") </dev/null >"$logs/$name.log" 2>&1 &
+    set +m
     names+=("$name")
     pids+=($!)
 }

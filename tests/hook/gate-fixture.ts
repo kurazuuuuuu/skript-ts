@@ -28,8 +28,9 @@ export function setupGateFixture() {
       ...extra,
     },
   });
+  // Like the hook: on macOS this is an older bash than the one in PATH.
   const gate = (extra: NodeJS.ProcessEnv = {}) =>
-    spawnSync("bash", [gateScript, "HEAD"], { ...options(extra), encoding: "utf8" });
+    spawnSync("/bin/bash", [gateScript, "HEAD"], { ...options(extra), encoding: "utf8" });
   const change = (name: string): void => {
     put(join(fx.clone, `docs/${name}.md`));
     fx.commit(fx.clone, name);
