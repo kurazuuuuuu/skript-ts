@@ -1206,11 +1206,10 @@ async function main(): Promise<number> {
         packs: build.packs,
         enginePacksDir: join(serverDir, "plugins", "skript-ts", "packs"),
       });
-      const set = installEngine(
-        rootDir,
-        serverDir,
-        opts.engineJar !== null ? { jarPath: resolve(rootDir, opts.engineJar) } : {},
-      );
+      const set = installEngine(rootDir, serverDir, {
+        ...(opts.engineJar !== null ? { jarPath: resolve(rootDir, opts.engineJar) } : {}),
+        testPlugins: opts.command === "verify",
+      });
       const removedNote = res.removed.length > 0 ? `, ${res.removed.length} removed` : "";
       const packNote =
         packRes.deployed.length > 0

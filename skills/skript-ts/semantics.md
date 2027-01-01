@@ -138,9 +138,10 @@ questions is the same: probe, don't guess (see
   case-insensitive by default, and keeps trailing empty parts.
 - `contains` is case-**insensitive**; `startsWith` / `endsWith`
   are case-**sensitive**. That asymmetry is the original's own.
-- Text literals are component-parsed: `&a` in a literal is real
-  formatting, equal to the `§` form. Runtime values keep raw
-  `&` until passed through `colored()` / `formatted()`.
+- A text stays as it is written; `&a` and `<red>` are read when it is
+  shown, also in a text from a player: wrap that in `uncolored()` to keep
+  colors out. `colored()` / `formatted()` give the formatted form, equal to
+  `&a`, `<green>` and `§a` alike.
 
 ## Timespans
 
@@ -168,7 +169,7 @@ questions is the same: probe, don't guess (see
 
 Many constructs exist only in the engine: those reimplemented from
 addons (WebSocket, timers, SQL, files, PlaceholderAPI, HTTP,
-`env()`), and among others actors, NPCs, bosses, areas, particles
+`env()`), other plugins with `definePluginApi`, and among others actors, NPCs, bosses, areas, particles
 and `paint`. They have no `.sk` form, the emitter throws on them, and
 the build writes IR only. New features are always engine-only. The
 reference marks each one; details per addon builtin are in the

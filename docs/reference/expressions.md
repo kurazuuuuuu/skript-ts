@@ -54,7 +54,7 @@ string literal — a "%"-carrying fallback here, a variable
 index, a call argument, or a nested `fmt(...)` whose own
 interpolation lands inside its quoted text — or a quoted
 string as a first-level variable index
-(`%{s::%"bread"%}%`). A nested `fmt(...)` of literals, whose
+(`%{s::%"big mac"%}%`). A nested `fmt(...)` of literals, whose
 emitted quoted text carries no "%" (`"total::1"`), loads and
 reads back fine. The emitter therefore refuses exactly the
 emitted shapes that fail to load, at build time (in value
@@ -163,7 +163,7 @@ fits down — so `randomInteger(1.5, 3.5)` draws from {2, 3},
 `randomInteger(-3.5, -1.5)` from {-3, -2}, and
 `randomInteger(1, 3)` from {1, 2, 3}. A range holding no whole
 number (`randomInteger(1.2, 1.8)`) yields _no value_, not an
-error.
+error, and so does a bound that is infinite or NaN.
 Math functions (phase 29; verified against the real Skript
 2.17.1). All seven yield _no value_ when an operand is missing
 or not a number — a numeric text such as `"2.5"` does not
@@ -181,12 +181,15 @@ the numeric arguments compete: missing and non-number
 arguments drop out silently (`min(unset, 5)` is `5`), and a
 NaN candidate loses to any non-NaN candidate in either
 position; if every candidate is NaN the result is NaN, and
-with no numeric candidate the result has no value.
+with no numeric candidate the result has no value. An argument
+may be a list (`max(listVar("scores"))`): each of its entries
+competes.
 
 `round` rounds in three regimes, by its places argument
 (which defaults to 0; a missing or non-number places counts
 as 0, and a fractional places truncates toward zero, so
-`round(1.2345, 2.9)` rounds at 2 places). At 0 places — and
+`round(1.2345, 2.9)` rounds at 2 places; with NaN places only a
+whole number stays, and any other becomes NaN). At 0 places — and
 in the one-argument form — halves round toward positive
 infinity: `round(2.5)` is `3`, `round(-2.5)` is `-2`,
 `round(-0.5)` is `0`. (This is Skript's own `round()`

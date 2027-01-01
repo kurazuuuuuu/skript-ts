@@ -53,7 +53,7 @@ final class ResourcePacksFeature extends Feature implements Listener {
                                 .packs(info)
                                 .required(required);
                         if (stmt.get("prompt") != null) {
-                            String prompt = renderText(node(stmt.get("prompt")), ctx);
+                            String prompt = shownText(node(stmt.get("prompt")), ctx);
                             if (prompt != null) {
                                 request.prompt(LEGACY.deserialize(prompt));
                             }
@@ -93,7 +93,7 @@ final class ResourcePacksFeature extends Feature implements Listener {
                 stack.setItemMeta(meta);
                 Object displayNameValue = expr.get("displayName");
                 if (displayNameValue instanceof String displayName) {
-                    setDisplayName(stack, displayName);
+                    setDisplayName(stack, Texts.colorize(Texts.withNewlines(displayName)));
                 }
             }
             return stack;
@@ -103,8 +103,8 @@ final class ResourcePacksFeature extends Feature implements Listener {
             return targetValue instanceof ItemStack stack ? itemModelStringOf(stack) : null;
         });
         on.expression("customModelDataOf", (expr, ctx) -> {
-            // The probed contract: an item target with no CMD
-            // reads 0; a non-item target has no value.
+            // The probed contract: an item with no CMD reads 0, also
+            // one written by its name; anything else has no value.
             ItemStack stack = toItemStack(evalExpr(node(expr.get("target")), ctx));
             if (stack == null) return null;
             Float first = cmdFirstFloat(stack);

@@ -16,7 +16,7 @@ development log) — several differ from the "obvious" behavior:
   the fitted `to` the result is **no value** (not an empty
   text, never swapped). `firstChars(t, n)` / `lastChars(t, n)`
   are the same rule with the other end pinned, so a count of
-  0 or less yields no value. `charAt(t, i)` is strict instead:
+  less than 1 yields no value, and 2.5 counts as 2. `charAt(t, i)` is strict instead:
   an index outside 1..length yields no value, and the result
   is a single UTF-16 code unit.
 - `upperCase(t)` / `lowerCase(t)` convert case; a missing
@@ -37,20 +37,27 @@ development log) — several differ from the "obvious" behavior:
   has no loop-index there; this subset keeps sizes and
   loops list-variable-shaped.)
 - `joinText(list[, delim])` concatenates a list's **text**
-  elements (players count as their name). Numbers and other
-  non-text elements are **skipped**, not converted — joining
-  `(1, "x")` yields `"x"`. An empty remainder yields no
+  elements. Players, numbers and other non-text elements are **skipped**, not converted — joining
+  `(1, "x")` yields `"x"`. For players put `nameOf(player())`
+  into the list. An empty remainder yields no
   value; the default delimiter is `""`. A split result can
   be joined directly: `joinText(splitText(t, str(",")),
   str("+"))`.
 - `contains(a, b)`: for texts, a case-**insensitive**
   substring test (an empty part is always contained); for a
-  list container, element membership under the comparison
-  rules. `startsWith` / `endsWith` are case-**sensitive** —
+  list container, whether the value equals one of its
+  entries, under the comparison rules (so a list with 5
+  stones contains neither a bare `item("stone")` nor 3 of
+  them). Of a list of values, all must be in there. Any
+  other value contains what it equals. For what a player or
+  a chest holds use `hasItem`: for some values Skript's
+  `contains` changes its answer there. `startsWith` / `endsWith` are case-**sensitive** —
   the asymmetry is the original's own, pinned by probes.
-  Missing operands are false. All three are leaf conditions
-  with native negated forms, so they work in `whileLoop`
-  heads too.
+  Of a list every text must start or end that way, and there
+  must be one; the same goes for a list as the second operand.
+  Missing operands are false, and `not(...)` of
+  that is true. All three are leaf conditions with native
+  negated forms, so they work in `whileLoop` heads too.
 - `replaceAllIn(var, find, repl[, caseSensitive])` /
   `replaceFirstIn(...)` rewrite the text a scalar variable
   holds: literal, case-insensitive matching by default; an
@@ -60,39 +67,54 @@ development log) — several differ from the "obvious" behavior:
 - Colors: `colored(t)` / `formatted(t)` parse `&` codes
   (including the `&x` hex sequence) and [tags](#tags) such as
   `<red>` and `<bold>` into formatting; `uncolored(t)` /
-  `unformatted(t)` strip **all** formatting codes (colors
-  and styles alike). Unknown tags, stray closing tags and
-  the `&#RRGGBB` form stay literal. String literals are
-  parsed the same way in both runtimes — Skript 2.17 reads
-  literals as text components, and the engine converts
-  literals to §-coded strings — while values that arrive at
-  runtime (chat text, computed strings) keep their raw `&`
-  characters until `colored` / `formatted` is applied.
-  One model boundary: Skript's texts are components and the
-  engine's are §-coded strings. Plain-text behavior and the
-  formatting a player sees agree, and a parsed value
-  compares equal to the equivalent § literal in both
-  runtimes (the `/paeq` and `/fmteq` commands of the sample
-  pin this), but an expression that _counts_ § characters —
-  the length of a color-coded chat message, say — can
-  differ, because a component has no § characters to count.
+  `unformatted(t)` strip **all** formatting (colors and styles
+  alike), however it is written. Unknown tags, stray closing tags
+  and the `&#RRGGBB` form stay literal.
+
+## Codes and tags are read when a text is shown
+
+A text stays as it is written: in `"<red>x"` the tag is five of six
+characters. Messages, titles, action bars, boss bars, sidebars, names,
+lore and menu titles read the codes and tags of the whole text
+(`examples/rawtexts.ts`, both runtimes). So:
+
+- **A text from a player colors your message.** With `<red>hi` or `&chi`,
+  `fmt("You said ", argument(1))` is red. Use `uncolored(argument(1))` if
+  players shall not do that. In a chat message (`chatMessage()`) only `&`
+  codes count, and only inside `fmt()`; `colored(chatMessage())` reads
+  the tags, too.
+- **Parts can make a tag together**: `fmt("<", name, "> hi")` shows ` hi`
+  in red for the name `red`. Write `[` and `]` or `«` and `»` around a name.
+- **Count and cut a text before you add colors**:
+  `textLength(str("<red>x"))` is 6.
+- `colored(t)` and a name that is read back (`nameOf`, `loreOf` and the
+  like) are formatted already. They count two characters for a color, equal
+  `"&cx"` as well as `"<red>x"`, and do not equal `"x"`. Two texts as
+  written are equal only if they are written the same way.
+
+**What stays different**: when `chatMessage()`, `colored(t)` or a name that is
+read back is kept in a variable first, a tag that was text in it is read in
+the engine and not in Skript. In `executeConsoleCommand`, a text from `colored` or a name has
+§ codes in the engine and tags in Skript; write the codes that the command
+needs yourself. A boss bar in a text shows its title in color in the engine,
+and with the tags as text in Skript.
 
 ## Tags
 
 These work in both runtimes, in every text that the script writes out
 (`examples/texttags.ts`):
 
-| Tag                                                                     | Meaning                                                   |
-| ----------------------------------------------------------------------- | --------------------------------------------------------- |
-| `<red>`, `<dark_red>`, `<gold>`, ...                                    | the sixteen colors of Minecraft, `gray` also as `grey`    |
-| `<orange>`, `<cyan>`, `<pink>`, `<brown>`, ...                          | Skript's own names, also `<light_red>` and `<light red>`  |
-| `<#ff8800>`                                                             | any color; write all six digits, as `<#f80>` is `#000f80` |
-| `<color:red>`, `<c:#ff8800>`                                            | the same, but without Skript's own names                  |
-| `<bold>`, `<italic>`, `<underlined>`, `<strikethrough>`, `<obfuscated>` | styles; short: `b`, `i`, `u`, `st`, `obf`                 |
-| `<!bold>`, `<bold:false>`                                               | without that style                                        |
-| `<reset>`, `<r>`                                                        | ends everything                                           |
-| `<newline>`, `<br>`                                                     | a new line (not through `colored`)                        |
-| `\<red>`                                                                | the tag as text                                           |
+| Tag                                                                     | Meaning                                                              |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `<red>`, `<dark_red>`, `<gold>`, ...                                    | the sixteen colors of Minecraft, `gray` also as `grey`               |
+| `<orange>`, `<cyan>`, `<pink>`, `<brown>`, ...                          | Skript's own names, also `<light_red>` and `<light red>`             |
+| `<#ff8800>`                                                             | any color; write all six digits, as `<#f80>` is `#000f80`            |
+| `<color:red>`, `<c:#ff8800>`                                            | the same, but without Skript's own names                             |
+| `<bold>`, `<italic>`, `<underlined>`, `<strikethrough>`, `<obfuscated>` | styles; short: `b`, `i`, `u`, `st`, `obf`                            |
+| `<!bold>`, `<bold:false>`                                               | without that style                                                   |
+| `<reset>`, `<r>`                                                        | ends everything                                                      |
+| `<newline>`, `<br>`                                                     | a new line; only in a text without values, written where it is shown |
+| `\<red>`                                                                | the tag as text                                                      |
 
 `</red>` ends a tag and every tag inside of it. **A color ends the styles
 around it**, so write `<red><bold>`, and not `<bold><red>`.

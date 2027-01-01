@@ -1,5 +1,4 @@
 import {
-  defineNpc,
   equals,
   fmt,
   give,
@@ -11,6 +10,7 @@ import {
   setEquipment,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { defineNpc } from "../src/addons/npc/index.js";
 
 // An NPC with a conversation (engine-only): right-click the baker. The
 // NPC knows nothing about what it is for. What it does are ordinary

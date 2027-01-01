@@ -6,27 +6,51 @@ import type { Difference, Known } from "./compare.js";
 
 /** The text of a result, without its type and the exact number. */
 const text = (result: string): string => result.split("|").slice(2).join("|");
+const type = (result: string): string => result.split("|")[0] as string;
 const of = ({ probe }: Difference, ...kinds: string[]): boolean => kinds.includes(probe.kind);
 
 /** The values that the engine holds as text and Skript does not. */
-const NAMED = new Set(["dirt", "diamond sword", "air", "creative", "rain", "13:00"]);
+const NAMED = new Set([
+  "dirt",
+  "diamond sword",
+  "air",
+  "creative",
+  "rain",
+  "13:00",
+  // The second one in there.
+  "(5 dirt, diamond sword)",
+]);
 const NAMES = new Set(['"dirt"', '"creative"', '""']);
 const inputs = (d: Difference): string[] => Object.values(d.inputs);
 const CONVERSIONS = "docs/reference/value-conversions.md";
+const ENTITIES = "docs/reference/entities.md";
+const LISTS = "docs/reference/lists-and-loops.md";
 
-/** Skript has no value, or the condition is false. */
-const nothing = (result: string): boolean => result === "-" || text(result).includes("<none>");
+/** No value, or the condition is false. */
+const nothing = (result: string): boolean =>
+  result === "-" || ["<none>", "<<none>>"].includes(text(result));
+/** Only the engine has a result. */
+const onlyEngine = (d: Difference): boolean => nothing(d.skript) && !nothing(d.engine);
+/** The same type on both sides, with this done to Skript's text. */
+const reads = (d: Difference, change: (skript: string) => string): boolean =>
+  type(d.skript) === type(d.engine) && change(text(d.skript)) === text(d.engine);
 
+const COMPARISONS = ["equals", "notEquals", "greaterOrEqual", "lessOrEqual", "contains"];
 const TEXT_EXPRESSIONS = [
   "arith",
+  "bossBar",
   "charAt",
   "coloredText",
+  "endsWith",
   "firstChars",
   "formattedText",
   "joinText",
+  "keyedBossBar",
+  "keyedBossBarOf",
   "lastChars",
   "lowerCase",
   "splitText",
+  "startsWith",
   "substring",
   "textLength",
   "uncoloredText",
@@ -39,6 +63,18 @@ const ITEM_EXPRESSIONS = [
   "customModelDataOf",
   "itemWithAmount",
   "itemWithLore",
+  "listSize",
+  "typeOf",
+];
+/** With an item written straight into them; the types refuse all of these. */
+const MISREAD = [
+  "experienceOf",
+  "foodLevelOf",
+  "formattedText",
+  "levelOf",
+  "lowerCase",
+  "slotIndexOf",
+  "upperCase",
 ];
 
 export const KNOWN: readonly Known[] = [
@@ -46,55 +82,101 @@ export const KNOWN: readonly Known[] = [
     doc: CONVERSIONS,
     says: "a game mode, a weather and a clock time are texts in the engine",
     matches: (d) =>
-      (nothing(d.skript) &&
-        of(d, ...TEXT_EXPRESSIONS) &&
-        inputs(d).some((name) => NAMED.has(name))) ||
-      (of(d, "equals", "notEquals", "contains") &&
+      (onlyEngine(d) && of(d, ...TEXT_EXPRESSIONS) && inputs(d).some((name) => NAMED.has(name))) ||
+      (of(d, ...COMPARISONS) &&
         inputs(d).some((name) => NAMED.has(name)) &&
         inputs(d).some((name) => NAMES.has(name))) ||
-      (of(d, "itemWithName") && NAMED.has(d.inputs["name"] ?? "")) ||
-      (of(d, "item") && text(d.skript) === text(d.engine)),
+      (of(d, "contains") && d.inputs["container"] === "13:00") ||
+      (of(d, "itemWithName") &&
+        NAMED.has(d.inputs["name"] ?? "") &&
+        text(d.engine).includes(d.inputs["name"] ?? "")),
   },
   {
     doc: CONVERSIONS,
     says: "works in the engine where an item is expected",
     matches: (d) =>
-      nothing(d.skript) &&
-      of(d, "itemWithName", ...ITEM_EXPRESSIONS) &&
-      inputs(d).includes('"dirt"'),
+      onlyEngine(d) && of(d, "itemWithName", ...ITEM_EXPRESSIONS) && inputs(d).includes('"dirt"'),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "An entity, a block or an item equals the text of its type",
+    matches: (d) =>
+      of(d, ...COMPARISONS) && inputs(d).includes("5 dirt") && inputs(d).includes('"dirt"'),
+  },
+  {
+    doc: "docs/reference/text.md",
+    says: "for some values Skript's `contains` changes its answer there",
+    sometimes: true,
+    matches: (d) =>
+      of(d, "contains") &&
+      ["chest block", "player", "villager", "chest inventory", "player's inventory"].includes(
+        d.inputs["container"] ?? "",
+      ),
   },
   {
     doc: CONVERSIONS,
     says: "prints `0 dirts` in Skript and `0 airs` in the engine",
-    matches: (d) => of(d, "itemWithAmount") && /^0 .*s( named .*)?$/.test(text(d.skript)),
+    matches: (d) =>
+      of(d, "itemWithAmount") &&
+      /^0 .*s( named .*)?$/.test(text(d.skript)) &&
+      ["0 airs", "air"].includes(text(d.engine)),
+  },
+  {
+    doc: CONVERSIONS,
+    says: '`withAmount(item("air"), 3)` prints `3 airs` in Skript',
+    matches: (d) =>
+      of(d, "itemWithAmount") && reads(d, (said) => said.replace(/^\d+ airs$/, "air")),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "An infinite amount of a block is `0 airs` in Skript",
+    matches: (d) =>
+      of(d, "itemWithAmount") && d.inputs["amount"] === "1/0" && text(d.skript) === "0 airs",
   },
   {
     doc: CONVERSIONS,
     says: "With an empty hand kept in a variable it is true in Skript",
-    matches: (d) => of(d, "hasItem") && d.inputs["item"] === "empty hand",
+    matches: (d) => of(d, "hasItem") && d.inputs["item"] === "empty hand" && nothing(d.engine),
   },
   {
     doc: CONVERSIONS,
     says: "For an air block Skript says `0` or `1`",
     sometimes: true,
-    matches: (d) => of(d, "amountOf") && inputs(d).includes("air block"),
+    matches: (d) =>
+      of(d, "amountOf") && inputs(d).includes("air block") && /^<?1>?$/.test(text(d.engine)),
   },
   {
     doc: CONVERSIONS,
     says: "inside `fmt()` it prints `<lang:entity.minecraft.cow>`",
     // Compared as words: <lang:entity.minecraft.armor_stand> and "Armor Stand".
-    matches: (d) =>
-      of(d, "nameOf") &&
-      text(d.skript)
-        .replace(/<lang:(?:entity|block|item)\.minecraft\.(\w+)>/, "$1")
-        .replaceAll("_", " ") === text(d.engine).toLowerCase(),
+    matches: (d) => {
+      const words = /<lang:(?:entity|block|item)\.minecraft\.(\w+)(?:\.\w+)?>/.exec(text(d.skript));
+      return (
+        of(d, "nameOf") &&
+        words !== null &&
+        text(d.skript).replace(words[0], (words[1] as string).replaceAll("_", " ")) ===
+          text(d.engine).toLowerCase()
+      );
+    },
   },
   {
-    doc: "docs/reference/entities.md",
+    doc: CONVERSIONS,
+    says: "prints `<lang:container.crafting>` in Skript",
+    matches: (d) =>
+      of(d, "nameOf", "customNameOf") && text(d.skript).includes("<lang:container.crafting>"),
+  },
+  {
+    doc: ENTITIES,
     says: "the engine normalizes it to the plain air item",
     matches: (d) =>
-      of(d, "toolOf", "offHandToolOf", "equipmentOf") &&
-      text(d.skript).replace("0 airs", "air") === text(d.engine),
+      of(d, "toolOf", "offHandToolOf", "equipmentOf", "otherwise", "tableGet") &&
+      reads(d, (said) => said.replace("0 airs", "air")),
+  },
+  {
+    doc: "docs/reference/events.md",
+    says: "In Skript the type of an entity's type is that type again",
+    matches: (d) =>
+      of(d, "typeOf") && type(d.engine) === "=<none>" && text(d.skript) === text(d.engine),
   },
   {
     doc: "docs/reference/expressions.md",
@@ -106,5 +188,29 @@ export const KNOWN: readonly Known[] = [
       // Skript leaves a whole number as it is; the engine rounds it to hundreds.
       text(d.skript) === d.inputs["args#1"] &&
       text(d.engine) === "0",
+  },
+  {
+    doc: LISTS,
+    says: "Skript asks for every one of them, and the engine for none",
+    matches: (d) =>
+      d.probe.form === "list" &&
+      nothing(d.engine) &&
+      (of(d, "canHoldItem", "chunkLoaded", "isOnline", "isOp") ||
+        (of(d, "equipmentOf") && text(d.skript) === "0 airs")),
+  },
+  {
+    doc: "docs/reference/items.md",
+    says: "while Skript ends the script there",
+    matches: (d) => of(d, "chestInventory") && d.skript === "!",
+  },
+  {
+    doc: "docs/reference/items.md",
+    says: "Skript reads `3 stone` as a stack of 3",
+    matches: (d) => of(d, "item") && d.probe.name.includes('"3 dirt"'),
+  },
+  {
+    doc: "docs/parity.md",
+    says: "Skript takes the two for something else",
+    matches: (d) => d.probe.form === "direct" && of(d, ...MISREAD) && d.engine === "-",
   },
 ];

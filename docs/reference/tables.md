@@ -33,8 +33,8 @@ runs in `on load` order, so an `onLoad` handler that reads a
 table must come after the table's definition in `script()`
 (or in a later-loading file); the engine builds its tables
 before load handlers run, so it reads them in any order.
-Text entries are literals: color codes in them parse at
-load in both runtimes, like any string literal.
+Text entries are literals: color codes in them are read
+when the text is shown, like those of any string literal.
 
 Keys match by Skript's variable-index rules, probed on the
 real 2.17.1 and mirrored in the engine and the preview:

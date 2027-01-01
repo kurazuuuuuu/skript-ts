@@ -106,16 +106,8 @@ final class Texts {
         String color = null;
         final LinkedHashSet<Character> styles = new LinkedHashSet<>();
         final List<TagFrame> stack = new ArrayList<>();
-        /** Whether <newline> is read: it is in what the script writes out, but not by `colored` (probed). */
-        final boolean lines;
-
-        ColorState() {
-            this(true);
-        }
-
-        ColorState(boolean lines) {
-            this.lines = lines;
-        }
+        /** Whether \\<red> keeps its backslash, for a text that is read again. */
+        boolean keepEscapes;
 
         /** What one more open tag does: a color turns all styles off, as its code does (probed). */
         void apply(TagFrame frame) {
@@ -144,20 +136,67 @@ final class Texts {
         }
     }
 
-    /** Parse & codes and named tags in a text into § formatting codes. */
+    /**
+     * Parse & codes and named tags in a text into § formatting codes.
+     * A text keeps them as they are written until something shows it
+     * (probed); see Engine#evalShown.
+     */
     static String colorize(String s) {
-        return colorize(s, new ColorState());
+        return stripTrailingCodes(colorizeKeepingEnd(s));
     }
 
-    /** What `colored` and `formatted` make of a text. */
-    static String colored(String s) {
-        return colorize(s, new ColorState(false));
-    }
-
-    private static String colorize(String s, ColorState state) {
+    /** colorize, with the codes at the end that format nothing. */
+    static String colorizeKeepingEnd(String s) {
         StringBuilder out = new StringBuilder();
-        colorizeInto(s, state, out);
-        return stripTrailingCodes(out.toString());
+        colorizeInto(s, new ColorState(), out);
+        return out.toString();
+    }
+
+    /**
+     * A text without codes and tags, also without those that only
+     * appear when others are gone, as in "<<red>red>". An escaped tag
+     * stays escaped, so that it is text when shown (all probed).
+     */
+    static String uncolored(String s) {
+        String before;
+        do {
+            before = s;
+            StringBuilder out = new StringBuilder();
+            ColorState state = new ColorState();
+            state.keepEscapes = true;
+            colorizeInto(s, state, out);
+            s = stripColors(out.toString());
+        } while (!s.equals(before));
+        return s;
+    }
+
+    /** Whether a text has § codes: it was made for display, and is not as the script wrote it. */
+    static boolean isFormatted(String s) {
+        return s.indexOf('\u00a7') >= 0;
+    }
+
+    private static final Pattern NEWLINE = Pattern.compile("(?<!\\\\)<(?:newline|br)/?>", Pattern.CASE_INSENSITIVE);
+
+    /** <newline> and <br> count only in what the script writes out where a text is shown (probed). */
+    static String withNewlines(String written) {
+        return written.indexOf('<') < 0 ? written : NEWLINE.matcher(written).replaceAll("\n");
+    }
+
+    /** The tags in a text that is formatted already, such as a name that was read, stay text in a longer one (probed). */
+    static String escapeTags(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int end = c == '<' ? s.indexOf('>', i) : -1;
+            if (end > i + 1 && (i == 0 || s.charAt(i - 1) != '\\') && isTag(s.substring(i + 1, end))) out.append('\\');
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private static boolean isTag(String tag) {
+        String name = tag.toLowerCase(Locale.ROOT).replaceFirst("^/", "").replaceFirst("/$", "");
+        return name.equals("reset") || name.equals("r") || openTag(name) != null || openTag(name.replace(' ', '_')) != null;
     }
 
     /**
@@ -178,13 +217,13 @@ final class Texts {
                 continue;
             }
             if (c == '\\' && s.startsWith("\\<", i + 1)) {
-                out.append(c);
+                out.append(state.keepEscapes ? "\\\\" : "\\");
                 i += 2;
                 continue;
             }
             if (c == '\\' && s.startsWith("<", i + 1)) {
                 // An escaped tag is text, without the backslash (probed).
-                out.append('<');
+                out.append(state.keepEscapes ? "\\<" : "<");
                 i += 2;
                 continue;
             }
@@ -215,10 +254,6 @@ final class Texts {
         // One that closes itself has nothing to format.
         boolean empty = name.endsWith("/");
         if (empty) name = name.substring(0, name.length() - 1);
-        if (state.lines && (name.equals("newline") || name.equals("br"))) {
-            out.append('\n');
-            return true;
-        }
         if (name.equals("reset") || name.equals("r")) {
             state.stack.clear();
             state.recompute();
@@ -406,7 +441,6 @@ final class Texts {
         return angle == 0 && 1 / angle < 0 ? "-0" : formatNumber(angle);
     }
 
-    /** Whole numbers print without a fraction (1, not 1.0), matching the SPEC's message examples. */
     /** A player, an entity, a block with its place, or nothing for an inventory that a script made. */
     private static String holderText(Inventory inv) {
         InventoryHolder holder = inv.getHolder(false);

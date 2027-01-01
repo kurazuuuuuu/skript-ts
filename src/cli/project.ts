@@ -20,7 +20,7 @@ import {
   emitCapabilityManifest,
   type CapabilityManifest,
 } from "../capabilities.js";
-import { createdNpcs } from "../npc/created.js";
+import { createdNpcs } from "../addons/npc/created.js";
 import { generatePack, type PackManifest } from "../packgen.js";
 import { checkPack } from "../packcheck.js";
 import {

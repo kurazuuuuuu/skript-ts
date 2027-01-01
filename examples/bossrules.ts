@@ -7,7 +7,6 @@ import {
   cancelEvent,
   cmdArg,
   command,
-  defineBoss,
   deleteVar,
   equals,
   every,
@@ -26,6 +25,7 @@ import {
   wait,
   when,
 } from "../src/index.js";
+import { defineBoss } from "../src/addons/boss/index.js";
 
 // The finer rules of bosses (engine-only), for the behavior suite: when
 // the first skill of a phase comes, what a hit cancelled by another

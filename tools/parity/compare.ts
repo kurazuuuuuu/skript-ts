@@ -44,8 +44,13 @@ function unreadCells(
   for (const { line, message } of errors) {
     let probe = -1;
     let column = 0;
+    /** Only what the line is in counts, and not what comes before it. */
+    let inside = Infinity;
     for (let i = line - 1; i >= 0; i--) {
       const text = lines[i] as string;
+      const indent = text.search(/\S/);
+      if (indent < 0 || indent >= inside) continue;
+      inside = indent;
       if (column === 0 && probe < 0) {
         column = Number(/^ {20}if \{_column\} is (\d+):/.exec(text)?.[1] ?? 0);
       }
@@ -130,16 +135,17 @@ export function compare(
         if (probe.fields.row !== undefined) inputs[probe.fields.row] = row;
         if (probe.fields.column !== undefined) inputs[probe.fields.column] = column;
         const difference = { probe, inputs, skript: s1, engine: untyped(s1, e1) };
-        if (s1 !== s2 || e1 !== e2) {
+        const unstable = s1 !== s2 || e1 !== e2;
+        if (!unstable && s1 === difference.engine) return;
+        const known = knownDifferences.find((entry) => entry.matches(difference));
+        if (known !== undefined) comparison.known.get(known)?.push(difference);
+        else if (!unstable) comparison.differences.push(difference);
+        else {
           comparison.unstable.push({
             ...difference,
             skript: s1 === s2 ? s1 : s1 + THEN + s2,
             engine: e1 === e2 ? e1 : e1 + THEN + e2,
           });
-        } else if (s1 !== difference.engine) {
-          const known = knownDifferences.find((entry) => entry.matches(difference));
-          if (known === undefined) comparison.differences.push(difference);
-          else comparison.known.get(known)?.push(difference);
         }
       });
     });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { npcScript } from "../examples/npc.js";
 import {
-  defineNpc,
   emitIr,
   equals,
   fmt,
@@ -11,7 +10,12 @@ import {
   send,
   str,
 } from "../src/index.js";
-import type { NpcChoice, NpcNode, NpcOptions } from "../src/index.js";
+import {
+  defineNpc,
+  type NpcChoice,
+  type NpcNode,
+  type NpcOptions,
+} from "../src/addons/npc/index.js";
 
 // The conversation itself runs on the server (examples/behavior/npc.behavior.ts).
 
@@ -64,6 +68,23 @@ describe("defineNpc", () => {
     expect(nodesOf(JSON.parse(emitIr(npcScript)))).toContainEqual(
       expect.objectContaining({ lookAtPlayers: true }),
     );
+  });
+
+  it("has a name over its head, or a display with its role under the name", () => {
+    const names = (npc: ReturnType<typeof loose>) => ofKind(irOf(npc), "setCustomName").length;
+    const plain = loose({ hello: { say: ["Hi"] } });
+    expect(names(plain)).toBe(1);
+    expect(ofKind(irOf(plain), "setDisplay")).toEqual([]);
+    const sign = { text: "Open", offset: [0, 3, 0] } as const;
+    const titled = loose({ hello: { say: ["Hi"] } }, ["hello"], {
+      role: "&7Smithy",
+      displays: { sign },
+    });
+    expect(names(titled)).toBe(0);
+    expect(ofKind(irOf(titled), "setDisplay")).toHaveLength(2);
+    expect(() =>
+      loose({ hello: { say: ["Hi"] } }, ["hello"], { role: "x", displays: { nameplate: sign } }),
+    ).toThrow(/nameplate/);
   });
 
   it("waits between the lines only", () => {

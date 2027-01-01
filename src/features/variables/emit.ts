@@ -5,8 +5,18 @@ import type { Nodes } from "./ast.js";
 
 /** The `::%seg%` suffix(es) of a variable: none, one legacy `index`, or the multi-level `indices` list. */
 function variableIndexSuffix(e: { index?: Expr; indices?: readonly Expr[] }): string {
-  if (e.indices !== undefined) return e.indices.map((i) => `::%${emitValue(i)}%`).join("");
-  return e.index !== undefined ? `::%${emitValue(e.index)}%` : "";
+  if (e.indices !== undefined) return e.indices.map(indexSegment).join("");
+  return e.index !== undefined ? indexSegment(e.index) : "";
+}
+
+/**
+ * A number or a plain word that is written out stands there bare: it is
+ * the same entry, and Skript loads neither `{x::%4%}` nor, inside of a
+ * text, `%{x::%"a"%}%`.
+ */
+function indexSegment(index: Expr): string {
+  const bare = index.kind === "number" || (index.kind === "string" && /^[\w-]+$/.test(index.value));
+  return bare ? `::${String(index.value)}` : `::%${emitValue(index)}%`;
 }
 
 export const emitters: Emitters<Nodes> = {

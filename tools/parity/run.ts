@@ -106,17 +106,27 @@ if (result.stopped.length > 0) {
 }
 console.log("\n== Known differences");
 for (const [{ doc, says, sometimes }, found] of result.known) {
-  // With all kinds run, an entry that matches nothing has been fixed.
-  const gone =
-    found.length === 0 && only === undefined && sometimes !== true
-      ? " -- GONE, remove it from known.ts"
-      : "";
+  // With all kinds run, an entry that matches nothing has been fixed, or is
+  // one that a server start may not show.
+  const none = found.length === 0 && only === undefined;
+  const gone = !none
+    ? ""
+    : sometimes === true
+      ? " -- not this time; GONE if that is so in several runs"
+      : " -- GONE, remove it from known.ts";
   console.log(`${found.length}\t${doc}: "${says}"${gone}`);
 }
 console.log(`\n== Not readable for Skript, so nothing to compare: ${result.unread.size} probes`);
 for (const [name, [first]] of result.unread) {
   // A value written straight into a place of another type is refused by both type checkers.
   if (!name.endsWith(", direct")) console.log(`${name}: ${first}`);
+}
+if (program.refused.size > 0) {
+  console.log("\n== Not written by the emitter, so nothing to compare");
+  for (const [what, why] of program.refused) {
+    // The types and the emitter refuse many a value written straight into another.
+    if (!what.includes(", direct, ")) console.log(`${what}: ${why}`);
+  }
 }
 console.log("\n== Not called");
 for (const [kind, why] of program.skipped) console.log(`${kind}: ${why}`);

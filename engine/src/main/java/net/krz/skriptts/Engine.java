@@ -619,10 +619,6 @@ final class Engine extends Evaluator {
                 String key = str(entry.get(0));
                 Object value = entry.get(1);
                 if (key == null || value == null) continue;
-                // Text entries are literals: color codes parse
-                // into formatting at load, exactly as a string
-                // literal node does under both runtimes.
-                if (value instanceof String text) value = Texts.colorize(text);
                 entries.putIfAbsent(tableEntrySegment(key), value);
             }
             tableDefs.put(name, entries);
@@ -965,7 +961,7 @@ final class Engine extends Evaluator {
                 Long last = commandCooldownLastUse.get(key);
                 if (last != null && now - last < cooldownMs) {
                     if (node.get("cooldownMessage") instanceof String message) {
-                        sender.sendMessage(LEGACY.deserialize(colorize(message)));
+                        sender.sendMessage(LEGACY.deserialize(colorize(withNewlines(message))));
                     }
                     return;
                 }
@@ -1130,60 +1126,106 @@ final class Engine extends Evaluator {
     // Text rendering and value formatting
     // ------------------------------------------------------------------
 
-    /** Render a text expression (string literal or format) to a plain string. */
+    /**
+     * A text as the script holds it. Its codes and tags stay as they
+     * are written, and count as characters (probed).
+     */
     String renderText(Map<String, Object> text, Ctx ctx) {
         return switch (kind(text)) {
-            case "string" -> {
-                // A literal in text position is color-parsed,
-                // like any other string literal (see evalExpr).
-                String v = str(text.get("value"));
-                yield v == null ? null : colorize(v);
-            }
+            case "string" -> str(text.get("value"));
             case "format" -> renderParts(list(text.get("parts")), ctx);
             default -> stringify(evalExpr(text, ctx));
         };
     }
 
+    /** The expressions whose value is formatted already: the original reads no tags in them again (probed). */
+    private static final Set<String> FORMATTED = Set.of(
+            "bossBarTitleOf", "chatMessage", "coloredText", "customNameOf", "formattedText", "loreOf", "nameOf", "textOfDisplay");
+
     /**
-     * Render one format as ONE text, the way the emitted .sk
-     * reads it — a single string literal with %...% holes, which
-     * Skript color-parses as a whole. The literal parts therefore
-     * share one colorize pass (one style state): a code at the
-     * end of a part formats the NEXT part's value, exactly as in
-     * the .sk form (feedback G2: per-part colorize dropped those
-     * codes via stripTrailingCodes, so colored(fmt("&7", name,
-     * ": &a", value)) lost every color and a str("&a") part
-     * vanished entirely). Expression parts are appended verbatim
-     * — runtime values are NOT color-parsed (phase 15) — except
-     * string-literal and nested-format parts, which are literal
-     * text and join the shared parse instead of being evaluated
-     * (and stripped) on their own. Trailing codes are stripped
-     * once, at the end of the WHOLE format: a code with nothing
-     * after it formats no characters and stays out of the result,
-     * as before. SQL text never comes through here (a template
-     * argument keeps its parts apart, see ExtCall#template).
+     * The value for a place that shows a text: a message, a name, a
+     * title. This is where the original reads codes and tags, also
+     * those that came from a player or that only the joined text has
+     * (all probed). The result has § codes.
      */
-    String renderParts(List<Object> parts, Ctx ctx) {
+    Object evalShown(Map<String, Object> expr, Ctx ctx) {
+        String kind = kind(expr);
+        if (kind.equals("string") || kind.equals("format")) {
+            String text = renderText(expr, ctx);
+            return text == null ? null : colorize(isWritten(expr) ? withNewlines(text) : text);
+        }
+        Object value = evalExpr(expr, ctx);
+        if (FORMATTED.contains(kind)) return value;
+        if (value instanceof String text) return colorize(text);
+        return value instanceof List<?> ? colorize(stringify(value)) : value;
+    }
+
+    /** Whether the script writes the whole text out, with no value in it: only there <newline> counts (probed). */
+    private static boolean isWritten(Object part) {
+        if (!(part instanceof Map<?, ?>)) return true;
+        Map<String, Object> node = node(part);
+        return switch (kind(node)) {
+            case "string", "number" -> true;
+            case "format" -> list(node.get("parts")).stream().allMatch(Engine::isWritten);
+            default -> false;
+        };
+    }
+
+    /** evalShown as a text; "" without a value. */
+    String shownText(Map<String, Object> text, Ctx ctx) {
+        return stringify(evalShown(text, ctx));
+    }
+
+    /**
+     * The parts of a format as one text. Codes and tags are read later,
+     * in the whole of it: a code at the end of a part formats the next
+     * one, and parts can make a tag together (probed).
+     */
+    private String renderParts(List<Object> parts, Ctx ctx) {
         StringBuilder sb = new StringBuilder();
-        appendParts(parts, ctx, new ColorState(), sb);
+        for (Object part : parts) {
+            Map<String, Object> node = part instanceof Map<?, ?> ? node(part) : Map.of();
+            String written = part instanceof String s ? s : "string".equals(kind(node)) ? str(node.get("value")) : null;
+            if (written != null) {
+                sb.append(written);
+            } else if ("format".equals(kind(node))) {
+                sb.append(renderParts(list(node.get("parts")), ctx));
+            } else if ("number".equals(kind(node))) {
+                sb.append(writtenNumber(node));
+            } else if (!node.isEmpty()) {
+                Object value = evalExpr(node, ctx);
+                String text = stringifyText(value);
+                boolean raw = (value instanceof String || value instanceof List<?>) && !FORMATTED.contains(kind(node));
+                sb.append(raw ? text : escapeTags(text));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * A text for an extension: codes and tags that the script wrote
+     * out are read, and values stay as they are, as they may go to a
+     * place that knows neither.
+     */
+    String renderForExtension(Map<String, Object> text, Ctx ctx) {
+        StringBuilder sb = new StringBuilder();
+        appendParts(List.of(text), ctx, new ColorState(), sb);
         return stripTrailingCodes(sb.toString());
     }
 
     private void appendParts(List<Object> parts, Ctx ctx, ColorState state, StringBuilder sb) {
         for (Object part : parts) {
             if (part instanceof String s) {
-                // Literal parts of a format are string literals:
-                // color-parsed like any other (see evalExpr) —
-                // but into the format's shared parse, not alone.
-                colorizeInto(s, state, sb);
+                colorizeInto(withNewlines(s), state, sb);
             } else if (part instanceof Map<?, ?>) {
                 Map<String, Object> partNode = node(part);
                 switch (kind(partNode)) {
                     case "string" -> {
                         String v = str(partNode.get("value"));
-                        if (v != null) colorizeInto(v, state, sb);
+                        if (v != null) colorizeInto(withNewlines(v), state, sb);
                     }
                     case "format" -> appendParts(list(partNode.get("parts")), ctx, state, sb);
+                    case "number" -> sb.append(writtenNumber(partNode));
                     default -> sb.append(stringifyText(evalExpr(partNode, ctx)));
                 }
             }
@@ -1207,13 +1249,29 @@ final class Engine extends Evaluator {
             // canonicalizes, etc., exactly as for a single index.
             StringBuilder sb = new StringBuilder(name);
             for (Object seg : list) {
-                sb.append("::").append(indexSegment(evalExpr(node(seg), ctx)));
+                sb.append("::").append(indexSegment(node(seg), ctx));
             }
             return sb.toString();
         }
         Object index = varNode.get("index");
         if (index == null) return name;
-        return name + "::" + indexSegment(evalExpr(node(index), ctx));
+        return name + "::" + indexSegment(node(index), ctx);
+    }
+
+    private String indexSegment(Map<String, Object> index, Ctx ctx) {
+        return "number".equals(kind(index)) ? writtenNumber(index) : indexSegment(evalExpr(index, ctx));
+    }
+
+    /**
+     * A number written out in the script, as a part of a text or as
+     * an index: it keeps all its decimals ("0.005"), where a number
+     * that was worked out is rounded to two (probed).
+     */
+    private static String writtenNumber(Map<String, Object> node) {
+        double value = ((Number) node.get("value")).doubleValue();
+        return value == Math.rint(value)
+                ? formatNumber(value)
+                : java.math.BigDecimal.valueOf(value).toPlainString();
     }
 
     /** The storage base of a list variable (its name, lowercased like variable names). */

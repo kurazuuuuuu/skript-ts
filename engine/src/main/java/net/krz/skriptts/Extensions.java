@@ -65,6 +65,17 @@ final class Extensions implements SkriptTsApi {
         return reg;
     }
 
+    /** The version of a registration that serves a plugin API; no script asks for one. */
+    private static final String PLUGIN_API = "plugin API";
+
+    /** Register the namespace of a plugin API (PluginApis), or null when an extension has it. */
+    synchronized Extension registerPluginApi(Plugin owner, String namespace) {
+        if (BUILTIN_NAMESPACE.equals(namespace) || byNamespace.containsKey(namespace)) return null;
+        Registration reg = new Registration(owner, namespace, PLUGIN_API);
+        byNamespace.put(namespace, reg);
+        return reg;
+    }
+
     @Override
     public synchronized Extension register(Plugin owner, String namespace, String version) {
         if (namespace == null || !NAMESPACE.matcher(namespace).matches()) {
@@ -130,7 +141,8 @@ final class Extensions implements SkriptTsApi {
      * extension it uses is served: each namespace in its
      * {@code extensions} record must be registered with a compatible
      * version, and every extension node must name a construct its
-     * registration declares, in the right category.
+     * registration declares, in the right category. The namespaces in
+     * its {@code pluginApis} record are those of PluginApis.
      */
     synchronized String checkScript(Map<?, ?> root) {
         Map<?, ?> required = root.get("extensions") instanceof Map<?, ?> m ? m : Map.of();
@@ -141,13 +153,18 @@ final class Extensions implements SkriptTsApi {
             if (reg == null) {
                 return "extension '" + ns + "' " + want + " is not registered by any plugin";
             }
+            if (reg.version.equals(PLUGIN_API)) {
+                return "extension '" + ns + "' " + want + " is not registered; another script declares a plugin API of that name";
+            }
             if (!compatible(reg.version, want)) {
                 return "extension '" + ns + "' " + want + " is not served by the registered "
                         + reg.version + " (" + reg.owner.getName() + ")";
             }
         }
+        Map<Object, Object> served = new HashMap<>(required);
+        if (root.get("pluginApis") instanceof Map<?, ?> apis) served.putAll(apis);
         TreeSet<String> problems = new TreeSet<>();
-        collectProblems(root.get("body"), required, problems);
+        collectProblems(root.get("body"), served, problems);
         return problems.isEmpty() ? null : String.join("; ", problems);
     }
 

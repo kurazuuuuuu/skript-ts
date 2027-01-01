@@ -59,7 +59,9 @@ clicking through a live GUI; see the development log):
   (compared case-**sensitively**), lore lines, an
   enchantment set — must be matched exactly by the
   left-hand stack, while fields it does not specify
-  leave the left free. So an enchanted, named stack
+  leave the left free. A bare `item("stone")` on the left
+  is one stone without any of them, so it does not equal 5
+  stones on the right. So an enchanted, named stack
   `is` a plain one, but not the other way round; and
   when the pattern is enchanted, extra enchantments on
   the left fail the match too. A stack compared against
@@ -312,7 +314,8 @@ clicking through a live GUI; see the development log):
   a partial stack only takes more of an exactly
   similar stack (meta equal both ways) — an empty
   inventory holds 2304 diamonds but only 36 diamond
-  swords. `freeSpaceFor(target, item)` returns that
+  swords. Air fits even into a full one, and nothing else into the
+  crafting grid that `currentInventoryOf` gives with nothing open. `freeSpaceFor(target, item)` returns that
   capacity as a number, but the original has **no
   expression** for it (every free-space amount form
   failed to parse in probes), so it is

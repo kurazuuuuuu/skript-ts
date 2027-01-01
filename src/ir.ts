@@ -1,6 +1,7 @@
 import type { Script } from "./ast.js";
 import { ENGINE_ONLY_FILTER_SLOTS, engineOnlyEvents, engineOnlyKinds } from "./emit.js";
 import { extensionVersions, isEngineOnlyExtension } from "./extension.js";
+import { pluginApiRecord } from "./plugin-api.js";
 
 /**
  * The intermediate representation (IR) consumed by the skript-ts engine
@@ -49,15 +50,20 @@ function collectExtensionIds(value: unknown, out: Set<string>): void {
  * Convert a built Script into its JSON-serializable IR form. A script
  * that uses extensions gets an `extensions` record (namespace ->
  * version, sorted) so the engine can refuse it when a namespace has
- * no registered handler; a script without extensions is unchanged.
+ * no registered handler, and one that uses plugin APIs a `pluginApis`
+ * record of what to call; a script without either is unchanged.
  */
 export function toIr(script: Script): IrNode {
   const ir = stripLoc(script) as IrNode;
   const ids = new Set<string>();
   collectExtensionIds(ir, ids);
   const extensions = extensionVersions(ids);
-  if (Object.keys(extensions).length === 0) return ir;
-  return { ...ir, extensions };
+  const pluginApis = pluginApiRecord(ids);
+  return {
+    ...ir,
+    ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
+    ...(Object.keys(pluginApis).length === 0 ? {} : { pluginApis }),
+  };
 }
 
 /**

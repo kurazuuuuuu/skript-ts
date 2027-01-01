@@ -32,10 +32,9 @@ import { toExpr, toNumExpr, withLoc } from "../../builder.js";
 //   regex) and case-insensitive unless asked otherwise; the
 //   trailing empty part is kept, and an empty delimiter yields
 //   one part per character plus a trailing empty part. join
-//   concatenates a list's text elements only — numbers and other
-//   non-text elements are skipped (Skript converts nothing here),
-//   players count as their name, and an empty remainder means no
-//   value. The default join delimiter is "".
+//   concatenates a list's text elements only — players, numbers
+//   and other non-text elements are skipped (Skript converts
+//   nothing here), and an empty remainder means no value. The default join delimiter is "".
 // - contains on texts is a case-INSENSITIVE substring test while
 //   startsWith / endsWith are case-SENSITIVE (probed asymmetry of
 //   the original); on a list, contains is element membership

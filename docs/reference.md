@@ -70,6 +70,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Interaction entities](reference/interactions.md) — boxes that take clicks
 - [Actors](reference/actors.md) (engine-only) — entities the engine
   puts into the world and takes out again, such as shopkeepers
+- [Displays on actors](reference/actor-displays.md) (engine-only) — name
+  tags, speech bubbles and marks that move along
 - [Steering mobs](reference/mob-control.md) — looking, walking, targets,
   time without damage, distances
 - [Reading the terrain](reference/terrain.md) — the height of the ground,
@@ -85,6 +87,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   over a time
 - [World paint](reference/paint.md) — shapes and fills
 - [World migrations](reference/world-migrations.md) — a world as code
+- [Addons](reference/addons.md) — what is imported from
+  `skript-ts/addons/...`, and how to write one
 - [Quests](reference/quests.md) — stages, counts and rewards
 - [Bosses](reference/bosses.md) (engine-only) — phases, skills, a boss bar
   and a reward
@@ -96,7 +100,11 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   (engine-only)
 - [Particles and fireworks](reference/particles.md)
 - [Sound and music](reference/audio.md)
+- [Scores](reference/scores.md) (engine-only) — music that begins, ends
+  and fades on bar lines, and changes without a break
 - [Display effects and boss bars](reference/titles-and-boss-bars.md) —
   titles, action bars, boss bars
 - [Resource packs](reference/resource-packs.md)
 - [Cloudflare](reference/cloudflare.md) — R2 objects
+- [Other plugins](reference/plugin-apis.md) (engine-only) — calling the API
+  of Vault and others with `definePluginApi`

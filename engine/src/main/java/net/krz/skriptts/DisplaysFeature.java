@@ -1,6 +1,7 @@
 package net.krz.skriptts;
 
 import net.krz.skriptts.Engine.Ctx;
+import net.krz.skriptts.api.Extension;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -95,6 +96,15 @@ final class DisplaysFeature extends Feature {
                         && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4));
     }
 
+    @Override
+    void registerBuiltins(Extension on) {
+        on.statement("hideDisplay", call -> {
+            for (Display display : only(Display.class, call.value("target"))) display.setVisibleByDefault(false);
+        }).statement("showDisplay", call -> {
+            for (Display display : only(Display.class, call.value("target"))) display.setVisibleByDefault(true);
+        });
+    }
+
     private Object tag(Map<String, Object> expr, Ctx ctx) {
         return evalExpr(node(expr.get("tag")), ctx);
     }
@@ -109,7 +119,7 @@ final class DisplaysFeature extends Feature {
             switch (str(prop.get("prop"))) {
                 case "text" -> {
                     // A number is no text: the original leaves the display as it is.
-                    if (value(prop, ctx) instanceof String s) {
+                    if (evalShown(node(prop.get("value")), ctx) instanceof String s) {
                         Component text = LEGACY.deserialize(s);
                         for (Display d : displays) if (d instanceof TextDisplay t) t.text(text);
                     }

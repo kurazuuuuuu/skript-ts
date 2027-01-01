@@ -10,6 +10,10 @@ typed builders and an optional `.sk` form, and the Java handlers
 that a separate Paper plugin registers with the engine
 ([Engine handlers](#engine-handlers)).
 
+To call the API a plugin already has, no handlers are needed:
+[`definePluginApi`](reference/plugin-apis.md) makes them from a
+declaration in TypeScript.
+
 ## Where a feature goes
 
 | Where     | What belongs there                                                                              | Examples                                               |
@@ -31,10 +35,11 @@ that a separate Paper plugin registers with the engine
   constructs that have that form. This stays so, and bugs are fixed in both
   runtimes; what is added to them may be engine-only.
 
-This is how new features are placed. The existing addons are not separated
-yet: quests, NPCs and bosses (`src/quest/`, `src/npc/`, `src/boss/`),
-Cloudflare and others are still exported by the main package, and their Java
-is in the engine jar. Do not make the core depend on them.
+NPCs, quests and bosses are imported from `skript-ts/addons/`; see
+[Addons](reference/addons.md), also for how to write one. The other addons are
+not separated yet: Cloudflare, HTTP, databases and the like are still exported
+by the main package, and their Java is in the engine jar. Do not make the core
+depend on them.
 
 ## Defining an extension
 

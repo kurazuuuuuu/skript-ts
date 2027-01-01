@@ -27,7 +27,9 @@ final class ContainersFeature extends Feature {
                 evalExpr(node(expr.get("target")), ctx) instanceof Player player ? player.getEnderChest() : null);
         on.expression("itemsIn", (expr, ctx) -> {
             Inventory inv = asInventory(evalExpr(node(expr.get("inventory")), ctx));
-            return inv == null ? null : stacks(Stream.of(inv.getContents()));
+            List<ItemStack> items = inv == null ? List.of() : stacks(Stream.of(inv.getContents()));
+            // Like every empty list: no value, which prints as <none>.
+            return items.isEmpty() ? null : items;
         });
         on.expression("contentsOf", (expr, ctx) -> {
             ItemStack item = toItemStack(evalExpr(node(expr.get("item")), ctx));

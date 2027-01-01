@@ -3,8 +3,8 @@
 [対応サブセット](../reference.ja.md)の一部です。
 
 浮かぶ文字、ブロックの模型、アイテムを出して、なめらかに動かし、回し、
-拡大します。ここにあるものはすべてコア言語で、同じスクリプトが Skript でも
-エンジンでも動きます。意味論は Skript 2.17.1 と Paper 1.21.11 で測り、
+拡大します。`hideDisplay` と `showDisplay` のほかはすべてコア言語で、同じ
+スクリプトが Skript でもエンジンでも動きます。意味論は Skript 2.17.1 と Paper 1.21.11 で測り、
 `examples/displays.ts` とその動作テストが両モードで固定しています。
 
 ```ts
@@ -26,6 +26,9 @@ removeDisplay(displaysTagged("shop"));
 | `mountDisplay(display, entity)`        | `make (display within ...) ride ...`                                                       |
 | `dismountDisplay(display)`             | `make (display within ...) dismount`                                                       |
 
+- `hideDisplay(display)` と `showDisplay(display)` はエンジン専用です。表示を
+  全員から（後から来た人からも）隠し、また見せます。隠している間も
+  ワールドに残り、変えることもできます。
 - `at` は位置かエンティティです。出した表示は `lastSpawnedEntity()` で、
   同じ文のオプションの中でもそうです。`at` に値が無いと何も出ず、
   `lastSpawnedEntity()` も値なしになります。

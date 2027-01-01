@@ -81,6 +81,9 @@ final class BlockEventsFeature extends Feature implements Listener {
 
     @EventHandler
     public void onInteractEntity(PlayerInteractEntityEvent event) {
+        // Newer versions of Paper (measured on 26.4.1) pass the event for
+        // armor stands to this method as well; onInteractArmorStand runs it.
+        if (event instanceof PlayerInteractAtEntityEvent && event.getRightClicked() instanceof ArmorStand) return;
         // Right-clicking an entity has no clicked block; the
         // target travels as the clicked-entity value instead.
         fireClick("rightClick", entityClick(event), event, event.getHand());

@@ -67,6 +67,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [interaction エンティティ](reference/interactions.ja.md) — クリックできる箱
 - [配置エンティティ](reference/actors.ja.md)（エンジン専用）— 店主や
   ボスなど、エンジンが出し入れするエンティティ
+- [配置エンティティに付ける表示](reference/actor-displays.ja.md)（エンジン
+  専用）— 体と一緒に動く名札、吹き出し、印
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
@@ -81,6 +83,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
+- [addon](reference/addons.ja.md) — `skript-ts/addons/...` から import する
+  もの、自分で書くときの決まり
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
   報酬
@@ -91,7 +95,11 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
   演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)
+- [スコア](reference/scores.ja.md)（エンジン専用）— 小節の頭で始まり、
+  終わり、途切れずに替わる音楽
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
+- [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—
+  `definePluginApi` で Vault などの API を呼ぶ

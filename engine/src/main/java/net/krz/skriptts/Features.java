@@ -46,6 +46,7 @@ final class Features {
             new PlayerEventsFeature(engine),
             new PlayerStateFeature(engine),
             new ResourcePacksFeature(engine),
+            new ScoresFeature(engine),
             new SidebarsFeature(engine),
             new SmeltingFeature(engine),
             new TablesFeature(engine),

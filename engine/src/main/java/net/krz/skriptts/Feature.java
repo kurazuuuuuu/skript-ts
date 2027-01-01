@@ -53,15 +53,12 @@ abstract class Feature extends Evaluator {
         return engine.renderText(text, ctx);
     }
 
-    /** renderText, but null for an expression with no value. Evaluates the expression once. */
-    final String textOrNull(Map<String, Object> text, Engine.Ctx ctx) {
-        return switch (Values.kind(text)) {
-            case "string", "format" -> renderText(text, ctx);
-            default -> {
-                Object value = evalExpr(text, ctx);
-                yield value == null ? null : Texts.stringify(value);
-            }
-        };
+    final Object evalShown(Map<String, Object> expr, Engine.Ctx ctx) {
+        return engine.evalShown(expr, ctx);
+    }
+
+    final String shownText(Map<String, Object> text, Engine.Ctx ctx) {
+        return engine.shownText(text, ctx);
     }
 
     final Engine.Store storeFor(Map<String, Object> varNode, Engine.Ctx ctx) {

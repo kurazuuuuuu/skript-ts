@@ -54,7 +54,7 @@ final class ChoicesFeature extends Feature implements Listener {
                 String offer = PATH + UUID.randomUUID() + "/";
                 for (Object o : list(stmt.get("choices"))) {
                     Map<String, Object> choice = node(o);
-                    String label = renderText(node(choice.get("label")), ctx);
+                    String label = shownText(node(choice.get("label")), ctx);
                     if (label.isEmpty()) continue;
                     String path = offer + choice.get("key");
                     if (!keys.isEmpty()) line.append(Component.text("  "));

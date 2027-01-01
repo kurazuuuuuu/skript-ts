@@ -1,17 +1,46 @@
-import type { EntityExpr, PlayerExpr, Stmt, TextExprInput, TopLevel } from "../ast.js";
-import { equals, type CondLike } from "../builder.js";
-import { actor, defineActor, isActor, type ActorOptions } from "../features/actors/api.js";
-import { clickedEntity, onRightClick } from "../features/block-events/api.js";
-import { cancelEvent } from "../features/event-values/api.js";
-import { choiceKey, onChoice, sendChoices } from "../features/choices/api.js";
-import { and, lessOrEqual, not } from "../features/conditions/api.js";
-import { ifElse, stopIf, wait, when } from "../features/control/api.js";
-import { setCustomName, setCustomNameVisible } from "../features/entities/api.js";
-import { uuidOf } from "../features/items/api.js";
-import { distanceBetween } from "../features/mob-control/api.js";
-import { send } from "../features/messages/api.js";
-import { fmt, player, str } from "../features/values/api.js";
-import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
+import type {
+  ActorDisplay,
+  ActorOptions,
+  CondLike,
+  EntityExpr,
+  PlayerExpr,
+  Stmt,
+  TextExprInput,
+  TopLevel,
+} from "../../index.js";
+import {
+  actor,
+  add,
+  and,
+  cancelEvent,
+  choiceKey,
+  clickedEntity,
+  defineActor,
+  deleteVar,
+  distanceBetween,
+  equals,
+  fmt,
+  ifElse,
+  isActor,
+  isSet,
+  lessOrEqual,
+  localVar,
+  memoryVar,
+  not,
+  onChoice,
+  onRightClick,
+  player,
+  send,
+  sendChoices,
+  set,
+  setCustomName,
+  setCustomNameVisible,
+  stopIf,
+  str,
+  uuidOf,
+  wait,
+  when,
+} from "../../index.js";
 import { createdNpcs } from "./created.js";
 
 type Key<T> = Extract<keyof T, string>;
@@ -48,12 +77,17 @@ export interface NpcNode<Node extends string = string> {
 
 export interface NpcOptions<D extends Readonly<Record<string, unknown>>> extends Pick<
   ActorOptions,
-  "world" | "skin" | "lookAtPlayers"
+  "world" | "skin" | "lookAtPlayers" | "displays"
 > {
   /** Where the NPC stands, as for `defineActor()`: x, y, z, and optionally its direction. */
   at: NonNullable<ActorOptions["at"]>;
   /** The name over its head and in front of its lines, with color codes. */
   name: string;
+  /**
+   * What it is, as a second line under the name. The two lines are then a
+   * text display of the actor, called "nameplate", and the body itself has no name.
+   */
+  role?: string | TextExprInput;
   /** Runs each time the NPC appears, for example to equip it. */
   onSpawn?: (self: EntityExpr) => readonly Stmt[];
   /** Where a conversation starts. If no condition holds, the NPC does not answer. */
@@ -101,6 +135,9 @@ function stepsOf(
   }
   return steps;
 }
+
+/** Where the name over a player-shaped body is, in blocks above its feet. */
+const NAMEPLATE_HEIGHT = 2.1;
 
 /** Check what the types cannot see: a dialog read from a file, and nodes that nothing leads to. */
 function requireDialog(
@@ -150,7 +187,9 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
     world,
     skin,
     lookAtPlayers,
+    displays,
     name,
+    role,
     onSpawn,
     secondsPerLine = 1.5,
     secondsToChoose = 60,
@@ -257,13 +296,38 @@ export function defineNpc<const D extends Readonly<Record<string, unknown>>>(
     ),
   );
 
+  if (role !== undefined && displays !== undefined && "nameplate" in displays) {
+    throw new RangeError(`npc "${id}": role is the display "nameplate" already`);
+  }
+  const nameplate: ActorDisplay | undefined =
+    role === undefined
+      ? undefined
+      : {
+          offset: [0, NAMEPLATE_HEIGHT, 0],
+          text: fmt(`${name}\n&r`, role),
+          billboard: "center",
+        };
+
   const definitions: TopLevel[] = [
-    defineActor(own, { at, world, skin, invulnerable: true, lookAtPlayers }, (self) => [
-      add(bodies, 1),
-      setCustomName(self, str(name)),
-      setCustomNameVisible(self, true),
-      ...(onSpawn?.(self) ?? []),
-    ]),
+    defineActor(
+      own,
+      {
+        at,
+        world,
+        skin,
+        invulnerable: true,
+        lookAtPlayers,
+        displays: { ...(nameplate && { nameplate }), ...displays },
+      },
+      (self) => [
+        add(bodies, 1),
+        // A hidden name would still show up under the crosshair.
+        ...(nameplate === undefined
+          ? [setCustomName(self, str(name)), setCustomNameVisible(self, true)]
+          : []),
+        ...(onSpawn?.(self) ?? []),
+      ],
+    ),
     onRightClick(
       [
         when(

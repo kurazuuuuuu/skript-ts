@@ -59,6 +59,20 @@ fetches one URL:
 | `placeholders`       | PlaceholderAPI prefixes served (`onPlaceholderRequest`), and whether `placeholderValue` is used |
 | `extensions`         | the IR `extensions` record: namespace → version ([extensions.md](extensions.md))                |
 
+A script that calls [other plugins](reference/plugin-apis.md) also has
+`pluginApis`, by namespace; `type` is the service or class, or null for
+the plugin's main class:
+
+```json
+"pluginApis": {
+  "economy": {
+    "plugin": "Vault",
+    "type": "net.milkbowl.vault.economy.Economy",
+    "calls": ["getBalance($player)"]
+  }
+}
+```
+
 Lists are sorted, and identical entries appear once.
 
 ## World definitions

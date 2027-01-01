@@ -12,6 +12,7 @@ import type {
   TimespanExprInput,
 } from "../../ast.js";
 import { withLoc } from "../../builder.js";
+import { defineBuiltins } from "../../extension.js";
 import { numberArg, tagArg, textArg } from "./args.js";
 import type {
   DisplayBillboard,
@@ -125,6 +126,13 @@ export type DisplayListExpr = Extract<Expr, { kind: "displaysTagged" }>;
 
 /** One display, or several: the result of displaysTagged() or a list variable. */
 export type DisplayTarget = EntityExprInput | DisplayListExpr;
+
+const displays = defineBuiltins({
+  statements: {
+    hideDisplay: { args: { target: "any" } },
+    showDisplay: { args: { target: "any" } },
+  },
+});
 
 const BILLBOARDS: readonly DisplayBillboard[] = ["fixed", "vertical", "horizontal", "center"];
 const ALIGNMENTS: readonly DisplayTextAlign[] = ["left", "center", "right"];
@@ -390,6 +398,19 @@ export function animateDisplay(target: DisplayTarget, animation: DisplayAnimatio
 /** Construct a statement that removes a display, or several. Anything else is left alone. */
 export function removeDisplay(target: DisplayTarget): Stmt {
   return withLoc({ kind: "removeDisplay", target });
+}
+
+/**
+ * Construct a statement that hides a display, or several, from everybody
+ * (engine-only). It stays where it is and can be changed meanwhile.
+ */
+export function hideDisplay(target: DisplayTarget): Stmt {
+  return displays.hideDisplay({ target });
+}
+
+/** Construct a statement that shows a hidden display, or several, again (engine-only). */
+export function showDisplay(target: DisplayTarget): Stmt {
+  return displays.showDisplay({ target });
 }
 
 /** Construct a statement that seats a display on an entity, so that it moves along with it. It sits on top; translation moves it from there. */

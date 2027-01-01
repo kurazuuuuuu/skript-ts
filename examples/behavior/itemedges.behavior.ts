@@ -27,6 +27,28 @@ export default defineBehavior(async (t) => {
       () => bot.chat("/ieair"),
       ["has no air", "has no hand", "holds dirt", "the crafting grid holds no dirt"],
     );
+    await expectSaid(
+      () => bot.chat("/ietypes"),
+      [
+        "type of item dirt",
+        "type of sword diamond sword",
+        "type of items dirt",
+        ...["number", "text", "boolean", "location", "world", "date", "timespan"].map(
+          (name) => `type of ${name} <none>`,
+        ),
+        "type of a type grass block",
+      ],
+    );
+    await expectSaid(
+      () => bot.chat("/iefull"),
+      [
+        "holds no stone",
+        "holds air",
+        "holds air kept",
+        "model of stone 0",
+        "model of nothing <none>",
+      ],
+    );
     await t.console("give EdgeBot emerald");
     await expectSaid(async () => {
       await bot.expectInventoryItem("emerald");
