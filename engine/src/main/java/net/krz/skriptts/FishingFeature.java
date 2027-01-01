@@ -114,7 +114,6 @@ final class FishingFeature extends Feature implements Listener {
                 ctx.droppedItem = item;
             }
         }
-        engine.fireEvent(kind, ctx, false);
-        engine.fireEvent("fishingStateChange", ctx, false);
+        engine.fireEvents(ctx, kind, "fishingStateChange");
     }
 }

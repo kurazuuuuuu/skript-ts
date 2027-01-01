@@ -43,6 +43,8 @@
 - [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
   — 位置やインベントリになるもの、名前
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)
+- [掘らず、置かずに変わるブロック](reference/block-changes.ja.md) — バケツ、
+  ピストン、爆発、液体、火、足、醸造、額縁
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
 - [向きと落下距離](reference/facing.ja.md) — yaw と pitch、落ちた距離

@@ -3,6 +3,7 @@
 // same time then meet on a common line only when they are neighbours.
 export { emitters as areas } from "./areas/emit.js";
 export { emitters as audio } from "./audio/emit.js";
+export { emitters as blockChanges } from "./block-changes/emit.js";
 export { emitters as blockEvents } from "./block-events/emit.js";
 export { emitters as bossbars } from "./bossbars/emit.js";
 export { emitters as choices } from "./choices/emit.js";

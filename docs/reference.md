@@ -45,6 +45,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Entities, blocks and players as other values](reference/value-conversions.md) —
   what converts to a location or an inventory, names
 - [Player state and effects](reference/player-state.md)
+- [Block changes without digging or building](reference/block-changes.md) —
+  buckets, pistons, explosions, liquids, fire, feet, brewing, item frames
 - [Entities](reference/entities.md) — equipment, names, AI, tags,
   attributes and velocity
 - [Facing and falling](reference/facing.md) — yaw and pitch, the fall

@@ -45,6 +45,8 @@ final class ItemEventsFeature extends Feature implements Listener {
         ctx.eventEntity = entity;
         ctx.eventItem = event.getItem().getItemStack();
         ctx.cancellable = event;
+        // Two events for Skript, too: a cancel in the bare form keeps
+        // every handler of the entity form from running (probed).
         if (entity instanceof Player) engine.fireEvent("pickup", ctx, false);
         engine.fireEvent("entityPickup", ctx, false);
     }

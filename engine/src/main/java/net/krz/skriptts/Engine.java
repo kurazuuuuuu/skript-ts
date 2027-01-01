@@ -18,6 +18,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -245,6 +246,7 @@ final class Engine extends Evaluator {
         Location pastEventLocation; // "past event-location" in move / area events (the origin)
         ItemStack smeltSource; // the source stack of a smelt event (the header filter's slot)
         FurnaceSmeltEvent smeltEvent; // the live smelt event (smelted item get/set); null elsewhere
+        BlockChange change; // what a bucket, piston, explosion, ... event changes; null elsewhere
         String areaName; // "area name" in area enter/leave events (engine-only); null elsewhere
         String chatMessage; // "message" in chat events
         String packStatus;  // resource pack status text in resourcePackStatus events (RP-3); null elsewhere
@@ -292,6 +294,7 @@ final class Engine extends Evaluator {
             c.pastEventLocation = pastEventLocation;
             c.smeltSource = smeltSource;
             c.smeltEvent = smeltEvent;
+            c.change = change;
             c.areaName = areaName;
             c.chatMessage = chatMessage;
             c.packStatus = packStatus;
@@ -320,6 +323,8 @@ final class Engine extends Evaluator {
     private List<Map<String, Object>> topLevels = List.of();
     /** The event handlers among them by event, in the order in which they run. */
     private Map<String, List<Map<String, Object>>> handlersByEvent = Map.of();
+    /** The same for events that one server event fires together, collected when it first happens. */
+    private final Map<List<String>, List<Map<String, Object>>> handlersByEvents = new HashMap<>();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     Map<String, List<Map<String, Object>>> functions = Map.of();
     /** Build-time tables (feedback #8) by name: normalized key -> entry value, allocated once per definition at load. */
@@ -546,13 +551,12 @@ final class Engine extends Evaluator {
             if (!"event".equals(kind(top))) continue;
             String event = str(top.get("event"));
             byEvent.computeIfAbsent(event, k -> new ArrayList<>()).add(top);
-            // A first join runs both, interleaved.
-            if ("firstJoin".equals(event)) byEvent.computeIfAbsent("join", k -> new ArrayList<>()).add(top);
         }
         for (List<Map<String, Object>> handlers : byEvent.values()) {
             handlers.sort(Comparator.comparingInt(Engine::priorityRank));
         }
         this.handlersByEvent = byEvent;
+        this.handlersByEvents.clear();
         // A (re)load forgets command cooldowns, mirroring the
         // original's in-memory cooldowns on a script reload.
         commandCooldownLastUse.clear();
@@ -679,8 +683,9 @@ final class Engine extends Evaluator {
         return areaDefs;
     }
 
-    List<Map<String, Object>> topLevels() {
-        return topLevels;
+    /** Whether the program has a handler for the event. */
+    boolean handles(String event) {
+        return handlersByEvent.containsKey(event);
     }
 
     // ------------------------------------------------------------------
@@ -701,13 +706,34 @@ final class Engine extends Evaluator {
      * the start and runs all the same, see isCancelled.
      */
     void fireEvent(String event, Ctx ctx, boolean firstJoin) {
-        List<Map<String, Object>> loaded = handlersByEvent.get(event);
+        if (firstJoin) fireEvents(ctx, event, "firstJoin");
+        else run(handlersByEvent.get(event), ctx);
+    }
+
+    /**
+     * Fire a server event that is several events to a script. Their
+     * handlers share the levels, as they do under Skript (probed with
+     * `on bucket fill` and `on break`).
+     */
+    void fireEvents(Ctx ctx, String... events) {
+        run(handlersByEvents.computeIfAbsent(List.of(events), this::handlersOf), ctx);
+    }
+
+    /** The handlers of these events together, in the order in which they run. */
+    private List<Map<String, Object>> handlersOf(List<String> events) {
+        List<Map<String, Object>> handlers = new ArrayList<>();
+        for (Map<String, Object> top : topLevels) {
+            if ("event".equals(kind(top)) && events.contains(str(top.get("event")))) handlers.add(top);
+        }
+        handlers.sort(Comparator.comparingInt(Engine::priorityRank));
+        return handlers;
+    }
+
+    private void run(List<Map<String, Object>> loaded, Ctx ctx) {
         if (loaded == null) return;
         List<Map<String, Object>> handlers = new ArrayList<>();
         for (Map<String, Object> top : loaded) {
-            // Among the handlers of "join" there are those of "firstJoin", too.
-            boolean match = firstJoin || event.equals(str(top.get("event")));
-            if (match && filterMatches(top, ctx)) handlers.add(top);
+            if (filterMatches(top, ctx)) handlers.add(top);
         }
         int slot = -1;
         for (Map<String, Object> top : handlers) {
@@ -844,13 +870,18 @@ final class Engine extends Evaluator {
         if (filter == null) return true;
         String ev = str(top.get("event"));
         if (filter.get("ofTypes") instanceof List<?> names) {
+            // An emptied bucket places its liquid, but no "of" slot
+            // names it (probed: `on place of water` stays silent).
+            if (ctx.cancellable instanceof PlayerBucketEmptyEvent) return false;
             // The smelt "of" slot matches the SOURCE item (probed
             // against the real Skript 2.17.1), not the furnace
             // block the generic event-item carries there.
             Object value = "smelt".equals(ev) ? ctx.smeltSource
                     : ("pickup".equals(ev) || "drop".equals(ev)
                     || "entityPickup".equals(ev) || "entityDrop".equals(ev))
-                    ? ctx.eventItem : ctx.eventBlock;
+                    ? ctx.eventItem
+                    // A frame or painting is broken and placed under its own name (probed).
+                    : ctx.eventBlock == null && ctx.change != null ? ctx.change.hanging : ctx.eventBlock;
             if (!typeListMatches(names, value)) return false;
         }
         if (filter.get("victimTypes") instanceof List<?> names && !typeListMatches(names, ctx.victim)) return false;

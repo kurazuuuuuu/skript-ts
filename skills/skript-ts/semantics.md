@@ -121,6 +121,9 @@ questions is the same: probe, don't guess (see
 - Filtered headers take literal type-name lists only.
 - A left click on an entity is an **attack** (the damage
   event), not a click.
+- `onBlockBreak` and `onBlockPlace` also run for buckets, item
+  frames and paintings. For a frame or painting `eventBlock()` has
+  no value, and `player()` has none when nobody did it.
 - In `onBlockBreak`, `eventItem()` is the broken block in item
   form, **not** the tool in hand. An empty hand means the value
   is absent (renders `<none>`, not `air`).
