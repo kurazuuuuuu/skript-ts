@@ -1,0 +1,48 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "383dcc1946483b3001a3d0394a64a643dfea32429af4357b1e918b56cd5a742a",
+  "summary": "`gate.sh` の列の仕組み、追加・変更されたフックのテスト、`vite.config.ts` の制限時間延長、`docs/verification` の英日を読み、フックの起動経路 (`install.sh`・`pre-push`) と照らしました。合格を記録する条件は変わっておらず、テストの削除や期待値の緩和、秘密の漏れ、合意に反する変更は見当たりません。gate.test.ts の古い残り物の確認は、毎回新しいチェックアウトになることに合わせて置き換えられています。60 秒への延長は理由が本文と設定のコメントにあります。テストは実行できないため、本文の「確認したこと」の結果は確かめていません。指摘は端のケースの nit 1 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "lock.pid を待つ時間が待ち時間に数えられない",
+      "detail": "`.githooks/gate.sh` の `enter_server` は、`enter server 1` のあと古い版の鍵 `lock.pid` を `sleep 2` で待ちます。この待ちは `waited` に加算されず、待っていることを知らせるログも出ません。本文と `docs/verification.md` は、最後の行に「そのうち待った時間」が出ると説明しています。",
+      "failureScenario": "古い版の push がサーバー検証中だと、新しい版の push は何も表示せずに数分止まり、最後の「of which Xs waiting」にもその時間が入りません。",
+      "file": ".githooks/gate.sh",
+      "line": 153
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 364557,
+    "outputTokens": 10548,
+    "durationMs": 76718
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "root",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 937,
+        "files": [
+          "tests/hook/gate-fixture.ts",
+          "tests/hook/gate-queue.test.ts",
+          "tests/hook/gate.test.ts",
+          ".githooks/gate.sh",
+          "vite.config.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md"
+        ]
+      }
+    ]
+  }
+}
