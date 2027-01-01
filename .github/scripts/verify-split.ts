@@ -9,7 +9,9 @@
 // as an average suite until a run on main has measured it.
 //
 // Writes `jobs` to $GITHUB_OUTPUT: a JSON array of {"name", "mode",
-// "suites"}. The name is the mode, or "engine-1", "engine-2".
+// "suites", "paper", "java"}. The name is the mode, or "engine-1",
+// "engine-2". With PAPER=newer there are only the jobs in engine mode,
+// as "newer-engine-1", on a newer Paper (verify-sandbox.sh).
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -28,6 +30,11 @@ export interface Planned {
 export interface Job extends Planned {
   name: string;
 }
+/** The server of a job: $SANDBOX_PAPER, and the Java it needs. */
+const SUPPORTED = { paper: "", java: 21 };
+const NEWER = { paper: "newer", java: 25 };
+export type ServerJob = Job & { paper: string; java: number };
+
 /** Seconds by suite, for each mode. */
 export type Times = Readonly<Record<Mode, ReadonlyMap<string, number>>>;
 
@@ -60,6 +67,14 @@ export function split(plan: readonly Planned[], all: readonly string[], times: T
       suites: job.names.sort().join(","),
     }));
   });
+}
+
+/** Give every job its server. A newer Paper runs the engine alone. */
+export function onServers(jobs: readonly Job[], newerPaper: boolean): ServerJob[] {
+  if (!newerPaper) return jobs.map((job) => ({ ...job, ...SUPPORTED }));
+  return jobs
+    .filter((job) => job.mode === "engine")
+    .map((job) => ({ ...job, ...NEWER, name: `newer-${job.name}` }));
 }
 
 /** Read the result files below a directory: "engine.json", "engine-1.json", ... */
@@ -106,7 +121,8 @@ if (import.meta.main) {
     const seconds = Math.round(sum(names.map(estimator(times[mode]))));
     console.log(`${name}: ${names.length} suites, about ${seconds} s: ${names.join(" ")}`);
   }
+  const onPaper = onServers(jobs, process.env.PAPER === "newer");
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `jobs=${JSON.stringify(onPaper)}\n`);
   }
 }
