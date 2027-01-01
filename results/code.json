@@ -1,0 +1,48 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4b98349bbddd48d4bbed6ca3a2a77a6bd7dc92e8cf1047472309fc5892098af6",
+  "summary": "examples・docs・engine の 7 ファイルを確認し、Crit と Major はありませんでした。エンジンの記録の移動は、1.21.11 では移動元と移動先が同じパスになるため動きが変わりません。`path()` が投げるようになった `IOException` も、`read`・`write`・`begin` のどの呼び出し元でも処理されています。`anvil.ts` の変更は新しい保存形式への対応で、1.21.11 の判定を緩めるものではなく、英語版と日本語版の文書も実装と合っています。指摘は、追加したテストが CI の 1.21.11 では移動処理を通らないことの 1 件 (minor) です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "記録の移動の確認が 1.21.11 の CI では何も試さない",
+      "detail": "1.21.11 では `overworldDir(worldDir)` が `worldDir` を返すため、`record` と `join(worldDir, \"skript-ts-world.json\")` は同じパスです。`renameSync` は何もせず、直後の `version === 1` の確認は移動処理が無くても通ります。CI で回る版では、`WorldMigrations.State.path()` に足した移動処理が検証されません。PR の本文によれば、26.4.1 では手元で合格しています。1.21.11 でも移動元と移動先が分かれる形のテストを用意できないか、できなければこの確認が新しい版でしか効かないことをコメントに書くとよいです。",
+      "failureScenario": "後の変更で `path()` の移動処理が消えても CI は合格し、サーバーを新しい版に更新した利用者のメインのワールドが再び Ver. 0 と扱われます。",
+      "file": "examples/behavior/worldmap.behavior.ts",
+      "line": 152
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 74877,
+    "outputTokens": 3547,
+    "durationMs": 26037
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 80,
+        "files": [
+          "examples/behavior/anvil.ts",
+          "examples/behavior/worldmap.behavior.ts",
+          "docs/changelog/world-record-update.md",
+          "docs/reference/world-migrations.ja.md",
+          "docs/reference/world-migrations.md",
+          "docs/world-migration.md",
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java"
+        ]
+      }
+    ]
+  }
+}
