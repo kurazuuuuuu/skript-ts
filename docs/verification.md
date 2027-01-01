@@ -258,6 +258,12 @@ await t.waitUntil(
   pass first. After a chat message (not a command) wait for what the
   script does with it, because the server handles chat on the side and
   the marker could overtake it; `expectNone` insists on that.
+- `t.sleep(ms)` and `t.passTicks(n)` let game time pass without waiting
+  for it: the server runs those ticks as fast as it can (`/tick sprint`),
+  100 of them in about 0.1 s, and skips none. A script's `wait`, `every`
+  and effects go on as usual. What goes by the clock does not: a bot that
+  walks, falls or eats, a web request, `now()`. Wait for what these
+  cause, or use `t.realSleep(ms)`.
 - `waitForEntity` and `waitForNoEntity` count entities in loaded chunks
   only, and measure distances from the world spawn.
 - A timeout shows what was seen last. When a bot is kicked or loses its

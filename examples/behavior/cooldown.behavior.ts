@@ -84,7 +84,7 @@ export default defineBehavior(async (t) => {
     await expectNone(bot, mark, /^ccool ran/, "second ccool broadcast inside the cooldown");
 
     // -- After the cooldown elapses, the command runs again. --
-    await t.sleep(3500);
+    await t.realSleep(3500); // cooldowns go by the clock
     mark = await chat(bot, "/ccool");
     await waitMsg(bot, mark, /^ccool ran by CoolBot$/);
 

@@ -130,7 +130,7 @@ export default defineBehavior(async (t) => {
   const step = async (cmd: string, expect: string): Promise<void> => {
     bot.chat(cmd);
     await bot.waitForMessage(expect);
-    await t.sleep(1000);
+    await t.realSleep(1000);
   };
   try {
     await step("/cfcreate", "cf[create] ok");

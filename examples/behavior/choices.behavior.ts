@@ -94,7 +94,7 @@ export default defineBehavior(async (t) => {
     // Time: these end after a second.
     const quick = await offered(bot, 2, () => bot.chat("/chquick"));
     same("no label without a value", texts(quick), ["[Grab it]", "[Leave, ChoiceBot]"]);
-    await t.sleep(1_100);
+    await t.realSleep(1_100); // by the clock
     const late = bot.messages.length;
     bot.pressChatButton(idOf(quick, "[Grab it]"));
     await press(bot, idOf(await ask(bot), "[I will]"), "elder: accept");

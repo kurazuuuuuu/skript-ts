@@ -112,9 +112,12 @@ export default defineBehavior(async (t) => {
     // -- Dead and not respawned: 3 hearts, healed by 2 from 0. For
     // the first second a dead player is still in the world, and a
     // health written then brings them back. --
-    const seen = async (count: number): Promise<void> => {
-      for (let i = 0; i < 100 && watcher.countEntities("player") !== count; i++) await t.sleep(100);
-    };
+    const seen = (count: number): Promise<unknown> =>
+      t.waitUntil(
+        `${count} other player(s) in sight`,
+        () => watcher.visibleEntities().filter((entity) => entity.type === "player").length,
+        (others) => others === count,
+      );
     await t.console("tp StaleGuest StaleWatcher");
     await seen(1);
     await t.console("kill StaleGuest");

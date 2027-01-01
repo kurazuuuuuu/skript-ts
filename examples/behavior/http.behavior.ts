@@ -89,7 +89,7 @@ export default defineBehavior(async (t) => {
   const step = async (cmd: string, expect: string): Promise<void> => {
     bot.chat(cmd);
     await bot.waitForMessage(expect);
-    await t.sleep(1000);
+    await t.realSleep(1000);
   };
   try {
     // env first: PATH is set on any host the JVM runs on, while
@@ -99,7 +99,7 @@ export default defineBehavior(async (t) => {
     if (pathMsg.includes("envval <none>")) {
       throw new Error("PATH env var should be set, got: " + pathMsg);
     }
-    await t.sleep(1000);
+    await t.realSleep(1000);
     await step("/envshow SKRIPT_TS_ABSENT_26", "envval <none>");
 
     await step("/httphello", "http[hello] status 200 body hello-http");

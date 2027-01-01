@@ -154,7 +154,7 @@ export default defineBehavior(async (t) => {
       10_000,
     );
 
-    await t.sleep(6500);
+    await t.realSleep(6500); // now() goes by the clock
     const readyMark = bot.messages.length;
     bot.chat("/cdleft");
     await waitNew(bot, readyMark, "TIME cd state=ready", 10_000);

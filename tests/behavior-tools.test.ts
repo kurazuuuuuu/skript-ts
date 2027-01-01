@@ -104,6 +104,65 @@ describe("messages after a mark", () => {
   });
 });
 
+describe("game time", () => {
+  /** What the console gets, and when the server is done with each sprint. */
+  const server = (finish: (run: number) => void) => {
+    const commands: string[] = [];
+    const context = createBehaviorContext({
+      host: "",
+      port: 0,
+      version: "",
+      console: (command) => finish(commands.push(command)),
+      serverDir: "",
+      javaPath: "",
+      logLines: () => log,
+    });
+    return { commands, context };
+  };
+  const done = "[02:00:01 INFO]: Sprint completed with 3000 ticks per second, or 0.33 ms per tick";
+
+  it("passes when the server has run the ticks, and the bots know", async () => {
+    log.push(done); // an older one does not count
+    const { commands, context } = server(() => {});
+    const own = await context.connect("Bot");
+    fake.sent = [];
+    let passed = false;
+    const pass = context.sleep(5_000).then(() => (passed = true));
+    await new Promise((r) => setTimeout(r, 60));
+    // First, the server has received what the bot sent.
+    expect([fake.sent, commands]).toEqual([["ping_request"], ["minecraft:tick sprint 100"]]);
+    expect(passed).toBe(false);
+    log.push("[02:00:01 INFO]: <Bot> Sprint completed with a friend", done);
+    await pass;
+    expect(fake.sent).toEqual(["ping_request", "ping_request"]);
+    own.disconnect();
+  });
+
+  it("runs one sprint at a time, because a second would cut it short", async () => {
+    let open = 0;
+    let most = 0;
+    const { commands, context } = server(() => {
+      most = Math.max(most, ++open);
+      setTimeout(() => {
+        open--;
+        log.push(done);
+      }, 30);
+    });
+    await Promise.all([context.passTicks(10), context.passTicks(20)]);
+    expect(commands).toEqual(["minecraft:tick sprint 10", "minecraft:tick sprint 20"]);
+    expect(most).toBe(1);
+  });
+
+  it("waits by the clock for less than 200 ms, and when told to", async () => {
+    const { commands, context } = server(() => {});
+    const from = performance.now();
+    await context.sleep(100);
+    await context.realSleep(200);
+    expect(performance.now() - from).toBeGreaterThan(290);
+    expect(commands).toEqual([]);
+  });
+});
+
 describe("sync", () => {
   it("does not take its own answers for a message", async () => {
     await bot.sync();

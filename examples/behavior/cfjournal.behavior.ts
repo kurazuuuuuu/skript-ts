@@ -228,7 +228,7 @@ export default defineBehavior(async (t) => {
     while (Date.now() < deadline) {
       offer = bot.resourcePackOffers()[0];
       if (offer) break;
-      await t.sleep(250);
+      await t.realSleep(250);
     }
     if (!offer) {
       throw new Error(
@@ -262,13 +262,13 @@ export default defineBehavior(async (t) => {
     for (const status of ["accepted", "downloaded", "successfully_loaded"]) {
       bot.answerResourcePack([status]);
       await bot.waitForMessage(`cfjournal status ${status}`);
-      await t.sleep(250);
+      await t.realSleep(250);
     }
 
     // The successfully_loaded answer made the script journal a
     // second event; give that insert a moment to land before
     // counting (D1 completions are asynchronous).
-    await t.sleep(2000);
+    await t.realSleep(2000);
 
     bot.chat("/cfjstats");
     await bot.waitForMessage("cfjournal joins 1");

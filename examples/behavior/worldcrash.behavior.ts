@@ -111,7 +111,7 @@ export default defineBehavior(async (t) => {
   };
   const kill = async (running: SandboxServer): Promise<void> => {
     process.kill(running.pid as number, "SIGKILL");
-    while (running.running) await t.sleep(50);
+    while (running.running) await t.realSleep(50);
   };
   const canvas = new WorldCanvas(definition);
   await definition.draw(canvas);

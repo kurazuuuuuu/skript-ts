@@ -390,7 +390,26 @@ export interface BehaviorContext {
    * script or a mob does later is not waited for.
    */
   console(command: string): Promise<void>;
+  /**
+   * Let game time pass: the server runs this many ticks as fast as it
+   * can (`/tick sprint`), none left out, so everything a script or the
+   * game counts in ticks goes on as usual. What the bots did before has
+   * reached the server by then, and what happened in the ticks has
+   * reached the bots when this resolves. One or two ticks more may pass.
+   */
+  passTicks(ticks: number): Promise<void>;
+  /**
+   * Let this much game time pass (see passTicks; a tick is 50 ms),
+   * which takes a fraction of it. Less than 200 ms is waited for by the
+   * clock: asking the server would take as long.
+   *
+   * It is not time for anything that goes by the clock: a bot that
+   * walks, falls or eats, a web request, now() in a script. Wait for
+   * what these cause, or use realSleep.
+   */
   sleep(ms: number): Promise<void>;
+  /** Wait by the clock. */
+  realSleep(ms: number): Promise<void>;
   /**
    * Call `read` until `ok` accepts what it returns, and resolve with
    * that. Without `ok`, any truthy value will do. A timeout names `what`
@@ -1854,6 +1873,26 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
       await sleep(5);
     }
   };
+  // One sprint at a time: another would cut it short.
+  let sprinting: Promise<unknown> = Promise.resolve();
+  const sprint = async (ticks: number, logLines: () => readonly string[]): Promise<void> => {
+    // The ticks are not to overtake what the bots have sent.
+    await Promise.all(bots.map((bot) => bot.received()));
+    let from = logLines().length;
+    opts.console(`minecraft:tick sprint ${ticks}`);
+    // Slow when many entities are about; 100 TPS is less than any run has shown.
+    const deadline = Date.now() + 15_000 + ticks * 10;
+    for (;;) {
+      const lines = logLines();
+      for (; from < lines.length; from++) {
+        if (!/\]: Sprint completed with /.test(lines[from] as string)) continue;
+        await Promise.all(bots.map((bot) => bot.received()));
+        return;
+      }
+      if (Date.now() >= deadline) throw new Error(`the server did not finish ${ticks} ticks`);
+      await sleep(5);
+    }
+  };
   // One question at a time: the answer does not say what was asked.
   let asked: Promise<unknown> = Promise.resolve();
   const context: BehaviorRunnerContext = {
@@ -1939,7 +1978,16 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
       }
       suiteLog = logLines().length;
     },
-    sleep,
+    async passTicks(ticks: number): Promise<void> {
+      const { logLines } = opts;
+      if (logLines === undefined) return sleep(ticks * 50);
+      const run = (): Promise<void> => sprint(ticks, logLines);
+      const done = sprinting.then(run, run);
+      sprinting = done;
+      return done;
+    },
+    sleep: (ms) => (ms < 200 ? sleep(ms) : context.passTicks(Math.ceil(ms / 50))),
+    realSleep: sleep,
     async waitUntil<T>(
       what: string,
       read: () => T | Promise<T>,
