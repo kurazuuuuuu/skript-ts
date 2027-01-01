@@ -347,6 +347,8 @@ final class Texts {
      * the shortest ones that are the number, then zeros.
      */
     static String formatNumber(double d) {
+        // Skript writes the sign of a negative zero (probed).
+        if (d == 0 && 1 / d < 0) return "-0";
         if (Double.isFinite(d) && d == Math.rint(d) && Math.abs(d) < 1e15) {
             return Long.toString((long) d);
         }

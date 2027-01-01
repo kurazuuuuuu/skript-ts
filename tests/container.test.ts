@@ -1,5 +1,5 @@
 // `verify --container`: what goes into the container and what does not.
-// How it is started, stopped and cleaned up is in container-run.test.ts.
+// How it is started, stopped and cleaned up is in container-run/.
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

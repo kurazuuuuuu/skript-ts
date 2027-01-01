@@ -37,12 +37,12 @@ skript-ts には、同じ TypeScript プログラムに対する2つの実行系
 - **ゲームプレイの表面** — リテラル型フィルタ付きイベント、
   アイテム／インベントリ／チェスト GUI（インベントリの
   ドラッグ、スロットの add/remove、エンチャントを含む）、
-  ワールド操作と周期トリガ、プレイヤー状態とエフェクト、
+  ワールド操作、ワールドボーダー、周期トリガ、プレイヤー状態とエフェクト、
   型付きコマンド定義、タイトル／アクションバー／ボスバー、
   値としてのタイムスパン。
 - **エンジン内蔵機能** — 主要アドオンの機能をエンジンへ
-  クリーンルーム再実装しています。WebSocket クライアントと
-  ワールドボーダー（MundoSK）、名前付きタイマー（SharpSK）、
+  クリーンルーム再実装しています。WebSocket クライアント
+  （MundoSK）、名前付きタイマー（SharpSK）、
   SQL データソース（skript-db）、サンドボックス化された
   テキストファイル中核（skUtilities）、PlaceholderAPI 連携
   （Ersatz）、そして skript-ts 独自拡張の HTTP リクエストと
@@ -117,6 +117,10 @@ clone して一度ビルドしてください — `init` の出力にも案内�
 デプロイします。まずそのサーバーを用意してください。`build` はサーバー不要です。
 振る舞いテスト（`verify`）には任意の peer 依存である mineflayer が別途必要です
 （`pnpm add -D mineflayer`）。本番用のインストールでは省略されます。
+pnpm 11 以降では、skript-ts をプロジェクトへ入れると、依存のビルドスクリプトが
+承認されるまで `ERR_PNPM_IGNORED_BUILDS` で止まります。`pnpm approve-builds` を
+実行して esbuild（tsx が使うもの）を承認するか、あらかじめプロジェクトの
+`pnpm-workspace.yaml` で許可してください（`allowBuilds: { esbuild: true }`）。
 
 サンプルプログラムは [`examples/`](examples/) に28本あります。
 参加ウェルカム、キット／スポーン／カスタムコマンド、チャット

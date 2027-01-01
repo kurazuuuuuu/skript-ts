@@ -22,7 +22,7 @@ Part of the [supported subset](../reference.md).
 | `loopList(list, body)`                            | `loop {list::*}:`                                                                       |
 | `loopTimes(count, body)`                          | `loop <n> times:`                                                                       |
 | `loopRange(from, to, body)`                       | `loop numbers from <a> to <b>:`                                                         |
-| `whileLoop(cond, body)`                           | `while <cond>:` (leaf conditions only, see [loops](lists-and-loops.md))                 |
+| `whileLoop(cond, body)`                           | `while <cond>:` (any condition, see [while logic](while-logic.md))                      |
 | `wait(amount, unit)`                              | `wait <n> ticks` / `seconds` / `minutes`                                                |
 | `returnValue(value)`                              | `return <value>` (inside `defineFunction`)                                              |
 | `stopTrigger()`                                   | `stop` (early exit from a trigger or function)                                          |
@@ -89,11 +89,30 @@ after the malformed command under both runtimes.
 
 Inside a `command()` body, a dispatched command does not run
 at once: Paper holds it back until the body ends or reaches a
-`wait`. `setBlockAt` after a `setblock` of the same position
-is therefore overwritten by it. In a periodical, in an
-`onJoin` body, and after a `wait`, commands run in place.
-(Probed with the same result under Skript 2.17.1 and the
-engine on Paper 1.21.11, the outer command typed on the
-console and by a player; other events were not probed.
-`examples/behavior/consolehold.behavior.ts` pins the order
-in a command typed by a player.)
+`wait`. The statements after it do not see what it does:
+
+```ts
+command("reward", null, [
+  loopPlayers([
+    executeConsoleCommand(fmt("give ", nameOf(loopPlayer()), " dirt 5")),
+    broadcast(itemCountIn(loopPlayer(), item("dirt"))), // 0, not 5
+  ]),
+]),
+```
+
+- `setBlockAt` after a `setblock` of the same position is
+  overwritten by it, for the same reason.
+- It does not matter whether a player or the console gave the
+  outer command. A function that the body calls is still
+  inside it.
+- **To keep the written order**, put `wait(1, "ticks")` before
+  the first command, or use a statement instead of a command
+  where there is one (`give`, `setBlockAt`): statements always
+  act at once.
+- After a `wait`, in `every(...)` and in the events measured
+  (`onJoin`, `onToggleSneak`), commands run in place.
+
+(Measured with the same result under Skript 2.17.1 and the
+engine on Paper 1.21.11.
+`examples/behavior/consolehold.behavior.ts` pins the bodies
+of commands.)

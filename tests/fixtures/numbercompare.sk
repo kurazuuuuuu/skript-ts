@@ -1,0 +1,25 @@
+command /numcmp <text> <text>:
+    trigger:
+        set {_a} to (arg-1 parsed as number)
+        set {_b} to (arg-2 parsed as number)
+        if {_a} is {_b}:
+            add "is" to {_relations::*}
+        if {_a} is less than {_b}:
+            add "below" to {_relations::*}
+        if {_a} is less than or equal to {_b}:
+            add "at most" to {_relations::*}
+        if {_a} is greater than {_b}:
+            add "above" to {_relations::*}
+        if {_a} is greater than or equal to {_b}:
+            add "at least" to {_relations::*}
+        send "numcmp: %{_a}% %{_b}%, %{_relations::*}%, times %({_a} * {_b})%" to player
+
+command /dimes:
+    trigger:
+        set {_a} to 0
+        loop 10 times:
+            add 0.1 to {_a}
+        if {_a} is greater than or equal to 1:
+            send "dimes: enough with %{_a}%" to player
+        if {_a} is less than 1:
+            send "dimes: not enough" to player

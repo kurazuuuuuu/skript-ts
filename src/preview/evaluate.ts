@@ -20,7 +20,7 @@ import type {
 import type { CommandArgSpec } from "../features/commands/ast.js";
 import type { FunctionParam } from "../features/functions/ast.js";
 import { blockColor } from "./colors.js";
-import { updateConnections } from "./connect.js";
+import { keepJoints, updateConnections } from "./connect.js";
 import {
   BUILD_HEIGHT,
   FILL_LIMIT,
@@ -46,6 +46,7 @@ import {
   isLocation,
   isObject,
   math,
+  numberRelation,
   scalar,
   spread,
   stringify,
@@ -753,8 +754,10 @@ class Evaluator {
     for (let y = lo[1]; y <= hi[1]; y++) {
       for (let x = lo[0]; x <= hi[0]; x++) {
         for (let z = lo[2]; z <= hi[2]; z++) {
-          if (map.get(x, y, z) === id) continue;
-          map.set(x, y, z, id);
+          const current = map.get(x, y, z);
+          const wanted = stmt.physics ? keepJoints(map, current, id) : id;
+          if (current === wanted) continue;
+          map.set(x, y, z, wanted);
           if (stmt.physics) updateConnections(map, x, y, z, false);
         }
       }
@@ -1313,9 +1316,11 @@ class Evaluator {
         const unknown = firstUnknown(left, right);
         if (unknown !== null) return unknown;
         if (typeof left !== "number" || typeof right !== "number") return false;
-        if (cond.kind === "greaterThan") return left > right;
-        if (cond.kind === "greaterOrEqual") return left >= right;
-        return cond.kind === "lessThan" ? left < right : left <= right;
+        const relation = numberRelation(left, right);
+        if (relation === null) return false;
+        if (cond.kind === "greaterThan") return relation > 0;
+        if (cond.kind === "greaterOrEqual") return relation >= 0;
+        return cond.kind === "lessThan" ? relation < 0 : relation <= 0;
       }
       case "and":
       case "or": {

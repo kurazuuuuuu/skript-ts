@@ -131,6 +131,20 @@ describe("skript-ts init scaffold", () => {
     scaffoldProject(fresh);
     const again = scaffoldProject(fresh);
     expect(again.missing).toEqual([]);
+    // The other dependency section counts too: skript-ts installed
+    // with -D, typescript in dependencies — nothing is missing, and
+    // reporting it would duplicate the entries.
+    const swapped = makeTemp();
+    writeFileSync(
+      join(swapped, "package.json"),
+      JSON.stringify({
+        name: "mine",
+        devDependencies: { "skript-ts": "file:../skript-ts" },
+        dependencies: { typescript: "^7.1.2" },
+        scripts: { build: "skript-ts build", watch: "skript-ts watch", typecheck: "tsc --noEmit" },
+      }),
+    );
+    expect(scaffoldProject(swapped).missing).toEqual([]);
   });
 
   it("the scaffolded sample typechecks and transforms (no server started)", () => {

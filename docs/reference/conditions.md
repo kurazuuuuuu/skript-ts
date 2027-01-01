@@ -34,6 +34,11 @@ a text, or mixing types, is false, and the negated ordering forms
 are exact negations too (an incomparable pair _is_ "not greater
 than"). The engine jar implements the same semantics natively.
 
+Numbers **less than 1e-10 apart are equal** in every comparison, in both
+runtimes: `0.1 + 0.2` is `0.3`, and ten times `0.1` is at least `1`. The
+distance does not grow with the numbers. A negative zero, as in `0 * -1.5`, is
+equal to zero and prints as `-0`.
+
 Logic has no textual form in the `.sk` output: Skript 2.17.1
 rejects every conjunction form probed for it (bare, parenthesized,
 mixed with other conditions — all fail to parse), and it has no
@@ -118,8 +123,8 @@ again, so `chance` also works as a `whileLoop` head (each
 iteration re-draws). One asymmetry: the original has **no
 negated chance form**, so `not(chance(...))` lowers only when
 the `if` has an else branch (branch swap); without one the
-build fails with an explicit error, and `whileLoop` rejects a
-negated chance head outright. (The original itself would
+build fails with an explicit error. In a `whileLoop` head it
+works, see [Logic in while loops](while-logic.md). (The original itself would
 accept an empty `if chance ...:` section with only a load
 warning, which could encode the negation; skript-ts chooses
 the explicit build error over emitting warning-generating

@@ -95,7 +95,14 @@ clicking through a live GUI; see the development log):
   Skript, an item given to a full inventory
   **vanishes** (probed on Skript 2.17.1; `examples/giveoverflow.ts` and
   `examples/behavior/giveoverflow.behavior.ts` pin
-  both).
+  both). Plain `give(player, name, amount)` differs from
+  `giveItem` here: what does not fit **vanishes in both
+  runtimes** — the engine discards the un-fitted remainder
+  of `give()` instead of dropping it (measured in the
+  engine; the same suite's second phase pins both modes).
+  Shops and rewards that must not lose the overflow should
+  use `giveItem`, whose engine remainder lands at the
+  player's feet.
 - **Hidden item tags (engine-only)**: names and lore
   can be faked by a modified client, so authenticity
   markers live in the item's PersistentDataContainer,

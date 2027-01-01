@@ -1065,6 +1065,44 @@ async function main(): Promise<number> {
     }
   }
 
+  // Behavior tests need mineflayer (an optional peer dependency).
+  // For `verify`, resolve it once, before any stage runs, so a
+  // missing install stops here with the install command instead
+  // of booting the server and then failing every suite with the
+  // same error. Only when suites will actually run: --no-behavior,
+  // an empty --suites selection and a --fast sample of none never
+  // connect a bot, and `build` never does either (it shares this
+  // path to the stages below). (The container path above re-runs
+  // this CLI inside the container, where the same check applies.)
+  if (
+    opts.command === "verify" &&
+    opts.behavior &&
+    selectBehaviorSuites(namedSuites, opts.fast).length > 0
+  ) {
+    const { assertMineflayerAvailable } = await import("./behavior.js");
+    try {
+      await assertMineflayerAvailable();
+    } catch (err) {
+      // As on the container path above, --json still gets its one
+      // result document instead of a bare stderr line.
+      if (opts.json) {
+        const message = err instanceof Error ? err.message : String(err);
+        const result: RunResult = {
+          command: opts.command,
+          mode: opts.engine ? "engine" : "skript",
+          ok: false,
+          durationMs: Date.now() - startedAt,
+          stages: [{ name: "Behavior tests", status: "failed", durationMs: 0, errors: [message] }],
+          skriptErrors: [],
+          behavior: [],
+          warnings: [],
+        };
+        console.log(JSON.stringify(result, null, 2));
+      }
+      throw err;
+    }
+  }
+
   // Under --json, stdout must carry exactly one JSON document.
   // Libraries that log through console.log would land in front of
   // it and break parsing — mineflayer prints bot errors that way
@@ -1306,9 +1344,9 @@ async function main(): Promise<number> {
       await runStage("Behavior tests", async (h) => {
         if (build === null) throw new Error("build result missing");
         if (behaviorFiles.length === 0) return { note: "no tests (treated as skipped)" };
-        // Loaded only here: behavior.js pulls in mineflayer (lazily,
-        // at connect), and no other command should pay for it
-        // (feedback A2).
+        // Loaded only for this stage: mineflayer itself stays a
+        // lazy import at connect (loadMineflayer), and no other
+        // command should pay for either (feedback A2).
         const { createBehaviorContext } = await import("./behavior.js");
         const ctx = createBehaviorContext({
           host: "127.0.0.1",

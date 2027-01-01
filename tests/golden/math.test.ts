@@ -79,11 +79,13 @@ describe("randomness (phase 28)", () => {
       /no negated \.sk form/,
     );
   });
-  it("chance heads a while loop; its negation is rejected", () => {
+  it("chance heads a while loop, and so does its negation", () => {
     expect(emit(script(onJoin([whileLoop(chance(num(0.5)), [broadcast(str("tick"))])])))).toBe(
       'on join:\n    while chance of 0.5:\n        broadcast "tick"\n',
     );
-    expect(() => whileLoop(not(chance(num(0.5))), [])).toThrow(RangeError);
+    expect(emit(script(onJoin([whileLoop(not(chance(num(0.5))), y)])))).toContain(
+      "    while (whether (whether chance of 0.5) is false) is true:\n",
+    );
   });
 });
 

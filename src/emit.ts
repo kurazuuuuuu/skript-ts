@@ -10,7 +10,6 @@ export {
   ENGINE_ONLY_FILTER_SLOTS,
   engineOnlyEvents,
   engineOnlyKinds,
-  leafCondKinds,
 } from "./emit-core.js";
 
 installEmitters(Object.values(features));

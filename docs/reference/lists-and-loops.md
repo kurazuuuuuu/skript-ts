@@ -156,10 +156,8 @@ index. `loopRange` is inclusive and descends when the start is
 greater than the end (`numbers from 4 to 2` yields 4, 3, 2).
 
 `whileLoop` re-evaluates its condition before every iteration.
-The head accepts a leaf condition or `not(leaf)` only: a `while`
-head cannot be lowered to control flow the way an `if` can, and
-Skript has no textual conjunction (the phase-11 finding), so the
-builder rejects `and`/`or`/`not` of a composite at build time.
+Any condition works, with `and()`, `or()` and `not()` as well; see
+[Logic in while loops](while-logic.md) for how they are written.
 A boolean expression is accepted as the head too: it lowers to
 the leaf `equals(expr, true)` (see [Conditions](conditions.md)), emitted
 as `while <expr> is true:`.

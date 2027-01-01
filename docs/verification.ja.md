@@ -22,6 +22,10 @@ README から移設しました。
    `server/plugins/Skript/scripts/` へ再生成できます。全サンプルの
    配置は CLI の `build --deploy` と `verify` が行います。
 
+まだどのテストも確かめていない違いは、手元で探します。
+[tools/parity](parity.ja.md) は、自動で作った1つのプログラムを両方の
+モードで動かし、違う結果を並べます。
+
 ## ビルド／検証 CLI
 
 `bin/skript-ts.mjs`（プロジェクトルートで実行）がパイプライン全体を
@@ -47,6 +51,10 @@ bin/skript-ts.mjs init [フォルダー] [--json]
 （`file:../skript-ts` — 現在の配布形態です。プロジェクトの隣にこの
 リポジトリを clone して一度ビルドしてください）です。オフラインで作業する
 場合はローカルの pack（`npm pack` の tarball）に置き換えてください。
+skript-ts を pnpm 11 以降で入れると、依存のビルドスクリプトが
+承認されるまで `ERR_PNPM_IGNORED_BUILDS` で一度止まります。`pnpm approve-builds` を
+実行して esbuild（tsx が使うもの）を承認するか、あらかじめプロジェクトの
+`pnpm-workspace.yaml` で許可してください（`allowBuilds: { esbuild: true }`）。
 
 CLI の実行基盤（tsx ローダーと TypeScript コンパイラ）は
 skript-ts パッケージ自身から解決します。そのため skript-ts を
