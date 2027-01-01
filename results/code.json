@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ba6a6dd941d426c44b29e2f5b0ce7a0e6a6791278584265fcf5d31027ef00214",
+  "summary": "`tests/verify-affected.test.ts` の差分を、`.github/scripts/verify-affected.ts` と `verify-suites.ts` に照らして確認しました。本物の見本で固定していたスイート名の完全一致は外れています。代わりに、命令一覧の完全一致、見本から導いたスイート集合との一致、代表スイートの確認、小さな4つのプログラムでの固定の期待値が入りました。理由は `## 概要` に書かれていて、テストの skip や削除は無く、関所を緩める変更とは判断していません。テストの実行はこの判定では行っていません。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 79217,
+    "outputTokens": 2189,
+    "durationMs": 16737
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 129,
+        "files": [
+          "tests/verify-affected.test.ts"
+        ]
+      }
+    ]
+  }
+}
