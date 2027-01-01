@@ -26,7 +26,7 @@ Skript 2.17.1 に対してプローブで裏取りしました
   `location(x, y, z, { world, yaw, pitch })` は位置に[向き](facing.ja.md)も
   持たせます。その場所へのテレポートはエンティティをそちらへ向けます。印字は `x: <x>, y: <y>,
   z: <z>, yaw: <yaw>, pitch: <pitch> in
-  '<ワールド>'` です。`xOf` / `yOf` / `zOf` は
+  '<ワールド>'` です(ワールドなしの位置は、その部分を落とします。両方のランタイムで測定済み)。`xOf` / `yOf` / `zOf` は
   座標を読みます（`x-coordinate of ...`）。
   `offsetLocation(loc, dx, dy, dz)` はベクトルで
   位置をずらします（`%location% ~ vector(...)`）。

@@ -241,7 +241,13 @@ clicking through a live GUI; see the development log):
   an out-of-range slot has no value) — and
   `setSlot(inv, slot, item)` writes one — a player used
   as the inventory means their own inventory, and a
-  valueless item clears the slot. `openInventory(player,
+  valueless item clears the slot. An item with no item form
+  (`wall torch`, `potted allium`) clears it too, as in
+  Skript (probed): it is a value in Skript, but writing it
+  to a slot, the equipment or the cursor leaves air there,
+  and giving one hands over nothing. The same goes for an
+  unset value — there is no warning either way, so a slot
+  you mean to keep is only written with a real item. `openInventory(player,
   inv)` shows an inventory value; `openGui(player,
   rows[, title])` builds and opens a chest GUI in one
   statement; `closeInventory(player)` closes the view.

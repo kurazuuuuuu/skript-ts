@@ -1,12 +1,15 @@
 import {
   canHoldItem,
   command,
+  equipmentOf,
   fmt,
   giveItem,
   hasItem,
   ifElse,
+  isSet,
   item,
   itemCountIn,
+  localVar,
   not,
   num,
   player,
@@ -14,7 +17,11 @@ import {
   removeItem,
   script,
   send,
+  setEquipment,
+  setSlot,
+  slotItem,
   str,
+  typeOf,
   withAmount,
   withName,
 } from "../src/index.js";
@@ -121,6 +128,51 @@ export const inventoryScript: Script = script(
     // exists (partial remove, never an error).
     removeItem(player(), withAmount(item("diamond"), num(100))),
     send(player(), fmt("invpartial: count=", itemCountIn(player(), item("diamond")))),
+  ]),
+  // A name with no item form ("wall torch") written to a slot,
+  // the equipment or by give: what the slot holds afterwards
+  // (issue #269, measured in both runtimes).
+  command("invwall", null, [
+    setSlot(player(), num(0), item("diamond")),
+    send(player(), fmt("invwall: slot0=", typeOf(slotItem(player(), num(0))))),
+    setSlot(player(), num(0), item("wall torch")),
+    ifElse(
+      isSet(slotItem(player(), num(0))),
+      [
+        send(
+          player(),
+          fmt("invwall: after-wall slot0 set type=", typeOf(slotItem(player(), num(0)))),
+        ),
+      ],
+      [send(player(), str("invwall: after-wall slot0 unset"))],
+    ),
+    setSlot(player(), num(0), item("diamond")),
+    setSlot(player(), num(0), localVar("nothing")),
+    ifElse(
+      isSet(slotItem(player(), num(0))),
+      [
+        send(
+          player(),
+          fmt("invwall: after-unset slot0 set type=", typeOf(slotItem(player(), num(0)))),
+        ),
+      ],
+      [send(player(), str("invwall: after-unset slot0 unset"))],
+    ),
+    setEquipment(player(), "mainhand", item("diamond")),
+    setEquipment(player(), "mainhand", item("wall torch")),
+    ifElse(
+      isSet(equipmentOf(player(), "mainhand")),
+      [
+        send(
+          player(),
+          fmt("invwall: after-wall-equip set type=", typeOf(equipmentOf(player(), "mainhand"))),
+        ),
+      ],
+      [send(player(), str("invwall: after-wall-equip unset"))],
+    ),
+    giveItem(player(), item("wall torch")),
+    send(player(), fmt("invwall: give-wall torch-count=", itemCountIn(player(), item("torch")))),
+    send(player(), str("invwall: done")),
   ]),
   command("invremoveall", null, [
     removeAllItems(player(), item("diamond")),

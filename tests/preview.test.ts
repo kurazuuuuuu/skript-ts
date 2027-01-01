@@ -706,7 +706,10 @@ describe("choosing what to preview", () => {
   it("shows the paint example completely", () => {
     const result = evaluate([{ name: "paint.ts", script: paintScript }], { at: [0, 64, 0] });
     expect(blocks(result)).toHaveLength(98);
-    expect(result.skipped).toEqual([]);
+    // The one paint whose far corner has no world paints
+    // nothing in the engine, so the preview skips just it.
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]?.what).toBe("paint");
   });
 });
 

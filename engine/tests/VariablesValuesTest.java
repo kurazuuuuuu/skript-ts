@@ -152,6 +152,19 @@ public final class VariablesValuesTest {
         check(warnings.size() == 1 && warnings.get(0).contains("{a}"), "and is reported (got " + warnings + ")");
         check(loaded.keysWithPrefix("list::").isEmpty(), "a world that is gone leaves no empty entry");
 
+        // A worldless location (world written as "") comes back
+        // worldless instead of vanishing (issue #283).
+        String worldless = "{\"__location\":true,\"world\":\"\",\"x\":1.5,\"y\":2,\"z\":3,\"yaw\":10,\"pitch\":20}";
+        Files.writeString(file, "{\"wl\":" + worldless + "}");
+        loaded.load();
+        check(loaded.get("wl") instanceof Location wl && wl.getWorld() == null
+                        && wl.getX() == 1.5 && wl.getYaw() == 10f && wl.getPitch() == 20f,
+                "a worldless location is kept across a restart: " + loaded.get("wl"));
+        check("x: 1.5, y: 2, z: 3, yaw: 10, pitch: 20"
+                        .equals(Texts.stringify(new Location(null, 1.5, 2, 3, 10, 20))),
+                "a worldless location prints without a world: "
+                        + Texts.stringify(new Location(null, 1.5, 2, 3, 10, 20)));
+
         // ... and stay in the file until a script says otherwise.
         String gone = "{\"__world\":true,\"name\":\"gone\"}";
         String goneLocation = "{\"__location\":true,\"world\":\"gone\",\"x\":1.5,\"y\":2,\"z\":3,\"yaw\":0,\"pitch\":0}";

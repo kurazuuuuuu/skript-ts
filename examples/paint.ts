@@ -4,6 +4,7 @@ import {
   cuboid,
   cylinder,
   item,
+  location,
   locationOf,
   localVar,
   noiseFill,
@@ -113,5 +114,16 @@ export const paintScript: Script = script(
     set(localVar("c"), offsetLocation(locationOf(player()), num(-3), num(0), num(3))),
     paint(cylinder(localVar("c"), num(1), num(3)), uniformFill(item("cobblestone"))),
     send(player(), str("paint tower done")),
+  ]),
+  // A corner with no world: nothing is painted (issue #283).
+  command("paintnowhere", null, [
+    paint(
+      cuboid(
+        offsetLocation(locationOf(player()), num(0), num(2), num(0)),
+        location(302, -56, 302, { world: localVar("noworld") }),
+      ),
+      uniformFill(item("stone")),
+    ),
+    send(player(), str("paint nowhere done")),
   ]),
 );
