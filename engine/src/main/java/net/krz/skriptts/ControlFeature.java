@@ -2,13 +2,20 @@ package net.krz.skriptts;
 
 import net.krz.skriptts.Engine.Ctx;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
+import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Values.*;
 
 /** Control: the handlers of its node kinds, and what only they use. */
@@ -41,8 +48,10 @@ final class ControlFeature extends Feature {
             // Snapshot the entries: bodies may change the list
             // while it is being visited.
             Map<String, Object> listNode = node(stmt.get("list"));
-            if ("variableList".equals(kind(listNode)) || "localVariableList".equals(kind(listNode))) {
-                loopListStep(stmt, engine.listEntries(storeFor(listNode, ctx), str(listNode.get("name"))), 0, ctx, cont);
+            if ("itemsIn".equals(kind(listNode))) {
+                loopListStep(stmt, slots(asInventory(evalExpr(node(listNode.get("inventory")), ctx))), ctx, cont);
+            } else if ("variableList".equals(kind(listNode)) || "localVariableList".equals(kind(listNode))) {
+                loopListStep(stmt, engine.listEntries(storeFor(listNode, ctx), str(listNode.get("name"))).iterator(), ctx, cont);
             } else {
                 // Any other list-valued expression (phase 28:
                 // draggedSlots()): evaluate it once and visit
@@ -54,7 +63,7 @@ final class ControlFeature extends Feature {
                         entries.add(new AbstractMap.SimpleEntry<>((double) (i + 1), values.get(i)));
                     }
                 }
-                loopListStep(stmt, entries, 0, ctx, cont);
+                loopListStep(stmt, entries.iterator(), ctx, cont);
             }
         });
         on.statement("loopTimes", (stmt, ctx, cont) -> {
@@ -77,7 +86,8 @@ final class ControlFeature extends Feature {
             // Handled in execRange too, like "wait".
             cont.run());
         on.expression("loopPlayer", (expr, ctx) -> ctx.loopPlayer);
-        on.expression("loopValue", (expr, ctx) -> ctx.loopValue);
+        on.expression("loopValue", (expr, ctx) ->
+                ctx.loopValue instanceof Supplier<?> slot ? slot.get() : ctx.loopValue);
         on.expression("loopIndex", (expr, ctx) -> ctx.loopIndex);
     }
 
@@ -118,27 +128,41 @@ final class ControlFeature extends Feature {
         cont.run();
     }
 
-    private void loopListStep(Map<String, Object> stmt, List<Map.Entry<Object, Object>> entries, int idx, Ctx ctx, Runnable cont) {
-        int i = idx;
-        while (i < entries.size()) {
-            Map.Entry<Object, Object> entry = entries.get(i);
+    private void loopListStep(Map<String, Object> stmt, Iterator<Map.Entry<Object, Object>> entries, Ctx ctx, Runnable cont) {
+        while (entries.hasNext()) {
+            Map.Entry<Object, Object> entry = entries.next();
             Ctx inner = ctx.copy();
             inner.loopValue = entry.getValue();
             inner.loopIndex = entry.getKey();
-            final int next = i + 1;
             final boolean[] invoked = { false };
             final boolean[] inCall = { true };
             engine.execRange(list(stmt.get("body")), 0, inner, () -> {
                 if (invoked[0]) return;
                 invoked[0] = true;
                 if (inCall[0]) return;
-                loopListStep(stmt, entries, next, ctx, cont);
+                loopListStep(stmt, entries, ctx, cont);
             });
             inCall[0] = false;
             if (!invoked[0]) return;
-            i = next;
         }
         cont.run();
+    }
+
+    /**
+     * The slots of an inventory that hold something, for a loop. Skript looks at each slot when its turn comes,
+     * and loop-value stays the slot (both probed): a change made by the body shows in what is read after it.
+     */
+    private static Iterator<Map.Entry<Object, Object>> slots(Inventory inv) {
+        return IntStream.range(0, inv == null ? 0 : inv.getSize())
+                .filter(slot -> normalizeItem(inv.getItem(slot)) != null)
+                .<Map.Entry<Object, Object>>mapToObj(slot ->
+                        new AbstractMap.SimpleEntry<>(null, (Supplier<Object>) () -> slotItem(inv, slot)))
+                .iterator();
+    }
+
+    private static ItemStack slotItem(Inventory inv, int slot) {
+        ItemStack stack = inv.getItem(slot);
+        return stack == null ? new ItemStack(Material.AIR, 0) : stack.clone();
     }
 
     private void loopTimesStep(Map<String, Object> stmt, double count, long value, Ctx ctx, Runnable cont) {

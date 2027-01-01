@@ -85,6 +85,15 @@ spark:
   enabled: false
 YAML
 
+# Paper kicks a player who sends commands in quick succession, which is
+# what the bots do. Excluding "/" exempts every command.
+cat >"$server/spigot.yml" <<'YAML'
+commands:
+  enable-spam-exclusions: true
+  spam-exclusions:
+  - /
+YAML
+
 # The HTTP behavior suite fetches from a stub on loopback, which the
 # engine's URL policy refuses unless this is on.
 echo '{ "http": { "allowPrivateAddresses": true } }' >"$server/plugins/skript-ts/config.json"

@@ -17,10 +17,21 @@ public final class Json {
     }
 
     public static Object parse(String text) {
+        return parse(text, null);
+    }
+
+    /**
+     * Like {@link #parse(String)}, for a result that stays in memory:
+     * equal texts, names of members included, are one object each,
+     * the same one as a literal in the engine's own code. So a lookup
+     * such as {@code node.get("kind")} compares no characters.
+     * The map collects them, and can be passed on to further files.
+     */
+    static Object parse(String text, Map<String, String> shared) {
         if (text == null) {
             throw new JsonException("Unexpected null input at offset 0");
         }
-        Parser parser = new Parser(text);
+        Parser parser = new Parser(text, shared);
         Object value = parser.parseValue();
         parser.skipWhitespace();
         if (parser.pos < parser.text.length()) {
@@ -264,10 +275,13 @@ public final class Json {
 
     private static final class Parser {
         final String text;
+        /** Every text read so far, by itself; null to keep each on its own. */
+        final Map<String, String> shared;
         int pos;
 
-        Parser(String text) {
+        Parser(String text, Map<String, String> shared) {
             this.text = text;
+            this.shared = shared;
             this.pos = 0;
         }
 
@@ -313,7 +327,10 @@ public final class Json {
         private Object parseObject() {
             pos++; // consume '{'
             skipWhitespace();
-            LinkedHashMap<String, Object> map = new LinkedHashMap<>();
+            // Most objects of a script have two to four members, and
+            // there are tens of thousands of them: start small. (Half
+            // of this would make the names collide and reads slower.)
+            LinkedHashMap<String, Object> map = new LinkedHashMap<>(8);
             if (pos < text.length() && text.charAt(pos) == '}') {
                 pos++;
                 return map;
@@ -375,6 +392,7 @@ public final class Json {
                 }
                 fail(pos, "Expected ',' or ']'");
             }
+            list.trimToSize();
             return list;
         }
 
@@ -388,7 +406,9 @@ public final class Json {
                 char c = text.charAt(pos);
                 if (c == '"') {
                     pos++;
-                    return sb.toString();
+                    String string = sb.toString();
+                    if (shared == null) return string;
+                    return shared.computeIfAbsent(string, String::intern);
                 }
                 if (c == '\\') {
                     pos++; // consume backslash

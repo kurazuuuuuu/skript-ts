@@ -68,10 +68,15 @@ export default script(
   home.
 - `summonActor` loads the chunk if need be. With nobody there the actor
   goes again at once, so send a player there in the same handler.
-- It moves like any other entity of its type. `setAi(self, false)` keeps
-  a mob in its place. Mannequins with a home cannot be pushed.
+- It moves like any other entity of its type, and players can take it
+  along with a lead or a boat. `setAi(self, false)` keeps a mob in its
+  place. Mannequins with a home cannot be pushed.
+- A mob that has just appeared does not obey `moveTo` yet. In `onSpawn`,
+  put `wait(2, "ticks")` before it.
 - Hostile mobs stay in peaceful difficulty, and no actor despawns far
-  from players, turns into another entity or fits into a bucket.
+  from players or turns into another entity. Nor does it get into a
+  bucket, onto a shoulder (parrots), into a hive (bees) or into stone
+  (silverfish), and a copper golem does not become a statue.
 - An actor that can be killed drops its loot each time.
 - A copy made with `/summon`, including its `BukkitValues`, stays until
   its chunk loads again or the scripts are reloaded.
@@ -91,3 +96,5 @@ defineActor("sign", { type: "text display", at: [10.5, 66.5, -3.5] }, (self) => 
 A display that is mounted on an actor stays behind when the actor dies or
 is taken away, but is lost when the chunk unloads. Give it a home of its
 own as above, or remove it yourself and mount a new one in `onSpawn`.
+The same goes for every other entity that rides an actor, such as a
+villager in a boat.

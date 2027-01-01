@@ -1,12 +1,16 @@
 package net.krz.skriptts;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
 /**
  * Unit checks for Json, run by engine/test.sh: whole numbers are
  * written as Formatter writes them with "%.0f", which was how all of
- * them were written and what the stored variables depend on.
+ * them were written and what the stored variables depend on; and
+ * sharing equal texts changes nothing about what is read.
  */
 public final class JsonTest {
     private static int failures = 0;
@@ -37,8 +41,23 @@ public final class JsonTest {
         check(Json.write(-0.0).equals("-0"), "and the negative zero with its sign");
     }
 
+    private static void sharesTexts() {
+        String text = "{\"kind\":\"kind\",\"a\":[{\"kind\":\"text\",\"value\":\"\\u0061\"},[],{}],\"b\":{\"a\":1,\"c\":null}}";
+        Map<String, String> shared = new HashMap<>();
+        Object first = Json.parse(text, shared);
+        Object second = Json.parse("[\"text\",\"a\"]", shared);
+        check(first.equals(Json.parse(text)) && Json.write(first).equals(Json.write(Json.parse(text))),
+                "with shared texts, the same is read in the same order");
+        Map<?, ?> root = (Map<?, ?>) first;
+        Map<?, ?> inner = (Map<?, ?>) ((List<?>) root.get("a")).get(0);
+        check(root.keySet().iterator().next() == root.get("kind") && inner.get("kind") == ((List<?>) second).get(0)
+                && inner.get("value") == ((List<?>) second).get(1), "equal texts are one object, across files, too");
+        check(root.get("kind") == "kind", "the same as a literal");
+    }
+
     public static void main(String[] args) {
         writesWholeNumbers();
+        sharesTexts();
 
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");

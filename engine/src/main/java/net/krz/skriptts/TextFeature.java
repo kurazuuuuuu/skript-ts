@@ -80,6 +80,8 @@ final class TextFeature extends Feature {
                 s -> s.toUpperCase(Locale.ROOT)));
         on.expression("lowerCase", (expr, ctx) -> mapText(evalExpr(node(expr.get("target")), ctx),
                 s -> s.toLowerCase(Locale.ROOT)));
+        on.expression("parseNumber", (expr, ctx) ->
+                evalExpr(node(expr.get("target")), ctx) instanceof String s ? NumberText.parse(s) : null);
         on.expression("splitText", (expr, ctx) -> {
             Object delim = evalExpr(node(expr.get("delimiter")), ctx);
             if (!(delim instanceof String d)) return null;

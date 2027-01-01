@@ -79,6 +79,8 @@ describe("actors (engine-only)", () => {
     }
     expect(() => defineActor("a", { type: "iron-golem" })).toThrow(/entity type/);
     expect(() => defineActor("a", { at: [0, Number.NaN, 0] })).toThrow(/at must be/);
+    // @ts-expect-error A place has at most five numbers.
+    expect(() => defineActor("a", { at: [0, 0, 0, 0, 0, 0] })).toThrow(/at must be/);
     expect(() => defineActor("a", { world: "town" })).toThrow(/world belongs to at/);
     expect(() => defineActor("a", { type: "villager", skin: "jeb_" })).toThrow(/mannequin/);
     expect(() => defineActor("a", { skin: "not a name" })).toThrow(/player name/);
