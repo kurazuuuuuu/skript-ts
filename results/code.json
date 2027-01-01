@@ -1,0 +1,119 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2b41dc104eb3d399a82db151127b63902ac63694e711be78c4ac281e3c241eab",
+  "summary": "エンジンの PluginApis・PluginCall・拡張の登録、TypeScript の definePluginApi と IR、CLI の配備、テスト、見本、文書を確認し、Crit に当たるものは見つかりませんでした。エンジン専用で .sk の出力は変わらず、golden やテストを緩める変更もありません。Major は 3 件で、値の無い text 引数が空文字で渡ること、Skript モードの配備で利用者の Vault.jar が消えること、同じ namespace の再宣言で呼び出しが黙って差し替わることです。Minor と nit は 1 件ずつです。実サーバーの検証は本文によると載せ直す前のもので、載せ直した後の結果は CI 待ちです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "値の無い text 引数が空文字で API に渡る",
+      "detail": "PluginCall.run は text 型の引数を call.text(name) で読んでいます。ExtCall.text は式ノードに対して renderText を使い、文字列リテラルと format 以外は stringify(evalExpr(...)) になります。Texts.stringify(null) は \"\" を返すので、未設定の変数を渡しても value == null にならず、プラグインが呼ばれます。docs/reference/plugin-apis(.ja).md の「引数に値が無いときは、何も呼びません」と、run の javadoc に反します。PluginApisTest の「値が無ければ呼ばない」は number だけで、偽の Call を使うため気づけません。Feature.textOrNull と同じ判定にする必要があります。",
+      "failureScenario": "text 引数を取る文 (権限やグループ名の付与・削除など) に未設定の変数を渡すと、呼ばれないはずのメソッドが \"\" を引数にして実行されます。",
+      "file": "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+      "line": 394
+    },
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "Skript モードの配備で利用者の Vault.jar が消える",
+      "detail": "uninstallEngine の削除対象に VAULT_SANDBOX_JAR (plugins/Vault.jar) が加わりました。この関数は --engine を付けない verify と build --deploy の Deploy 段で、どのプロジェクトでも呼ばれます。Vault.jar が本ツールの置いたものかは確かめていません。Vault.jar は公式配布のファイル名そのもので、definePluginApi を試す利用者や、Skript で経済アドオンを使う利用者は自分で置きます。本文の「利用者のサーバーにも入りません」という前提にも、削除は含まれていません。",
+      "failureScenario": "利用者が server/plugins に Vault.jar を置いてから、--engine なしの verify か build --deploy --server-dir を実行すると、Vault.jar が削除され、経済を使うスクリプトが動かなくなります。",
+      "file": "src/cli/engine.ts",
+      "line": 213
+    },
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "同じ namespace の再宣言で呼び出しが黙って差し替わる",
+      "detail": "buildProject は全モジュールを import してから IR を出力します。definePluginApi は declared.set(ns, ...) と registry の削除で前の宣言を丸ごと置き換え、toIr の pluginApiRecord は最後の宣言から call を引きます。別々のファイルが同じ namespace で同名の構文を違う call にすると、先のスクリプトの IR にも後の call が入ります。エンジン側の「食い違い」の確認は、両方の IR が同じ内容になるため働きません。文書の「Two declarations of the same namespace must not contradict each other」はビルド時には守られていないので、食い違う再宣言はビルドで弾く必要があります。",
+      "failureScenario": "a.ts が economy.take を withdrawPlayer、b.ts が同じ名前を depositPlayer で宣言すると、警告なしに a.ts のコマンドがお金を引かずに増やします。",
+      "file": "src/plugin-api.ts",
+      "line": 257
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "読み込みを断ったスクリプトの宣言が残る",
+      "detail": "PluginApis.declare は、namespace を byNamespace に入れて構文を順に足します。途中で断った場合や、後の extensions.checkScript で断った場合も、登録は残ります。後に読むスクリプトは、読み込まれていないスクリプトの宣言と比較されます。",
+      "failureScenario": "a.ir.json が合わないメソッドで断られたあと、同じ namespace を別の対象や定義で使う正しい b.ir.json も「another script declares ...」で断られます。",
+      "file": "engine/src/main/java/net/krz/skriptts/PluginApis.java",
+      "line": 106
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "試験用プラグインのソースが npm の配布物に入る",
+      "detail": "package.json の files は engine を含み、除くのは engine/build と engine/libs だけです。そのため engine/test-plugin/ のソースは npm パッケージに入ります。本文の「配布物にも入りません」と合わせるなら、\"!engine/test-plugin\" を足すか、記述を「jar は配布しない」に直してください。build.sh がこのソースをコンパイルする点も合わせて考える必要があります。",
+      "failureScenario": "npm から入れた利用者の node_modules に、試験用の経済プラグインのソースが含まれます。",
+      "file": "engine/build.sh",
+      "line": 118
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 1202724,
+    "outputTokens": 14830,
+    "durationMs": 103763
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "src",
+          "docs",
+          "tests",
+          "examples",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 2318,
+        "files": [
+          "engine/build.sh",
+          "engine/fetch-libs.sh",
+          "engine/libs/Vault-1.7.3.jar.sha512",
+          "engine/src/main/java/net/krz/skriptts/Extensions.java",
+          "engine/src/main/java/net/krz/skriptts/PluginApis.java",
+          "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/test-plugin/plugin.yml",
+          "engine/test-plugin/src/net/krz/skriptts/testplugin/TestEconomy.java",
+          "engine/test-plugin/src/net/krz/skriptts/testplugin/TestPlugin.java",
+          "engine/test.sh",
+          "engine/tests/ExtensionsTest.java",
+          "engine/tests/PluginApisTest.java",
+          "engine/tests/pluginapis/Compass.java",
+          "engine/tests/pluginapis/Direction.java",
+          "engine/tests/pluginapis/Shop.java",
+          "engine/tests/pluginapis/impl/Engine.java",
+          "src/capabilities.ts",
+          "src/cli.ts",
+          "src/cli/engine.ts",
+          "src/extension.ts",
+          "src/index.ts",
+          "src/ir.ts",
+          "src/plugin-api.ts",
+          "docs/addon-inventory.md",
+          "docs/capabilities.md",
+          "docs/changelog/plugin-apis.md",
+          "docs/engine.md",
+          "docs/extensions.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/plugin-apis.ja.md",
+          "docs/reference/plugin-apis.md",
+          "docs/verification.md",
+          "tests/engine.test.ts",
+          "tests/plugin-api.test.ts",
+          "examples/behavior/vault.behavior.ts",
+          "examples/vault.ts",
+          "skills/skript-ts/semantics.md"
+        ]
+      }
+    ]
+  }
+}
