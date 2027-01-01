@@ -41,6 +41,8 @@ final class ScoresFeature extends Feature implements Listener {
     }
 
     private final Map<UUID, Listening> listeners = new HashMap<>();
+    /** Whose quit event is running now: the engine took their music away already, so a play there must not bring it back. */
+    private final Set<UUID> quitting = new HashSet<>();
     private Map<String, ScoreDeck.Score> scores = Map.of();
     /** The registry's sounds by key; null for one that only a resource pack has. */
     private final Map<String, Sound> sounds = new HashMap<>();
@@ -87,7 +89,7 @@ final class ScoresFeature extends Feature implements Listener {
             if (warned.add(id)) logger.warning("skript-ts: no score '" + id + "' is defined");
             return;
         }
-        if (player == null || !player.isOnline()) return;
+        if (player == null || !player.isOnline() || quitting.contains(player.getUniqueId())) return;
         listeners.computeIfAbsent(player.getUniqueId(), uuid -> new Listening(player)).deck.play(score,
                 (int) measures(call, "from"), call.text("follow"), measures(call, "fadeIn"),
                 (int) measures(call, "delay"));
@@ -178,7 +180,13 @@ final class ScoresFeature extends Feature implements Listener {
     }
 
     @Override
+    void playerJoins(Player player) {
+        quitting.remove(player.getUniqueId());
+    }
+
+    @Override
     void playerQuits(Player player) {
         listeners.remove(player.getUniqueId());
+        quitting.add(player.getUniqueId());
     }
 }

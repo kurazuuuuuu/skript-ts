@@ -91,6 +91,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   (engine-only)
 - [Filling boxes](reference/fill-blocks.md) — many blocks in one
   statement (engine-only)
+- [Block states as text](reference/block-state.md) — read and
+  write a block's state (engine-only)
 - [World borders](reference/world-border.md) — size and center, at once or
   over a time
 - [World paint](reference/paint.md) — shapes and fills

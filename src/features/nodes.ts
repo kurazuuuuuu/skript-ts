@@ -6,6 +6,7 @@ export type FeatureNodes =
   | import("./audio/ast.js").Nodes
   | import("./block-changes/ast.js").Nodes
   | import("./block-events/ast.js").Nodes
+  | import("./block-state/ast.js").Nodes
   | import("./block-watch/ast.js").Nodes
   | import("./bossbars/ast.js").Nodes
   | import("./choices/ast.js").Nodes

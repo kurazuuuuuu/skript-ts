@@ -121,6 +121,10 @@ public final class PluginApisTest {
         equal(run("text", two, method("which", arg("n"))), "double", "double comes before int");
         equal(run("text", two, method("which", arg("n", "int"))), "int", "the Java type chooses the other");
         equal(run("text", Map.of("t", "a"), method("which", arg("t"))), "String", "a text takes the String method");
+        equal(run("text", Map.of("t", "x§a§b"), method("echo", arg("t"))), "x",
+                "a text argument drops its trailing color codes (issue #262)");
+        equal(run("text", Map.of("t", "§cx§a"), method("echo", arg("t"))), "§cx",
+                "only the trailing codes go");
         equal(run("text", Map.of("t", 2.5), method("which", arg("t"))), "String", "a number as text is rendered");
         equal(run("number", Map.of("n", 2.5), method("half", arg("n"))), 1.25, "a number comes back as a Double");
         equal(run("number", none, method("price")), 12.3, "a float keeps the number it is written as");

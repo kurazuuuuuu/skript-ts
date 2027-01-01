@@ -309,8 +309,11 @@ unit tests, the pixels are a manual check, as with glyphs.
 `tests/resourcepack.test.ts` pins the validation, the exact space
 provider JSON (including the mirrored `minecraft:default` copy, a
 negative ascent, the ±1–128 set, and a spaces-only pack),
-`tests/fontchar-resolve.test.ts` pins the allocation order after
-the glyphs and the resolution of spaces into text, and
+`tests/fontchar-resolve.test.ts` pins the resolution of glyphs
+and spaces into text and the sample's golden output (its
+allocation-order check rebuilds the request order in the test
+itself, so it does not by itself pin the build's own glyphs-first
+ordering), and
 `tests/rp5.test.ts` pins `checkPack` accepting a valid space
 provider and finding a duplicated character, a non-number advance,
 a multi-character advances key, and non-object advances.

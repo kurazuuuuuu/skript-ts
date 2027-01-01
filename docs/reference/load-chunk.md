@@ -40,10 +40,12 @@ built.
   and the trigger goes on. When loading fails, the log says so, and the
   trigger goes on, too: `chunkLoaded(place)` tells.
 - Nothing is kept across a restart. A world migration
-  (`skript-ts world up`) in the same world ends the time early, for each chunk
-  as soon as it is written and for all of them at its end. The other way
-  round, the end of the time also frees a chunk that a migration is about
-  to write; do not use both on the same chunks at once.
+  (`skript-ts world up`) and `loadChunk` in the same world share each
+  chunk's hold: each side keeps its own time, and the chunk's ticket
+  comes off only when the last of them lets go. A migration writing
+  a chunk therefore does not end a `loadChunk` keep early, and a
+  `loadChunk` time running out does not free a chunk a migration is
+  still writing; the two can run on the same chunks at once.
 
 ## How long it takes
 
