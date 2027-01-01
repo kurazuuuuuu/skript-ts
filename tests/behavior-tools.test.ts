@@ -246,6 +246,13 @@ describe("console", () => {
     expect(fake.sent).toEqual(["ping_request"]);
   });
 
+  it("reads the answer of a newer server", async () => {
+    answers = { "minecraft:seed": "System chat: Seed: [1]" };
+    await t.console("time set 5");
+    expect(log.filter((line) => line.includes("Seed"))).toHaveLength(2);
+    expect(fake.sent).toEqual(["ping_request"]);
+  });
+
   it("does not wait for a bot that is gone", async () => {
     answers = { "minecraft:seed": "Seed: [1]" };
     setTimeout(() => fake.emit("kicked", "Bye"), 0);

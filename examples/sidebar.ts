@@ -70,4 +70,13 @@ export const sidebarScript: Script = script(
     send(player(), fmt("sbread: line9=", sidebarLine(player(), num(9)))),
   ]),
   command("sbclear", null, [clearSidebar(player()), send(player(), str("sbclear: done"))]),
+  // A line whose text holds a tag as text: reading it back and
+  // showing it again must not read the tag (issue #235).
+  command("sblit", null, [
+    setSidebar(player(), str("\\<red>Title"), str("\\<red>hi")),
+    send(
+      player(),
+      fmt("sblit: title=", sidebarTitleOf(player()), " line=", sidebarLine(player(), num(1))),
+    ),
+  ]),
 );

@@ -33,7 +33,11 @@ final class ContainersFeature extends Feature {
         });
         on.expression("contentsOf", (expr, ctx) -> {
             ItemStack item = toItemStack(evalExpr(node(expr.get("item")), ctx));
-            return item == null ? null : contents(item);
+            if (item == null) return null;
+            List<ItemStack> inside = contents(item);
+            // Like itemsIn: nothing inside is no value, so no
+            // comparison over it can pass vacuously (issue #235).
+            return inside.isEmpty() ? null : inside;
         });
         on.expression("withContents", (expr, ctx) -> {
             ItemStack item = toItemStack(evalExpr(node(expr.get("base")), ctx));

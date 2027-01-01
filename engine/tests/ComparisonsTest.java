@@ -37,6 +37,11 @@ public final class ComparisonsTest {
         check(true, Values.valuesEqual(mixed, List.of(3.0, 1.0)), "(3, 1) is (3, 1)");
         check(false, Values.valuesEqual(mixed, List.of(1.0, 3.0)), "(3, 1) is not (1, 3)");
         check(false, Values.valuesEqual(mixed, null), "a list is not a missing value");
+        check(false, Values.valuesEqual(List.of(), 3.0), "an empty list is not any value");
+        check(false, Values.valuesEqual(List.of(), List.of()), "an empty list is not even itself");
+        check(false, Values.valuesEqual(3.0, List.of()), "no value is an empty list");
+        check(null, Values.relation(List.of(), 0.0), "an empty list has no order against 0");
+        check(false, Values.forAll(List.of(), 1.0, (a, b) -> true), "forAll over an empty list never holds");
 
         if (failures > 0) throw new AssertionError(failures + " checks failed");
     }

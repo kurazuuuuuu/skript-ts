@@ -70,6 +70,9 @@ final class Values {
     static boolean valuesEqual(Object a, Object b) {
         if (a == null || b == null) return false;
         if (a instanceof List<?> || b instanceof List<?>) {
+            // An empty list is no value: it equals nothing, not
+            // even another empty list (issue #235).
+            if (a instanceof List<?> la && la.isEmpty() || b instanceof List<?> lb && lb.isEmpty()) return false;
             if (a instanceof List<?> la && b instanceof List<?> lb && la.size() == lb.size()) {
                 boolean same = true;
                 for (int i = 0; same && i < la.size(); i++) same = valuesEqual(la.get(i), lb.get(i));
@@ -142,8 +145,14 @@ final class Values {
         return a.equals(b);
     }
 
-    /** Whether a comparison holds for each value of the one side with each of the other. */
+    /**
+     * Whether a comparison holds for each value of the one side with each of the other.
+     * An empty list on either side holds for nothing (an empty list
+     * is no value; without this the vacuous truth would pass every
+     * comparison, issue #235).
+     */
     static boolean forAll(Object a, Object b, java.util.function.BiPredicate<Object, Object> holds) {
+        if (a instanceof List<?> la && la.isEmpty() || b instanceof List<?> lb && lb.isEmpty()) return false;
         for (Object x : a instanceof List<?> l ? l : java.util.Collections.singletonList(a)) {
             for (Object y : b instanceof List<?> l ? l : java.util.Collections.singletonList(b)) {
                 if (!holds.test(x, y)) return false;

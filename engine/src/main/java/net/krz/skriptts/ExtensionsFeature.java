@@ -115,8 +115,14 @@ final class ExtensionsFeature extends Feature {
         public String text(String arg) {
             // A text expression renders the way builtin text slots
             // do (literals and formats are color-parsed as one text).
+            // Any other expression is the value as a text, as it
+            // was before: a missing value is "", not "<none>", and
+            // the value's own codes are kept whole (issue #235).
             Object raw = args.get(arg);
-            if (raw instanceof Map<?, ?>) return engine.renderForExtension(node(raw), ctx);
+            if (raw instanceof Map<?, ?> m) {
+                boolean text = "string".equals(m.get("kind")) || "format".equals(m.get("kind"));
+                return text ? engine.renderForExtension(node(raw), ctx) : stringify(evalExpr(node(raw), ctx));
+            }
             Object v = value(arg);
             return v == null ? null : stringify(v);
         }

@@ -90,6 +90,48 @@ describe("the plugins of this repository's own samples", () => {
     expect(deployed(layout)).toEqual([]);
   });
 
+  it("leaves a Vault.jar the user placed there", () => {
+    const layout = layoutWithVault(Buffer.alloc(0));
+    const mine = Buffer.from("the user's own vault jar\n");
+    writeFileSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR), mine);
+
+    const result = uninstallEngine(layout.rootDir, layout.serverDir);
+
+    expect(readFileSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR)).equals(mine)).toBe(true);
+    expect(result.note).toContain(`${VAULT_SANDBOX_JAR} kept`);
+  });
+
+  it("leaves even a byte-identical Vault.jar the user placed there", () => {
+    // The user's own copy of the official, pinned jar: the bytes
+    // match the pin, but this tool never deployed it (no marker), so
+    // nothing says it is ours to delete.
+    const layout = layoutWithVault(Buffer.alloc(0));
+    const vault = readFileSync(join(layout.rootDir, "engine", "libs", VAULT_LIBS_JAR));
+    writeFileSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR), vault);
+
+    uninstallEngine(layout.rootDir, layout.serverDir);
+
+    expect(existsSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR))).toBe(true);
+  });
+
+  it("leaves the test plugin jar when this tool did not deploy it", () => {
+    const layout = layoutWithVault(Buffer.alloc(0));
+    writeFileSync(join(layout.pluginsDir, TEST_PLUGIN_JAR), "the user's own jar\n");
+
+    uninstallEngine(layout.rootDir, layout.serverDir);
+
+    expect(existsSync(join(layout.pluginsDir, TEST_PLUGIN_JAR))).toBe(true);
+  });
+
+  it("leaves Vault.jar when whose it is cannot be told (no pin)", () => {
+    const layout = makeLayout(tempDir);
+    writeFileSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR), "not verifiable\n");
+
+    uninstallEngine(layout.rootDir, layout.serverDir);
+
+    expect(existsSync(join(layout.pluginsDir, VAULT_SANDBOX_JAR))).toBe(true);
+  });
+
   it("are not needed: a project without them gets none", () => {
     const layout = makeLayout(tempDir);
     installEngine(layout.rootDir, layout.serverDir, { testPlugins: true });
@@ -140,6 +182,20 @@ describe("installEngine PlaceholderAPI pin", () => {
     expect(existsSync(join(layout.pluginsDir, PAPI_SANDBOX_JAR))).toBe(false);
     // The pin is checked before the plugin set is touched.
     expect(existsSync(join(layout.pluginsDir, "skript-ts.jar"))).toBe(false);
+  });
+
+  it("removes on uninstall only the PlaceholderAPI.jar it deployed", () => {
+    const layout = makeLayout(tempDir);
+    writeFileSync(layout.papiLib, PAPI_JAR_BYTES);
+    writeFileSync(layout.papiPin, `${sha512(PAPI_JAR_BYTES)}\n`);
+    installEngine(layout.rootDir, layout.serverDir);
+    uninstallEngine(layout.rootDir, layout.serverDir);
+    expect(existsSync(join(layout.pluginsDir, PAPI_SANDBOX_JAR))).toBe(false);
+
+    const mine = Buffer.from("the user's own placeholderapi jar\n");
+    writeFileSync(join(layout.pluginsDir, PAPI_SANDBOX_JAR), mine);
+    uninstallEngine(layout.rootDir, layout.serverDir);
+    expect(readFileSync(join(layout.pluginsDir, PAPI_SANDBOX_JAR)).equals(mine)).toBe(true);
   });
 
   it("refuses to deploy when the pinned checksum file is missing", () => {

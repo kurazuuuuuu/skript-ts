@@ -1861,7 +1861,8 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
     for (;;) {
       const lines = logLines();
       for (; searched < lines.length; searched++) {
-        if (/\]: Seed: \[-?\d+\]$/.test(lines[searched] as string)) answered++;
+        // A newer server puts "System chat: " in front of its answers.
+        if (/\]: (?:System chat: )?Seed: \[-?\d+\]$/.test(lines[searched] as string)) answered++;
       }
       if (answered >= number) return;
       if (Date.now() >= deadline) {

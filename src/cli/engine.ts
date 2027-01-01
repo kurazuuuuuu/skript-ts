@@ -180,24 +180,79 @@ export function installEngine(
   }
   copyFileSync(built, join(pluginsDir, "skript-ts.jar"));
   changes.push("skript-ts.jar deployed");
+  // What this deploy puts next to the engine jar, recorded in the
+  // marker so uninstallEngine can tell our jars from the user's own
+  // (see DEPLOYED_MARKER below). Earlier deploys' entries stay until
+  // an uninstall processes them.
+  const deployed: Record<string, string> = { ...readDeployedMarker(pluginsDir) };
   if (papiLib !== null) {
     copyFileSync(papiLib, join(pluginsDir, PAPI_SANDBOX_JAR));
+    deployed[PAPI_SANDBOX_JAR] = sha512Of(papiLib);
     changes.push("PlaceholderAPI.jar deployed");
   } else {
     changes.push("PlaceholderAPI.jar not found in engine/libs; placeholder support disabled");
   }
   if (withTestPlugin) {
     copyFileSync(testPlugin, join(pluginsDir, TEST_PLUGIN_JAR));
+    deployed[TEST_PLUGIN_JAR] = sha512Of(testPlugin);
     changes.push(`${TEST_PLUGIN_JAR} deployed`);
   }
   if (withVault) {
     copyFileSync(vaultLib, join(pluginsDir, VAULT_SANDBOX_JAR));
+    deployed[VAULT_SANDBOX_JAR] = sha512Of(vaultLib);
     // A test has no business asking a website for a newer Vault.
     mkdirSync(join(pluginsDir, "Vault"), { recursive: true });
     writeFileSync(join(pluginsDir, "Vault", "config.yml"), "update-check: false\n");
     changes.push(`${VAULT_SANDBOX_JAR} deployed`);
   }
+  if (Object.keys(deployed).length > 0) {
+    writeFileSync(join(pluginsDir, DEPLOYED_MARKER), `${JSON.stringify(deployed, null, 2)}\n`);
+  }
   return { note: changes.join(", ") };
+}
+
+/**
+ * The marker `installEngine` leaves in the plugins folder: which
+ * companion jars it deployed there, by SHA-512. `uninstallEngine`
+ * removes a companion jar only when this marker records the deploy
+ * and the jar's bytes still match what was deployed. A jar the user
+ * placed there herself — Vault.jar and PlaceholderAPI.jar are also
+ * the upstream file names, and the official bytes are identical to
+ * the pinned ones — has no such marker entry for the file as it sits
+ * there, so it is kept; the same goes when the marker is missing or
+ * unreadable, when nothing can be told. False means "not provably
+ * ours"; the caller keeps it.
+ */
+const DEPLOYED_MARKER = ".skript-ts-deployed.json";
+
+function sha512Of(path: string): string {
+  return createHash("sha512").update(readFileSync(path)).digest("hex");
+}
+
+/** The companion jars the marker records as deployed, by file name. */
+function readDeployedMarker(pluginsDir: string): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(join(pluginsDir, DEPLOYED_MARKER), "utf8"));
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [name, digest] of Object.entries(parsed)) {
+      if (typeof digest === "string") out[name] = digest.toLowerCase();
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Whether the jar in the server is unchanged since this tool deployed it. */
+function isDeployedJar(pluginsDir: string, marker: Record<string, string>, name: string): boolean {
+  const digest = marker[name];
+  if (digest === undefined) return false;
+  try {
+    return sha512Of(join(pluginsDir, name)) === digest;
+  } catch {
+    return false;
+  }
 }
 
 /** Put the server back into Skript mode: remove skript-ts.jar, restore Skript.jar. */
@@ -210,11 +265,23 @@ export function uninstallEngine(rootDir: string, serverDir: string): PluginSetRe
     rmSync(engineJar);
     changes.push("skript-ts.jar removed");
   }
+  // The companion jars are removed only when they are provably the
+  // ones installEngine deployed into this folder and are unchanged
+  // since (see DEPLOYED_MARKER above); a jar the user placed there
+  // herself is never touched.
+  const marker = readDeployedMarker(pluginsDir);
   for (const name of [PAPI_SANDBOX_JAR, VAULT_SANDBOX_JAR, TEST_PLUGIN_JAR]) {
     if (!existsSync(join(pluginsDir, name))) continue;
+    if (!isDeployedJar(pluginsDir, marker, name)) {
+      changes.push(`${name} kept (not a jar skript-ts deployed)`);
+      continue;
+    }
     rmSync(join(pluginsDir, name));
     changes.push(`${name} removed`);
   }
+  // The marker has been processed either way; a later deploy writes
+  // a fresh one.
+  rmSync(join(pluginsDir, DEPLOYED_MARKER), { force: true });
   const skriptJar = join(pluginsDir, "Skript.jar");
   const skriptDisabled = skriptJar + SKRIPT_DISABLED_SUFFIX;
   if (!existsSync(skriptJar) && existsSync(skriptDisabled)) {

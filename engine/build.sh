@@ -116,11 +116,16 @@ mv build/skript-ts.jar.tmp build/skript-ts.jar
 echo "built engine/build/skript-ts.jar"
 
 # What stands in for other plugins when this repository verifies itself
-# (src/cli/engine.ts). It is not part of any release.
-rm -rf build/test-plugin
-mkdir -p build/test-plugin
-find test-plugin/src -name '*.java' | sort > build/test-plugin.txt
-"$JAVAC" -proc:none --release 21 -encoding UTF-8 -cp "$CP:$VAULT" -d build/test-plugin @build/test-plugin.txt
-cp test-plugin/plugin.yml build/test-plugin/plugin.yml
-"$JAR_CMD" --create --file build/skript-ts-test-plugin.jar -C build/test-plugin .
-echo "built engine/build/skript-ts-test-plugin.jar"
+# (src/cli/engine.ts). It is not part of any release, and the npm
+# package does not ship its sources (package.json `files`), so the
+# build from a published tarball skips it instead of failing on the
+# missing sources.
+if [ -d test-plugin/src ]; then
+    rm -rf build/test-plugin
+    mkdir -p build/test-plugin
+    find test-plugin/src -name '*.java' | sort > build/test-plugin.txt
+    "$JAVAC" -proc:none --release 21 -encoding UTF-8 -cp "$CP:$VAULT" -d build/test-plugin @build/test-plugin.txt
+    cp test-plugin/plugin.yml build/test-plugin/plugin.yml
+    "$JAR_CMD" --create --file build/skript-ts-test-plugin.jar -C build/test-plugin .
+    echo "built engine/build/skript-ts-test-plugin.jar"
+fi

@@ -5,7 +5,7 @@ import { defineBehavior } from "../../src/behavior.js";
 export default defineBehavior(async (t) => {
   if (t.mode !== "engine") return;
   const bot = await t.connect("BagBot");
-  const NEWS = /^(diamonds:|inside:|three|less|bag\w+: done|stone with)/;
+  const NEWS = /^(diamonds:|inside:|three|less|bag\w+: done|stone with|emptycmp)/;
   const expect = async (command: string, ...want: readonly string[]): Promise<void> => {
     const mark = bot.messages.length;
     const got = (): string[] => bot.messages.slice(mark).filter((m) => NEWS.test(m));
@@ -49,6 +49,7 @@ export default defineBehavior(async (t) => {
     await expect("bagkit", "stone with contents: stone");
     await expect("baglist", "inside: 5 diamond", "inside: 1 stick", "three diamonds");
     await expect("bagfull", `inside: ${27 * 64} and ${30 * 64}`);
+    await expect("bagemptycmp", "emptycmp-eq: no", "emptycmp-contains: no", "emptycmp-gt: no");
   } finally {
     bot.disconnect();
   }

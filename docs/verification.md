@@ -75,7 +75,18 @@ work without it. The engine jar is resolved in this order: an explicit
 then the jar built inside the skript-ts package — so a submodule
 consumer needs no bridge copy of the jar at the project root. The
 engine directory is chosen as a unit: the pinned PlaceholderAPI
-companion comes from the same directory as the jar.
+companion comes from the same directory as the jar. Putting the
+server back into Skript mode removes those companion jars only when
+this tool deployed them into that folder and they are unchanged
+since: the deploy records each jar's SHA-512 in a marker file
+(`plugins/.skript-ts-deployed.json`) in the folder. A `Vault.jar` or
+`PlaceholderAPI.jar` the user placed there herself — whose bytes may
+be the official, pinned ones — has no such record, so it is kept, as
+is every jar when the marker is missing. The marker is removed once
+an uninstall has processed it. Jars deployed before the marker
+existed have no record and stay until an engine-mode deploy records
+them again (or they are removed by hand); the deploy note says when
+a jar was kept.
 
 In a checkout of this repository, `verify --engine` also deploys the
 real Vault and the plugin of `engine/test-plugin/`, which gives it an
@@ -359,6 +370,27 @@ connection that waits too long for the push. The ten count both modes
 together: five suites in both modes are ten. `git push --no-verify`
 skips the hook and leaves the work to GitHub, as do pull requests from
 Dependabot and forks.
+
+Several pushes are checked at once, up to four, each in a checkout of
+its own. For two things they queue, first come first served: `pnpm
+check`, the unit tests and the engine build, which use every core, and
+the servers, whose ports and directories exist once. The AI review runs
+beside the server verification. Everything runs at a low priority
+(`nice`). If the load is above twice the number of cores at the moment
+the tests of a push are done, the next push waits with its tests until
+the server verification of that push is over, too. This is decided once,
+so a load that rises later changes nothing. The hook says how many
+pushes are ahead, a push that is killed keeps nobody waiting, and a
+commit does not queue at all when its checks, its server verification
+and its AI review (without findings) have all passed on this `main`.
+When one of them is missing, it queues again and runs only what is
+missing. Each run has a folder of its own under
+`~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long
+it took and how much of that was waiting.
+
+Should a change to the hook on `main` keep everybody from pushing, push
+its revert with `git push --no-verify`: CI then checks it, and every hook
+uses the old scripts again once it is merged.
 
 GitHub ends an SSH connection after 6 silent minutes (measured). The
 checks can take longer, also because they wait for those of another

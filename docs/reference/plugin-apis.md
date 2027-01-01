@@ -52,8 +52,12 @@ With neither `service` nor `statics`, the calls start on the plugin's
 main class. A service is looked up at every call, so it may be
 registered late or replaced.
 
-Several scripts can share one declaration by importing it. Two
-declarations of the same namespace must not contradict each other.
+Several scripts can share one declaration by importing it. Declare
+each namespace once: in one build, a second declaration of the same
+namespace that says anything different — another plugin or service, or
+a construct with another call — fails the build instead of quietly
+replacing the first. Declaring the very same thing again, as a re-read
+of a module does, is fine.
 
 ## The call
 
@@ -109,7 +113,7 @@ after `/skript-ts reload`.
 | What                                                                   | When it shows                                               |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
 | a wrong argument or type in the script                                 | type check                                                  |
-| a mistake in `call`                                                    | build                                                       |
+| a mistake in `call`, or the same namespace declared differently twice  | build                                                       |
 | the installed version has no such class or method, or with other types | load: the script is refused, the log names similar methods  |
 | the plugin throws an exception                                         | the log; the script goes on as if the plugin were not there |
 

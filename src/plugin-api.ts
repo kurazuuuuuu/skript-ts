@@ -182,10 +182,37 @@ interface Declared {
   target: { plugin: string; service?: string; statics?: string };
   /** By construct name, the record of the construct in the IR. */
   constructs: ReadonlyMap<string, { category: Category; record: Record<string, unknown> }>;
+  /** The build (round) that declared it; see beginPluginApiBuild. */
+  generation: number;
 }
 
-/** Every plugin API defined in this process, by namespace; a later one replaces an earlier. */
+/** Every plugin API defined in this process, by namespace. */
 const declared = new Map<string, Declared>();
+
+/**
+ * The current build (round) of this process. `buildProject` calls
+ * `beginPluginApiBuild` at the start of each build: `watch` rebuilds
+ * in one process, but only re-reads modules under the scripts
+ * folder. A declaration re-read this round replaces its previous
+ * round's (an edited declaration is the new truth); a declaration
+ * from an earlier round that was not re-read — one in a shared
+ * module outside the scripts folder — stays, and only two different
+ * declarations within the same round clash. Internal.
+ */
+let generation = 0;
+export function beginPluginApiBuild(): void {
+  generation++;
+}
+
+/** A stable text of a declaration part, for telling two declarations apart. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
 
 /**
  * Declare the part of another plugin's public API that a script uses, and
@@ -248,20 +275,46 @@ export function definePluginApi<
   const statements = read("statements");
   const expressions = read("expressions") as Record<string, AnyExpressionDef>;
   const conditions = { ...read("conditions"), available: { args: {} } };
+  const target = {
+    plugin: def.plugin,
+    ...(def.service === undefined ? {} : { service: def.service }),
+    ...(def.statics === undefined ? {} : { statics: def.statics }),
+  };
+  // One declaration per namespace in a build: the IR of every script
+  // is written from this record, so a second, different declaration
+  // within the same build would silently rewrite the first one's
+  // calls. The same declaration again (a module read twice) is the
+  // same record, and is allowed; anything else in this build is
+  // refused before anything changes. A declaration from an earlier
+  // build (watch round) that is re-read now simply replaces it.
+  const previous = declared.get(ns);
+  if (previous !== undefined && previous.generation === generation) {
+    if (canonical(previous.target) !== canonical(target)) {
+      fail(
+        "already declared for another plugin or service; declare each plugin API once and import it",
+      );
+    }
+    for (const name of new Set([...previous.constructs.keys(), ...constructs.keys()])) {
+      const known = previous.constructs.get(name);
+      const now = constructs.get(name);
+      if (known !== undefined && now !== undefined) {
+        if (canonical(known) !== canonical(now)) {
+          fail(
+            `'${name}' is already declared with a different call; declare it once and import it`,
+          );
+        }
+      } else {
+        fail(`the namespace is already declared without '${name}'; declare it once and import it`);
+      }
+    }
+  }
   const { version: _, ...builders } = definePluginConstructs({
     namespace: ns,
     statements,
     expressions,
     conditions,
   });
-  declared.set(ns, {
-    target: {
-      plugin: def.plugin,
-      ...(def.service === undefined ? {} : { service: def.service }),
-      ...(def.statics === undefined ? {} : { statics: def.statics }),
-    },
-    constructs,
-  });
+  declared.set(ns, { target, constructs, generation });
   return builders as unknown as PluginApi<S, E, C>;
 }
 

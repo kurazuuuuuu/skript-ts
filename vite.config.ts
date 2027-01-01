@@ -14,6 +14,10 @@ export default defineConfig({
   // and test settings (`pnpm --dir tools/ai-review test`).
   test: {
     exclude: [...configDefaults.exclude, "tools/**"],
+    // Only there to end a test that hangs. The hook runs the tests at a
+    // low priority, and 5 s are too few for some on a busy machine.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
   // Oxlint (via `vp lint`). Type-aware linting and type checking run
   // through tsgolint, so `vp check` covers format, lint, and types.

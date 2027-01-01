@@ -861,9 +861,14 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     // extensions are not all served by a registered
                     // plugin is refused as a whole, instead of
                     // running with statements that do nothing.
-                    String refusal = pluginApis.declare(root);
+                    PluginApis.Checkpoint checkpoint = pluginApis.begin();
+                    String refusal = pluginApis.declare(root, checkpoint);
                     if (refusal == null) refusal = extensions.checkScript(root);
                     if (refusal != null) {
+                        // The refused script's plugin APIs go too, so
+                        // they cannot refuse a later script for
+                        // contradicting one that never loaded.
+                        pluginApis.rollback(checkpoint);
                         throw new IllegalArgumentException(refusal);
                     }
                     Object order = root.get("loadOrder");
