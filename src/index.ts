@@ -35,3 +35,5 @@ export type { BlockSpec, CanvasOptions } from "./world/canvas.js";
 export { defineWorld } from "./world/define.js";
 export type { ConnectOptions, WorldCheck, WorldDefinition, WorldOptions } from "./world/define.js";
 export { changedVariables, requireOwnPlayer } from "./callbacks.js";
+export { defineBgm, keysBlend } from "./bgm/define.js";
+export type { Bgm, BgmOptions, BgmScene, MusicKey } from "./bgm/define.js";
