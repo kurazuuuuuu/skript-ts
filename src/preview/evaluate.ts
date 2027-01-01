@@ -794,7 +794,7 @@ class Evaluator {
         this.forget(own.body, null, `${own.label}, run while the scripts load`);
         return this.skip(
           stmt,
-          `Skript cannot run ${own.label} while the scripts load: put a wait(1, "ticks") before it`,
+          `Skript cannot run ${own.label} while the scripts load, only the engine can: put a wait(1, "ticks") before it`,
         );
       }
       this.dispatch(() => this.runOwnCommand(own, text, stmt));
@@ -847,7 +847,10 @@ class Evaluator {
     const locals = ctx.locals.copy();
     const globals = this.globals.copy();
     const cancelled = ctx.event?.cancelled;
+    const { loading } = this;
     const first = this.execute(stmt.then, ctx);
+    const loadingAfter = this.loading;
+    this.loading = loading;
     const cancelledAfter = ctx.event?.cancelled;
     const localsAfter = ctx.locals.copy();
     const globalsAfter = this.globals.copy();
@@ -855,6 +858,10 @@ class Evaluator {
     this.globals.restore(globals);
     if (ctx.event !== null && cancelled !== undefined) ctx.event.cancelled = cancelled;
     const second = this.execute(otherwise, ctx);
+    // Only a wait in every branch that goes on is one for what follows.
+    if (first === undefined) {
+      this.loading = loadingAfter || (second === undefined && this.loading);
+    }
     let assumption: string | null = null;
     if (this.shows(stmt.then) || this.shows(otherwise)) {
       assumption =
@@ -1262,7 +1269,10 @@ class Evaluator {
       // A value of the wrong type leaves the parameter unset.
       if (hasType(param.type, value)) frame.locals.set(param.name.toLowerCase(), value);
     });
+    // The caller goes on while the function waits, so a wait in it is none for the caller.
+    const { loading } = this;
     const ended = this.execute(fn.body, frame);
+    this.loading = loading;
     if (ended === undefined || fn.returnType === null) return null;
     const { value } = ended;
     if (value === null || value instanceof Unknown) return value;
