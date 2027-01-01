@@ -32,6 +32,7 @@ export default defineBehavior(async (t) => {
       "online guest: still here",
       "online nobody: gone",
       "online console: gone",
+      "online console not: gone",
     ]);
 
     // The guest leaves: the kept player is no longer online.
@@ -48,6 +49,8 @@ export default defineBehavior(async (t) => {
       "online guest: not here",
       "online nobody: gone",
       "online console: gone",
+      "online guest not: gone",
+      "online console not: gone",
     ]);
 
     // Back again: the kept variable is that player again.
@@ -58,6 +61,7 @@ export default defineBehavior(async (t) => {
       "online guest: still here",
       "online nobody: gone",
       "online console: gone",
+      "online console not: gone",
     ]);
 
     // A trigger that waited asks again: still here when nobody left.

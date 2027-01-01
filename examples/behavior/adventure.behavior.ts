@@ -152,9 +152,10 @@ export default defineBehavior(async (t) => {
     from = await talk(ann, THANKS);
     await ann.clickChat(from, "[Thank you]");
     await ann.waitNew(from, "Quest: Make room for the reward first.");
+    await ann.expectNone(from, `Farmer: ${FRIEND[0]}`);
     await t.console("clear FarmAnn dirt");
     from = await talk(ann, THANKS);
-    await ann.clickChat(from, "[Thank you]");
+    await hear(ann, FRIEND, () => ann.clickChat(from, "[Thank you]"));
     await ann.waitNew(from, "Quest: Finished!");
     await ann.clickChat(from, "[Thank you]");
     await talk(ann, FRIEND);

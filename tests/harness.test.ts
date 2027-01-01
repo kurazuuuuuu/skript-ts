@@ -1,6 +1,9 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   add,
@@ -316,6 +319,61 @@ describe("SandboxServer (stop)", () => {
     await stopped("echo Done; read -r line");
     await stopped("echo Done; exec sleep 30");
   }, 20_000);
+});
+
+describe("SandboxServer (its parent goes away)", () => {
+  /** Start a server from a process of its own, end that as told, and wait for the server. */
+  const outlives = async (last: string, signal?: NodeJS.Signals): Promise<boolean> => {
+    const dir = mkdtempSync(join(tmpdir(), "skript-ts-fake-server-"));
+    const fakeJava = join(dir, "fake-java");
+    writeFileSync(fakeJava, "#!/bin/sh\necho Done\nexec sleep 60\n");
+    chmodSync(fakeJava, 0o755);
+    const program = join(dir, "parent.mts");
+    const module = pathToFileURL(join(import.meta.dirname, "../src/cli/server.ts")).href;
+    writeFileSync(
+      program,
+      `import { SandboxServer } from ${JSON.stringify(module)};
+      const server = new SandboxServer(${JSON.stringify({ serverDir: dir, javaPath: fakeJava })});
+      server.start();
+      await server.waitForLine(/Done/, 10_000);
+      console.log(server.pid);
+      ${last}`,
+    );
+    const parent = spawn(process.execPath, ["--import", "tsx", program], {
+      cwd: join(import.meta.dirname, ".."),
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const closed = once(parent, "close");
+    const [output] = (await once(parent.stdout, "data")) as [Buffer];
+    const pid = Number(output.toString());
+    expect(pid).toBeGreaterThan(0);
+    const alive = (): boolean => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    try {
+      if (signal !== undefined) parent.kill(signal);
+      await closed;
+      for (let i = 0; i < 100 && alive(); i++) await new Promise((r) => setTimeout(r, 50));
+      return alive();
+    } finally {
+      if (alive()) process.kill(pid, "SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it.skipIf(process.platform === "win32")(
+    "does not leave the server behind",
+    async () => {
+      // As when a test run is cut off, and as when the CLI is done.
+      expect(await outlives("", "SIGKILL")).toBe(false);
+      expect(await outlives("process.exit();")).toBe(false);
+    },
+    60_000,
+  );
 });
 
 describe("SandboxServer (java cannot be started)", () => {

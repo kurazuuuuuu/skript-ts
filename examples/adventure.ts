@@ -124,8 +124,12 @@ const farmer = defineNpc("farmer", {
     thanks: {
       say: ["You saved my field! Take this."],
       choices: {
-        // No node to go on with: the reward may have to wait for room.
-        take: { label: "&a[Thank you]", to: null, run: [quest.advance(player(), "thanks")] },
+        take: {
+          label: "&a[Thank you]",
+          // Only once the reward is paid: it may have to wait for room.
+          to: (p) => [[quest.is(p, "done"), "friend"]],
+          run: [quest.advance(player(), "thanks")],
+        },
       },
     },
     friend: { say: ["The wheat grows well, thanks to you."] },
