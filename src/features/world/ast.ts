@@ -70,7 +70,7 @@ export type WorldExpr =
   // variable first and interpolate the variable. The engine has
   // no such restriction.
   | { kind: "blockAt"; location: Expr }
-  | { kind: "locationAt"; x: Expr; y: Expr; z: Expr; world?: Expr }
+  | { kind: "locationAt"; x: Expr; y: Expr; z: Expr; world?: Expr; yaw?: Expr; pitch?: Expr }
   | { kind: "xOf"; target: Expr }
   | { kind: "yOf"; target: Expr }
   | { kind: "zOf"; target: Expr }

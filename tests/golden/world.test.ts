@@ -116,6 +116,26 @@ describe("world operations and periodical events (phase 18)", () => {
         "    set {_o} to {_l} ~ vector(2, 0, -1)\n",
     );
   });
+  it("a location with a facing: world first, then yaw and pitch", () => {
+    expect(
+      emit(
+        script(
+          onJoin([
+            set(localVar("a"), location(10, 64, -5, { yaw: 270, pitch: 45 })),
+            set(localVar("b"), location(10, 64, -5, { world: world("mine"), yaw: 90 })),
+            set(localVar("c"), location(10, 64, -5, { world: world("mine"), pitch: -30 })),
+            set(localVar("d"), location(10, 64, -5, { world: world("mine") })),
+          ]),
+        ),
+      ),
+    ).toBe(
+      "on join:\n" +
+        "    set {_a} to location(10, 64, -5, world of location(0, 0, 0), 270, 45)\n" +
+        '    set {_b} to location(10, 64, -5, world "mine", 90)\n' +
+        '    set {_c} to location(10, 64, -5, world "mine", 0, -30)\n' +
+        '    set {_d} to location(10, 64, -5, world "mine")\n',
+    );
+  });
   it("relative blocks: every direction phrase, with and without a count", () => {
     expect(
       emit(
