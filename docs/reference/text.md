@@ -58,9 +58,8 @@ development log) — several differ from the "obvious" behavior:
   (all) or at the start (first); a missing or non-text
   target is left untouched.
 - Colors: `colored(t)` / `formatted(t)` parse `&` codes
-  (including the `&x` hex sequence) and the named
-  MiniMessage-style tags (`<red>`, `<bold>`, closing tags,
-  `<reset>`) into formatting; `uncolored(t)` /
+  (including the `&x` hex sequence) and [tags](#tags) such as
+  `<red>` and `<bold>` into formatting; `uncolored(t)` /
   `unformatted(t)` strip **all** formatting codes (colors
   and styles alike). Unknown tags, stray closing tags and
   the `&#RRGGBB` form stay literal. String literals are
@@ -77,6 +76,31 @@ development log) — several differ from the "obvious" behavior:
   pin this), but an expression that _counts_ § characters —
   the length of a color-coded chat message, say — can
   differ, because a component has no § characters to count.
+
+## Tags
+
+These work in both runtimes, in every text that the script writes out
+(`examples/texttags.ts`):
+
+| Tag                                                                     | Meaning                                                   |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| `<red>`, `<dark_red>`, `<gold>`, ...                                    | the sixteen colors of Minecraft, `gray` also as `grey`    |
+| `<orange>`, `<cyan>`, `<pink>`, `<brown>`, ...                          | Skript's own names, also `<light_red>` and `<light red>`  |
+| `<#ff8800>`                                                             | any color; write all six digits, as `<#f80>` is `#000f80` |
+| `<color:red>`, `<c:#ff8800>`                                            | the same, but without Skript's own names                  |
+| `<bold>`, `<italic>`, `<underlined>`, `<strikethrough>`, `<obfuscated>` | styles; short: `b`, `i`, `u`, `st`, `obf`                 |
+| `<!bold>`, `<bold:false>`                                               | without that style                                        |
+| `<reset>`, `<r>`                                                        | ends everything                                           |
+| `<newline>`, `<br>`                                                     | a new line (not through `colored`)                        |
+| `\<red>`                                                                | the tag as text                                           |
+
+`</red>` ends a tag and every tag inside of it. **A color ends the styles
+around it**, so write `<red><bold>`, and not `<bold><red>`.
+
+**Only Skript** reads the other MiniMessage tags: `<gradient:red:blue>`,
+`<rainbow>`, `<click:...>`, `<hover:...>`, `<key:...>`, `<lang:...>`,
+`<font:...>` and so on. In the engine they stay in the text as they are.
+For something to click use [`sendChoices`](choices.md).
 
 `examples/text.ts` exercises all of it — a shout command
 with a `!` prefix rule, character surgery, CSV splitting and
