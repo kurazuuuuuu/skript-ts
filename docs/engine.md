@@ -42,7 +42,9 @@ programs by itself, and new features are added to it only
   container, is written directly; if that is cut short, the next
   start restores the variables from the most recently written
   complete copy, whichever of `variables.json.tmp` and
-  `variables.json.tmp-final-<generation>` that is.)
+  `variables.json.tmp-final-<generation>` that is. In a read-only
+  folder no copy can be made, so a direct write cut short there
+  leaves the file itself cut short.)
   Variables whose name starts with `-` (`memoryVar`, `memoryList`)
   are never written, as in Skript.
   A file that cannot be read at startup is kept as

@@ -162,8 +162,11 @@ final class Variables {
     private volatile long nextGeneration;
     /** Generations up to this one were abandoned by save(): later writes use their own temporary file. */
     private volatile long abandonedGeneration;
+    /** Replacements of one file, across store instances of this class loader, serialize on this. */
+    private static final ConcurrentHashMap<Path, Object> replaceLocksByFile = new ConcurrentHashMap<>();
+
     /** Serializes replacing the file (or writing it directly), never writing a temporary file. */
-    private final Object replaceLock = new Object();
+    private final Object replaceLock;
     /** Whether failing to copy the file's permissions has already been warned about. */
     private final AtomicBoolean warnedPermissions = new AtomicBoolean();
     /**
@@ -187,6 +190,7 @@ final class Variables {
     Variables(Path file, Logger logger, Consumer<Runnable> deferrer, Executor writer) {
         storeKey = file.toAbsolutePath().normalize();
         newestStoreByFile.put(storeKey, storeGeneration);
+        replaceLock = replaceLocksByFile.computeIfAbsent(storeKey, key -> new Object());
         this.file = file;
         this.logger = logger;
         this.deferrer = deferrer;
