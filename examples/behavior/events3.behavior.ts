@@ -49,16 +49,17 @@ async function expectAbsent(
 export default defineBehavior(async (t) => {
   const bot = await t.connect("Ev3Bot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
     await t.console("clear Ev3Bot");
     // Own platform at a fresh sandbox spot (teleport first so
     // the chunks are loaded and the fills land).
     await t.console("tp Ev3Bot 218.5 -60 218.5");
-    await t.sleep(800);
+    await t.waitForLoaded(216, 216, 220, 220);
+    await t.passTicks(16);
     await t.console("fill 216 -61 216 220 -61 220 stone");
     await t.console("fill 216 -60 216 220 -56 220 air");
     await t.console("tp Ev3Bot 218.5 -60 218.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     // Same discipline as events2: peaceful except inside the
     // zombie windows (the platform sits in slime-chunk
     // territory, and summoned zombies need easy to exist).
@@ -98,7 +99,7 @@ export default defineBehavior(async (t) => {
     await bot.equipItem("diamond_sword");
     await t.console("summon zombie 219.5 -60 218.5 {NoAI:1b}");
     await t.console("tp Ev3Bot 218.2 -60 218.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     m = bot.messages.length;
     {
       const deadline = Date.now() + 30_000;
@@ -110,7 +111,7 @@ export default defineBehavior(async (t) => {
           );
         }
         await bot.attackEntityByName("zombie");
-        await t.sleep(650);
+        await t.passTicks(13);
       }
     }
     await t.console("difficulty peaceful");
@@ -134,17 +135,18 @@ export default defineBehavior(async (t) => {
     // identified). The zombie is NoAI so it just stands in
     // the splash.
     // ---------------------------------------------------------
+    await t.waitForLoaded(210, 210, 230, 228);
     await t.console("fill 210 -61 210 230 -61 228 stone");
     await t.console("fill 210 -60 210 230 -56 228 air");
     await t.console("fill 210 -55 210 230 -55 228 stone");
     await t.console("tp Ev3Bot 220.2 -60 219.5");
-    await t.sleep(800);
+    await t.passTicks(16);
     await t.console("difficulty easy");
     await t.console("summon zombie 221.5 -60 219.5 {NoAI:1b,PersistenceRequired:1b}");
     await t.console(
       'give Ev3Bot splash_potion[minecraft:potion_contents={potion:"minecraft:healing"}] 16',
     );
-    await t.sleep(400);
+    await t.passTicks(8);
     m = bot.messages.length;
     const deathDSeen = () =>
       bot.messages.slice(m).some((x) => x.includes("mob death zombie by player"));
@@ -156,9 +158,9 @@ export default defineBehavior(async (t) => {
       await bot.equipItem("splash_potion");
       await bot.lookAtPoint(221.5, -60, 219.5);
       bot.activateItem();
-      await t.sleep(300);
+      await t.passTicks(6);
       bot.deactivateItem();
-      await t.sleep(900);
+      await t.passTicks(18);
     }
     if (!deathDSeen()) {
       throw new Error("Death D: bot potions never killed the zombie");
@@ -166,7 +168,7 @@ export default defineBehavior(async (t) => {
     await t.console("kill @e[type=minecraft:zombie]");
     await t.console("difficulty peaceful");
     await t.console("tp Ev3Bot 218.5 -60 218.5");
-    await t.sleep(600);
+    await t.passTicks(12);
 
     // ---------------------------------------------------------
     // Entity pickup: a loot-enabled zombie takes wheat at
@@ -178,7 +180,7 @@ export default defineBehavior(async (t) => {
     await t.console("kill @e[type=minecraft:item]");
     await t.console("difficulty easy");
     await t.console("summon zombie 217.5 -60 219.5 {CanPickUpLoot:1b,NoAI:1b}");
-    await t.sleep(500);
+    await t.passTicks(10);
     m = bot.messages.length;
     await t.console(`summon item 217 -60 219 {Item:{id:"minecraft:wheat",count:1},PickupDelay:0}`);
     await waitNew(bot, m, "entity picked wheat by zombie", 15_000);
@@ -193,7 +195,7 @@ export default defineBehavior(async (t) => {
     // ---------------------------------------------------------
     await t.console("clear Ev3Bot");
     await t.console("tp Ev3Bot 218.5 -60 218.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     m = bot.messages.length;
     await t.console(`summon item 218 -60 218 {Item:{id:"minecraft:wheat",count:1},PickupDelay:0}`);
     await waitNew(bot, m, "entity picked wheat by player", 15_000);
@@ -205,7 +207,7 @@ export default defineBehavior(async (t) => {
     // an egg once its timer is wound down.
     // ---------------------------------------------------------
     await t.console("summon chicken 218.5 -60 218.5");
-    await t.sleep(500);
+    await t.passTicks(10);
     m = bot.messages.length;
     await t.console(
       "data modify entity @e[type=minecraft:chicken,x=218,y=-60,z=218,distance=..5,limit=1] EggLayTime set value 40",

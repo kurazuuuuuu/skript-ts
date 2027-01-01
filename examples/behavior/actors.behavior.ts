@@ -27,7 +27,7 @@ export default defineBehavior(async (t) => {
     }
     // Not even when something, such as setDisplay(), wants to save it.
     s.send(`data merge entity @e[tag=${SMITH},limit=1] {"Bukkit.persist":1b}`);
-    await t.sleep(1000);
+    await s.passTicks(20);
     await s.ask(`data get entity @e[tag=${SMITH},limit=1]`, /Bukkit.persist: 0b/);
     expect("removed by its own handler", await s.count("@e[tag=actor-grump]"), 0);
     await s.loadAnew();
@@ -43,9 +43,9 @@ export default defineBehavior(async (t) => {
       await bot.activateEntityByName("mannequin");
       await greeted;
       await own.console("item replace entity ActorBot weapon.mainhand with water_bucket");
-      await t.sleep(500);
+      await own.passTicks(10);
       await bot.activateEntityByName("cod");
-      await t.sleep(500);
+      await own.passTicks(10);
       expect("the fish stays out of the bucket", await s.count("@e[tag=actor-koi]"), 1);
 
       // -- Summoned where no chunk is loaded: there at once, and it

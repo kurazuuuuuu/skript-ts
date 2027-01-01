@@ -27,7 +27,7 @@ export default defineBehavior(async (t) => {
     const loads = s.mark();
     s.send("actorreload");
     await s.until("two reloads", async () => s.logged("Loaded 1 script(s)", loads) === 2);
-    await t.sleep(1500);
+    await s.passTicks(30);
     await oneEach("after a reload while they appeared");
 
     // -- A block means its center; the old body goes even when the home
@@ -61,7 +61,7 @@ export default defineBehavior(async (t) => {
       s.send(
         'data merge entity @e[type=copper_golem,limit=1] {weather_state:"oxidized",next_weather_age:1L}',
       );
-      await t.sleep(20_000);
+      await s.passTicks(400);
       for (const name of ["parrot", "bee", "silverfish", "golem"]) {
         expect(`${name} appeared again`, s.logged(`${name} appeared`, tempted), 0);
       }

@@ -36,7 +36,7 @@ export default defineBehavior(async (t) => {
     };
     const chat = async (text: string): Promise<void> => {
       bot.chat(text);
-      await t.sleep(600); // pace commands (Paper command-spam kick)
+      await t.passTicks(12); // pace commands (Paper command-spam kick)
     };
 
     // -- Join display: times first (fade-in 1s = 20 ticks,
@@ -54,7 +54,7 @@ export default defineBehavior(async (t) => {
     let timeCount = bot.titleTimes().length;
     await chat("/dtplain");
     await bot.waitForTitleText("Plain Title");
-    await t.sleep(600);
+    await t.passTicks(12);
     if (bot.titleTimes().length !== timeCount) {
       throw new Error(
         `untimed title send produced a times packet: ${JSON.stringify(bot.titleTimes().slice(timeCount))}`,
@@ -74,7 +74,7 @@ export default defineBehavior(async (t) => {
     const titleMark = bot.titleTexts().length;
     await chat("/dtsub");
     await bot.waitForTitleTimes(10, 100, 20, 10_000, timeMark);
-    await t.sleep(600);
+    await t.passTicks(12);
     if (!bot.titleSubtitles().includes("Only Subtitle")) {
       throw new Error(`subtitle-only send missing; saw ${JSON.stringify(bot.titleSubtitles())}`);
     }
@@ -167,7 +167,7 @@ export default defineBehavior(async (t) => {
     timeCount = bot.titleTimes().length;
     const titleCount = bot.titleTexts().length;
     await chat("/dtnum");
-    await t.sleep(1200);
+    await t.passTicks(24);
     if (bot.titleTimes().length !== timeCount) {
       throw new Error(
         `number-timed title send produced a times packet: ${JSON.stringify(bot.titleTimes().slice(timeCount))}`,
@@ -214,7 +214,7 @@ export default defineBehavior(async (t) => {
       throw new Error(`unexpected chat buttons: ${JSON.stringify(buttons)}`);
     }
     bot.pressChatButton("display:this");
-    await t.sleep(500); // a command right behind the click is still answered
+    await t.passTicks(10); // a command right behind the click is still answered
     mark = bot.messages.length;
     await chat("/dbcast");
     await waitMsg(mark, /^Colored News$/);

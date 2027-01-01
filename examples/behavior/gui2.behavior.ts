@@ -114,11 +114,11 @@ export default defineBehavior(async (t) => {
   const bot = await t.connect("Gui2Bot");
   const cmd = async (text: string): Promise<void> => {
     bot.chat(text);
-    await t.sleep(1000);
+    await t.passTicks(20);
   };
 
   try {
-    await t.sleep(1000);
+    await t.passTicks(20);
     await t.console("clear Gui2Bot");
     // Pin peaceful: suites run in one shared world, and an
     // earlier one (gameplay, entity, ...) can leave it on easy.
@@ -266,7 +266,7 @@ export default defineBehavior(async (t) => {
     await waitNew(bot, mark, "dragged 1");
     await waitNew(bot, mark, "drag n=2 item=0 airs");
 
-    await t.sleep(500);
+    await t.passTicks(10);
     const dragCancel0 = bot.windowSlotItem(0);
     const dragCancel1 = bot.windowSlotItem(1);
     if (dragCancel0 !== null || dragCancel1 !== null) {
@@ -292,7 +292,7 @@ export default defineBehavior(async (t) => {
     await bot.clickWindowSlot(36);
     await waitNew(bot, mark, "ct=left mouse button");
 
-    await t.sleep(500);
+    await t.passTicks(10);
     const cancelledCursor = bot.cursorItem();
     const cancelledSlot36 = bot.windowSlotItem(36);
     if (
@@ -333,7 +333,7 @@ export default defineBehavior(async (t) => {
     // run). Disarm on every exit path, not just the happy one.
     try {
       bot.chat("/g2modenone");
-      await t.sleep(500);
+      await t.passTicks(10);
     } catch {
       // The bot is already gone; nothing to disarm through it.
     }

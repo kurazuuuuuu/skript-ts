@@ -114,7 +114,7 @@ export default defineBehavior(async (t) => {
   // ---------------------------------------------------------------
   const bot = await t.connect("GameBot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
     // The welcome sample hands every joining bot a wooden sword;
     // clear it so the hand is deterministically empty (the click
     // and break messages report what the hand holds).
@@ -126,11 +126,12 @@ export default defineBehavior(async (t) => {
     // Teleport first: the fill only lands once a player has loaded
     // the destination chunks.
     await t.console("tp GameBot 200.5 -60 200.5");
-    await t.sleep(800);
+    await t.waitForLoaded(198, 198, 202, 202);
+    await t.passTicks(16);
     await t.console("fill 198 -61 198 202 -61 202 grass_block");
     await t.console("fill 198 -60 198 202 -56 202 air");
     await t.console("tp GameBot 200.5 -60 200.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     // Sweep leftover item entities off the platform: earlier
     // tests leave death scatter behind (and the air fill above
     // can pop a leftover bed into an item). Picking one up
@@ -164,7 +165,7 @@ export default defineBehavior(async (t) => {
     // Restore the platform and put the bot back at grade.
     await t.console("fill 198 -61 198 202 -61 202 grass_block");
     await t.console("tp GameBot 200.5 -60 200.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     const pos2 = bot.position();
     const cx = Math.floor(pos2.x);
     const cy = Math.floor(pos2.y);
@@ -196,7 +197,7 @@ export default defineBehavior(async (t) => {
     // Restore the dug cell for the sections below.
     await t.console("fill 198 -61 198 202 -61 202 grass_block");
     await t.console("tp GameBot 200.5 -60 200.5");
-    await t.sleep(600);
+    await t.passTicks(12);
 
     // Right click on a block with a stick in hand.
     await t.console("give GameBot stick 1");
@@ -219,12 +220,9 @@ export default defineBehavior(async (t) => {
     await t.console("give GameBot stone 4");
     await bot.equipItem("stone");
     m = bot.messages.length;
-    await Promise.race([
-      bot.placeOnTopOf(cx + 2, cy - 1, cz).catch(() => undefined),
-      t.sleep(5000),
-    ]);
+    void bot.placeOnTopOf(cx + 2, cy - 1, cz).catch(() => undefined);
     await waitNew(bot, m, "place blocked for GameBot", 8000);
-    await t.sleep(300);
+    await t.passTicks(6);
     expectBlock(bot, cx + 2, cy, cz, null);
 
     // One click, one message: the server reports a click once for
@@ -246,7 +244,7 @@ export default defineBehavior(async (t) => {
         const mark = bot.messages.length;
         await bot.rightClick(target, hands);
         await waitNew(bot, mark, `GameBot right clicked ${expected}`, 8000);
-        await t.sleep(300);
+        await t.passTicks(6);
         clicks = bot.messages.slice(mark).filter((msg) => msg.includes(" right clicked "));
         if (clicks.length === 1) return;
       }
@@ -257,7 +255,7 @@ export default defineBehavior(async (t) => {
     await t.console(`summon armor_stand ${cx - 1.5} ${cy} ${cz + 1.5} {NoGravity:1b}`);
     await t.console(`summon pig ${cx + 0.5} ${cy} ${cz - 1.5} {NoAI:1b}`);
     await hold("stick", "compass");
-    await t.sleep(500);
+    await t.passTicks(10);
     await clicked(log, ["main", "off"], "oak log with stick");
     await clicked(log, ["off"], "oak log with compass");
     await clicked({ entity: "pig" }, ["main", "off"], "<none> with stick");
@@ -286,10 +284,10 @@ export default defineBehavior(async (t) => {
     await t.console(`fill ${cx - 2} ${cy - 1} ${cz - 1} ${cx} ${cy - 1} ${cz + 1} stone`);
     await t.console(`setblock ${cx - 1} ${cy - 1} ${cz} dirt`);
     m = bot.messages.length;
-    await Promise.race([bot.digAt(cx - 1, cy - 1, cz).catch(() => undefined), t.sleep(6000)]);
-    bot.stopDigging();
+    void bot.digAt(cx - 1, cy - 1, cz).catch(() => undefined);
     await waitNew(bot, m, "break blocked for GameBot", 8000);
-    await t.sleep(300);
+    bot.stopDigging();
+    await t.passTicks(6);
     expectBlock(bot, cx - 1, cy - 1, cz, "dirt");
 
     // Blocks with no item form (a potted allium, a wall torch): the
@@ -319,7 +317,7 @@ export default defineBehavior(async (t) => {
   } finally {
     bot.disconnect();
   }
-  await t.sleep(1000); // let the player slot free up
+  await t.passTicks(20); // let the player slot free up
 
   // ---------------------------------------------------------------
   // Damage (an attacker bot and three victim bots, in sequence)
@@ -342,21 +340,21 @@ export default defineBehavior(async (t) => {
     await t.console("clear AttackBot");
     // Fight on the test platform, away from spawn's wildlife.
     await t.console("tp AttackBot 200.5 -60 200.5");
-    await t.sleep(600);
+    await t.passTicks(12);
     // A plain fist hit, cause "attack": the reported amount is
     // applied to the victim's health in full.
     const plain = await t.connect("PlainBot");
     try {
       await t.console("tp PlainBot AttackBot");
-      await t.sleep(1200);
+      await t.passTicks(24);
       const m = plain.messages.length;
       await attacker.attackPlayer("PlainBot");
       const amt = await waitHurt(plain, m, "PlainBot", "AttackBot");
       if (!(amt > 0 && amt <= 0.5)) throw new Error(`fist damage amount out of range: ${amt}`);
-      await t.sleep(300);
+      await t.passTicks(6);
       expectHealth(plain, 20 - amt * 2 - 1.5, 20 - amt * 2 + 0.01, "PlainBot after one fist hit");
       // In hearts: a number that is known beforehand.
-      await t.sleep(700);
+      await t.passTicks(14);
       const m5 = plain.messages.length;
       await t.console("damage PlainBot 5 minecraft:generic");
       const five = await waitHurtCause(plain, m5, "PlainBot", "<none>", "[a-z]+");
@@ -364,23 +362,23 @@ export default defineBehavior(async (t) => {
     } finally {
       plain.disconnect();
     }
-    await t.sleep(1000);
+    await t.passTicks(20);
 
     // ShieldBot: the handler cancels the damage outright.
     const shield = await t.connect("ShieldBot");
     try {
       await t.console("tp ShieldBot AttackBot");
-      await t.sleep(1200);
+      await t.passTicks(24);
       const m = shield.messages.length;
       await attacker.attackPlayer("ShieldBot");
       await waitHurt(shield, m, "ShieldBot", "AttackBot");
       await waitNew(shield, m, "shielded ShieldBot", 8000);
-      await t.sleep(300);
+      await t.passTicks(6);
       expectHealth(shield, 20, 20, "ShieldBot after a cancelled hit");
     } finally {
       shield.disconnect();
     }
-    await t.sleep(1000);
+    await t.passTicks(20);
 
     // HalfBot: the handler rewrites the damage to half, and the
     // victim's health drops by the halved amount, not the full
@@ -389,21 +387,21 @@ export default defineBehavior(async (t) => {
     const half = await t.connect("HalfBot");
     try {
       await t.console("tp HalfBot AttackBot");
-      await t.sleep(1200);
+      await t.passTicks(24);
       const m = half.messages.length;
       await attacker.attackPlayer("HalfBot");
       const amt = await waitHurt(half, m, "HalfBot", "AttackBot");
       if (!(amt > 0 && amt <= 0.5)) throw new Error(`fist damage amount out of range: ${amt}`);
-      await t.sleep(300);
+      await t.passTicks(6);
       expectHealth(half, 20 - amt - 1.5, 20 - amt + 0.01, "HalfBot after a halved hit");
       // 8 points are 4 hearts, and 2 of them are taken.
-      await t.sleep(700);
+      await t.passTicks(14);
       const before = half.health();
       const m8 = half.messages.length;
       await t.console("damage HalfBot 8 minecraft:generic");
       const eight = await waitHurtCause(half, m8, "HalfBot", "<none>", "[a-z]+");
       if (eight !== 4) throw new Error(`8 points of damage read ${eight}, not 4 hearts`);
-      await t.sleep(300);
+      await t.passTicks(6);
       expectHealth(half, before - 4, before - 4 + 1.5, "HalfBot after 8 points, halved");
     } finally {
       half.disconnect();
@@ -412,7 +410,7 @@ export default defineBehavior(async (t) => {
     attacker.disconnect();
     await t.console("gamerule natural_health_regeneration true");
   }
-  await t.sleep(1000); // let the player slot free up
+  await t.passTicks(20); // let the player slot free up
 
   // ---------------------------------------------------------------
   // Projectile attacker resolution (B1), with console-driven
@@ -429,11 +427,12 @@ export default defineBehavior(async (t) => {
   const watcher = await t.connect("BowBot");
   try {
     await t.console("tp BowBot 200.5 -60 216.5");
-    await t.sleep(800);
+    await t.waitForLoaded(191, 208, 209, 224);
+    await t.passTicks(16);
     await t.console("fill 199 -65 215 201 -64 216 stone");
     await t.console("fill 199 -63 215 201 -62 216 air");
     await t.console("tp BowBot 200.5 -63 216.5");
-    await t.sleep(400);
+    await t.passTicks(8);
     await t.console("fill 191 -61 208 209 -61 224 stone");
     await t.console("fill 191 -60 208 209 -56 224 air");
     await t.console("fill 191 -55 208 209 -55 224 stone");
@@ -443,7 +442,7 @@ export default defineBehavior(async (t) => {
     await t.console("fill 191 -60 224 209 -59 224 stone");
     await t.console("fill 191 -60 209 191 -59 223 stone");
     await t.console("fill 209 -60 209 209 -59 223 stone");
-    await t.sleep(600);
+    await t.passTicks(12);
     await t.console("kill @e[type=minecraft:zombie,x=191,y=-61,z=208,dx=18,dy=6,dz=16]");
     await t.console("kill @e[type=minecraft:skeleton,x=191,y=-61,z=208,dx=18,dy=6,dz=16]");
 

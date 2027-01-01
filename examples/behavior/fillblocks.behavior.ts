@@ -20,7 +20,7 @@ export default defineBehavior(async (t) => {
         if (Date.now() > deadline) throw new Error(`/${command}: no answer`);
         await t.sleep(50);
       }
-      await t.sleep(600); // pace commands, and let the blocks reach the bot
+      await t.passTicks(12); // pace commands, and let the blocks reach the bot
     };
     const expectBlock = async (
       [x, y, z]: readonly [number, number, number],
@@ -37,7 +37,8 @@ export default defineBehavior(async (t) => {
     };
 
     await t.console("tp FillBot 1200.5 -60 1200.5");
-    await t.sleep(1500);
+    await t.waitForLoaded(1202, 1198, 1212, 1208);
+    await t.passTicks(30);
     await t.console("fill 1202 -60 1198 1212 -40 1208 air");
     await t.console("fill 1210 -64 1200 1210 -61 1200 stone");
     await t.console("kill @e[type=item]");
@@ -91,7 +92,7 @@ export default defineBehavior(async (t) => {
       await t.console(
         'execute if block 1205 -60 1208 oak_fence[east=true,west=true,waterlogged=false] run tellraw FillBot "joined"',
       );
-      await t.sleep(600);
+      await t.passTicks(12);
       if (!bot.messages.slice(mark).includes("joined")) throw new Error("the fence stands alone");
     };
     await run("fbfence", "4");
@@ -120,7 +121,7 @@ export default defineBehavior(async (t) => {
     await run("fbfar", "0", "still not loaded");
     // Blocks that react would look into the next chunk, and load it.
     await t.console("forceload add 9600 1208");
-    await t.sleep(3000);
+    await t.waitForLoaded(9600, 1208); // so the two chunks around it are there, too
     await t.console("setblock 9647 -60 1208 air"); // from an earlier run
     await run("fbedge", "loaded", "0", "1", "still not loaded");
     await t.console("forceload remove 9600 1208");
