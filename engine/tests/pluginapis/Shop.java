@@ -27,6 +27,8 @@ public class Shop implements Compass {
 
     public static Shop make() { return new Shop(); }
 
+    public String echo(String value) { return value; }
+
     public String which(int value) { return "int"; }
     public String which(double value) { return "double"; }
     public String which(String value) { return "String"; }

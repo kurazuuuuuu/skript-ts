@@ -82,14 +82,21 @@ final class HungerFeature extends Feature implements Listener {
     }
 
     // A cake is eaten from the block: no item and no consume event, but
-    // the food change follows the right click in the same tick.
+    // the food change follows the right click in the same tick. A
+    // candle cake (plain or coloured) eats the same way: the first
+    // bite only takes the candle, the next ones give food.
     @EventHandler
     public void onCake(PlayerInteractEvent event) {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
-                && event.getClickedBlock().getType() == Material.CAKE
+                && isCake(event.getClickedBlock().getType())
                 && event.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) {
             eatingAt.put(event.getPlayer(), org.bukkit.Bukkit.getCurrentTick());
         }
+    }
+
+    private static boolean isCake(Material type) {
+        return type == Material.CAKE || type == Material.CANDLE_CAKE
+                || type.name().endsWith("_CANDLE_CAKE");
     }
 
     @EventHandler
