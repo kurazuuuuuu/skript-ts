@@ -97,6 +97,8 @@ reconnect in both runtimes.
   index. Deleting an index leaves a **hole** — entries are never
   renumbered. `deleteVar(listVar(name))` clears the whole list;
   deleting the bare `{name}` variable does not.
+- **`listSize`** of a variable that holds one value is no value, except
+  for an item, where it is the amount.
 - **`listRemove`** deletes only the _first_ matching element (in
   iteration order), using the phase-11 equality rules.
 - **`sortedList(list)`** (`sorted <list>`, feedback C5) yields the
@@ -138,15 +140,14 @@ every depth. Deleting one indexed variable
 the original) removes only that node's own scalar value, never
 its children. Local variables behave the same way inside a
 frame (`localVar(name, i1, i2, ...)`).
-One Skript-mode caveat, pinned by verify: a multi-level
-variable whose segments are string **literals** does not parse
-inside string interpolation under Skript 2.17.1
-(`%{vindex::%"a"%::%"b"%}%` is a load error), so the emitter
-refuses that shape in a message at build time instead;
-expression
-segments (variables, arguments, player, ...) interpolate fine,
-and literal segments are fine in value positions. The engine
-has no such restriction.
+A number or a plain word that is written out (`num(4)`,
+`str("color")`) is emitted bare, as `{name::4}` and
+`{name::color}`. One Skript-mode caveat: a **literal** with other
+characters, such as a space, does not parse inside `fmt()` under
+Skript 2.17.1 (`%{vindex::%"a b"%}%` is a load error), so the emitter
+refuses it at build time; set a local variable to it first. Expression segments (variables, arguments,
+player, ...) are fine there, and the engine has no such
+restriction.
 `examples/varindex.ts` + `examples/behavior/varindex.behavior.ts`
 pin all of this under both runtimes.
 

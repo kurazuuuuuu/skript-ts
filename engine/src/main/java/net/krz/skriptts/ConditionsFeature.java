@@ -3,6 +3,7 @@ package net.krz.skriptts;
 import net.krz.skriptts.Engine.Ctx;
 
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 import static net.krz.skriptts.Values.*;
 
@@ -16,29 +17,21 @@ final class ConditionsFeature extends Feature {
     void register(Kinds on) {
         on.condition("equals", this::operandsEqual);
         on.condition("notEquals", (cond, ctx) -> !operandsEqual(cond, ctx));
-        on.condition("greaterThan", (cond, ctx) -> {
-            Integer rel = numericRelation(
-                    evalExpr(node(cond.get("left")), ctx), evalExpr(node(cond.get("right")), ctx));
-            return rel != null && rel > 0;
-        });
-        on.condition("greaterOrEqual", (cond, ctx) -> {
-            Integer rel = numericRelation(
-                    evalExpr(node(cond.get("left")), ctx), evalExpr(node(cond.get("right")), ctx));
-            return rel != null && rel >= 0;
-        });
-        on.condition("lessThan", (cond, ctx) -> {
-            Integer rel = numericRelation(
-                    evalExpr(node(cond.get("left")), ctx), evalExpr(node(cond.get("right")), ctx));
-            return rel != null && rel < 0;
-        });
-        on.condition("lessOrEqual", (cond, ctx) -> {
-            Integer rel = numericRelation(
-                    evalExpr(node(cond.get("left")), ctx), evalExpr(node(cond.get("right")), ctx));
-            return rel != null && rel <= 0;
-        });
+        on.condition("greaterThan", (cond, ctx) -> ordered(cond, ctx, relation -> relation > 0));
+        on.condition("greaterOrEqual", (cond, ctx) -> ordered(cond, ctx, relation -> relation >= 0));
+        on.condition("lessThan", (cond, ctx) -> ordered(cond, ctx, relation -> relation < 0));
+        on.condition("lessOrEqual", (cond, ctx) -> ordered(cond, ctx, relation -> relation <= 0));
         on.condition("and", (cond, ctx) -> evalCond(node(cond.get("left")), ctx) && evalCond(node(cond.get("right")), ctx));
         on.condition("or", (cond, ctx) -> evalCond(node(cond.get("left")), ctx) || evalCond(node(cond.get("right")), ctx));
         on.condition("not", (cond, ctx) -> !evalCond(node(cond.get("cond")), ctx));
+    }
+
+    /** An ordering; one with a list must hold for every entry (probed). */
+    private boolean ordered(Map<String, Object> cond, Ctx ctx, IntPredicate holds) {
+        return forAll(evalExpr(node(cond.get("left")), ctx), evalExpr(node(cond.get("right")), ctx), (a, b) -> {
+            Integer relation = relation(a, b);
+            return relation != null && holds.test(relation);
+        });
     }
 
     private boolean operandsEqual(Map<String, Object> cond, Ctx ctx) {

@@ -130,16 +130,17 @@ export function compare(
         if (probe.fields.row !== undefined) inputs[probe.fields.row] = row;
         if (probe.fields.column !== undefined) inputs[probe.fields.column] = column;
         const difference = { probe, inputs, skript: s1, engine: untyped(s1, e1) };
-        if (s1 !== s2 || e1 !== e2) {
+        const unstable = s1 !== s2 || e1 !== e2;
+        if (!unstable && s1 === difference.engine) return;
+        const known = knownDifferences.find((entry) => entry.matches(difference));
+        if (known !== undefined) comparison.known.get(known)?.push(difference);
+        else if (!unstable) comparison.differences.push(difference);
+        else {
           comparison.unstable.push({
             ...difference,
             skript: s1 === s2 ? s1 : s1 + THEN + s2,
             engine: e1 === e2 ? e1 : e1 + THEN + e2,
           });
-        } else if (s1 !== difference.engine) {
-          const known = knownDifferences.find((entry) => entry.matches(difference));
-          if (known === undefined) comparison.differences.push(difference);
-          else comparison.known.get(known)?.push(difference);
         }
       });
     });

@@ -65,6 +65,9 @@ a game mode, a weather and a clock time are texts in the engine:
 - A text that names an item, such as `"dirt"` from a player's command,
   works in the engine where an item is expected. In Skript it does
   nothing there.
+- An entity, a block or an item equals the text of its type, such as `"cow"`. In
+  Skript it does not; compare with `item("stone")`, or compare
+  `fmt(typeOf(entity))`.
 
 The types accept neither, but a value read from a variable can be
 anything. Two more differences are about items that are none:

@@ -42,7 +42,8 @@ final class MathFeature extends Feature {
     /**
      * The random draws (phase 28), as probed against the real
      * Skript 2.17.1: both bounds must be numbers — a missing or
-     * non-number bound yields no value — and reversed bounds are
+     * non-number bound yields no value, and so does one that is
+     * infinite or no number (NaN) — and reversed bounds are
      * swapped before drawing. A random number is uniform over
      * the range (equal bounds yield the bound itself). A random
      * integer draws uniformly over the whole numbers inside the
@@ -56,7 +57,7 @@ final class MathFeature extends Feature {
     private static Object randomBetween(Object lo, Object hi, boolean integer) {
         if (!(lo instanceof Number a) || !(hi instanceof Number b)) return null;
         double min = a.doubleValue(), max = b.doubleValue();
-        if (Double.isNaN(min) || Double.isNaN(max)) return Double.NaN;
+        if (!Double.isFinite(min) || !Double.isFinite(max)) return null;
         if (min > max) {
             double t = min;
             min = max;
@@ -88,7 +89,8 @@ final class MathFeature extends Feature {
      * to Long.MAX_VALUE). abs and sqrt are the plain double
      * operations; the root of a negative value is NaN.
      *
-     * <p>min and max consider only their numeric arguments —
+     * <p>min and max look at every entry of an argument that is a
+     * list, and consider only the numbers —
      * missing and non-number arguments drop out silently, so
      * min(unset, 5) is 5 — and return the winning argument. A
      * NaN candidate loses to any non-NaN candidate in either
@@ -100,7 +102,8 @@ final class MathFeature extends Feature {
      *   <li>The places argument defaults to 0; a missing or
      *       non-number places counts as 0, and a fractional
      *       places truncates toward zero (round(1.2345, 2.9)
-     *       rounds at 2 places).</li>
+     *       rounds at 2 places). With NaN places only a
+     *       whole number stays, and any other becomes NaN.</li>
      *   <li>places == 0 (and the one-argument form):
      *       {@code Math.floor(x + 0.5)} on doubles — halves round
      *       toward positive infinity, so round(-2.5) is -2 and
@@ -151,7 +154,7 @@ final class MathFeature extends Feature {
                 boolean isMin = "min".equals(fn);
                 Object best = null;
                 double bestValue = 0;
-                for (Object v : values) {
+                for (Object v : spread(values)) {
                     if (!(v instanceof Number n)) continue;
                     double candidate = n.doubleValue();
                     if (best == null
@@ -168,11 +171,24 @@ final class MathFeature extends Feature {
                 Object v = values.isEmpty() ? null : values.get(0);
                 if (!(v instanceof Number n)) yield null;
                 Object p = values.size() > 1 ? values.get(1) : null;
+                if (p instanceof Number pn && Double.isNaN(pn.doubleValue())) {
+                    yield n.doubleValue() == Math.rint(n.doubleValue()) ? n : Double.NaN;
+                }
                 int places = p instanceof Number pn ? (int) pn.doubleValue() : 0;
                 yield evalRound(n, places);
             }
             default -> null;
         };
+    }
+
+    /** The values with the entries of each list among them in its place. */
+    private static List<Object> spread(List<Object> values) {
+        List<Object> out = new ArrayList<>(values.size());
+        for (Object v : values) {
+            if (v instanceof List<?> entries) out.addAll(entries);
+            else out.add(v);
+        }
+        return out;
     }
 
     /** round() with the probed places rules — see {@link #evalMath}. */

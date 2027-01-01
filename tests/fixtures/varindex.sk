@@ -19,9 +19,9 @@ command /skilldel <text>:
 
 command /visetup:
     trigger:
-        set {vindex::%"a"%::%"b"%} to "AB"
-        set {vindex::%"a"%::%"c"%} to "AC"
-        set {vindex::%"d"%} to "D"
+        set {vindex::a::b} to "AB"
+        set {vindex::a::c} to "AC"
+        set {vindex::d} to "D"
         send "visetup done" to player
 
 command /viread <text> <text>:
@@ -39,8 +39,8 @@ command /visize:
             send "vi entry %loop-index%=%loop-value%" to player
 
 function viFn(k: text) :: text:
-    set {_vscratch::%{_k}%::%"deep"%} to "fnval"
-    return {_vscratch::%{_k}%::%"deep"%}
+    set {_vscratch::%{_k}%::deep} to "fnval"
+    return {_vscratch::%{_k}%::deep}
 
 command /vifn:
     trigger:
@@ -48,7 +48,7 @@ command /vifn:
 
 command /videlone:
     trigger:
-        delete {vindex::%"a"%::%"b"%}
+        delete {vindex::a::b}
         send "videl done" to player
 
 command /viclear:

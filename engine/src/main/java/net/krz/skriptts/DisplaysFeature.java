@@ -119,7 +119,7 @@ final class DisplaysFeature extends Feature {
             switch (str(prop.get("prop"))) {
                 case "text" -> {
                     // A number is no text: the original leaves the display as it is.
-                    if (value(prop, ctx) instanceof String s) {
+                    if (evalShown(node(prop.get("value")), ctx) instanceof String s) {
                         Component text = LEGACY.deserialize(s);
                         for (Display d : displays) if (d instanceof TextDisplay t) t.text(text);
                     }

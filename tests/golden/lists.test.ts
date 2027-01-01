@@ -73,7 +73,7 @@ describe("list variables (phase 12)", () => {
       "on join:\n    remove arg-1 from {groceries::*}\n",
     );
     expect(emit(script(onJoin([deleteVar(variable("groceries", num(2)))])))).toBe(
-      "on join:\n    delete {groceries::%2%}\n",
+      "on join:\n    delete {groceries::2}\n",
     );
     expect(emit(script(onJoin([deleteVar(listVar("groceries"))])))).toBe(
       "on join:\n    delete {groceries::*}\n",

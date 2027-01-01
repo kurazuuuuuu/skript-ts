@@ -30,10 +30,21 @@ never equal to a value of a different type (the number `1` is not
 equal to the text `"1"`); a _missing_ value (an unset variable)
 is not equal to anything — not even to another missing value —
 and inequality is the exact negation of equality, so an unset
-variable _is_ "not 0". Ordering compares numbers only: ordering
-a text, or mixing types, is false, and the negated ordering forms
-are exact negations too (an incomparable pair _is_ "not greater
-than"). The engine jar implements the same semantics natively.
+variable _is_ "not 0". Ordering compares numbers, timespans and
+dates; a text or a mix of types is neither greater nor less, and the
+negated ordering forms are exact negations too (an incomparable pair
+_is_ "not greater than"). The engine jar implements the same semantics
+natively.
+
+Less obvious, and the same in both runtimes (`examples/comparisons.ts`):
+
+- `greaterOrEqual` and `lessOrEqual` are true for two equal values of
+  any kind, such as the same text or the same item.
+- A connected player equals their name, and an entity or a block equals
+  the location where it is. A block equals one plain item of its kind.
+- A list on one side must fulfil the comparison with every entry:
+  `(3, 1) > 0`, but not `(3, 1) > 2`. Two lists are also equal when they
+  have the same values in the same order.
 
 Numbers **less than 1e-10 apart are equal** in every comparison, in both
 runtimes: `0.1 + 0.2` is `0.3`, and ten times `0.1` is at least `1`. The

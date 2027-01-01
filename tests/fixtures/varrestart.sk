@@ -3,15 +3,15 @@ command /varfill:
         spawn zombie at location of player
         set {_mob} to last spawned entity
         set {varrestartzombie} to {_mob}
-        set {varrestart::%"zombie"%} to {_mob}
+        set {varrestart::zombie} to {_mob}
         set {varrestartplayer} to player
-        set {varrestart::%"player"%} to player
-        set {varrestart::%"world"%} to world of player
-        set {varrestart::%"block"%} to block at location(0, 200, 0, world of player)
-        set {varrestart::%"nan"%} to sqrt(-1)
-        set {varrestart::%"text"%} to "kept"
-        set {varrestart::%"number"%} to 1.5
-        set {varrestart::%"boolean"%} to true
+        set {varrestart::player} to player
+        set {varrestart::world} to world of player
+        set {varrestart::block} to block at location(0, 200, 0, world of player)
+        set {varrestart::nan} to sqrt(-1)
+        set {varrestart::text} to "kept"
+        set {varrestart::number} to 1.5
+        set {varrestart::boolean} to true
         add "added" to {varrestartadded::*}
         set {varrestartlast} to "kept too"
         send "varfill: done" to player

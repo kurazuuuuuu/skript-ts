@@ -1,6 +1,12 @@
 package net.krz.skriptts;
 
+import static net.krz.skriptts.Items.toItemStack;
 import static net.krz.skriptts.Values.*;
+
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 
 /** Event values: the handlers of its node kinds, and what only they use. */
 final class EventValuesFeature extends Feature {
@@ -38,7 +44,15 @@ final class EventValuesFeature extends Feature {
         on.expression("eventLocation", (expr, ctx) -> ctx.eventLocation);
         on.expression("typeOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
-            return target == null ? null : typeNameOf(target);
+            // Only these have a type in Skript (probed). An item written by
+            // its name, and a type itself, are texts here.
+            if (target instanceof String) target = toItemStack(target);
+            return target instanceof Block
+                            || target instanceof ItemStack
+                            || target instanceof Inventory
+                            || target instanceof Entity
+                    ? typeNameOf(target)
+                    : null;
         });
     }
 }

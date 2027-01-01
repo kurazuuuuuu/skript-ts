@@ -18,15 +18,15 @@ final class SidebarsFeature extends Feature {
         on.statement("setSidebar", (stmt, ctx, cont) -> {
             // Replace the target player's whole sidebar
             // (feedback D, engine-only; see Sidebars). Title
-            // and lines go through renderText, so formatting
+            // and lines go through shownText, so formatting
             // behaves exactly like send; a line with no value
             // renders as an empty line. A non-player target
             // is a no-op.
             if (evalExpr(node(stmt.get("target")), ctx) instanceof Player target) {
-                String title = renderText(node(stmt.get("title")), ctx);
+                String title = shownText(node(stmt.get("title")), ctx);
                 List<String> lines = new ArrayList<>();
                 for (Object lineNode : list(stmt.get("lines"))) {
-                    String line = renderText(node(lineNode), ctx);
+                    String line = shownText(node(lineNode), ctx);
                     lines.add(line == null ? "" : line);
                 }
                 Sidebars.set(target, title == null ? "" : title, lines);

@@ -102,14 +102,14 @@ final class ItemsFeature extends Feature {
                 boolean changed = true;
                 switch (kind(stmt)) {
                     case "setItemName" -> {
-                        Object name = evalExpr(node(stmt.get("name")), ctx);
+                        Object name = evalShown(node(stmt.get("name")), ctx);
                         if (name instanceof String s) setDisplayName(stack, s);
                         else changed = false;
                     }
                     case "setItemLore" -> {
                         List<String> lines = new ArrayList<>();
                         for (Object lineNode : list(stmt.get("lines"))) {
-                            Object line = evalExpr(node(lineNode), ctx);
+                            Object line = evalShown(node(lineNode), ctx);
                             if (line instanceof String s) lines.add(s);
                         }
                         setLoreLines(stack, lines);
@@ -164,7 +164,7 @@ final class ItemsFeature extends Feature {
             // engine's §-coded string form of Skript's
             // component name, converted at the meta boundary.
             ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
-            Object name = evalExpr(node(expr.get("name")), ctx);
+            Object name = evalShown(node(expr.get("name")), ctx);
             // Without a name to give, the item stays as it is (probed).
             if (stack != null && name instanceof String s) setDisplayName(stack, s);
             return stack;
@@ -174,7 +174,7 @@ final class ItemsFeature extends Feature {
             if (stack == null) return null;
             List<String> lines = new ArrayList<>();
             for (Object lineNode : list(expr.get("lines"))) {
-                Object line = evalExpr(node(lineNode), ctx);
+                Object line = evalShown(node(lineNode), ctx);
                 if (line instanceof String s) lines.add(s);
             }
             setLoreLines(stack, lines);

@@ -30,15 +30,15 @@ command /spanroll:
 
 command /dicebattery:
     trigger:
-        set {_tally::%"1"%} to 0
-        set {_tally::%"2"%} to 0
-        set {_tally::%"3"%} to 0
+        set {_tally::1} to 0
+        set {_tally::2} to 0
+        set {_tally::3} to 0
         loop 100 times:
             set {_v} to random integer between 1 and 3
             set {_tally::%{_v}%} to ({_tally::%{_v}%} + 1)
-        set {_c1} to {_tally::%"1"%}
-        set {_c2} to {_tally::%"2"%}
-        set {_c3} to {_tally::%"3"%}
+        set {_c1} to {_tally::1}
+        set {_c2} to {_tally::2}
+        set {_c3} to {_tally::3}
         broadcast "battery: c1=%{_c1}% c2=%{_c2}% c3=%{_c3}%"
 
 command /chancebattery:

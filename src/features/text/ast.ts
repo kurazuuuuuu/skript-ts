@@ -26,8 +26,8 @@ export type TextExpr =
   //   character plus a trailing empty part. A missing text yields
   //   no values. The result composes with the list machinery, and
   //   `loop <split>` works but has NO loop-index (probed).
-  // - joinText concatenates a list's TEXT elements (players count
-  //   as their name); numbers and other non-text elements are
+  // - joinText concatenates a list's TEXT elements; players,
+  //   numbers and other non-text elements are
   //   skipped — Skript does not convert them here (probed: joining
   //   (1, "x") yields "x"). An empty or all-non-text source yields
   //   no value; the default delimiter is "".
