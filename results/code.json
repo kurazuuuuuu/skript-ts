@@ -1,0 +1,42 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ea3981bd8d1e331f2de1c7142454ca11a856a497201fb690e1fd0418d1a1d86e",
+  "summary": "`BlockEventsFeature.java` の早期 return と changelog の追加を確認し、Crit・Major・Minor に当たる問題はありませんでした。防具立ての `PlayerInteractAtEntityEvent` は `onInteractArmorStand` が引き続き処理します。1.21.11 ではこの条件に当たるイベントが `onInteractEntity` に届かないため、挙動は変わりません。変更は本文の概要の範囲に収まり、`.sk` の出力・IR・テストには触れていません。Paper 26.4.1 の結果とハンドラ一覧の実測は本文の申告で、この環境では確かめていません。指摘は、コメントの正確さについての nit 1 件だけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "新しい Paper での他エンティティの流れがコメントと違う",
+      "detail": "`onInteractArmorStand` の Javadoc には、防具立て以外では上の `PlayerInteractEntityEvent` がこの後に続き、こちらは何もしない、とあります。本文の実測どおりハンドラ一覧が共有される版では、防具立て以外の `PlayerInteractAtEntityEvent` も `onInteractEntity` に届きます。その場合は At の方が先に `fireClick` を通り、後続のイベントは繰り返しとして扱われると読めます。この流れは今回の変更より前からのものですが、追加したコメントに一言あると、後で直す人が誤解しにくくなります。",
+      "failureScenario": "後の担当者が「`onInteractEntity` には At のイベントが届かないか、防具立ての分だけ届く」と考えて `fireClick` の繰り返し判定を変えると、新しい Paper で他のエンティティのクリックが2回数えられる可能性があります。",
+      "file": "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java",
+      "line": 84
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 25811,
+    "outputTokens": 3308,
+    "durationMs": 22976
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 6,
+        "files": [
+          "docs/changelog/armor-stand-clicks.md",
+          "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java"
+        ]
+      }
+    ]
+  }
+}
