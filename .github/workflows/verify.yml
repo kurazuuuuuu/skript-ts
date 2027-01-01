@@ -63,8 +63,11 @@ jobs:
         run: echo "pass=$(bash .github/scripts/local-pass.sh verify "$SHA")" | tee -a "$GITHUB_OUTPUT"
 
       # Before the pull request's code runs, which must not see the token.
+      # Nothing depends on the times but how even the jobs are.
       - name: Fetch how long the suites took
         if: steps.local.outputs.pass != 'true'
+        continue-on-error: true
+        timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -214,9 +217,11 @@ jobs:
               | "::error title=verify \($job) suite \(.name)::\(.error // "" | esc)")
           ' "$file"
 
-      # For verify-times.sh, which reads only those of main.
+      # For verify-times.sh, which reads only those of main. The suites have
+      # passed or failed by now, whatever becomes of this.
       - name: Upload the results
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-results-${{ matrix.name }}
@@ -232,6 +237,7 @@ jobs:
           path: |
             server/logs/
             verify-results/
+          overwrite: true # when the job is run again
 
   # The required check. Keep the name: branch protection refers to it.
   # A mode Plan left out counts as passed.
@@ -263,7 +269,7 @@ jobs:
     permissions:
       contents: read
       issues: write
-      # The results attached to this run.
+      # The jobs of this run, and the results attached to it.
       actions: read
     steps:
       # A scheduled run is always on main.

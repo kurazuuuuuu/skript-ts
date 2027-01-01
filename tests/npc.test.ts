@@ -8,9 +8,10 @@ import {
   isEngineOnlyScript,
   player,
   script,
+  send,
   str,
 } from "../src/index.js";
-import type { NpcNode, NpcOptions } from "../src/index.js";
+import type { NpcChoice, NpcNode, NpcOptions } from "../src/index.js";
 
 // The conversation itself runs on the server (examples/behavior/npc.behavior.ts).
 
@@ -123,6 +124,36 @@ describe("defineNpc", () => {
     expect(textsOf(ir)).toContain("smith/b");
   });
 
+  it("chooses the node after an answer when its statements are done", () => {
+    const paying = (to: NpcChoice["to"]) =>
+      loose(
+        {
+          ask: {
+            say: ["Ask"],
+            choices: { yes: { label: "[Yes]", to, run: [send(player(), "paying")] } },
+          },
+          thanks: { say: ["Thanks"] },
+          wait: { say: ["Wait"] },
+        },
+        ["ask"],
+      );
+    const npc = paying((p) => [[equals(p, str("paid")), "thanks"], "wait"]);
+    const handler = irOf(npc).body.find(({ id }) => id === "skript-ts:choice");
+    const answer = JSON.stringify(handler);
+    expect(answer.indexOf('"paying"')).toBeGreaterThan(0);
+    expect(answer.indexOf('"paid"')).toBeGreaterThan(answer.indexOf('"paying"'));
+    expect(ofKind(handler, "if")).toContainEqual(
+      expect.objectContaining({
+        then: [expect.objectContaining({ value: expect.objectContaining({ value: "thanks" }) })],
+        else: [expect.objectContaining({ value: expect.objectContaining({ value: "wait" }) })],
+      }),
+    );
+    expect(() => paying(() => ["thanks", "wait"])).toThrow(
+      'the choice "yes" in "ask" can only end with a node without a condition',
+    );
+    expect(() => paying(() => ["thanks"])).toThrow('nothing leads to "wait"');
+  });
+
   it("checks names of nodes while typing", () => {
     const dialog = {
       hello: { say: ["Hi"], choices: { yes: { label: "[Yes]", to: "go" } } },
@@ -148,6 +179,26 @@ describe("defineNpc", () => {
         },
       }),
     ).toThrow('the choice "yes" in "hello" names "og", which is not in the dialog');
+    expect(() =>
+      defineNpc("smith", {
+        ...place,
+        open: () => ["hello"],
+        dialog: {
+          hello: {
+            say: ["Hi"],
+            // @ts-expect-error -- "og" is not in the dialog
+            choices: { yes: { label: "[Yes]", to: (p) => [[equals(p, p), "og"], "go"] } },
+          },
+          go: { say: ["Go"] },
+        },
+      }),
+    ).toThrow('names "og"');
+    defineNpc("smith", {
+      ...place,
+      open: () => ["hello"],
+      // @ts-expect-error -- "rnu" is not part of a choice
+      dialog: { hello: { say: ["Hi"], choices: { yes: { label: "[Yes]", to: null, rnu: [] } } } },
+    });
   });
 
   it("checks what the types cannot see", () => {
@@ -158,6 +209,10 @@ describe("defineNpc", () => {
     expect(() => loose({ Hello: hello }, ["Hello"])).toThrow('invalid node name "Hello"');
     expect(() => loose({ hello, lost: hello })).toThrow('nothing leads to "lost"');
     expect(() => loose({ hello, late: hello }, ["hello", "late"])).toThrow("open can only end");
+    const lacking = { ...hello, choices: { yes: { label: "[Yes]" } as never } };
+    expect(() => loose({ hello: lacking })).toThrow(
+      'npc "smith": the choice "yes" in "hello" needs the node to go on with, or null',
+    );
     const Yes = { label: "[Yes]", to: null };
     expect(() => loose({ hello: { ...hello, choices: { Yes } } })).toThrow('choice name "Yes"');
     expect(() => loose({ hello: { ...hello, choices: {} } })).toThrow(RangeError);

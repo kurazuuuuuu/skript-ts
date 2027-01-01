@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { findMissingDefinitions, formatMissingDefinition } from "../src/cli/missing-definitions.js";
@@ -47,6 +47,23 @@ const missing = (...scripts: Script[]): string[] =>
     ({ relSource, what, name }) => `${relSource}: ${what} ${name}`,
   );
 
+/** The warnings of a build of these files. */
+async function warningsOf(files: Record<string, string>): Promise<string[]> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "missing-definitions-")));
+  try {
+    const api = JSON.stringify(pathToFileURL(resolve("src/index.ts")).href);
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      const names = "callStmt, defineFunction, defineNpc, onLoad, script";
+      writeFileSync(join(dir, name), `import { ${names} } from ${api};\n${text}\n`);
+    }
+    const build = { rootDir: dir, srcDir: dir, outDir: join(dir, "out"), ignore: [] };
+    return (await buildProject(build)).warnings;
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}
+
 describe("findMissingDefinitions", () => {
   it("finds a quest and a boss whose definitions are in no script", () => {
     expect(missing(script(run(quest.start(player()), boss.summon())))).toEqual([
@@ -78,28 +95,13 @@ describe("findMissingDefinitions", () => {
   });
 
   it("is part of the build, which relates the scripts to each other", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "missing-definitions-"));
-    try {
-      const api = JSON.stringify(pathToFileURL(resolve("src/index.ts")).href);
-      const write = (name: string, body: string): void =>
-        writeFileSync(
-          join(dir, name),
-          `import { callStmt, defineFunction, onLoad, script } from ${api};\nexport default script(${body});\n`,
-        );
-      write("use.ts", 'onLoad([callStmt("here"), callStmt("nowhere")])');
-      write("define.ts", 'defineFunction("here", [], null, [])');
-      const { warnings } = await buildProject({
-        rootDir: dir,
-        srcDir: dir,
-        outDir: join(dir, "out"),
-        ignore: [],
-      });
-      expect(warnings).toEqual([
-        expect.stringMatching(/^use\.ts:2:\d+: warning: .* the function "nowhere"/),
-      ]);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
+    const warnings = await warningsOf({
+      "use.ts": 'export default script(onLoad([callStmt("here"), callStmt("nowhere")]));',
+      "define.ts": 'export default script(defineFunction("here", [], null, []));',
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^use\.ts:2:\d+: warning: .* the function "nowhere"/),
+    ]);
   });
 
   it("points at the statement", () => {
@@ -110,5 +112,36 @@ describe("findMissingDefinitions", () => {
     expect(formatMissingDefinition(found!)).toMatch(
       /missing-definitions\.test\.ts:\d+:\d+: warning: no script of this project defines the function "total"/,
     );
+  });
+});
+
+describe("an NPC whose definitions are in no script", () => {
+  const npc = (id: string): string =>
+    `defineNpc("${id}", { at: [0, 64, 0], name: "Guide", open: () => ["a"], dialog: { a: { say: ["Hi"] } } })`;
+
+  it("is a warning of the build, at the place where it is made", async () => {
+    const warnings = await warningsOf({
+      "npcs.ts": `export const guide = ${npc("guide")};\nexport const guard = ${npc("guard")};`,
+      "town.ts": 'import { guard } from "./npcs.ts";\nexport default script(...guard.definitions);',
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^npcs\.ts:2:\d+: warning: the NPC "guide" is in no script/),
+    ]);
+  });
+
+  it("is none when another NPC of that id is in one", async () => {
+    const town = `const [day] = [${npc("guide")}, ${npc("guide")}];`;
+    expect(
+      await warningsOf({ "town.ts": `${town}\nexport default script(...day.definitions);` }),
+    ).toEqual([]);
+  });
+
+  it("is none for an NPC that a package offers", async () => {
+    expect(
+      await warningsOf({
+        "node_modules/npcs/index.ts": `export const guide = ${npc("guide")};`,
+        "town.ts": 'import "./node_modules/npcs/index.ts";\nexport default script();',
+      }),
+    ).toEqual([]);
   });
 });

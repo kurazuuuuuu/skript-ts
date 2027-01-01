@@ -52,7 +52,9 @@ export default script(...baker.definitions);
 - The lines in `say` and the `label` of a choice are texts with color codes, or
   expressions such as `fmt("Hello, ", player(), "!")`.
 - The choices of a node appear after its last line. A click runs `run` first, and then goes on with the node `to`;
-  `null` ends the conversation. When `run` stops the trigger, for example with
+  `null` ends the conversation. `to` can also choose the node, in the same way as `open`:
+  `to: (p) => [[quest.is(p, "done"), "thanks"], "wait"]`. The conditions are
+  looked at after `run`, and if none holds the conversation ends. When `run` stops the trigger, for example with
   `stopIf`, the NPC says no more.
 - `player()` is the player in the conversation, in all of these.
 - A misspelled node in `open` or `to` is a type error. In a dialog the types do
@@ -60,7 +62,8 @@ export default script(...baker.definitions);
 - The id, the nodes and the choices are named with lower-case letters, digits
   and `_`, starting with a letter.
 
-`baker.definitions` belongs in exactly one script. `baker.entity()` is the
+`baker.definitions` belongs in exactly one script; the build warns when it is
+in none. `baker.entity()` is the
 body, without a value while its chunk is not loaded. It is the actor
 `npc_<id>`: `removeActor("npc_baker")` and `summonActor("npc_baker")` work.
 

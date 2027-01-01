@@ -13,16 +13,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
-  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
+  chosenSuites,
   effectOfPath,
   ENGINE_SOURCES,
   featuresOf,
@@ -35,6 +36,7 @@ import {
   type EngineSources,
   type Mode,
 } from "./verify-affected.ts";
+import { libraryFiles, Suites } from "./verify-suites.ts";
 
 type Plans = Record<Mode, ModePlan>;
 
@@ -70,13 +72,23 @@ function emit(tree: string, out: string): Map<string, Buffer> {
   );
 }
 
-/** Judge the changes that need both sides at hand. */
-function compare(effects: Map<string, ReturnType<typeof effectOfPath>>, plans: Plans): void {
-  const suites = new Set(
-    readdirSync("examples/behavior")
-      .filter((name) => name.endsWith(".behavior.ts"))
-      .map((name) => name.slice(0, -".behavior.ts".length)),
+/** The suites of this checkout. */
+function readSuites(): Suites {
+  const sources = (folder: string): string[] =>
+    readdirSync(folder).filter((name) => name.endsWith(".ts"));
+  const folder = "examples/behavior";
+  return new Suites(
+    new Map(sources(folder).map((name) => [name, readFileSync(join(folder, name), "utf8")])),
+    new Set(sources("examples").map((name) => name.slice(0, -".ts".length))),
   );
+}
+
+/** Judge the changes that need both sides at hand. */
+function compare(
+  effects: Map<string, ReturnType<typeof effectOfPath>>,
+  suites: Suites,
+  plans: Plans,
+): void {
   const temp = mkdtempSync(join(tmpdir(), "verify-plan-"));
   const baseTree = join(temp, "base");
   git("worktree", "add", "-q", "--detach", baseTree, "HEAD^1");
@@ -118,22 +130,33 @@ function planPullRequest(plans: Plans): void {
   const paths = git("diff", "-z", "--name-only", "--no-renames", "HEAD^1", "HEAD")
     .split("\0")
     .filter((path) => path !== "");
-  const effects = new Map(paths.map((path) => [path, effectOfPath(path)]));
+  const ofLibrary = libraryFiles((path) =>
+    statSync(path, { throwIfNoEntry: false })?.isFile() ? readFileSync(path, "utf8") : null,
+  );
+  const effects = new Map(paths.map((path) => [path, effectOfPath(path, ofLibrary)]));
+  const suites = readSuites();
+  const existing = suites.names();
+  const library = readFileSync("src/behavior.ts", "utf8");
   for (const [path, effect] of effects) {
     console.log(`changed: ${path} (${effect.kind})`);
     if (effect.kind === "all") {
       for (const mode of effect.modes) plans[mode].all.push(`${path} changed`);
     } else if (effect.kind === "suites") {
-      // A suite that was removed cannot run.
-      const suites = effect.suites.filter((name) =>
-        existsSync(`examples/behavior/${name}.behavior.ts`),
-      );
-      if (suites.length === 0) continue;
-      for (const mode of effect.modes) plans[mode].addSuites(suites, `${path} changed`);
+      for (const mode of effect.modes) {
+        const chosen = chosenSuites(path, effect.suites, mode, suites, library);
+        if (chosen === null) {
+          plans[mode].all.push(`${path} changed, which no suite is known to import`);
+          continue;
+        }
+        // A suite that was removed cannot run.
+        const names = chosen.filter((name) => existing.includes(name));
+        if (names.length > 0) plans[mode].addSuites(names, `${path} changed`);
+      }
     }
   }
   const undecided = [...effects.values()].some(needsComparison);
-  if (undecided && MODES.some((mode) => plans[mode].all.length === 0)) compare(effects, plans);
+  if (undecided && MODES.some((mode) => plans[mode].all.length === 0))
+    compare(effects, suites, plans);
 }
 
 /** Compared by commit, not by age: a delayed or dropped daily run must not let a commit slip through. */

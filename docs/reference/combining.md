@@ -31,7 +31,7 @@ Then put the `definitions` of all three into `script(...)`.
 | An answer reports back                | `run: [quest.advance(player(), "report")]`                                |
 | An answer calls the boss              | `run: [beast.summon()]`                                                   |
 | The NPC says something else meanwhile | `[and(quest.is(p, "beast"), beast.alive()), "fight"]`, first in `open`    |
-| The boss is defeated                  | `defeated: (p) => [giveItem(p, ...), quest.advance(p, "beast")]`          |
+| The boss is defeated                  | `defeated: (p) => [give(p, "gold ingot", 5), quest.advance(p, "beast")]`  |
 | The quest pays                        | `reward: (p) => [give(p, "emerald", 10)]`, after a last talk with the NPC |
 
 ## Worth knowing
@@ -46,11 +46,10 @@ Then put the `definitions` of all three into `script(...)`.
 - **Let the quest pay in a stage after the boss.** A reward without room waits
   in the last stage. If that were the stage of the boss, the player would have
   to defeat it again.
-- **Use `giveItem` in `defeated`.** What does not fit falls to the ground;
-  with `give` it is lost.
-- **After an answer that pays, end the talk** with `to: null`. The next node
-  would be said even if the reward has to wait for room.
+- **After an answer that pays, see whether it did:**
+  `to: (p) => [[quest.is(p, "done"), "friend"]]`. With `to: "friend"` the NPC
+  would say that even if the reward has to wait for room.
 - **A boss of the type that is hunted counts as a kill**, too. Take another
   type, or put `when(not(beast.is(victim())), ...)` around `progress`.
-- **Forgotten `definitions`:** the build warns when those of a quest or a boss
-  are in no script. An NPC without them is just not there.
+- **Forgotten `definitions`:** the build warns when those of a quest, a boss or
+  an NPC are in no script.

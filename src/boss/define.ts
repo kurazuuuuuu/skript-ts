@@ -57,12 +57,12 @@ import {
   defineFunction,
   param,
 } from "../features/functions/api.js";
-import { uuidOf } from "../features/items/api.js";
+import { giveItem, uuidOf, withAmount } from "../features/items/api.js";
 import { memoryList } from "../features/lists/api.js";
 import { dividedBy, minus, remainder, round, times } from "../features/math/api.js";
 import { distanceBetween } from "../features/mob-control/api.js";
 import { healthOf, setHealth } from "../features/player-state/api.js";
-import { fmt, str } from "../features/values/api.js";
+import { fmt, item, str } from "../features/values/api.js";
 import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
 import { location, teleport, world } from "../features/world/api.js";
 
@@ -105,7 +105,8 @@ export interface BossOptions<P extends string, K extends string> {
   phases: { readonly [N in P]: BossPhase<NoInfer<P>, K> };
   /**
    * Runs once for every player who took part, when the boss is killed,
-   * with the share of its health they took: 0.25 is a quarter.
+   * with the share of its health they took: 0.25 is a quarter. What a
+   * player has no room for falls at their feet.
    */
   defeated: (player: PlayerExpr, share: NumExpr) => readonly Stmt[];
   /** The smallest share that counts as having taken part (default 0.02); with 0, any damage does. */
@@ -190,6 +191,28 @@ function requireOptions(id: string, options: BossOptions<string, string>): void 
     }
   }
   if (above === null) fail("phases must not be empty");
+}
+
+/**
+ * give() destroys what does not fit, and a fight pays only once: the
+ * player cannot come back for the rest, as in a quest. In the engine
+ * giveItem() drops it, so every give() becomes one, wherever it is.
+ */
+function dropWhatDoesNotFit<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  const stmt = value as unknown as Stmt;
+  if (stmt.kind === "give") {
+    const { target, itemName, amount, loc } = stmt;
+    const at = loc === undefined ? {} : { loc };
+    const given = withAmount(Object.assign(item(itemName), at), amount);
+    return Object.assign(giveItem(target, given), at) as T;
+  }
+  const inner = Object.entries(value).map(([key, old]) => [key, old, dropWhatDoesNotFit(old)]);
+  const changed = inner.filter(([, old, now]) => old !== now);
+  if (changed.length === 0) return value; // Most of it is no statement: leave it as it is.
+  const copy = (Array.isArray(value) ? [...value] : { ...value }) as Record<string, unknown>;
+  for (const [key, , now] of changed) copy[key as string] = now;
+  return copy as T;
 }
 
 /**
@@ -371,7 +394,7 @@ export function defineBoss<const P extends string, const K extends string = neve
       fn("defeated"),
       [param("p", "player"), param("share", "number")],
       null,
-      callback("defeated", defeated(asPlayer(localVar("p")), share)),
+      dropWhatDoesNotFit(callback("defeated", defeated(asPlayer(localVar("p")), share))),
     ),
 
     // Everybody in the arena sees the bar, and the boss stays there.
