@@ -1,0 +1,73 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "40d4d5a41ffd665b0d11b35c902df54839ca6cd4f94a763a9ef5ad0092270135",
+  "summary": "この範囲に Crit はありません。`sk-output.test.ts` は features のエミッタ、builtin の `sk` 関数、`src/addons/` を照合して増減の両方で落ちる作りで、`areas.test.ts` の追加も関所を緩めていません。`AGENTS.md` のエンジン専用の印の付け方は `emit-core.ts` と `ir.ts` の実装に合い、README の Paper・Java・Skript の版も CI の設定と一致しました。方針の変更と `CODE.md` への Major の追加は、本文のオーナーの引用で説明できます。`sk-output.json` の全項目の一件ずつの照合と、全 reference 文書の「エンジン専用」の印の網羅は確認していません。指摘は、`docs/extensions.md` の addon の説明が実装と合わない 1 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "「addon の多くは TypeScript だけ」が実装と逆",
+      "detail": "`docs/extensions.md` は「Most addons are TypeScript only. One that needs Java uses the mechanism on this page」と書いています。しかし `src/addons/` の 10 個のうち、cloudflare・database・files・http・placeholders・timers・websockets の 7 個は `defineBuiltins` を使い、Java がエンジンの中にあります。TypeScript だけなのは boss・npc・quest の 3 個です。直後の段落の「Java はまだ分かれていない」とも噛み合いません。「多くは TypeScript だけ」を事実に合わせ、「Java が要るものは拡張の仕組みを使う」は今後の方針として書き分けてください。",
+      "failureScenario": "addon を足すエージェントがこの文を読み、Java が要る既存の addon も拡張の仕組みで分かれていると考えて、参照先や置き場所を誤ります。",
+      "file": "docs/extensions.md",
+      "line": 30
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 539962,
+    "outputTokens": 8534,
+    "durationMs": 55648
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "root",
+          "docs",
+          "skills",
+          ".github",
+          "src",
+          "tools/ai-review"
+        ],
+        "mode": "diff",
+        "lines": 948,
+        "files": [
+          "tests/fixtures/sk-output.json",
+          "tests/golden/areas.test.ts",
+          "tests/golden/sk-output.test.ts",
+          "AGENTS.md",
+          "README.ja.md",
+          "README.md",
+          "package.json",
+          "docs/agent-setup.ja.md",
+          "docs/agent-setup.md",
+          "docs/changelog/engine-only-features.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/extensions.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/addons.ja.md",
+          "docs/reference/addons.md",
+          "docs/reference/effects.ja.md",
+          "docs/reference/effects.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "skills/skript-ts/SKILL.md",
+          "skills/skript-ts/semantics.md",
+          "skills/skript-ts/verification.md",
+          ".github/ISSUE_TEMPLATE/feature_request.md",
+          ".github/pull_request_template.md",
+          "src/extension.ts",
+          "tools/ai-review/CODE.md"
+        ]
+      }
+    ]
+  }
+}
