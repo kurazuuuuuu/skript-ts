@@ -146,6 +146,10 @@ export const LITERALS: Readonly<Record<string, readonly (string | number)[]>> = 
   "itemWithEnchantment.level": [1, 3],
   "number.value": [0, -0.5, 0.005, 0.1, 2.675, 1000000, 12345678.9, 1e15],
   "string.value": ["", "a", 'say "hi" 100%', "&aGreen", "<bold>b", "#ff0000", "a  b"],
+  // No tableDef is loaded, so every lookup misses (no value) in
+  // both runtimes; the defined-table reads are pinned by the
+  // table behavior suite instead.
+  "tableGet.name": ["parityprice"],
   "timespan.amount": [0, 1, 1.5, 90, 1000],
   "velocityComponentOf.axis": ["x", "y", "z"],
   "world.name": ["world", "no such world"],

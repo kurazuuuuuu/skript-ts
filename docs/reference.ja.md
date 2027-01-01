@@ -75,4 +75,5 @@
 - [音と音楽](reference/audio.ja.md)
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）
+- [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト

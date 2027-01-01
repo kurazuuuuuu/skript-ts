@@ -46,6 +46,7 @@ final class Features {
             new ResourcePacksFeature(engine),
             new SidebarsFeature(engine),
             new SmeltingFeature(engine),
+            new TablesFeature(engine),
             new TerrainFeature(engine),
             new TextFeature(engine),
             new TimeFeature(engine),

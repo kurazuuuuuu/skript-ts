@@ -93,6 +93,17 @@ export function isFnHandle(value: unknown): value is { definition: TopLevel } {
   );
 }
 
+/** Brand property marking a table handle, so script() can unwrap it to its definition. */
+export const TABLE_HANDLE_BRAND: unique symbol = Symbol("skript-ts.tableHandle");
+
+export function isTableHandle(value: unknown): value is { definition: TopLevel } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [TABLE_HANDLE_BRAND]?: unknown })[TABLE_HANDLE_BRAND] === true
+  );
+}
+
 /** An event body in either form: the statement array, or a callback evaluated once at build time with the event's typed context. */
 export type EventBody<C> = readonly Stmt[] | ((ctx: C) => readonly Stmt[]);
 

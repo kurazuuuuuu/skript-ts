@@ -41,6 +41,7 @@ export type FeatureNodes =
   | import("./sidebars/ast.js").Nodes
   | import("./loading/ast.js").Nodes
   | import("./smelting/ast.js").Nodes
+  | import("./tables/ast.js").Nodes
   | import("./terrain/ast.js").Nodes
   | import("./text/ast.js").Nodes
   | import("./time/ast.js").Nodes
