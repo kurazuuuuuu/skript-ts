@@ -1,0 +1,63 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ec392f2dcacf6c84cbdc1faee00dc841da2c492b870f08a933e421838153d93f",
+  "summary": "エンジンの関数引数の束縛・多重定義・戻り値、プラグイン API と拡張の item 変換、追加された例・振る舞いテスト・golden・文書を確認し、Crit に当たる問題は見つからなかった。golden の変更は追加した例の出力分だけで、既存の期待値は緩められていない。本文には engine の verify と Skript の functions スイートの通過が書かれている (判定側では実行していない)。文字列にアイテム／文字の印が無いことによる Skript との差は、関数について functions.md の英日に明記されている。指摘は拡張の `Call.item()` まわりの説明の食い違い 1 件だけ。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "Call.item() の文字列の扱いが javadoc・changelog と食い違う",
+      "detail": "ExtensionsFeature の Call.item() は、ノードの種類を見ず、マテリアル名を持つ文字列をすべてスタックにする。PluginCall の item 変換 (engine/src/main/java/net/krz/skriptts/PluginCall.java) も同じ。一方、公開 API の engine/src/main/java/net/krz/skriptts/api/Call.java は「別の型の値なら null」と書いたままになっている。docs/changelog/function-item-name.md も「a text literal never binds」の直後に「The same holds for ... Call.item()」と書いていて、文字リテラルは渡らないと読める。plugin-apis.md はプラグイン API の文字値がスタックになることを書いているが、拡張の `Call.item()` には同じ記述が無い。",
+      "failureScenario": "拡張の作者が javadoc を信じ、`item` 引数に \"stone\" という文字値が渡れば null になる前提でハンドラを書くと、実際には石のスタックが届き、渡していないはずのアイテムを配るなどの処理が走る。",
+      "file": "engine/src/main/java/net/krz/skriptts/ExtensionsFeature.java",
+      "line": 160
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 299948,
+    "outputTokens": 7541,
+    "durationMs": 56261
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "tests",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 565,
+        "files": [
+          "examples/behavior/extitem.behavior.ts",
+          "examples/behavior/functions.behavior.ts",
+          "examples/behavior/vault.behavior.ts",
+          "examples/extitem.ts",
+          "examples/functions.ts",
+          "examples/vault.ts",
+          "engine/build.sh",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/ExtensionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/FunctionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/PluginCall.java",
+          "engine/src/main/java/net/krz/skriptts/ValuesFeature.java",
+          "engine/test-plugin/plugin.yml",
+          "engine/test-plugin/src/net/krz/skriptts/testplugin/TestPlugin.java",
+          "tests/fixtures/functions.sk",
+          "docs/changelog/function-item-name.md",
+          "docs/reference/functions.ja.md",
+          "docs/reference/functions.md",
+          "docs/reference/plugin-apis.ja.md",
+          "docs/reference/plugin-apis.md"
+        ]
+      }
+    ]
+  }
+}
