@@ -86,7 +86,8 @@ export default defineBehavior(async (t) => {
   const callBeast = async (): Promise<void> => {
     const from = await talk(ann, READY);
     await hear(ann, FIGHT, () => ann.clickChat(from, "[Call it]"));
-    for (const name of ["FarmAnn", "FarmBen"]) await t.console(`tp ${name} -700.5 -60 712.5 0 0`);
+    await t.console("tp FarmAnn -700.5 -60 712.5 0 0");
+    await t.console("tp FarmBen -692.5 -60 712.5 0 0"); // not where he would pick up what she drops
     await t.waitForEntity("@e[type=ravager]");
   };
   try {
@@ -136,16 +137,24 @@ export default defineBehavior(async (t) => {
     await holds(ben, "gold_ingot", 5);
     ann = await join("FarmAnn");
 
-    // -- Together: gold for both, and the quest goes on for Ann. --
+    // -- Together: gold for both, and the quest goes on for Ann. Her hands
+    // are full, so hers falls at her feet, and his does not change. --
     await callBeast();
     await holds(ann, "gold_ingot", 0);
+    await t.console("give FarmAnn dirt 2304");
     from = ann.mark();
     await hitBeast(ann, 100);
     await hitBeast(ben, 1000);
     await ann.waitNew(from, DEFEATED);
     await ann.waitNew(from, "Quest: Go back to the farmer");
-    await holds(ann, "gold_ingot", 5);
     await holds(ben, "gold_ingot", 10);
+    await holds(ann, "gold_ingot", 0);
+    const dropped =
+      '@e[type=item,x=-700.5,y=-60,z=712.5,distance=..4,limit=1,nbt={Item:{id:"minecraft:gold_ingot",count:5}}]';
+    await t.waitForEntity(dropped);
+    await t.console("clear FarmAnn dirt");
+    await t.console(`tp ${dropped} FarmAnn`); // it may lie just out of reach
+    await holds(ann, "gold_ingot", 5);
 
     // -- The reward waits for room, and comes once. --
     await t.console("give FarmAnn dirt 2304");
