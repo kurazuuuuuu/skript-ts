@@ -1,0 +1,56 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "a52b99060b9ee3ff8111b5b95e761a5f3a22f886e0cd3dc3618218b8da801b0d",
+  "summary": "orElse の builder、`.sk` の出力、エンジンの `otherwise` 解釈、preview、golden、振る舞いテストを確認した。`.sk` とエンジンの挙動の食い違いや、テストの関所を緩める変更は見当たらない (クリーンルーム・セキュリティも同様)。一方、`src/emit-core.ts` に orElse とは別の「メッセージ補間への埋め込みを拒否する」ビルドエラーが足されていて、これは orElse 以外の既存のコードにも効く。この判定は読み取りだけで、実 Skript での挙動は確かめていない。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "補間の拒否が既存コードにも効き、正しい出力まで弾く",
+      "detail": "`emitString` に足した `hasUnembeddableString` は orElse に限らず、メッセージ内や `fmt` 内のすべての式に効く。`record.kind === \"format\"` の分岐は、部分が文字列でなければ一律に拒否する。しかし `emitString` は number・boolean・item・string の部分を `%` で囲まずに出す。\n\nたとえば `variable(\"stats\", fmt(\"total::\", num(1)))` の添字は `{stats::%\"total::1\"%}` になる。これは許可される `str(\"total::1\")` の添字とバイト単位で同じ出力で、内側に余分な `%` は無い。それでも変更後は拒否される。`tests/golden/values.test.ts` の「probed: .sk が読み込みに失敗する」というコメントと期待値は、この出力には当てはまらないと読める。\n\n同じ書き方は `examples/cloudflare.ts`・`skriptdb.ts`・`cfjournal.ts` にもある (engine-only なので `.sk` を出さず、影響は出ない)。この挙動の変更は PR の `## 概要`・`## 確認したこと`・changelog のどれにも書かれていない。",
+      "failureScenario": "`.sk` も出すスクリプトで `broadcast(fmt(\"total \", variable(\"c\", fmt(\"total::\", num(1)))))` と書いていた利用者は、この変更の後、出力に問題が無いのにビルドがエラーで失敗する。",
+      "file": "src/emit-core.ts",
+      "line": 182
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 188547,
+    "outputTokens": 6497,
+    "durationMs": 45940
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "examples",
+          "docs",
+          "engine"
+        ],
+        "mode": "diff",
+        "lines": 355,
+        "files": [
+          "src/emit-core.ts",
+          "src/features/values/api.ts",
+          "src/features/values/ast.ts",
+          "src/features/values/emit.ts",
+          "src/preview/evaluate.ts",
+          "tests/fixtures/orelse.sk",
+          "tests/golden/values.test.ts",
+          "examples/behavior/orelse.behavior.ts",
+          "examples/orelse.ts",
+          "docs/changelog/or-else.md",
+          "docs/reference/expressions.ja.md",
+          "docs/reference/expressions.md",
+          "engine/src/main/java/net/krz/skriptts/ValuesFeature.java"
+        ]
+      }
+    ]
+  }
+}
