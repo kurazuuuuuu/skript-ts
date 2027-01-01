@@ -28,7 +28,7 @@ export default defineBehavior(async (t) => {
     await t.waitUntil(
       "a fall of 10 blocks",
       () => bot.position().y,
-      (y) => y > 120 && y < 140,
+      (y) => y > 132 && y < 140,
     );
     await ask(rescue);
     await t.sleep(700);
