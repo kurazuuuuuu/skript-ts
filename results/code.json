@@ -1,0 +1,53 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9dc9d0543489eb74054e611bc525882e8478f49a7ea7653e0e0972bbcde7267c",
+  "summary": "engine・examples・docs・tests の差分を読み、`new ItemStack` と `toItemStack` の呼び出し元を確かめました。Crit に当たる問題は見つかりませんでした。破壊・バケツくみ・精錬のイベント値は例外を出さない変換に揃っていて、events の英日の記述も対応しています。golden の変更は追加した動作テストの場面で説明でき、テストを緩める変更はありません。指摘は、`toItemStack` が値なしを返すようになったことで、一部の書き込み先では中身が消える端のケース 1 件です。実サーバーの検証は本文の記載を読んだだけで、この判定では実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "アイテム形の無い名前をスロットに入れると中身が消える",
+      "detail": "`Items.oneOf` はアイテム形の無いマテリアルに null を返すようになりました。書き込み側の一部は null を「空にする」と扱います。`InventoriesFeature.java` の 62 行付近は `inv.setItem(index, null)`、205〜206 行付近はクリックイベントの差し替えを null にします。`EntitiesFeature.java` の 40〜41 行付近は装備スロットに null を渡します。以前は例外でハンドラが止まり、中身は残っていました。本家 Skript がこの場合にどう動くかを測った記録は、本文にも文書にもありません。`give` の「何もしない」も同じく未確認で、これらの経路のテストもありません。",
+      "failureScenario": "`item(\"wall torch\")` や `item(\"potted allium\")` をスロットに設定するスクリプトをエンジンで動かすと、警告も出ずに、そのスロットにあったプレイヤーのアイテムが消えます。",
+      "file": "engine/src/main/java/net/krz/skriptts/Items.java",
+      "line": 90
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 158416,
+    "outputTokens": 4654,
+    "durationMs": 32338
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 112,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/BlockChangesFeature.java",
+          "engine/src/main/java/net/krz/skriptts/BlockEventsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Items.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ResourcePacksFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SmeltingFeature.java",
+          "examples/behavior/gameplay.behavior.ts",
+          "examples/gameplay.ts",
+          "docs/reference/events.ja.md",
+          "docs/reference/events.md",
+          "tests/fixtures/gameplay.sk"
+        ]
+      }
+    ]
+  }
+}
