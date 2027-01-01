@@ -29,26 +29,30 @@ final class TerrainFeature extends Feature {
         super(engine);
     }
 
+    /** The height to stand at in a column, the leaves counted or not. */
+    private Double surfaceY(java.util.Map<String, Object> expr, Engine.Ctx ctx, HeightMap heightMap) {
+        if (!(evalExpr(node(expr.get("x")), ctx) instanceof Number nx)
+                || !(evalExpr(node(expr.get("z")), ctx) instanceof Number nz)) {
+            return null;
+        }
+        World world;
+        if (expr.get("world") == null) {
+            List<World> worlds = Bukkit.getWorlds();
+            world = worlds.isEmpty() ? null : worlds.get(0);
+        } else {
+            world = evalExpr(node(expr.get("world")), ctx) instanceof World w ? w : null;
+        }
+        if (world == null) return null;
+        int x = Location.locToBlock(nx.doubleValue());
+        int z = Location.locToBlock(nz.doubleValue());
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return null;
+        return (double) world.getHighestBlockYAt(x, z, heightMap) + 1;
+    }
+
     @Override
     void register(Kinds on) {
-        on.expression("surfaceY", (expr, ctx) -> {
-            if (!(evalExpr(node(expr.get("x")), ctx) instanceof Number nx)
-                    || !(evalExpr(node(expr.get("z")), ctx) instanceof Number nz)) {
-                return null;
-            }
-            World world;
-            if (expr.get("world") == null) {
-                List<World> worlds = Bukkit.getWorlds();
-                world = worlds.isEmpty() ? null : worlds.get(0);
-            } else {
-                world = evalExpr(node(expr.get("world")), ctx) instanceof World w ? w : null;
-            }
-            if (world == null) return null;
-            int x = Location.locToBlock(nx.doubleValue());
-            int z = Location.locToBlock(nz.doubleValue());
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) return null;
-            return (double) world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING) + 1;
-        });
+        on.expression("surfaceY", (expr, ctx) -> surfaceY(expr, ctx, HeightMap.MOTION_BLOCKING));
+        on.expression("surfaceYNoLeaves", (expr, ctx) -> surfaceY(expr, ctx, HeightMap.MOTION_BLOCKING_NO_LEAVES));
         on.expression("biomeOf", (expr, ctx) -> {
             Location at = asLocation(evalExpr(node(expr.get("target")), ctx));
             if (at == null || !at.isWorldLoaded()) return null;

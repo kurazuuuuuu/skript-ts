@@ -116,7 +116,7 @@ final class ItemsFeature extends Feature {
                     default -> { // setItemAmount
                         Object amount = evalExpr(node(stmt.get("amount")), ctx);
                         if (amount instanceof Number n) {
-                            stack.setAmount(Math.max(0, (int) Math.round(n.doubleValue())));
+                            stack.setAmount(itemAmount(n));
                         } else changed = false;
                     }
                 }
@@ -164,8 +164,8 @@ final class ItemsFeature extends Feature {
             // component name, converted at the meta boundary.
             ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
             Object name = evalExpr(node(expr.get("name")), ctx);
-            if (stack == null || !(name instanceof String s)) return null;
-            setDisplayName(stack, s);
+            // Without a name to give, the item stays as it is (probed).
+            if (stack != null && name instanceof String s) setDisplayName(stack, s);
             return stack;
         });
         on.expression("itemWithLore", (expr, ctx) -> {
@@ -183,7 +183,7 @@ final class ItemsFeature extends Feature {
             ItemStack stack = toItemStack(evalExpr(node(expr.get("base")), ctx));
             Object amount = evalExpr(node(expr.get("amount")), ctx);
             if (stack == null || !(amount instanceof Number n)) return null;
-            stack.setAmount(Math.max(0, (int) Math.round(n.doubleValue())));
+            stack.setAmount(itemAmount(n));
             return stack;
         });
         on.expression("nameOf", (expr, ctx) -> {
@@ -215,8 +215,11 @@ final class ItemsFeature extends Feature {
             return target instanceof ItemStack stack ? loreOf(stack) : null;
         });
         on.expression("amountOf", (expr, ctx) -> {
-            Object target = evalExpr(node(expr.get("target")), ctx);
+            Map<String, Object> targetNode = node(expr.get("target"));
+            Object target = evalExpr(targetNode, ctx);
             if (target instanceof List<?> listValue) return (double) listValue.size();
+            // An empty list has no value of its own, but an amount.
+            if (target == null && kind(targetNode).endsWith("ariableList")) return 0.0;
             // A block is 1. In the original an air block is 0 or 1,
             // which changes with the server start (probed).
             if (target instanceof Block) return 1.0;
