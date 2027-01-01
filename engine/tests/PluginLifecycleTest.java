@@ -5,7 +5,6 @@ import io.papermc.paper.plugin.provider.classloader.ConfiguredPluginClassLoader;
 import io.papermc.paper.plugin.provider.classloader.PluginClassLoaderGroup;
 import java.io.File;
 import java.io.IOException;
-import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
@@ -15,12 +14,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
@@ -33,12 +34,12 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.Server;
 import org.bukkit.UnsafeValues;
 import org.bukkit.command.CommandMap;
-import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.ServicesManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.ScoreboardManager;
 
 /**
  * Starts the whole plugin without a server, run by engine/test.sh, and
@@ -108,10 +109,10 @@ public final class PluginLifecycleTest {
         return name.contains("$$") ? name.substring(0, name.indexOf("$$")) : name;
     }
 
-    private static Server server(Path worlds) {
+    private static Server server() {
         BukkitScheduler scheduler = fake(BukkitScheduler.class, (method, args) -> switch (method) {
             case "runTaskTimer" -> repeat(args);
-            case "runTask" -> {
+            case "runTask", "runTaskLater" -> {
                 synchronized (nextTick) {
                     nextTick.add((Runnable) args[1]);
                 }
@@ -121,7 +122,11 @@ public final class PluginLifecycleTest {
         });
         PluginManager plugins = fake(PluginManager.class, (method, args) -> switch (method) {
             case "getPlugin" -> args[0].equals("PlaceholderAPI") ? plugin : unexpected("getPlugin " + args[0]);
-            case "registerEvents" -> done.add("listen: " + args[0].getClass().getSimpleName());
+            case "registerEvents" -> {
+                // The order of the features is that of Features.java.
+                if (!(args[0] instanceof Feature)) done.add("listen: " + args[0].getClass().getSimpleName());
+                yield null;
+            }
             default -> unexpected(method);
         });
         ServicesManager services = fake(ServicesManager.class, (method, args) -> switch (method) {
@@ -131,6 +136,7 @@ public final class PluginLifecycleTest {
         });
         UnsafeValues unsafe = fake(UnsafeValues.class, (method, args) -> null);
         CommandMap commands = fake(CommandMap.class, (method, args) -> unexpected(method));
+        ScoreboardManager scoreboards = fake(ScoreboardManager.class, (method, args) -> null);
         return fake(Server.class, (method, args) -> switch (method) {
             case "getScheduler" -> scheduler;
             case "getPluginManager" -> plugins;
@@ -139,7 +145,8 @@ public final class PluginLifecycleTest {
             case "getCommandMap" -> commands;
             case "getOfflinePlayers" -> new OfflinePlayer[0];
             case "isPrimaryThread" -> true;
-            case "getOnlinePlayers" -> List.of();
+            case "getOnlinePlayers", "getWorlds" -> List.of();
+            case "getScoreboardManager" -> scoreboards;
             default -> unexpected(method);
         });
     }
@@ -181,7 +188,7 @@ public final class PluginLifecycleTest {
         /** The engine's classes and this test anew, everything else from the parent. */
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!name.startsWith("net.krz.skriptts.") || name.equals(DATA_FOLDER)) return super.loadClass(name, resolve);
+            if (!name.startsWith("net.krz.skriptts.")) return super.loadClass(name, resolve);
             synchronized (getClassLoadingLock(name)) {
                 Class<?> loaded = findLoadedClass(name);
                 return loaded != null ? loaded : findClass(name);
@@ -196,22 +203,24 @@ public final class PluginLifecycleTest {
 
         @Override
         public void init(JavaPlugin plugin) {
-            try {
-                PluginDescriptionFile description = new PluginDescriptionFile(
-                        new StringReader("name: skript-ts\nversion: 1.0.0\nmain: net.krz.skriptts.SkriptTsPlugin"));
-                plugin.init(Bukkit.getServer(), description, dataFolder.toFile(), new File("skript-ts.jar"), this,
-                        description, Logger.getLogger("PluginLifecycleTest"));
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
+            // JavaPlugin.init looks for parts of a real server.
+            Map<String, Object> fields =
+                    Map.of("server", Bukkit.getServer(), "dataFolder", dataFolder.toFile(), "logger", logger);
+            fields.forEach((name, value) -> {
+                try {
+                    Field field = JavaPlugin.class.getDeclaredField(name);
+                    field.setAccessible(true);
+                    field.set(plugin, value);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
         }
 
         @Override public PluginMeta getConfiguration() { return null; }
         @Override public JavaPlugin getPlugin() { return null; }
         @Override public PluginClassLoaderGroup getGroup() { return null; }
     }
-
-    private static final String DATA_FOLDER = "";
 
     /** The objects of this class that the plugin holds, directly or through its own objects. */
     private static List<Object> held(String simpleName) throws IllegalAccessException {
@@ -222,8 +231,7 @@ public final class PluginLifecycleTest {
             Object at = left.poll();
             if (!seen.add(at)) continue;
             if (at.getClass().getSimpleName().equals(simpleName)) found.add(at);
-            if (at instanceof Iterable<?> many) many.forEach(one -> { if (one != null) left.add(one); });
-            if (at instanceof Map<?, ?> map) map.values().forEach(one -> { if (one != null) left.add(one); });
+            if (at instanceof Collection<?> many) many.stream().filter(Objects::nonNull).forEach(left::add);
             for (Class<?> type = at.getClass(); type != null && type.getName().startsWith("net.krz.skriptts");
                     type = type.getSuperclass()) {
                 for (Field field : type.getDeclaredFields()) {
@@ -293,55 +301,87 @@ public final class PluginLifecycleTest {
         Files.writeString(file, Json.write(Map.of("kind", "script", "body", List.of(tops))));
     }
 
-    private static void run(Path dataFolder) throws Exception {
-        Map<String, Object> url = Map.of("url", text("mysql://host/db?user=u&password=secret"));
+    /** What was done since the last call. */
+    private static List<String> doneNow() {
+        List<String> now = List.copyOf(done);
+        done.clear();
+        return now;
+    }
+
+    private static void checkAll(Path dataFolder) throws Exception {
         Map<String, Object> timeLeft = expression("timers", "timerTimeLeft", Map.of("name", text("t")));
         writeScript(dataFolder,
                 // Every addon answers a script from the first statement on.
                 onLoad(List.of(
                         statement("files", "fileWrite", Map.of("path", text("a.txt"), "text", text("hello"))),
                         note("files", expression("files", "fileContents", Map.of("path", text("a.txt")))),
-                        statement("timers", "timerCreate", Map.of("id", "t", "seconds", Map.of("kind", "number", "value", 2))),
+                        statement("timers", "timerCreate",
+                                Map.of("id", "t", "seconds", Map.of("kind", "number", "value", 3))),
                         note("timers", timeLeft),
-                        note("database", expression("database", "dataSource", url)),
+                        note("database", expression("database", "dataSource",
+                                Map.of("url", text("mysql://host/db?user=u&password=secret")))),
                         statement("websockets", "wsSend", Map.of("id", "nobody", "message", text("x"))),
                         statement("http", "httpFetch", Map.of("id", "h", "url", text("ftp://x"))),
-                        statement("cloudflare", "cfD1Query", Map.of("id", "c", "handle", "unset", "sql", text("select 1"))))),
+                        statement("cloudflare", "cfD1Query",
+                                Map.of("id", "c", "handle", "unset", "sql", text("select 1"))))),
                 on("http", "httpResponse", note("http", expression("http", "httpError", Map.of()))),
                 on("cloudflare", "cfResponse", note("cloudflare", expression("cloudflare", "cfError", Map.of()))),
-                on("timers", "timerTick", note("tick", timeLeft)),
-                on("timers", "timerComplete", note("complete", expression("timers", "timerId", Map.of()))));
-
-        logger.setUseParentHandlers(false);
-        logger.addHandler(new Handler() {
-            @Override public void flush() { }
-            @Override public void close() { }
-
-            @Override
-            public void publish(LogRecord record) {
-                done.add("log: " + record.getMessage());
-            }
-        });
+                on("timers", "timerTick", note("tick", timeLeft)));
         plugin = new SkriptTsPlugin();
 
         plugin.onEnable();
-        check("enabling", done, List.of());
-        done.clear();
+        check("enabling", doneNow(), List.of(
+                "serve SkriptTsApi",
+                "every 20 ticks: Timers",
+                "log: skript-ts: PlaceholderAPI bridge active",
+                "listen: SkriptTsPlugin",
+                "every 10 ticks: SkriptTsPlugin",
+                "every 10 ticks: WorldMigrations",
+                "log: skript-ts engine enabled"));
 
         tick(null);
-        check("the first load", done, List.of());
-        for (String name : List.of("files", "timers", "database", "http", "cloudflare")) {
-            tickUntil(name);
-            System.out.println(name + " = " + variable(name));
-        }
-        done.clear();
+        check("the first load waits for the first tick", doneNow(), List.of(
+                "log: Loaded 1 script(s), 4 top-level structure(s)",
+                "log: No WebSocket connection registered for nobody",
+                "log: HTTP request {0} failed ({1}): {2} [{3}]",
+                "log: cf request {0} failed ({1}): {2}"));
+        check("files answer", variable("files"), "hello");
+        check("timers answer", variable("timers"), "3");
+        check("databases answer", variable("database"), "mysql://host/db?user=u&password=****");
+        tickUntil("http");
+        check("HTTP answers", variable("http"), "policy");
+        tickUntil("cloudflare");
+        check("Cloudflare answers", variable("cloudflare"), "policy");
         tick("Timers");
-        tick("Timers");
-        System.out.println(done + " " + variable("tick") + " " + variable("complete"));
-        done.clear();
+        check("a timer runs", variable("tick"), "2");
 
+        writeScript(dataFolder, onLoad(List.of(note("timers", timeLeft))));
+        Files.writeString(dataFolder.resolve("reload.request"), "{}");
+        tick("SkriptTsPlugin");
+        check("loading again", doneNow(), List.of("log: Loaded 1 script(s), 1 top-level structure(s)"));
+        check("ends the timers of the scripts before", variable("timers"), "<none>");
+
+        // Every step of the end is taken, also when those before it have failed.
+        breakField("WorldMigrations", "pollTask");
+        breakField("Placeholders", "expansions");
+        breakField("Timers", "timers");
+        breakField("Urls", "permits");
+        breakField("Cloudflare", "permits");
+        breakField("WebSockets", "registry");
+        Path saved = dataFolder.resolve("variables.json");
+        Files.deleteIfExists(saved);
         plugin.onDisable();
-        System.out.println(done);
+        check("disabling", doneNow(), List.of(
+                "serve nothing",
+                "cancel every 10 ticks: SkriptTsPlugin",
+                "log: skript-ts: WorldMigrations.shutdown failed",
+                "log: skript-ts: Placeholders.shutdown failed",
+                "cancel every 20 ticks: Timers",
+                "log: skript-ts: Timers.shutdown failed",
+                "log: skript-ts: Urls.shutdown failed",
+                "log: skript-ts: Cloudflare.shutdown failed",
+                "log: skript-ts: WebSockets.closeAll failed"));
+        check("the variables are saved", Files.exists(saved) && Files.readString(saved).contains("hello"), true);
     }
 
     public static void main(String[] args) throws Exception {
@@ -364,13 +404,22 @@ public final class PluginLifecycleTest {
     }
 
     private static void start(Field server, Path dataFolder) throws Exception {
-        server.set(null, server(dataFolder));
-        run(dataFolder);
+        server.set(null, server());
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                done.add("log: " + record.getMessage());
+            }
+
+            @Override public void flush() { }
+            @Override public void close() { }
+        });
+        checkAll(dataFolder);
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
             System.exit(1);
         }
         System.out.println("all plugin lifecycle checks passed");
-        System.exit(0);
     }
 }
