@@ -284,16 +284,22 @@ is the Vite+ toolchain check: Oxfmt format check, Oxlint, and the
 tsgolint type check in one pass (see `vite.config.ts`). The server-backed
 `verify` above has its own workflow, `.github/workflows/verify.yml`:
 it boots a real Paper server and runs `verify` (Skript mode) and
-`verify --engine` as two parallel jobs. A pull request runs only the
-suites it can affect (see below). Merging does not run them again; a
+`verify --engine` as parallel jobs. A pull request runs only the
+suites it can affect (see below). When the suites of a mode would take
+longer than ten minutes, two jobs share them (`engine-1` and
+`engine-2`), each with a server of its own. `.github/scripts/verify-split.ts`
+divides them so that both take about as long, by the times of the last
+full run on `main`; a suite that run did not have counts as an average
+one. Merging does not run them again; a
 daily run covers every suite when `main` has moved, and the workflow
 can be started by hand. The `Verify (Skript + engine)` job always
 reports the combined result. The Cloudflare suites run against their
 local stubs there, so no credentials are needed. When a run fails, the server logs and the
 `--json` results are attached to it as a
-`verify-logs-<mode>` artifact.
-A failed daily run opens an issue, or comments on the one that is
-still open; the next run that passes closes it.
+`verify-logs-<job>` artifact, such as `verify-logs-skript` or
+`verify-logs-engine-2`.
+A failed daily run opens an issue that names the job of each failed
+suite, or comments on the one that is still open; the next run that passes closes it.
 
 A pre-push hook can do this work before the push. Install it once per
 clone:
