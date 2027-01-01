@@ -20,6 +20,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.inventory.FurnaceSmeltEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -244,6 +245,7 @@ final class Engine extends Evaluator {
         ItemStack cursorItem; // the event player's cursor item in inventory click/drag events (engine-only); null when empty
         String clickType; // "click type" in inventory click events; null elsewhere
         Cancellable cancellable; // the Bukkit event being handled, when it can be cancelled
+        PlayerEvent connectionEvent; // the live join or quit event (its message); null elsewhere
         EntityDamageEvent damageEvent; // the live damage event (damage get/set); null elsewhere
         Location eventLocation; // "event-location" in move / area events (the destination)
         Location pastEventLocation; // "past event-location" in move / area events (the origin)
@@ -295,6 +297,7 @@ final class Engine extends Evaluator {
             c.cursorItem = cursorItem;
             c.clickType = clickType;
             c.cancellable = cancellable;
+            c.connectionEvent = connectionEvent;
             c.damageEvent = damageEvent;
             c.eventLocation = eventLocation;
             c.pastEventLocation = pastEventLocation;

@@ -112,6 +112,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [プレイヤー一覧(Tab)](reference/tab-list.ja.md) — 一覧のヘッダーと
   フッター、一覧での名前、その順序(エンジン専用)
+- [入退室メッセージ](reference/join-quit-message.ja.md) — サーバーの入退室の
+  行を差し替える、出さない(エンジン専用)
 - [リソースパック](reference/resource-packs.ja.md)
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト

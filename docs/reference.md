@@ -118,6 +118,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   titles, action bars, boss bars
 - [The player list (Tab)](reference/tab-list.md) — list header and
   footer, the name in the list, the order in it (engine-only)
+- [Join and quit messages](reference/join-quit-message.md) — replace
+  or remove the server's join and quit lines (engine-only)
 - [Resource packs](reference/resource-packs.md)
 - [Cloudflare](reference/cloudflare.md) — R2 objects
 - [Other plugins](reference/plugin-apis.md) (engine-only) — calling the API
