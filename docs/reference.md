@@ -27,6 +27,7 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
 - [Expressions](reference/expressions.md) — the core expressions,
   arithmetic, math functions, randomness
 - [Conditions](reference/conditions.md)
+- [Is the player still there](reference/online.md) — `isOnline` after a wait
 - [Lists, loops, while and wait](reference/lists-and-loops.md)
 - [Logic in while loops](reference/while-logic.md) — `and`, `or` and `not`
   in the head

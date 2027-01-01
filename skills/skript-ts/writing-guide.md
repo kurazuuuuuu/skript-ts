@@ -224,6 +224,7 @@ a complete program that doubles as a golden-test fixture:
 | A whole world as code, applied by difference   | `examples/worldmap.ts` (`skript-ts world`; not a script)                     |
 | The height of the ground, biomes               | `examples/terrain.ts`                                                        |
 | Player state (health, food, XP, potions)       | `examples/state.ts`                                                          |
+| Is the player still online (after a wait)      | `examples/online.ts`                                                         |
 | World borders, also moving over a time         | `examples/worldborder.ts`                                                    |
 | Quests: stages, counts, rewards                | `examples/quest.ts`                                                          |
 | Mobs: looking, walking, targets, distances     | `examples/mobcontrol.ts`                                                     |
