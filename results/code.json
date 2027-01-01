@@ -1,0 +1,33 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2e01055a95d1e4ae3f7ba85b94f13bbb7093ec1e591d66a845ad5285ac5e62d1",
+  "summary": "`.githooks/gate.sh`、`tests/hook/gate-fixture.ts`、`tests/hook/gate-queue.test.ts` を、変更後の全文と差分で確認した。検査する内容・合格の条件・ステータスの記録は変わっておらず、既存のテストの削除や期待値の緩和も無い。プロセスグループの分離、止める相手の数え直し、片付け中の合図の無視、残った pid の表示は本文の説明と一致し、範囲内に指摘する問題は見つからなかった。テストと端末での挙動はこの判定では実行しておらず、macOS の bash 3.2 と実際の Paper に関する点は本文の確認結果に依る。",
+  "findings": [],
+  "reused": true,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "durationMs": 0
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 163,
+        "files": [
+          "tests/hook/gate-fixture.ts",
+          "tests/hook/gate-queue.test.ts",
+          ".githooks/gate.sh"
+        ]
+      }
+    ]
+  }
+}
