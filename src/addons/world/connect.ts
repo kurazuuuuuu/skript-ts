@@ -272,7 +272,7 @@ export function connectBlocks(
         moved = true;
         if (changed === undefined) canvas.set(x, y, z, after);
         else if (after === block.text) outside.delete(`${x},${y},${z}`);
-        else outside.set(`${x},${y},${z}`, { x, y, z, before: cell.before ?? block.text, after });
+        else outside.set(`${x},${y},${z}`, { x, y, z, before: block.text, after });
       }
     }
   };
@@ -347,12 +347,6 @@ interface Cell {
   after: string;
   /** Only for a block outside the drawing. */
   changed?: Changed;
-  /**
-   * Only for a cell the last Ver. drew and this one gives up: what it was
-   * drawn as. The outside pair is then that block to the base block
-   * worked out, replacing the diff's pair to the plain base.
-   */
-  before?: string;
 }
 
 function drawnCells(canvas: WorldCanvas): Cell[] {
@@ -378,6 +372,12 @@ function outsideCells(
   const found = new Map<string, Cell & { changed: Changed }>();
   const look = (x: number, y: number, z: number, from: Side | "above"): void => {
     if (canvas.get(x, y, z) !== null) return;
+    // A cell the last Ver. drew with something other than its base
+    // is given up by the diff (previous -> base), not joined from
+    // outside; an outside pair there would mask the removal
+    // (issue #255).
+    const before = previous.get(x, y, z);
+    if (before !== null && before !== baseOf(canvas, x, y, z)) return;
     const key = `${x},${y},${z}`;
     let cell = found.get(key);
     if (cell === undefined) {
@@ -386,16 +386,6 @@ function outsideCells(
       // The file may spell out what the block has anyway.
       const block = parse(withStates(saved, workedOut(saved)));
       cell = { x, y, z, block, after: block.text, changed: { sides: [], above: false } };
-      // A cell the last Ver. drew with something other than its base is
-      // given up: the diff turns it back into its base, but the pair
-      // here goes from what it was drawn as to that base worked out, so
-      // a base that joins (a fence, a wall) joins both ways instead of
-      // only from its neighbours. Naming the drawn block as `before`
-      // is what keeps the pair from masking the removal (issue #255):
-      // the pair replaces the diff's, it does not pretend the cell was
-      // never drawn (issue #299).
-      const before = previous.get(x, y, z);
-      if (before !== null && before !== baseOf(canvas, x, y, z)) cell.before = before;
       found.set(key, cell);
     }
     if (from === "above") cell.changed.above = true;

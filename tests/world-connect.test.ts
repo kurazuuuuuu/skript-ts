@@ -97,44 +97,16 @@ describe("connectBlocks", () => {
     expect(canvas.get(1, 2, 0)).toContain("west=low");
   });
 
-  it("works out given-up cells from what they were drawn as (issues #255, #299)", () => {
+  it("leaves cells given up since the last Ver. to the diff (issue #255)", () => {
     const previous = draw({
       "0 0 0": "cobblestone_wall[east=low]",
       "1 0 0": "cobblestone_wall[west=low]",
     });
     const canvas = new WorldCanvas({ base: "cobblestone_wall" });
     const result = connectBlocks(canvas, { previous, world: () => null });
-    const at00 = result.outside.find((o) => o.x === 0 && o.y === 0 && o.z === 0);
-    const at10 = result.outside.find((o) => o.x === 1 && o.y === 0 && o.z === 0);
-    // The pair names the drawn block as `before`, so it replaces the
-    // diff's pair to the plain base instead of masking the removal:
-    // the base wall joins its neighbour both ways.
-    expect(at00).toMatchObject({
-      before: "cobblestone_wall[east=low]",
-      after: "cobblestone_wall[east=low]",
-    });
-    expect(at10).toMatchObject({
-      before: "cobblestone_wall[west=low]",
-      after: "cobblestone_wall[west=low]",
-    });
-  });
-
-  it("joins a given-up cell to a drawn neighbour, from its drawn state (issue #299)", () => {
-    const previous = draw({
-      "0 0 0": "cobblestone_wall[east=tall]",
-      "1 0 0": "cobblestone_wall[west=low]",
-    });
-    const canvas = new WorldCanvas({ base: "cobblestone_wall" });
-    canvas.set(1, 0, 0, "cobblestone_wall");
-    const result = connectBlocks(canvas, { previous, world: () => null });
-    expect(canvas.get(1, 0, 0)).toContain("west=low");
-    expect(result.outside).toContainEqual({
-      x: 0,
-      y: 0,
-      z: 0,
-      before: "cobblestone_wall[east=tall]",
-      after: "cobblestone_wall[east=low]",
-    });
+    const spots = result.outside.map((o) => `${o.x},${o.y},${o.z}`);
+    expect(spots).not.toContain("0,0,0");
+    expect(spots).not.toContain("1,0,0");
   });
 });
 
