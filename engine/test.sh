@@ -18,9 +18,11 @@
 set -eu
 cd "$(dirname "$0")"
 
-# True when $1/bin/javac reports version 21 or newer.
+# True when $1/bin/javac reports version 21 or newer. Only the
+# "javac ..." line counts: JAVA_TOOL_OPTIONS/_JAVA_OPTIONS can
+# prepend a "Picked up ..." line whose numbers are not the version.
 is_jdk21_or_newer() {
-    major="$("$1/bin/javac" -version 2>&1 | grep -oE '[0-9]+' | head -n 1)"
+    major="$("$1/bin/javac" -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -n 1)"
     [ -n "$major" ] && [ "$major" -ge 21 ]
 }
 
