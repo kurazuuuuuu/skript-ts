@@ -42,6 +42,8 @@ set(localVar("cramming"), gameRuleOf("maxEntityCramming")),
   semantics, measured: `disableRaids` is the other way round from its
   canonical rule `raids` (`disableRaids: true` reads `raids: false`),
   and `doFireTick` is a boolean over the integer rule
-  `fire_spread_radius_around_player` (writing it `true` sets that rule
-  to 128; a number written to `doFireTick` does nothing). The canonical
+  `fire_spread_radius_around_player`: it reads `true` whenever that
+  rule is nonzero (3 and 128 both read `true`) and `false` at 0.
+  Writing it `true` sets that rule to 128 and writing it `false` sets
+  it to 0; a number written to `doFireTick` does nothing. The canonical
   names are the `/gamerule` command's own.

@@ -162,27 +162,27 @@ const targetKey = (t: NetworkTarget): string => `${t.url ?? ""}\u0000${t.origin 
 
 // Builtin extension ids (or node kinds) that read or write files.
 const FILE_READ_KINDS: ReadonlySet<string> = new Set([
-  "skript-ts:fileContents",
-  "skript-ts:fileLine",
-  "skript-ts:fileLineCount",
-  "skript-ts:fileExists",
+  "skript-ts-files:fileContents",
+  "skript-ts-files:fileLine",
+  "skript-ts-files:fileLineCount",
+  "skript-ts-files:fileExists",
 ]);
 const FILE_WRITE_KINDS: ReadonlySet<string> = new Set([
-  "skript-ts:fileCreate",
-  "skript-ts:dirCreate",
-  "skript-ts:fileDelete",
-  "skript-ts:fileWrite",
-  "skript-ts:fileAppend",
-  "skript-ts:httpDownload",
-  "skript-ts:cfR2Get",
+  "skript-ts-files:fileCreate",
+  "skript-ts-files:dirCreate",
+  "skript-ts-files:fileDelete",
+  "skript-ts-files:fileWrite",
+  "skript-ts-files:fileAppend",
+  "skript-ts-http:httpDownload",
+  "skript-ts-cloudflare:cfR2Get",
 ]);
 const R2_IDS: ReadonlySet<string> = new Set([
-  "skript-ts:cfR2Put",
-  "skript-ts:cfR2Get",
-  "skript-ts:cfR2Head",
-  "skript-ts:cfR2Delete",
-  "skript-ts:cfR2List",
-  "skript-ts:cfR2Presign",
+  "skript-ts-cloudflare:cfR2Put",
+  "skript-ts-cloudflare:cfR2Get",
+  "skript-ts-cloudflare:cfR2Head",
+  "skript-ts-cloudflare:cfR2Delete",
+  "skript-ts-cloudflare:cfR2List",
+  "skript-ts-cloudflare:cfR2Presign",
 ]);
 
 /** Read the capabilities of one script from its AST. */
@@ -217,7 +217,10 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
       case "extEvent": {
         events.add(String(n["id"]));
         const args = (n["args"] ?? {}) as Record<string, unknown>;
-        if (n["id"] === "skript-ts:placeholderRequest" && Array.isArray(args["prefixes"])) {
+        if (
+          n["id"] === "skript-ts-placeholders:placeholderRequest" &&
+          Array.isArray(args["prefixes"])
+        ) {
           for (const p of args["prefixes"]) serves.add(String(p));
         }
         break;
@@ -245,19 +248,19 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         // Builtins on the extension mechanism keep their capability
         // under the same name; their arguments sit in `args`.
         const args = (n["args"] ?? {}) as Record<string, unknown>;
-        if (n["id"] === "skript-ts:wsConnect") websocket.push(target(args["url"]));
-        if (n["id"] === "skript-ts:httpFetch" || n["id"] === "skript-ts:httpDownload") {
+        if (n["id"] === "skript-ts-websockets:wsConnect") websocket.push(target(args["url"]));
+        if (n["id"] === "skript-ts-http:httpFetch" || n["id"] === "skript-ts-http:httpDownload") {
           http.push(target(args["url"]));
         }
-        if (n["id"] === "skript-ts:cfD1Query") d1.add(String(args["handle"]));
+        if (n["id"] === "skript-ts-cloudflare:cfD1Query") d1.add(String(args["handle"]));
         if (R2_IDS.has(String(n["id"]))) r2.add(String(args["handle"]));
         break;
       }
       case "extExpr": {
         const args = (n["args"] ?? {}) as Record<string, unknown>;
-        if (n["id"] === "skript-ts:dataSource") databases.push(databaseOf(args["url"]));
-        if (n["id"] === "skript-ts:env") env.push(literalText(args["name"]));
-        if (n["id"] === "skript-ts:placeholderValue") evaluates = true;
+        if (n["id"] === "skript-ts-database:dataSource") databases.push(databaseOf(args["url"]));
+        if (n["id"] === "skript-ts-http:env") env.push(literalText(args["name"]));
+        if (n["id"] === "skript-ts-placeholders:placeholderValue") evaluates = true;
         break;
       }
       case "sendResourcePack":

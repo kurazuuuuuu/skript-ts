@@ -9,9 +9,7 @@ import type {
   TextExpr,
   TopLevel,
 } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 /** The context of an onHttpResponse handler: the status is absent when no response arrived, the body on downloads, the error on success, the saved path on fetches. */
 export interface HttpResponseCtx {
@@ -61,10 +59,10 @@ function requireHttpId(id: string): string {
   return id;
 }
 
-// HTTP and env() are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The response payload rides
-// on the httpResponse event as event values.
-const connectors = defineBuiltins({
+// The response payload rides on the httpResponse event as event values.
+const connectors = defineExtension({
+  namespace: "skript-ts-http",
+  version: "1.0.0",
   statements: {
     httpFetch: { args: { id: "textLiteral", url: "text", timeoutSeconds: "numberLiteral?" } },
     httpDownload: {

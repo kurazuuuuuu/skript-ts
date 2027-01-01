@@ -38,6 +38,16 @@ addon は `src/addons/<名前>/` というフォルダで、利用者に渡す�
 
 これを破る import は `pnpm check` が止めます。
 
+Java が要る addon は、構文を [`defineExtension`](../extensions.md)(英語)で
+定義し、名前空間を `skript-ts-<名前>` にします。Java の側は
+`engine/src/main/java/net/krz/skriptts/addons/` に置くクラスで、`Addons.java` に
+並べます。
+
+- 使ってよいのは、ほかの人のプラグインと同じ `net.krz.skriptts.api` と、
+  `Json` だけです。足りないものは、先に公開します。テストが確かめます。
+- `version()` は `index.ts` の `version` と同じ値です。構文を足したら、両方の
+  マイナーバージョンを上げます。
+
 ## 文を受け取る関数のために
 
 コールバックから文を受け取り、関数の中に入れる addon や自作のライブラリの

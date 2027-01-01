@@ -27,6 +27,16 @@ const MAX_TEXTURE_SIDE = 256;
 const MIN_FONT_HEIGHT = 1;
 const MAX_FONT_HEIGHT = 32;
 
+/**
+ * Validation bound for a font-space advance (see defineFontSpace).
+ * The 1.21.11 client's space provider takes a float per character
+ * (SpaceFont.Loader's advances are a Map<Integer, Float>), so
+ * fractional advances are legal there; no maximum is documented
+ * anywhere we could verify, so this is a strict sanity cap of our
+ * own, not a Minecraft limit — far above any title-layout use.
+ */
+export const MAX_FONT_SPACE_ADVANCE = 4096;
+
 function fail(message: string): never {
   throw new Error(`resourcepack: ${message}`);
 }
@@ -249,6 +259,30 @@ export interface FontCharDef {
   ascent: number;
 }
 
+export interface FontSpaceInput {
+  id: string;
+  /**
+   * How far the cursor moves after this character, in font pixels:
+   * positive moves right, negative pulls back left (overlapping
+   * whatever follows). Fractional values are allowed (the client
+   * reads the space provider's advances as floats).
+   */
+  advance: number;
+}
+
+export interface FontSpaceDef {
+  kind: "fontSpace";
+  id: string;
+  advance: number;
+  /**
+   * The resolved font character, or undefined until the project
+   * build auto-allocates one from the same font-char registry the
+   * glyphs use (fontchar-registry.json), so a space and a glyph
+   * never share a character and assignments stay stable.
+   */
+  char?: string;
+}
+
 /**
  * One pack-format version (fb3 H2): either a bare major number
  * (`75`) or a `[major, minor]` pair (`[75, 0]`). Both shapes are
@@ -292,6 +326,7 @@ export interface PackInput {
   textures?: readonly TextureDef[];
   items?: readonly ItemDef[];
   fontChars?: readonly FontCharDef[];
+  fontSpaces?: readonly FontSpaceDef[];
 }
 
 export interface PackDef {
@@ -304,6 +339,7 @@ export interface PackDef {
   textures: readonly TextureDef[];
   items: readonly ItemDef[];
   fontChars: readonly FontCharDef[];
+  fontSpaces: readonly FontSpaceDef[];
 }
 
 export interface ResourceId {
@@ -607,15 +643,21 @@ export function defineFontChar(input: FontCharInput): FontCharDef {
   }
   const height = heightRaw;
 
+  // The client's bitmap provider reads ascent as a Java int
+  // (BitmapFont.Loader in 1.21.11): any int at most height is
+  // usable, and a negative ascent shifts the glyph down from the
+  // baseline. Only a non-integer, a non-finite value, a value
+  // outside the int range, or an ascent above the height is refused.
   const ascentRaw: unknown = input.ascent;
   if (
     typeof ascentRaw !== "number" ||
-    !Number.isInteger(ascentRaw) ||
-    ascentRaw < 0 ||
+    !Number.isSafeInteger(ascentRaw) ||
+    ascentRaw < -2147483648 ||
     ascentRaw > height
   ) {
     fail(
-      `${where}: ascent is required and must be an integer between 0 and height (${height}), got ${describe(ascentRaw)}`,
+      `${where}: ascent is required and must be an integer between -2147483648 and height (${height}) ` +
+        `(negative values shift the glyph down), got ${describe(ascentRaw)}`,
     );
   }
   const ascent = ascentRaw;
@@ -631,6 +673,45 @@ export function defineFontChar(input: FontCharInput): FontCharDef {
     def.char = char;
   }
   return def;
+}
+
+/* ------------------------------------------------------------------ */
+/* defineFontSpace                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Define a blank font character: no picture, only a cursor advance,
+ * for the space provider (`{"type": "space", "advances": {...}}`).
+ * `advance` is in font pixels — positive moves the following text
+ * right, negative pulls it back left so glyphs can overlap or sit
+ * at a fixed position. The character itself is auto-allocated from
+ * the same font-char registry as the glyphs, so assignments are
+ * stable and never collide with a glyph's character.
+ */
+export function defineFontSpace(input: FontSpaceInput): FontSpaceDef {
+  if (input === null || typeof input !== "object") {
+    fail(`defineFontSpace: input must be an object, got ${describe(input)}`);
+  }
+  const id: unknown = input.id;
+  const where = `defineFontSpace(id=${describe(id)})`;
+  splitResourceId(id, `${where}: id`);
+  const fontSpaceId = id as string;
+
+  const advanceRaw: unknown = input.advance;
+  if (
+    typeof advanceRaw !== "number" ||
+    !Number.isFinite(advanceRaw) ||
+    advanceRaw === 0 ||
+    advanceRaw < -MAX_FONT_SPACE_ADVANCE ||
+    advanceRaw > MAX_FONT_SPACE_ADVANCE
+  ) {
+    fail(
+      `${where}: advance must be a finite, non-zero number between -${MAX_FONT_SPACE_ADVANCE} ` +
+        `and ${MAX_FONT_SPACE_ADVANCE} (fractional values such as 1.5 are allowed), got ${describe(advanceRaw)}`,
+    );
+  }
+
+  return { kind: "fontSpace", id: fontSpaceId, advance: advanceRaw };
 }
 
 /* ------------------------------------------------------------------ */
@@ -725,6 +806,7 @@ export function definePack(input: PackInput): PackDef {
   const textureList = toArray(input.textures, `${base}: textures`);
   const itemList = toArray(input.items, `${base}: items`);
   const fontCharList = toArray(input.fontChars, `${base}: fontChars`);
+  const fontSpaceList = toArray(input.fontSpaces, `${base}: fontSpaces`);
 
   // --- textures: validate kind + id, reject duplicates -----------------
   const textureIds = new Map<string, string>();
@@ -826,6 +908,41 @@ export function definePack(input: PackInput): PackDef {
     }
   }
 
+  // --- fontSpaces: validate kind + id, reject ids/chars shared with --
+  // --- the glyphs (one registry namespace: ids and chars are unique) -
+  for (let index = 0; index < fontSpaceList.length; index++) {
+    const fontSpace = at(fontSpaceList, index, `${base}: fontSpaces`);
+    if (fontSpace.kind !== "fontSpace") {
+      fail(
+        `${base}: fontSpaces[${index}].kind must be "fontSpace", got ${describe(fontSpace.kind)}`,
+      );
+    }
+    const resolved = resolveResourceId(fontSpace.id, namespace, `${base}: fontSpaces[${index}].id`);
+    const previousId = fontCharIds.get(resolved);
+    if (previousId !== undefined) {
+      fail(
+        `${base}: duplicate font space id at fontSpaces[${index}].id ${JSON.stringify(fontSpace.id)}: ` +
+          `${JSON.stringify(resolved)} is already declared by font character with id ${JSON.stringify(previousId)}`,
+      );
+    }
+    fontCharIds.set(resolved, fontSpace.id);
+
+    // Same explicit-char rule as the glyphs: a space built by
+    // defineFontSpace carries no char (the registry allocates one),
+    // but a hand-built def with a resolved char must not reuse a
+    // glyph's (or another space's) character.
+    if (fontSpace.char !== undefined) {
+      const previousChar = fontCharByChar.get(fontSpace.char);
+      if (previousChar !== undefined) {
+        fail(
+          `${base}: duplicate font space char ${JSON.stringify(fontSpace.char)} at fontSpaces[${index}].char: ` +
+            `already used by font character ${JSON.stringify(previousChar)}`,
+        );
+      }
+      fontCharByChar.set(fontSpace.char, fontSpace.id);
+    }
+  }
+
   return {
     kind: "resourcepack",
     namespace,
@@ -835,6 +952,7 @@ export function definePack(input: PackInput): PackDef {
     textures: textureList,
     items: itemList,
     fontChars: fontCharList,
+    fontSpaces: fontSpaceList,
   };
 }
 

@@ -60,7 +60,7 @@ import static net.krz.skriptts.Values.*;
  * contract* of the subset, the same contract the .sk emitter targets.
  *
  * Value model (plain Java objects):
- *   Player, World, String, Double, Boolean, Location, Database.DataSource
+ *   Player, World, String, Double, Boolean, Location, RuntimeValue
  *   (phase 8), or null (no value).
  * Item expressions evaluate to their type name as a String; items only
  * become real ItemStacks inside the give effect.
@@ -318,6 +318,8 @@ final class Engine extends Evaluator {
     }
 
     final Variables variables;
+    /** The chunks that scripts and world migrations keep loaded. */
+    final ChunkHolds chunkHolds = new ChunkHolds();
     /** Once-per-name warnings for item names resolving to no material (paint fills, replace, setBlock). */
     private final MaterialWarnings materialWarnings;
     private List<Map<String, Object>> topLevels = List.of();

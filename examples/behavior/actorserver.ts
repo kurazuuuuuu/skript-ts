@@ -66,6 +66,9 @@ export async function actorServer(t: BehaviorContext, sample = "actors", at = 60
     server.sendCommand(command);
     return (await server.waitForLine(answer, 15_000, mark))[0];
   };
+  /** Let game time pass here. t.passTicks does so on the other server. */
+  const passTicks = (ticks: number): Promise<string> =>
+    ask(`minecraft:tick sprint ${ticks}`, /Sprint completed with /);
   const count = async (selector: string): Promise<number> => {
     const answer = await ask(
       `execute if entity ${selector}`,
@@ -83,7 +86,7 @@ export async function actorServer(t: BehaviorContext, sample = "actors", at = 60
   /** Wait for this many, and see that it stays so while the engine looks a few times. */
   const settles = async (when: string, tag: string, want: number): Promise<void> => {
     await until(`${when}: ${want} of ${tag}`, async () => (await count(`@e[tag=${tag}]`)) === want);
-    await t.sleep(2200);
+    await passTicks(44);
     const got = await count(`@e[tag=${tag}]`);
     if (got !== want) throw new Error(`${when}: ${tag} must stay at ${want}, got ${got}`);
   };
@@ -124,6 +127,7 @@ export async function actorServer(t: BehaviorContext, sample = "actors", at = 60
       port,
       version: "1.21.11",
       console: (command) => server.sendCommand(command),
+      logLines: () => server.logLines,
       mode: t.mode,
       serverDir: dir,
       javaPath: t.javaPath,
@@ -132,6 +136,7 @@ export async function actorServer(t: BehaviorContext, sample = "actors", at = 60
     boot,
     context,
     ask,
+    passTicks,
     count,
     until,
     settles,

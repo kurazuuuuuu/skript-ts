@@ -19,7 +19,7 @@ export default defineBehavior(async (t) => {
   // command count: the same text may have arrived before, and
   // waitForMessage would take that for the answer.
   const ask = async (command: string, ...replies: string[]): Promise<void> => {
-    await t.sleep(600); // pace commands (Paper command-spam kick)
+    await t.passTicks(12); // pace commands (Paper command-spam kick)
     const from = bot.messages.length;
     bot.chat(command);
     for (const reply of replies) {
@@ -34,7 +34,7 @@ export default defineBehavior(async (t) => {
     }
   };
   try {
-    await t.sleep(1000);
+    await t.passTicks(20);
 
     await ask("/skillset mining 42", "skillset=42");
     await ask("/skillread mining", "skill=42");

@@ -15,7 +15,7 @@ export default defineBehavior(async (t) => {
           if (seen.join() !== wanted.join()) {
             throw new Error(`/${command}: expected ${wanted.join()}; saw ${seen.join()}`);
           }
-          await t.sleep(600); // pace commands
+          await t.passTicks(12); // pace commands
           return;
         }
         if (Date.now() > deadline) {
@@ -31,7 +31,8 @@ export default defineBehavior(async (t) => {
     };
 
     await t.console("tp TerrainBot 1400.5 -60 1400.5");
-    await t.sleep(1500);
+    await t.waitForLoaded(1396, 1396, 1410, 1410);
+    await t.passTicks(30);
     await t.console("fill 1396 -60 1396 1410 -50 1410 air");
     await t.console("fill 1396 -64 1396 1410 -61 1410 stone");
 

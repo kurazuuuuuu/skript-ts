@@ -2,11 +2,14 @@ import { createHash } from "node:crypto";
 import { inflateRawSync, inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
+  MAX_FONT_SPACE_ADVANCE,
   defineFontChar,
+  defineFontSpace,
   defineItem,
   definePack,
   defineTexture,
   parseResourceId,
+  type FontSpaceDef,
   type PackDef,
 } from "../src/resourcepack.js";
 import { buildZip, encodePng, generatePack, pixelMapToRgba } from "../src/packgen.js";
@@ -244,6 +247,65 @@ describe("defineItem / defineFontChar validation", () => {
       defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: 9 }),
     ).toThrow(/ascent/);
   });
+
+  it("accepts a negative ascent (the glyph shifts down), still rejecting non-integers", () => {
+    const tex = gemTexture();
+    const def = defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -3 });
+    expect(def.ascent).toBe(-3);
+    expect(
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -2147483648 })
+        .ascent,
+    ).toBe(-2147483648);
+    expect(() =>
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: -2147483649 }),
+    ).toThrow(/ascent/);
+    expect(() =>
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: 1.5 }),
+    ).toThrow(/ascent/);
+    expect(() =>
+      defineFontChar({ id: "ui/x", texture: tex, char: "\uE000", height: 8, ascent: Number.NaN }),
+    ).toThrow(/ascent/);
+  });
+});
+
+describe("defineFontSpace validation", () => {
+  it("accepts positive, negative and fractional advances, leaving the char unresolved", () => {
+    expect(defineFontSpace({ id: "ui/fwd8", advance: 8 })).toEqual({
+      kind: "fontSpace",
+      id: "ui/fwd8",
+      advance: 8,
+    });
+    expect(defineFontSpace({ id: "ui/back8", advance: -8 }).advance).toBe(-8);
+    // The client's space advances are floats, so fractions are legal.
+    expect(defineFontSpace({ id: "ui/half", advance: 1.5 }).advance).toBe(1.5);
+    expect(defineFontSpace({ id: "ui/back_half", advance: -0.5 }).advance).toBe(-0.5);
+    expect(defineFontSpace({ id: "ui/max", advance: MAX_FONT_SPACE_ADVANCE }).advance).toBe(
+      MAX_FONT_SPACE_ADVANCE,
+    );
+    expect(defineFontSpace({ id: "ui/min", advance: -MAX_FONT_SPACE_ADVANCE }).advance).toBe(
+      -MAX_FONT_SPACE_ADVANCE,
+    );
+    expect(defineFontSpace({ id: "ui/fwd8", advance: 8 }).char).toBeUndefined();
+  });
+
+  it("rejects zero, non-finite, non-number and out-of-range advances", () => {
+    const bad = (advance: unknown) => () =>
+      defineFontSpace({ id: "ui/x", advance: advance as number });
+    expect(bad(0)).toThrow(/advance must be a finite, non-zero number/);
+    expect(bad(-0)).toThrow(/advance/);
+    expect(bad(Number.NaN)).toThrow(/advance/);
+    expect(bad(Number.POSITIVE_INFINITY)).toThrow(/advance/);
+    expect(bad(Number.NEGATIVE_INFINITY)).toThrow(/advance/);
+    expect(bad(MAX_FONT_SPACE_ADVANCE + 1)).toThrow(/advance/);
+    expect(bad(-MAX_FONT_SPACE_ADVANCE - 1)).toThrow(/advance/);
+    expect(bad("8")).toThrow(/advance/);
+    expect(bad(undefined)).toThrow(/advance/);
+    expect(() => defineFontSpace(null as never)).toThrow(/must be an object/);
+  });
+
+  it("rejects an invalid id", () => {
+    expect(() => defineFontSpace({ id: "UI/Bad", advance: 8 })).toThrow(/uppercase/);
+  });
 });
 
 describe("definePack cross-validation", () => {
@@ -276,6 +338,44 @@ describe("definePack cross-validation", () => {
     expect(() =>
       definePack({ namespace: "example", description: "x", textures: [tex], fontChars: [a, b] }),
     ).toThrow(/duplicate font character char/);
+  });
+
+  it("rejects duplicate font space ids and ids shared with font chars", () => {
+    const tex = gemTexture();
+    const space = defineFontSpace({ id: "ui/fwd8", advance: 8 });
+    expect(() =>
+      definePack({
+        namespace: "example",
+        description: "x",
+        textures: [tex],
+        fontSpaces: [space, defineFontSpace({ id: "example:ui/fwd8", advance: -8 })],
+      }),
+    ).toThrow(/duplicate font space id/);
+    const glyph = defineFontChar({ id: "ui/fwd8", texture: tex, ascent: 7 });
+    expect(() =>
+      definePack({
+        namespace: "example",
+        description: "x",
+        textures: [tex],
+        fontChars: [glyph],
+        fontSpaces: [space],
+      }),
+    ).toThrow(/duplicate font space id/);
+  });
+
+  it("rejects a font space resolved char that duplicates a glyph's char", () => {
+    const tex = gemTexture();
+    const glyph = defineFontChar({ id: "ui/coin_icon", texture: tex, char: "\uE000", ascent: 7 });
+    const space = { ...defineFontSpace({ id: "ui/fwd8", advance: 8 }), char: "\uE000" };
+    expect(() =>
+      definePack({
+        namespace: "example",
+        description: "x",
+        textures: [tex],
+        fontChars: [glyph],
+        fontSpaces: [space],
+      }),
+    ).toThrow(/duplicate font space char/);
   });
 
   it("rejects a string texture reference that is not declared", () => {
@@ -460,6 +560,112 @@ describe("generatePack", () => {
     // the pack font alone leaves it a tofu box on the client.
     expect(vanillaFont).toEqual(packFont);
     expect(vanillaFont.providers[0].chars).toEqual(["\uE000"]);
+  });
+
+  it("writes a space provider with every advance, mirrored into minecraft:default", () => {
+    const tex = gemTexture();
+    const space = (id: string, advance: number, char: string): FontSpaceDef => ({
+      ...defineFontSpace({ id, advance }),
+      char,
+    });
+    const pack = definePack({
+      namespace: "example",
+      description: "spaces",
+      textures: [tex],
+      fontChars: [
+        defineFontChar({ id: "ui/coin_icon", texture: tex, char: "\uE000", height: 8, ascent: 7 }),
+      ],
+      fontSpaces: [
+        space("ui/fwd8", 8, "\uE010"),
+        space("ui/back8", -8, "\uE00F"),
+        space("ui/half", 1.5, "\uE011"),
+      ],
+    });
+    const { files } = generatePack(pack, () => {
+      throw new Error("no PNG reads expected");
+    });
+    const font = JSON.parse(files.get("assets/example/font/default.json")!.toString("utf8"));
+    expect(font.providers).toEqual([
+      { type: "bitmap", file: "example:item/gem.png", height: 8, ascent: 7, chars: ["\uE000"] },
+      { type: "space", advances: { "\uE00F": -8, "\uE010": 8, "\uE011": 1.5 } },
+    ]);
+    const vanillaFont = JSON.parse(
+      files.get("assets/minecraft/font/default.json")!.toString("utf8"),
+    );
+    expect(vanillaFont).toEqual(font);
+  });
+
+  it("writes a negative ascent through to the bitmap provider JSON", () => {
+    const tex = gemTexture();
+    const pack = definePack({
+      namespace: "example",
+      description: "x",
+      textures: [tex],
+      fontChars: [
+        defineFontChar({ id: "ui/low", texture: tex, char: "\uE000", height: 8, ascent: -12 }),
+      ],
+    });
+    const { files } = generatePack(pack, () => {
+      throw new Error("no PNG reads expected");
+    });
+    const font = JSON.parse(files.get("assets/example/font/default.json")!.toString("utf8"));
+    expect(font.providers[0].ascent).toBe(-12);
+  });
+
+  it("emits the font files for a pack with only font spaces, and refuses unresolved ones", () => {
+    const space: FontSpaceDef = {
+      ...defineFontSpace({ id: "ui/fwd1", advance: 1 }),
+      char: "\uE000",
+    };
+    const pack = definePack({
+      namespace: "example",
+      description: "spaces only",
+      fontSpaces: [space],
+    });
+    const { files } = generatePack(pack, () => {
+      throw new Error("no PNG reads expected");
+    });
+    expect([...files.keys()].sort()).toEqual([
+      "assets/example/font/default.json",
+      "assets/minecraft/font/default.json",
+      "pack.mcmeta",
+    ]);
+
+    const unresolved = definePack({
+      namespace: "example",
+      description: "spaces only",
+      fontSpaces: [defineFontSpace({ id: "ui/fwd1", advance: 1 })],
+    });
+    expect(() =>
+      generatePack(unresolved, () => {
+        throw new Error("no PNG reads expected");
+      }),
+    ).toThrow(/font space "ui\/fwd1" has no resolved char/);
+  });
+
+  it("carries the full +/-1..128 space set in one space provider", () => {
+    const powers = [1, 2, 4, 8, 16, 32, 64, 128];
+    const fontSpaces: FontSpaceDef[] = [];
+    let codePoint = 0xe100;
+    for (const power of powers) {
+      for (const sign of [1, -1]) {
+        const advance = sign * power;
+        fontSpaces.push({
+          ...defineFontSpace({ id: `ui/s${advance}`, advance }),
+          char: String.fromCodePoint(codePoint),
+        });
+        codePoint += 1;
+      }
+    }
+    const pack = definePack({ namespace: "example", description: "x", fontSpaces });
+    const { files } = generatePack(pack, () => {
+      throw new Error("no PNG reads expected");
+    });
+    const font = JSON.parse(files.get("assets/example/font/default.json")!.toString("utf8"));
+    expect(font.providers).toHaveLength(1);
+    expect((Object.values(font.providers[0].advances) as number[]).sort((a, b) => a - b)).toEqual([
+      -128, -64, -32, -16, -8, -4, -2, -1, 1, 2, 4, 8, 16, 32, 64, 128,
+    ]);
   });
 
   it("emits no vanilla font file when the pack has no font chars", () => {

@@ -30,7 +30,8 @@ import { dataSource, dbExecute, dbLastError } from "../src/addons/database/index
 //   /dbadd <name>     insert a player name (parameter-bound, so a
 //                     name that looks like SQL is stored as data)
 //   /dbcount          report the number of player rows
-//   /dbnames          report the first two stored names
+//   /dbnames          report the first two stored names, from a column
+//                     whose name can be written in any case
 //   /dbbad            run a failing query and report the last error
 const sql = variable("sql");
 const ds = dataSource(str("sqlite:skriptdb-test.db"));
@@ -54,14 +55,14 @@ export const skriptdbScript: Script = script(
   ]),
   command("dbnames", null, [
     set(sql, ds),
-    dbExecute(sql, str("select name from players order by id"), variable("n")),
+    dbExecute(sql, str('select name as "PlayerName" from players order by id'), variable("n")),
     send(
       player(),
       fmt(
         "names ",
-        variable("n", fmt("name::", num(1))),
+        variable("n", str("PlayerName"), num(1)),
         " and ",
-        variable("n", fmt("name::", num(2))),
+        variable("n", str("playername"), num(2)),
       ),
     ),
   ]),

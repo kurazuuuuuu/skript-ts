@@ -65,12 +65,22 @@ final class Extensions implements SkriptTsApi {
         return reg;
     }
 
+    /** How the namespaces of the addons in this jar (the addons package) begin; no plugin gets one. */
+    static final String ADDON_PREFIX = BUILTIN_NAMESPACE + "-";
+
+    /** Register an addon of this jar. Scripts ask for it like for any extension. */
+    synchronized Extension registerAddon(Plugin owner, String namespace, String version) {
+        Registration reg = new Registration(owner, namespace, version);
+        byNamespace.put(namespace, reg);
+        return reg;
+    }
+
     /** The version of a registration that serves a plugin API; no script asks for one. */
     private static final String PLUGIN_API = "plugin API";
 
     /** Register the namespace of a plugin API (PluginApis), or null when an extension has it. */
     synchronized Extension registerPluginApi(Plugin owner, String namespace) {
-        if (BUILTIN_NAMESPACE.equals(namespace) || byNamespace.containsKey(namespace)) return null;
+        if (reserved(namespace) || byNamespace.containsKey(namespace)) return null;
         Registration reg = new Registration(owner, namespace, PLUGIN_API);
         byNamespace.put(namespace, reg);
         return reg;
@@ -84,14 +94,18 @@ final class Extensions implements SkriptTsApi {
         if (version == null || !VERSION.matcher(version).matches()) {
             throw new IllegalArgumentException("extension version must be MAJOR.MINOR.PATCH: " + version);
         }
-        if (BUILTIN_NAMESPACE.equals(namespace)) {
-            throw new IllegalArgumentException("the '" + BUILTIN_NAMESPACE + "' namespace is reserved for engine builtins");
+        if (reserved(namespace)) {
+            throw new IllegalArgumentException("the namespace '" + namespace + "' is reserved for skript-ts itself");
         }
         Registration reg = new Registration(owner, namespace, version);
         Registration old = byNamespace.put(namespace, reg);
         logger.info("skript-ts: extension '" + namespace + "' " + version + " registered by "
                 + owner.getName() + (old != null ? " (replacing " + old.owner.getName() + ")" : ""));
         return reg;
+    }
+
+    private static boolean reserved(String namespace) {
+        return BUILTIN_NAMESPACE.equals(namespace) || namespace.startsWith(ADDON_PREFIX);
     }
 
     /** Run every registration's onScriptsLoaded listeners (after each load, on the main thread). */
@@ -162,6 +176,10 @@ final class Extensions implements SkriptTsApi {
      * version, and every extension node must name a construct its
      * registration declares, in the right category. The namespaces in
      * its {@code pluginApis} record are those of PluginApis.
+     *
+     * What only the engine itself can serve is missing when script and
+     * jar come from different versions of skript-ts; the message then
+     * says what to do.
      */
     synchronized String checkScript(Map<?, ?> root) {
         Map<?, ?> required = root.get("extensions") instanceof Map<?, ?> m ? m : Map.of();
@@ -169,6 +187,11 @@ final class Extensions implements SkriptTsApi {
             String ns = String.valueOf(entry.getKey());
             String want = String.valueOf(entry.getValue());
             Registration reg = byNamespace.get(ns);
+            if (reserved(ns) && (reg == null || !compatible(reg.version, want))) {
+                return VERSIONS_DIFFER + (reg == null ? "the jar has no addon '" + ns + "' (names that begin with '"
+                        + ADDON_PREFIX + "' are reserved for the addons of skript-ts; an extension of a plugin needs another name)"
+                        : "the jar has the addon '" + ns + "' " + reg.version + ", not " + want);
+            }
             if (reg == null) {
                 return "extension '" + ns + "' " + want + " is not registered by any plugin";
             }
@@ -184,8 +207,14 @@ final class Extensions implements SkriptTsApi {
         if (root.get("pluginApis") instanceof Map<?, ?> apis) served.putAll(apis);
         TreeSet<String> problems = new TreeSet<>();
         collectProblems(root.get("body"), served, problems);
-        return problems.isEmpty() ? null : String.join("; ", problems);
+        if (problems.isEmpty()) return null;
+        String all = String.join("; ", problems);
+        boolean own = all.contains("'" + BUILTIN_NAMESPACE + ":") || all.contains("'" + ADDON_PREFIX);
+        return own ? VERSIONS_DIFFER + all : all;
     }
+
+    private static final String VERSIONS_DIFFER = "the script was built with another version of skript-ts than this"
+            + " skript-ts.jar; build it again, and use the jar of that same version: ";
 
     private void collectProblems(Object value, Map<?, ?> required, TreeSet<String> problems) {
         if (value instanceof List<?> list) {

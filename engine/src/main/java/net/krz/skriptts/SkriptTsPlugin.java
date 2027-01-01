@@ -1,5 +1,6 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.addons.Addons;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -33,7 +34,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
@@ -52,16 +52,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     private Engine engine;
     private Extensions extensions;
     private PluginApis pluginApis;
-    private net.krz.skriptts.api.Extension builtins;
-    private WebSockets websockets;
-    private Urls urls;
-    private Cloudflare cloudflare;
-    private Timers timers;
-    private Placeholders placeholders;
-    private Database database;
-    // Fully qualified: this class imports java.nio.file.Files for
-    // script loading, which shadows the engine's own Files helper.
-    private net.krz.skriptts.Files files;
+    private Addons addons;
     private final List<Command> registeredCommands = new ArrayList<>();
     // Repeating scheduler tasks of the loaded program's periodical
     // triggers (phase 18); replaced wholesale on every (re)load.
@@ -123,8 +114,8 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         Path dataDir = getDataFolder().toPath();
         // config.json is read once, up front: the variables
         // section decides the variable key form before the store
-        // loads and migrates, and the http section feeds the
-        // client setup further down.
+        // loads and migrates, and the addons have sections of their
+        // own.
         Map<?, ?> configMap = null;
         Path configPath = dataDir.resolve("config.json");
         if (Files.exists(configPath)) {
@@ -143,26 +134,6 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                 && configMap.get("variables") instanceof Map<?, ?> variablesConfig
                 && variablesConfig.get("playerKeysUseUuid") instanceof Boolean useUuid) {
             playerKeysUseUuid = useUuid;
-        }
-        boolean allowPrivateAddresses = false;
-        if (configMap != null
-                && configMap.get("http") instanceof Map<?, ?> httpConfig
-                && httpConfig.get("allowPrivateAddresses") instanceof Boolean allow) {
-            allowPrivateAddresses = allow;
-        }
-        // R2 monthly quota breakwater (CF-3): the persistent
-        // counter's class limits, defaulting to 10% of the R2 free
-        // tier (1M Class A / 10M Class B operations a month).
-        long r2ClassALimit = 100_000L;
-        long r2ClassBLimit = 1_000_000L;
-        if (configMap != null
-                && configMap.get("cloudflare") instanceof Map<?, ?> cfConfig) {
-            if (cfConfig.get("r2MonthlyClassALimit") instanceof Number limitA) {
-                r2ClassALimit = Math.max(0L, limitA.longValue());
-            }
-            if (cfConfig.get("r2MonthlyClassBLimit") instanceof Number limitB) {
-                r2ClassBLimit = Math.max(0L, limitB.longValue());
-            }
         }
         // One write at a time, off the server thread (see
         // Variables): mutations coalesce into a save on the next
@@ -214,98 +185,17 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         }, getLogger());
         // The builtin slices that run on the extension mechanism
         // (namespace "skript-ts") register onto this one handle.
-        builtins = extensions.registerBuiltins(this, "builtin");
+        net.krz.skriptts.api.Extension builtins = extensions.registerBuiltins(this, "builtin");
         engine.registerBuiltins(builtins);
-        websockets = new WebSockets(new WebSockets.Events() {
-            @Override
-            public void onOpen(String id) {
-                fireWsEvent("wsOpen", id, null);
-            }
-
-            @Override
-            public void onMessage(String id, String text) {
-                fireWsEvent("wsMessage", id, text);
-            }
-
-            @Override
-            public void onClose(String id) {
-                fireWsEvent("wsClose", id, null);
-            }
-
-            @Override
-            public void onError(String id, String message) {
-                getLogger().warning("websocket '" + id + "' error: " + message);
-            }
-        }, getLogger());
-        registerMundoBuiltins();
-        // HTTP client (phase 26): config.json's http section (read
-        // at the top of onEnable) may opt in to private / loopback
-        // targets (for trusted local services only).
-        if (allowPrivateAddresses) {
-            getLogger().warning("skript-ts: WARNING http.allowPrivateAddresses is ON in config.json — private/loopback HTTP targets and all ports are allowed. Do not use this setting on a production server.");
-        }
-        urls = new Urls(result -> getServer().getScheduler().runTask(this, () -> fireHttpEvent(result)),
-                dataDir.resolve("files"), allowPrivateAddresses, getLogger());
-        registerConnectorBuiltins();
-        // Cloudflare client (M4 CF-1): the destination is fixed to
-        // api.cloudflare.com; SKRIPTTS_CF_API_BASE_URL overrides it
-        // so verification can run against a local stub — never set
-        // it on a production server.
-        String cfBaseUrl = System.getenv("SKRIPTTS_CF_API_BASE_URL");
-        if (cfBaseUrl != null && !cfBaseUrl.isBlank()) {
-            getLogger().warning("skript-ts: WARNING SKRIPTTS_CF_API_BASE_URL is set — Cloudflare API traffic goes to that base URL instead of api.cloudflare.com. This override exists for verification stubs only; do not set it on a production server.");
-        }
-        // R2 endpoint overrides (CF-3) are per-handle environment
-        // variables; warn loudly for every one that is set, like
-        // the CF-1 base-URL override above.
-        for (String name : System.getenv().keySet()) {
-            if (name.startsWith("SKRIPTTS_CF_") && name.endsWith("_R2_ENDPOINT")) {
-                getLogger().warning("skript-ts: WARNING " + name + " is set — R2 traffic for that handle goes to that endpoint (path-style) instead of <account>.r2.cloudflarestorage.com. This override exists for verification stubs only; do not set it on a production server.");
-            }
-        }
-        cloudflare = new Cloudflare(
-                result -> getServer().getScheduler().runTask(this, () -> completeCf(result)),
-                dataDir, r2ClassALimit, r2ClassBLimit, getLogger());
-        registerCloudflareBuiltins();
-        timers = new Timers(this, new Timers.Events() {
-            @Override
-            public void onTick(String id, double timeLeft) {
-                fireTimerEvent("timerTick", id);
-            }
-
-            @Override
-            public void onComplete(String id) {
-                fireTimerEvent("timerComplete", id);
-            }
-        }, getLogger());
-        registerTimerBuiltins();
+        WorldBorders.register(builtins);
         // ChoicesFeature fires the event.
         builtins.event("choice").expression("choiceKey", call -> call.eventValue("choiceKey"));
-        timers.start();
+        addons = new Addons(this, configMap != null ? configMap : Map.of());
+        addons.register((namespace, version) -> extensions.registerAddon(this, namespace, version));
         // The wait statement's continuations run on the main thread
         // through the Bukkit scheduler (phase 12).
         engine.setDelayHost((ticks, task) ->
                 getServer().getScheduler().runTaskLater(this, task, ticks));
-        // PlaceholderAPI is an optional external plugin (softdepend).
-        // The bridge class is the only one touching its API, and it
-        // is instantiated only when the plugin is actually present,
-        // so a server without PlaceholderAPI runs the engine
-        // unchanged (placeholder expressions yield no value and
-        // request events never fire).
-        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            try {
-                placeholders = new Placeholders(this, this::handlePlaceholderRequest, getLogger());
-                getLogger().info("skript-ts: PlaceholderAPI bridge active");
-            } catch (NoClassDefFoundError e) {
-                placeholders = null;
-                getLogger().warning("skript-ts: PlaceholderAPI is present but its API could not be linked; placeholder features are inactive");
-            }
-        }
-        registerErsatzBuiltins();
-        database = new Database(variables, dataDir, getLogger());
-        registerDatabaseBuiltins();
-        files = new net.krz.skriptts.Files(dataDir.resolve("files"), getLogger());
-        registerFileBuiltins();
         // The first load waits for the first server tick, after every
         // plugin (extension plugins included) has been enabled, so
         // their registrations are in place when scripts are checked.
@@ -317,7 +207,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // written only after a deploy completes, so a poll can never
         // observe a half-copied script set.
         reloadPollTask = getServer().getScheduler().runTaskTimer(this, this::pollReloadRequest, 10L, 10L);
-        worldMigrations = new WorldMigrations(this);
+        worldMigrations = new WorldMigrations(this, engine.chunkHolds);
         getLogger().info("skript-ts engine enabled");
     }
 
@@ -339,449 +229,13 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         if (engine != null) engine.programEnds();
         stop("unregisterScriptCommands", this::unregisterScriptCommands);
         if (engine != null) stop("clearGuiRegistries", engine::clearGuiRegistries);
-        if (placeholders != null) stop("Placeholders.shutdown", placeholders::shutdown);
-        if (timers != null) stop("Timers.shutdown", timers::shutdown);
-        if (urls != null) stop("Urls.shutdown", urls::shutdown);
-        if (cloudflare != null) stop("Cloudflare.shutdown", cloudflare::shutdown);
-        if (websockets != null) stop("WebSockets.closeAll", websockets::closeAll);
+        if (addons != null) addons.stop(this::stop);
         if (variables != null) stop("Variables.save", variables::save);
         if (variablesWriter != null) stop("variablesWriter.shutdown", variablesWriter::shutdown);
     }
 
     private void stop(String name, Runnable step) {
         Engine.attempt(getLogger(), name, step);
-    }
-
-    /**
-     * PlaceholderAPI may call from asynchronous threads (its parse
-     * entry points are used from async chat and the like), but script
-     * bodies belong on the main thread. Serve directly when already
-     * there — the engine's own placeholder reads run on the main
-     * thread and must not deadlock waiting for it — and hop through
-     * the scheduler otherwise, with a bounded wait.
-     */
-    private String handlePlaceholderRequest(String prefix, String identifier, Player player) {
-        if (Bukkit.isPrimaryThread()) {
-            return firePlaceholderRequest(prefix, identifier, player);
-        }
-        try {
-            return getServer().getScheduler()
-                    .callSyncMethod(this, () -> firePlaceholderRequest(prefix, identifier, player))
-                    .get(2, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            getLogger().warning("skript-ts: placeholder request for prefix '" + prefix + "' could not be served: " + e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Serve one PlaceholderAPI request on the main thread: run every
-     * placeholderRequest handler that lists the prefix and return the
-     * result they set (null when none did, which leaves the
-     * placeholder unresolved). The player is null for offline or
-     * console requests.
-     */
-    private String firePlaceholderRequest(String prefix, String identifier, Player player) {
-        Map<String, Object> values = Map.of("placeholderPrefix", prefix, "placeholderIdentifier", identifier);
-        Object result = builtins.fireForResults("placeholderRequest", player, values,
-                args -> args.get("prefixes") instanceof java.util.List<?> list && list.contains(prefix))
-                .get("placeholderResult");
-        return result == null ? null : String.valueOf(result);
-    }
-
-    /**
-     * The Ersatz-slice builtins (phase 10) on the extension
-     * mechanism. PlaceholderAPI stays an optional external plugin:
-     * without it the value expression yields no value and requests
-     * never arrive, but scripts using the slice still load. The
-     * expansions registered with PAPI follow the prefixes of the
-     * loaded handlers, re-read after every load.
-     */
-    private void registerErsatzBuiltins() {
-        builtins
-                .expression("placeholderValue", call -> {
-                    Player target = call.player("player");
-                    String text = call.text("text");
-                    if (placeholders == null || target == null || text == null) return null;
-                    // Documented bare form: a text holding no %...%
-                    // token is a single placeholder name, so wrap it
-                    // for PAPI to resolve; a text with tokens is
-                    // formatted as a whole. Placeholders nobody
-                    // resolves stay literal, per PAPI's own contract.
-                    return placeholders.parse(target, text.contains("%") ? text : "%" + text + "%");
-                })
-                .expression("placeholderIdentifier", call -> call.eventValue("placeholderIdentifier"))
-                .expression("placeholderPrefix", call -> call.eventValue("placeholderPrefix"))
-                .statement("setPlaceholderResult", call -> call.setEventResult("placeholderResult", call.text("text")))
-                .event("placeholderRequest")
-                .onScriptsLoaded(() -> {
-                    if (placeholders == null) return;
-                    java.util.Set<String> prefixes = new java.util.LinkedHashSet<>();
-                    for (Map<String, Object> args : builtins.handlerArgs("placeholderRequest")) {
-                        if (args.get("prefixes") instanceof java.util.List<?> list) {
-                            for (Object p : list) {
-                                if (p instanceof String s && !s.isBlank()) prefixes.add(s);
-                            }
-                        }
-                    }
-                    placeholders.sync(prefixes);
-                });
-    }
-
-    /**
-     * Timer callbacks arrive on the server main thread (the manager is
-     * driven by the Bukkit scheduler), so unlike websocket events they
-     * need no thread hop before running script bodies.
-     */
-    private void fireTimerEvent(String event, String id) {
-        if (builtins != null) builtins.fire(event, null, Map.of("timerId", id), args -> true);
-    }
-
-    /**
-     * The SharpSK-slice timers (phase 7) as builtin extension
-     * constructs (namespace "skript-ts", the same ids the TypeScript
-     * builders emit): statements command the manager, the tick and
-     * complete events carry the timer name as the "timerId" event
-     * value. Event values are keyed per event, so one event's
-     * accessors read nothing inside another event's body.
-     */
-    private void registerTimerBuiltins() {
-        builtins
-                .statement("timerCreate", call -> {
-                    Double seconds = call.number("seconds");
-                    if (seconds != null) timers.create(String.valueOf(call.value("id")), seconds);
-                })
-                .statement("timerStop", call -> timers.stop(String.valueOf(call.value("id"))))
-                .statement("timerPause", call -> timers.pause(String.valueOf(call.value("id"))))
-                .statement("timerResume", call -> timers.resume(String.valueOf(call.value("id"))))
-                .expression("timerId", call -> call.eventValue("timerId"))
-                .expression("timerTimeLeft", call -> {
-                    String name = call.text("name");
-                    return name == null ? null : timers.timeLeft(name);
-                })
-                .condition("timerActive", call -> {
-                    String name = call.text("name");
-                    return name != null && timers.isActive(name);
-                })
-                .event("timerTick")
-                .event("timerComplete");
-    }
-
-    /**
-     * WebSocket callbacks arrive on IO threads; script bodies belong on
-     * the main thread (same discipline as the chat handler).
-     */
-    /**
-     * HTTP completions arrive on the Urls worker threads; the plugin's
-     * Completion hops them to the main thread before this runs, so
-     * script bodies execute where they belong. The script-visible
-     * error is the kind only — details stay in the server log.
-     */
-    private void fireHttpEvent(Urls.Result r) {
-        Map<String, Object> values = new HashMap<>();
-        values.put("httpId", r.id());
-        if (r.status() != null) values.put("httpStatus", r.status());
-        if (r.body() != null) values.put("httpBody", r.body());
-        if (!r.ok() && r.errorKind() != null) values.put("httpError", r.errorKind());
-        if (r.savedPath() != null) values.put("httpSavedPath", r.savedPath());
-        builtins.fire("httpResponse", null, values, args -> true);
-    }
-
-    /**
-     * Handle a Cloudflare completion (called by the plugin on the
-     * main thread; the manager's worker threads hop through the
-     * scheduler first). On success the store mapping is applied
-     * BEFORE the event fires, so cfResponse handlers can read the
-     * stored variables; a failed operation never touches the store
-     * (the dbExecute failure contract). The script-visible error is
-     * the kind only — details stay in the server log.
-     */
-    private void completeCf(Cloudflare.Result result) {
-        if (result.ok() && result.storeVar() != null) {
-            if (result.listKeys() != null) {
-                applyCfListStore(result);
-            } else {
-                applyCfStore(result);
-            }
-        }
-        Map<String, Object> values = new HashMap<>();
-        values.put("cfId", result.id());
-        if (!result.ok() && result.errorKind() != null) values.put("cfError", result.errorKind());
-        if (result.signedUrl() != null) values.put("cfSignedUrl", result.signedUrl());
-        if (result.r2Size() != null) values.put("cfR2Size", result.r2Size());
-        // Player preservation (CF-3): the operation captured the
-        // UUID of the player whose context started it, and the
-        // completion restores that player as player() when they are
-        // still online (the packdist flow: presign on join, then
-        // sendResourcePack(player(), ...) on completion). A player
-        // who logged out in the meantime restores to no player.
-        Player originator = result.playerUuid() != null ? Bukkit.getPlayer(result.playerUuid()) : null;
-        builtins.fire("cfResponse", originator, values, args -> true);
-    }
-
-    /**
-     * The R2 List store mapping (CF-3), following the database
-     * list convention: the keys become {@code <var>::1..<n>} text
-     * entries in order after clearing the variable's previous
-     * entries, and the variable itself holds the key count.
-     */
-    private void applyCfListStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<String> keys = result.listKeys();
-        LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-        for (int i = 0; i < keys.size(); i++) {
-            cells.put(storeKey + "::" + (i + 1), keys.get(i));
-        }
-        variables.removePrefix(storeKey + "::");
-        variables.setAll(cells);
-        variables.set(storeKey, (double) keys.size());
-    }
-
-    /**
-     * The D1 store mapping, mirroring the JDBC result mapping in
-     * {@link Database}: result rows become
-     * {@code <var>::<column>::<row>} entries (rows 1-based, column
-     * names lowercased like all store indices, null cells skipped)
-     * after clearing the variable's previous entries, with the
-     * variable itself set to the row count. A statement with
-     * changes but no rows stores the affected-row count and leaves
-     * any old entries alone (JDBC parity). A successful statement
-     * with neither (an empty result set) clears the entries and
-     * stores 0, so a previous query's rows cannot leak into this
-     * read.
-     */
-    private void applyCfStore(Cloudflare.Result result) {
-        String storeKey = result.storeVar();
-        List<Map<String, Object>> rows = result.rows();
-        if (rows != null && !rows.isEmpty()) {
-            LinkedHashMap<String, Object> cells = new LinkedHashMap<>();
-            int rowNumber = 1;
-            for (Map<String, Object> row : rows) {
-                for (Map.Entry<String, Object> cell : row.entrySet()) {
-                    Object value = cfCellValue(cell.getValue());
-                    if (value != null) {
-                        cells.put(storeKey + "::" + cell.getKey().toLowerCase(Locale.ROOT) + "::" + rowNumber, value);
-                    }
-                }
-                rowNumber++;
-            }
-            variables.removePrefix(storeKey + "::");
-            variables.setAll(cells);
-            variables.set(storeKey, (double) rows.size());
-        } else if (result.changes() > 0) {
-            variables.set(storeKey, result.changes());
-        } else {
-            variables.removePrefix(storeKey + "::");
-            variables.set(storeKey, 0.0);
-        }
-    }
-
-    /** A D1 cell as a store value: scalars keep their type; nested JSON is stored in its JSON text form. */
-    private static Object cfCellValue(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return Double.valueOf(number.doubleValue());
-        }
-        if (value instanceof String || value instanceof Boolean) {
-            return value;
-        }
-        return Json.write(value);
-    }
-
-    /**
-     * The Cloudflare D1 / R2 builtins (M4 CF-1, CF-3) on the
-     * extension mechanism. Every operation carries the UUID of the
-     * player whose context started it, so completeCf can restore
-     * player() in the cfResponse event.
-     */
-    private void registerCloudflareBuiltins() {
-        builtins
-                .statement("cfD1Query", call -> {
-                    net.krz.skriptts.api.Template sql = call.template("sql");
-                    net.krz.skriptts.api.VariableRef store = call.variable("store");
-                    cloudflare.d1Query(literal(call, "id"), literal(call, "handle"), sql.join("?"),
-                            new ArrayList<>(sql.values()), store == null ? null : store.name(),
-                            timeoutOf(call), originOf(call));
-                })
-                .statement("cfR2Put", call -> cloudflare.r2Put(literal(call, "id"), literal(call, "handle"),
-                        call.text("bucket"), call.text("key"), call.text("path"), timeoutOf(call), originOf(call)))
-                .statement("cfR2Get", call -> cloudflare.r2Get(literal(call, "id"), literal(call, "handle"),
-                        call.text("bucket"), call.text("key"), call.text("path"), timeoutOf(call), originOf(call)))
-                .statement("cfR2Head", call -> cloudflare.r2Head(literal(call, "id"), literal(call, "handle"),
-                        call.text("bucket"), call.text("key"), timeoutOf(call), originOf(call)))
-                .statement("cfR2Delete", call -> cloudflare.r2Delete(literal(call, "id"), literal(call, "handle"),
-                        call.text("bucket"), call.text("key"), timeoutOf(call), originOf(call)))
-                .statement("cfR2List", call -> {
-                    net.krz.skriptts.api.VariableRef store = call.variable("store");
-                    cloudflare.r2List(literal(call, "id"), literal(call, "handle"), call.text("bucket"),
-                            call.has("prefix") ? call.text("prefix") : null,
-                            store == null ? null : store.name(), timeoutOf(call), originOf(call));
-                })
-                .statement("cfR2Presign", call -> {
-                    Double ttl = call.number("ttlSeconds");
-                    cloudflare.r2Presign(literal(call, "id"), literal(call, "handle"), call.text("bucket"),
-                            call.text("key"), ttl != null ? ttl : 3600.0, originOf(call));
-                })
-                .expression("cfId", call -> call.eventValue("cfId"))
-                .expression("cfError", call -> call.eventValue("cfError"))
-                .expression("cfSignedUrl", call -> call.eventValue("cfSignedUrl"))
-                .expression("cfR2Size", call -> call.eventValue("cfR2Size"))
-                .condition("cfOk", call -> call.eventValue("cfId") != null && call.eventValue("cfError") == null)
-                .event("cfResponse");
-    }
-
-    /** A literal argument as text. */
-    private static String literal(net.krz.skriptts.api.Call call, String arg) {
-        Object value = call.value(arg);
-        return value == null ? null : String.valueOf(value);
-    }
-
-    /** The UUID of the player in whose context a statement runs, or null outside player contexts. */
-    private static java.util.UUID originOf(net.krz.skriptts.api.Call call) {
-        Player origin = call.eventPlayer();
-        return origin != null ? origin.getUniqueId() : null;
-    }
-
-    /**
-     * The phase-26 connectors on the extension mechanism: HTTP
-     * fetch / download (completions come back through fireHttpEvent
-     * as event values) and env(), a JVM-start environment variable.
-     */
-    private void registerConnectorBuiltins() {
-        builtins
-                .statement("httpFetch", call -> {
-                    String url = call.text("url");
-                    if (url != null) {
-                        urls.fetchText(String.valueOf(call.value("id")), url, timeoutOf(call));
-                    }
-                })
-                .statement("httpDownload", call -> {
-                    String url = call.text("url");
-                    if (url != null) {
-                        urls.download(String.valueOf(call.value("id")), url, call.text("path"), timeoutOf(call));
-                    }
-                })
-                .expression("httpId", call -> call.eventValue("httpId"))
-                .expression("httpStatus", call -> call.eventValue("httpStatus"))
-                .expression("httpBody", call -> call.eventValue("httpBody"))
-                .expression("httpError", call -> call.eventValue("httpError"))
-                .expression("httpSavedPath", call -> call.eventValue("httpSavedPath"))
-                .expression("env", call -> {
-                    String name = call.text("name");
-                    return name == null ? null : System.getenv(name);
-                })
-                .condition("httpOk", call -> call.eventValue("httpId") != null && call.eventValue("httpError") == null)
-                .event("httpResponse");
-    }
-
-    /** An http statement's timeout: the literal timeoutSeconds when given, otherwise 15 seconds. */
-    private static double timeoutOf(net.krz.skriptts.api.Call call) {
-        Double seconds = call.number("timeoutSeconds");
-        return seconds != null ? seconds : 15.0;
-    }
-
-    /**
-     * WebSocket events arrive on the client's threads: hop to the
-     * main thread, then fire the builtin event with the connection
-     * id (and, for messages, the received text) as event values.
-     */
-    private void fireWsEvent(String event, String id, String text) {
-        getServer().getScheduler().runTask(this, () -> {
-            Map<String, Object> values = new HashMap<>();
-            values.put("wsId", id);
-            if (text != null) values.put("wsText", text);
-            builtins.fire(event, null, values, args -> true);
-        });
-    }
-
-    /**
-     * The skUtilities-slice builtins (phase 9) on the extension
-     * mechanism: the text file core under the engine's files root
-     * (see Files, which refuses escaping paths and logs failures).
-     */
-    private void registerFileBuiltins() {
-        builtins
-                .statement("fileCreate", call -> files.createFile(call.text("path")))
-                .statement("dirCreate", call -> files.createDirectory(call.text("path")))
-                .statement("fileDelete", call -> files.delete(call.text("path")))
-                .statement("fileWrite", call -> files.write(call.text("path"), call.text("text")))
-                .statement("fileAppend", call -> files.appendLine(call.text("path"), call.text("text")))
-                .expression("fileContents", call -> {
-                    String path = call.text("path");
-                    return path == null ? null : files.contents(path);
-                })
-                .expression("fileLine", call -> {
-                    String path = call.text("path");
-                    Double line = call.number("line");
-                    return path == null || line == null ? null : files.line(path, line);
-                })
-                .expression("fileLineCount", call -> {
-                    String path = call.text("path");
-                    return path == null ? null : files.lineCount(path);
-                })
-                .condition("fileExists", call -> {
-                    String path = call.text("path");
-                    return path != null && files.exists(path);
-                });
-    }
-
-    /**
-     * The skript-db-slice builtins (phase 8) on the extension
-     * mechanism. The query is a template: its literal text is the
-     * author's SQL and every expression in it is bound as a ?
-     * parameter, never inlined. The optional store variable receives
-     * the result rows (see Database#execute).
-     */
-    private void registerDatabaseBuiltins() {
-        builtins
-                .statement("dbExecute", call -> {
-                    if (!(call.value("datasource") instanceof Database.DataSource source)) {
-                        getLogger().warning("skript-ts: dbExecute target is not a data source");
-                        return;
-                    }
-                    net.krz.skriptts.api.Template query = call.template("query");
-                    net.krz.skriptts.api.VariableRef store = call.variable("store");
-                    database.execute(source, query.join("?"), new ArrayList<>(query.values()),
-                            store == null ? null : store.name());
-                })
-                .expression("dataSource", call -> {
-                    String url = call.text("url");
-                    if (url == null) return null;
-                    try {
-                        return database.parseDataSource(url);
-                    } catch (IllegalArgumentException e) {
-                        getLogger().warning("skript-ts: " + e.getMessage());
-                        return null;
-                    }
-                })
-                .expression("dbLastError", call -> database.lastError());
-    }
-
-    /**
-     * The MundoSK-slice builtins (phase 6) on the extension
-     * mechanism: WebSocket client connections (commands go to the
-     * connection manager; open / message / close come back through
-     * fireWsEvent).
-     */
-    private void registerMundoBuiltins() {
-        builtins
-                .statement("wsConnect", call -> {
-                    String url = call.text("url");
-                    if (url != null) websockets.connect(String.valueOf(call.value("id")), url);
-                })
-                .statement("wsSend", call -> {
-                    String message = call.text("message");
-                    if (message != null) websockets.send(String.valueOf(call.value("id")), message);
-                })
-                .statement("wsDisconnect", call -> websockets.disconnect(String.valueOf(call.value("id"))))
-                .expression("wsText", call -> call.eventValue("wsText"))
-                .expression("wsId", call -> call.eventValue("wsId"))
-                .event("wsOpen")
-                .event("wsMessage")
-                .event("wsClose");
-        WorldBorders.register(builtins);
     }
 
     /** Control command from plugin.yml: `/skript-ts reload` re-reads the IR scripts folder. */
@@ -810,10 +264,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
     }
 
     synchronized LoadResult loadScripts() {
-        // A reload replaces the program; timers created by the old
-        // program would fire into handlers that may no longer exist,
-        // so they are dropped (documented phase 7 semantics).
-        if (timers != null) timers.clearAll();
+        addons.programEnds();
         List<String> failedHooks = engine.programEnds();
         pluginApis.clear();
         Path dir = getDataFolder().toPath().resolve("scripts");
@@ -862,14 +313,17 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     // plugin is refused as a whole, instead of
                     // running with statements that do nothing.
                     PluginApis.Checkpoint checkpoint = pluginApis.begin();
-                    String refusal = pluginApis.declare(root, checkpoint);
-                    if (refusal == null) refusal = extensions.checkScript(root);
-                    if (refusal != null) {
+                    try {
+                        String refusal = pluginApis.declare(root, checkpoint);
+                        if (refusal == null) refusal = extensions.checkScript(root);
+                        if (refusal != null) throw new IllegalArgumentException(refusal);
+                        if (root.get("extensions") instanceof Map<?, ?> used) addons.start(used.keySet());
+                    } catch (RuntimeException | LinkageError e) {
                         // The refused script's plugin APIs go too, so
                         // they cannot refuse a later script for
                         // contradicting one that never loaded.
                         pluginApis.rollback(checkpoint);
-                        throw new IllegalArgumentException(refusal);
+                        throw e;
                     }
                     Object order = root.get("loadOrder");
                     double loadOrder = order instanceof Number num ? num.doubleValue() : 0;
@@ -877,6 +331,12 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
                     scripts++;
                 } catch (Exception e) {
                     getLogger().severe("Failed to load " + name + ": " + e.getMessage());
+                    failedFiles.add(name);
+                } catch (LinkageError e) {
+                    // An addon whose classes are gone: the jar was
+                    // replaced while the server runs. The message of
+                    // such an error is only the name of the class.
+                    getLogger().severe("Failed to load " + name + ": " + e);
                     failedFiles.add(name);
                 }
             }

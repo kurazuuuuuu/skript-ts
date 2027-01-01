@@ -1,4 +1,4 @@
-package net.krz.skriptts;
+package net.krz.skriptts.addons;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

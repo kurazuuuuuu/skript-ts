@@ -19,7 +19,10 @@ development log):
   location — the engine reproduces both forms.
 - **Locations**: `location(x, y, z)` builds a location
   in the server's main world; `location(x, y, z,
-  world)` takes a world expression. The options form
+  world)` takes a world expression — with no value, or a name
+  with no such world, the location stays **worldless** in both
+  runtimes (probed), so check `isSet(worldOf(loc))` before a
+  statement writes or deletes blocks in another world. The options form
   `location(x, y, z, { world, yaw, pitch })` also gives the location a
   [facing](facing.md); a teleport there turns the entity to it. A location prints
   as `x: <x>, y: <y>, z: <z>, yaw: <yaw>, pitch:

@@ -3,6 +3,27 @@
 Part of the [supported subset](../reference.md), and an
 [addon](addons.md): import it from `skript-ts/addons/cloudflare`.
 
+## Cloudflare: D1 queries
+
+`cfD1Query(id, handle, sql, store?, opts?)` runs one SQL statement on a
+D1 database (**engine-only**). It returns at once; the outcome arrives
+as a `cfResponse` event, read through `cfId()`, `cfOk()` and `cfError()`.
+
+The handle resolves from `SKRIPTTS_CF_<H>_ACCOUNT_ID`,
+`SKRIPTTS_CF_<H>_D1_DATABASE_ID` and `SKRIPTTS_CF_<H>_TOKEN`, in the same
+way as for R2 below.
+
+The literal parts of `sql` are your own SQL. Every expression in a
+`fmt(...)` becomes a `?` parameter, as in `dbExecute`, so a value is never
+read as SQL. Text, numbers and booleans are sent as they are. Anything
+else, such as a player or a location, is sent as the text that the script
+shows for it. To find a player again after a change of name, store
+`uuidOf(player())` instead of `player()`.
+
+`store` receives the rows as `<var>::<column>::<row>`, counted from 1, and
+the number of rows in the variable itself. For a statement without a
+result it is the number of changed rows.
+
 ## Cloudflare: R2 objects (CF-3)
 
 The R2 client extends the CF-1 common base (handles, the async

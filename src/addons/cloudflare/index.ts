@@ -10,9 +10,7 @@ import type {
   TopLevel,
   VariableExpr,
 } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 /** The context of an onCfResponse handler: the error is absent on success, the signed URL only on presign completions, the size only on head completions. */
 export interface CfResponseCtx {
@@ -40,7 +38,8 @@ const cfResponseCtx: CfResponseCtx = {
 // completes with error kind "policy". The SQL is a text expression
 // whose literal parts are the author's SQL and whose expression
 // parts become bound ? parameters, never inlined (the dbExecute
-// rule). The optional store variable receives the result rows as
+// rule): text, numbers and booleans as they are, anything else as
+// the text that a script shows for it. The optional store variable receives the result rows as
 // <var>::<column>::<row> entries with the variable itself set to
 // the row count, or the affected-row count for statements without
 // a result set (the dbExecute mapping). Completion arrives as a
@@ -74,11 +73,11 @@ function requireCfHandle(handle: string): string {
   return handle;
 }
 
-// The Cloudflare D1 and R2 operations are builtin extension
-// constructs (namespace "skript-ts", see docs/extensions.md). The
-// D1 sql is a template slot and the stores are variable slots; the
-// completion payload rides on the cfResponse event as event values.
-const cloudflare = defineBuiltins({
+// The D1 sql is a template slot and the stores are variable slots;
+// the completion payload rides on the cfResponse event as event values.
+const cloudflare = defineExtension({
+  namespace: "skript-ts-cloudflare",
+  version: "1.0.0",
   statements: {
     cfD1Query: {
       args: {

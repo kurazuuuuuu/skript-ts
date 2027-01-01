@@ -6,7 +6,8 @@ import { defineBehavior } from "../../src/behavior.js";
 // gone. The test walks the full lifecycle with message counts (the
 // bot's buffer keeps earlier flows' messages, so counts — not first
 // matches — are the reliable signal):
-//   1. countdown to completion, then the timer reports inactive
+//   1. countdown to completion, one step in 20 ticks, then the timer
+//      reports inactive
 //   2. pause freezes the countdown (no ticks, no completion), resume
 //      lets it finish
 //   3. stop removes the timer silently (no completion afterwards)
@@ -33,9 +34,26 @@ export default defineBehavior(async (t) => {
     bot.chat("/timerleft");
     await waitCount("timer demo is not active", 1);
     bot.chat("/timerstart");
-    await waitCount("tick demo left 2", 1);
-    await waitCount("tick demo left 1", 1);
-    await waitCount("timer demo complete", 1);
+    await waitCount("timer demo started", 1);
+    // 60 ticks to the end, and 22 more for the last notice.
+    await t.passTicks(90);
+    // The script's own notices tell how long a second of the timer is:
+    // the order is the server's, so a slow connection does not change it.
+    const order = bot.messages.filter((m) =>
+      /^tick demo|^timer demo complete|ticks later$/.test(m),
+    );
+    const expected = [
+      "tick demo left 2",
+      "18 ticks later",
+      "tick demo left 1",
+      "22 ticks later",
+      "18 ticks later",
+      "timer demo complete",
+      "22 ticks later",
+    ];
+    if (order.join(", ") !== expected.join(", ")) {
+      throw new Error(`the timer must take 20 ticks for a second; got: ${order.join(", ")}`);
+    }
     bot.chat("/timerleft");
     await waitCount("timer demo is not active", 2);
 
@@ -44,10 +62,10 @@ export default defineBehavior(async (t) => {
     await waitCount("tick demo left 2", 2);
     bot.chat("/timerpause");
     await bot.waitForMessage("timer demo paused");
-    await t.sleep(400); // let any in-flight tick land before snapshotting
+    await t.passTicks(8); // let any in-flight tick land before snapshotting
     const ticksAtPause = count("tick demo");
     const completesAtPause = count("timer demo complete");
-    await t.sleep(2_400);
+    await t.passTicks(48);
     if (count("tick demo") !== ticksAtPause || count("timer demo complete") !== completesAtPause) {
       throw new Error("timer kept counting while paused");
     }
@@ -61,10 +79,10 @@ export default defineBehavior(async (t) => {
     bot.chat("/timerstop");
     bot.chat("/timerleft");
     await waitCount("timer demo is not active", 3);
-    await t.sleep(400);
+    await t.passTicks(8);
     const ticksAtStop = count("tick demo");
     const completesAtStop = count("timer demo complete");
-    await t.sleep(3_400);
+    await t.passTicks(68);
     if (count("tick demo") !== ticksAtStop || count("timer demo complete") !== completesAtStop) {
       throw new Error("stopped timer kept firing");
     }

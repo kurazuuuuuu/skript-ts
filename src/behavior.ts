@@ -394,6 +394,20 @@ export interface BehaviorContext {
    * script or a mob does later is not waited for.
    */
   console(command: string): Promise<void>;
+  /**
+   * Let this many ticks of game time pass: the server runs them as fast
+   * as it can (`/tick sprint`), none left out, so everything a script or
+   * the game counts in ticks goes on as usual. What the bots did before
+   * has reached the server by then, a disconnect included, and what
+   * happened in the ticks has reached the bots when this resolves. A few
+   * ticks more may pass.
+   *
+   * It is not time for anything that goes by the clock: a bot that
+   * walks, falls or digs, a web request, now() in a script. Wait for
+   * what these cause, or use sleep.
+   */
+  passTicks(ticks: number): Promise<void>;
+  /** Wait by the clock. For time that a script or the game needs, see passTicks. */
   sleep(ms: number): Promise<void>;
   /**
    * Call `read` until `ok` accepts what it returns, and resolve with
@@ -422,6 +436,13 @@ export interface BehaviorContext {
   waitForEntity(selector: string, timeoutMs?: number): Promise<void>;
   /** Wait until the server finds none any more. */
   waitForNoEntity(selector: string, timeoutMs?: number): Promise<void>;
+  /**
+   * Wait until every chunk between two corners of the overworld is
+   * loaded, entities included. Commands such as `fill` fail before that.
+   * A teleport or `/forceload` only starts the loading, and it goes by
+   * the clock: passTicks is no time for it.
+   */
+  waitForLoaded(x1: number, z1: number, x2?: number, z2?: number): Promise<void>;
 }
 
 /** What the runner has on top. */
@@ -1094,6 +1115,11 @@ class MineflayerBehaviorBot implements BehaviorBot {
       if (Date.now() >= deadline) return null;
       await this.pause(250);
     }
+  }
+
+  /** Was it told to disconnect? */
+  get leaving(): boolean {
+    return this.closing;
   }
 
   disconnect(): void {
@@ -1871,8 +1897,78 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
       await sleep(5);
     }
   };
+  /** Wait until the server has let go of these bots, named once for each connection in this suite. */
+  const letGo = async (
+    names: readonly string[],
+    logLines: () => readonly string[],
+  ): Promise<void> => {
+    const deadline = Date.now() + 10_000;
+    for (const name of new Set(names)) {
+      const times = names.filter((other) => other === name).length;
+      const gone = (): number =>
+        logLines()
+          .slice(suiteLog)
+          .filter((line) => line.includes(`]: ${name} lost connection: `)).length;
+      while (gone() < times) {
+        if (Date.now() >= deadline) {
+          throw new Error(`${name} was still connected 10s after it was told to disconnect`);
+        }
+        await sleep(20);
+      }
+    }
+  };
+  // One sprint at a time: another would cut it short.
+  let sprinting: Promise<unknown> = Promise.resolve();
+  const sprint = async (ticks: number, logLines: () => readonly string[]): Promise<void> => {
+    // The ticks are not to overtake what the bots have sent, nor one that leaves.
+    await Promise.all(bots.map((bot) => bot.received()));
+    const left = bots.filter((bot) => bot.leaving).map((bot) => bot.username);
+    await letGo(left, logLines);
+    let from = logLines().length;
+    opts.console(`minecraft:tick sprint ${ticks}`);
+    // Slow when many entities are about; 100 TPS is less than any run has shown.
+    const deadline = Date.now() + 15_000 + ticks * 10;
+    for (;;) {
+      const lines = logLines();
+      for (; from < lines.length; from++) {
+        // A newer server puts "System chat: " in front of its answers.
+        const ended = /\]: (?:System chat: )?Sprint completed with /;
+        if (!ended.test(lines[from] as string)) continue;
+        await Promise.all(bots.map((bot) => bot.received()));
+        return;
+      }
+      if (Date.now() >= deadline) throw new Error(`the server did not finish ${ticks} ticks`);
+      await sleep(5);
+    }
+  };
   // One question at a time: the answer does not say what was asked.
   let asked: Promise<unknown> = Promise.resolve();
+  /** How often the conditions of /execute hold, as the server answers. */
+  const countOf = (condition: string, what: string): Promise<number> => {
+    const ask = async (): Promise<number> => {
+      const { logLines } = opts;
+      if (logLines === undefined) throw new Error("this context cannot read the server log");
+      const command = `execute ${condition}`;
+      const from = logLines().length;
+      opts.console(command);
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        for (const line of logLines().slice(from)) {
+          // A newer server puts "System chat: " in front of its answers.
+          const answer = /\]: (?:System chat: )?Test (?:failed|passed(?:\. Count: (\d+))?)$/.exec(
+            line,
+          );
+          if (answer !== null) return line.endsWith("failed") ? 0 : Number(answer[1] ?? 1);
+          if (line.endsWith("<--[HERE]")) throw new Error(`bad ${what}: ${line}`);
+        }
+        if (Date.now() >= deadline) throw new Error(`the server did not answer "${command}"`);
+        await sleep(10);
+      }
+    };
+    const count = asked.then(ask, ask);
+    asked = count;
+    return count;
+  };
   const context: BehaviorRunnerContext = {
     mode: opts.mode ?? "skript",
     serverDir: opts.serverDir,
@@ -1938,26 +2034,19 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
         return bot.username;
       });
       if (logLines === undefined) return;
-      const from = suiteLog;
-      const deadline = Date.now() + 10_000;
       try {
-        for (const name of new Set(names)) {
-          // A name may have connected more than once.
-          const times = names.filter((other) => other === name).length;
-          const gone = (): number =>
-            logLines()
-              .slice(from)
-              .filter((line) => line.includes(`]: ${name} lost connection: `)).length;
-          while (gone() < times) {
-            if (Date.now() >= deadline) {
-              throw new Error(`${name} was still connected 10s after the suite`);
-            }
-            await sleep(20);
-          }
-        }
+        await letGo(names, logLines);
       } finally {
         suiteLog = logLines().length;
       }
+    },
+    async passTicks(ticks: number): Promise<void> {
+      const { logLines } = opts;
+      if (logLines === undefined) return sleep(ticks * 50);
+      const run = (): Promise<void> => sprint(ticks, logLines);
+      const done = sprinting.then(run, run);
+      sprinting = done;
+      return done;
     },
     sleep,
     async waitUntil<T>(
@@ -1987,29 +2076,7 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
       }
     },
     entityCount(selector: string): Promise<number> {
-      const ask = async (): Promise<number> => {
-        const { logLines } = opts;
-        if (logLines === undefined) throw new Error("this context cannot read the server log");
-        const command = `execute if entity ${selector}`;
-        const from = logLines().length;
-        opts.console(command);
-        const deadline = Date.now() + 15_000;
-        for (;;) {
-          for (const line of logLines().slice(from)) {
-            // A newer server puts "System chat: " in front of its answers.
-            const answer = /\]: (?:System chat: )?Test (?:failed|passed(?:\. Count: (\d+))?)$/.exec(
-              line,
-            );
-            if (answer !== null) return line.endsWith("failed") ? 0 : Number(answer[1] ?? 1);
-            if (line.endsWith("<--[HERE]")) throw new Error(`bad selector ${selector}: ${line}`);
-          }
-          if (Date.now() >= deadline) throw new Error(`the server did not answer "${command}"`);
-          await sleep(10);
-        }
-      };
-      const count = asked.then(ask, ask);
-      asked = count;
-      return count;
+      return countOf(`if entity ${selector}`, `selector ${selector}`);
     },
     async waitForEntity(selector: string, timeoutMs?: number): Promise<void> {
       const count = () => context.entityCount(selector);
@@ -2018,6 +2085,20 @@ export function createBehaviorContext(opts: BehaviorContextOptions): BehaviorRun
     async waitForNoEntity(selector: string, timeoutMs?: number): Promise<void> {
       const count = () => context.entityCount(selector);
       await context.waitUntil(`no entity ${selector}`, count, (n) => n === 0, timeoutMs);
+    },
+    async waitForLoaded(x1, z1, x2 = x1, z2 = z1): Promise<void> {
+      const chunks = (a: number, b: number): number[] => {
+        const first = Math.floor(Math.min(a, b) / 16);
+        const last = Math.floor(Math.max(a, b) / 16);
+        return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * 16);
+      };
+      // One by one: with several conditions, only the last one's "no" is answered.
+      for (const x of chunks(x1, x2)) {
+        for (const z of chunks(z1, z2)) {
+          const loaded = () => countOf(`if loaded ${x} 0 ${z}`, `position ${x} 0 ${z}`);
+          await context.waitUntil(`the chunk at ${x} ${z}`, loaded, (n) => n > 0);
+        }
+      }
     },
   };
   return context;

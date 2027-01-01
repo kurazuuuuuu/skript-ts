@@ -10,7 +10,7 @@ describe("SharpSK builtin slice (phase 7, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR carries the timers as builtin extension nodes (namespace skript-ts)", () => {
+  it("the IR carries the timers as extension nodes of its addon", () => {
     const ir = JSON.parse(emitIr(sharpskScript)) as {
       body: { kind: string; id?: string; body: { kind: string; id?: string }[] }[];
       extensions?: unknown;
@@ -18,18 +18,21 @@ describe("SharpSK builtin slice (phase 7, engine-only)", () => {
     const kinds = ir.body.map((t) => (t.kind === "extEvent" ? `extEvent:${t.id ?? ""}` : t.kind));
     expect(kinds).toEqual([
       "command",
-      "extEvent:skript-ts:timerTick",
-      "extEvent:skript-ts:timerComplete",
+      "extEvent:skript-ts-timers:timerTick",
+      "extEvent:skript-ts-timers:timerTick",
+      "extEvent:skript-ts-timers:timerComplete",
       "command",
       "command",
       "command",
       "command",
     ]);
-    expect(ir.body[0]?.body.map((s) => s.id ?? s.kind)).toEqual(["skript-ts:timerCreate", "send"]);
+    expect(ir.body[0]?.body.map((s) => s.id ?? s.kind)).toEqual([
+      "skript-ts-timers:timerCreate",
+      "send",
+    ]);
     expect(ir.body[1]?.body.map((s) => s.kind)).toEqual(["broadcast"]);
-    expect(ir.body[6]?.body.map((s) => s.kind)).toEqual(["if"]);
-    // Builtins ship with the engine: no extensions record.
-    expect(ir.extensions).toBeUndefined();
+    expect(ir.body[7]?.body.map((s) => s.kind)).toEqual(["if"]);
+    expect(ir.extensions).toEqual({ "skript-ts-timers": "1.0.0" });
   });
 
   it("the .sk emitter refuses engine-only constructs instead of guessing", () => {

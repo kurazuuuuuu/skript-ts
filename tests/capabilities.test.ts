@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  type Stmt,
+  type TextExpr,
   broadcast,
   capabilitiesOf,
   command,
@@ -15,11 +17,29 @@ import {
   variable,
   when,
 } from "../src/index.js";
-import { cfD1Query } from "../src/addons/cloudflare/index.js";
+import {
+  cfD1Query,
+  cfR2Delete,
+  cfR2Get,
+  cfR2Head,
+  cfR2List,
+  cfR2Presign,
+  cfR2Put,
+} from "../src/addons/cloudflare/index.js";
 import { dataSource, dbExecute } from "../src/addons/database/index.js";
-import { fileContents, fileWrite } from "../src/addons/files/index.js";
-import { env, httpFetch } from "../src/addons/http/index.js";
-import { onPlaceholderRequest } from "../src/addons/placeholders/index.js";
+import {
+  dirCreate,
+  fileAppend,
+  fileContents,
+  fileCreate,
+  fileDelete,
+  fileExists,
+  fileLine,
+  fileLineCount,
+  fileWrite,
+} from "../src/addons/files/index.js";
+import { env, httpDownload, httpFetch } from "../src/addons/http/index.js";
+import { onPlaceholderRequest, placeholderValue } from "../src/addons/placeholders/index.js";
 import { wsConnect } from "../src/addons/websockets/index.js";
 
 describe("capabilitiesOf", () => {
@@ -119,7 +139,49 @@ describe("capabilitiesOf", () => {
     expect(caps.files).toEqual({ read: true, write: true });
     expect(caps.cloudflare).toEqual({ d1: ["main"], r2: [] });
     expect(caps.placeholders).toEqual({ serves: ["kama"], evaluates: false });
-    expect(caps.events).toEqual(["capstest:tick", "join", "skript-ts:placeholderRequest"]);
-    expect(caps.extensions).toEqual({ capstest: "2.1.0" });
+    expect(caps.events).toEqual([
+      "capstest:tick",
+      "join",
+      "skript-ts-placeholders:placeholderRequest",
+    ]);
+    expect(caps.extensions).toEqual({
+      capstest: "2.1.0",
+      "skript-ts-cloudflare": "1.0.0",
+      "skript-ts-files": "1.0.0",
+      "skript-ts-placeholders": "1.0.0",
+    });
+  });
+
+  // The ids in src/capabilities.ts are plain text: a builder missing here could lose its entry unnoticed.
+  it("knows every construct of an addon that reaches files, R2, HTTP or placeholders", () => {
+    const [text, url] = [str("x"), str("https://example.com/x")];
+    const shows = (value: TextExpr): Stmt => broadcast(value);
+    const read = { files: { read: true, write: false } };
+    const write = { files: { read: false, write: true } };
+    const r2 = { cloudflare: { d1: [], r2: ["main"] } };
+    const download = { http: [{ url: "https://example.com/x", origin: "https://example.com" }] };
+    for (const [statement, expected] of [
+      [shows(fileContents(text)), read],
+      [shows(fileLine(text, 1)), read],
+      [shows(fmt(fileLineCount(text))), read],
+      [when(fileExists(text), shows(str("yes"))), read],
+      [fileCreate(text), write],
+      [dirCreate(text), write],
+      [fileDelete(text), write],
+      [fileWrite(text, text), write],
+      [fileAppend(text, text), write],
+      [httpDownload("d", url, text), { ...write, ...download }],
+      [cfR2Get("g", "main", text, text, text), { ...write, ...r2 }],
+      [cfR2Put("p", "main", text, text, text), r2],
+      [cfR2Head("h", "main", text, text), r2],
+      [cfR2Delete("d", "main", text, text), r2],
+      [cfR2List("l", "main", text), r2],
+      [cfR2Presign("s", "main", text, text, 60), r2],
+      [shows(placeholderValue(player(), text)), { placeholders: { serves: [], evaluates: true } }],
+    ] as const) {
+      expect(capabilitiesOf(script(onJoin([statement]))), JSON.stringify(statement)).toMatchObject(
+        expected,
+      );
+    }
   });
 });

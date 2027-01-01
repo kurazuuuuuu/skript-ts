@@ -123,7 +123,10 @@ with many plugins, where 512m may not hold.
 `SKRIPT_TS_SERVER_HEAP` and `SKRIPT_TS_SERVER_JVM_ARGS` override
 the heap and append extra JVM arguments. A server never outlives the
 process that started it, not even when that is killed: a small shell
-next to it notices and stops it.
+next to it notices and stops it. On Windows that watcher is not used
+(`stopAfterParent` does nothing there), so a server whose process is
+killed may stay running; stop it from its console or with the task
+manager.
 
 For semantics probes there is a resident mode: `probe start` boots the
 sandbox once under a background host process, each
@@ -287,6 +290,15 @@ await t.waitUntil(
   pass first. After a chat message (not a command) wait for what the
   script does with it, because the server handles chat on the side and
   the marker could overtake it; `expectNone` insists on that.
+- To let a script's `wait` or `every`, or an effect, go by, use
+  `t.passTicks(n)`: the server runs those ticks as fast as it can
+  (`/tick sprint`), 100 of them in about 0.1 s, and skips none. What goes
+  by the clock does not pass with them: a bot that walks, falls or digs, a
+  web request, `now()`, a command's cooldown. Wait for what these cause,
+  or by the clock, with `t.sleep(ms)`.
+- Before a `fill` or the like that follows a teleport or `/forceload`,
+  wait for the chunks with `t.waitForLoaded(x1, z1, x2, z2)`. Loading goes
+  by the clock, too, and a `fill` fails until it is done.
 - `waitForEntity` and `waitForNoEntity` count entities in loaded chunks
   only, and measure distances from the world spawn.
 - A timeout shows what was seen last. When a bot is kicked or loses its
@@ -337,6 +349,22 @@ local stubs there, so no credentials are needed. When a run fails, the server lo
 `verify-logs-engine-2`.
 A failed daily run opens an issue that names the job of each failed
 suite, or comments on the one that is still open; the next run that passes closes it.
+
+The sandbox and every pull request use Paper 1.21.11, the version this
+project is written for. `.github/workflows/verify-newer.yml` runs the
+engine's suites on a newer Paper as well, daily and by hand on `main`.
+That is only an early warning of what a newer version changes, and no
+promise that it is supported. It has runs and an issue of its own, so
+neither Paper hides how the other did. To run it here, give that server a
+directory of its own. It needs Java 25, and ViaVersion and
+ViaBackwards, which the script installs, because the bots do not speak
+its protocol yet:
+
+```sh
+SANDBOX_PAPER=newer SANDBOX_DIR=build/server-newer bash .github/scripts/verify-sandbox.sh
+(set -a; . .github/scripts/verify-engine.env; bin/skript-ts.mjs verify --engine \
+  --server-dir build/server-newer --java /path/to/jdk25/bin/java)
+```
 
 A pre-push hook can do this work before the push. Install it once per
 clone:

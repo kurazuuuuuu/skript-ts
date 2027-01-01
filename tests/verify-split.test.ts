@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readTimes, split, type Times } from "../.github/scripts/verify-split.js";
+import { onServers, readTimes, split, type Times } from "../.github/scripts/verify-split.js";
 
 const root = join(import.meta.dirname, "..");
 
@@ -103,12 +103,31 @@ describe("split", () => {
   });
 });
 
+describe("onServers", () => {
+  const jobs = split(
+    [
+      { mode: "skript", suites: "kit" },
+      { mode: "engine", suites: "gui" },
+    ],
+    [],
+    { skript: new Map(), engine: new Map() },
+  );
+
+  it("runs the engine alone on a newer Paper", () => {
+    expect(onServers(jobs, false)).toEqual(jobs.map((job) => ({ ...job, paper: "", java: 21 })));
+    expect(onServers(jobs, true)).toEqual([
+      { name: "newer-engine", mode: "engine", suites: "gui", paper: "newer", java: 25 },
+    ]);
+  });
+});
+
 describe("verify-split.ts", () => {
   it("reads what passed in the results, and nothing else", () => {
     write("t/verify-results-engine-1/engine-1.json", result(["kit", 3], ["gui", 120, "failed"]));
     write("t/verify-results-engine-2/engine-2.json", result(["text", 30]));
     write("t/verify-results-skript/skript.json", "not JSON");
     write("t/other.json", result(["kit", 99]));
+    write("t/verify-results-newer-engine-1/newer-engine-1.json", result(["kit", 99]));
     const times = readTimes(join(temp, "t"));
     expect([...times.engine].sort()).toEqual([
       ["kit", 3],
@@ -169,8 +188,27 @@ describe("verify-times.sh", () => {
   });
 });
 
+describe("verify-plan.ts on a daily run", () => {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
+  /** The plan, when this commit passed the daily runs of one workflow alone. */
+  const planned = (paper: string, passed: string): string | undefined => {
+    const gh = `case "$*" in *"--workflow ${passed} "*) echo ${head.stdout.trim()} ;; esac`;
+    const env = { GITHUB_EVENT_NAME: "schedule", PAPER: paper, GITHUB_OUTPUT: "" };
+    const done = run("node", [".github/scripts/verify-plan.ts"], gh, env);
+    expect(done.status, done.stderr).toBe(0);
+    return /^plan=(.*)$/m.exec(done.stdout)?.[1];
+  };
+
+  it("skips a commit only when it passed on the same Paper", () => {
+    expect(planned("", "verify.yml")).toBe("[]");
+    expect(planned("newer", "verify-newer.yml")).toBe("[]");
+    expect(planned("", "verify-newer.yml")).toContain("all");
+    expect(planned("newer", "verify.yml")).toContain("all");
+  });
+});
+
 describe("verify-report.sh", () => {
-  const report = (jobs: [name: string, conclusion: string, started: string][]) => {
+  const report = (jobs: [name: string, conclusion: string, started: string][], paper = "") => {
     const at = (time: string): string => `2027-01-01T${time}:00Z`;
     write(
       "jobs.json",
@@ -182,7 +220,12 @@ describe("verify-report.sh", () => {
         })),
       }),
     );
-    const left = { "engine-2": "01:20", "skript-1": "01:20", "skript-2": "01:20" };
+    const left = {
+      "engine-2": "01:20",
+      "newer-engine-1": "01:20",
+      "skript-1": "01:20",
+      "skript-2": "01:20",
+    };
     write(
       "artifacts.json",
       JSON.stringify({
@@ -193,6 +236,10 @@ describe("verify-report.sh", () => {
       }),
     );
     write("a/verify-logs-engine-2/verify-results/engine-2.json", result(["gui", 9, "failed"]));
+    write(
+      "a/verify-logs-newer-engine-1/verify-results/newer-engine-1.json",
+      result(["paint", 9, "failed"]),
+    );
     write("a/verify-logs-skript-1/verify-results/skript-1.json", "");
     write("a/verify-logs-skript-2/server/logs/latest.log", "");
     const gh = `case "$*" in
@@ -202,6 +249,7 @@ describe("verify-report.sh", () => {
     esac`;
     const done = run("bash", [".github/scripts/verify-report.sh"], gh, {
       RESULT: "failure",
+      PAPER: paper,
       SHA: "abc",
       RUN_ID: "1",
       RUN_URL: "https://example.invalid/1",
@@ -226,6 +274,27 @@ describe("verify-report.sh", () => {
       "- skript-1: 結果を読み取れませんでした（failure）",
       "- skript-2: 結果を読み取れませんでした（timed_out）",
     ]);
+  });
+
+  it("keeps an issue of its own for the newer Paper, and says which one it is", () => {
+    const issue = report(
+      [
+        ["Newer Paper / Plan verification", "success", "01:00"],
+        ["Newer Paper / Verify newer-engine-1", "failure", "01:01"],
+        ["Newer Paper / Verify newer-engine-2", "cancelled", "01:01"],
+        ["Newer Paper / Verify (Skript + engine)", "failure", "01:30"],
+      ],
+      "newer",
+    );
+    expect(issue).toContain("--title 新しい Paper での日次の検証が失敗している");
+    expect(issue).toMatch(/（Paper (?!1\.21\.11)[\d.]+、コミット abc）/);
+    expect(issue.match(/^- .*$/gm)).toEqual([
+      "- newer-engine-1: スイート `paint`",
+      "- newer-engine-2: 結果を読み取れませんでした（cancelled）",
+    ]);
+    const supported = report([["Verify engine-2", "failure", "01:01"]]);
+    expect(supported).toContain("--title 日次の全スイート検証が失敗している");
+    expect(supported).toContain("（Paper 1.21.11、コミット abc）");
   });
 
   it("names a job that left nothing behind", () => {

@@ -1,0 +1,32 @@
+name: Verify on a newer Paper
+# The engine's behavior suites on a newer Paper than the one this project
+# is written for: an early warning of what the next version changes, and
+# no promise that it is supported. It runs daily, when main has moved
+# since the last daily run of this workflow that passed, and by hand on
+# main. It is a workflow of its own, so that it neither turns the daily
+# run on the supported Paper red nor hides that one in its issue, and
+# nothing waits for it.
+#
+# The jobs are those of verify.yml. verify-sandbox.sh pins the version.
+
+on:
+  schedule:
+    - cron: "47 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newer:
+    # verify-report.sh looks for this name.
+    name: Newer Paper
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+      issues: write
+    uses: ./.github/workflows/verify.yml
+    with:
+      paper: newer

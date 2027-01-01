@@ -1,6 +1,6 @@
 ### Changed: what connects to the outside is imported from addons
 
-The builders for HTTP, Cloudflare, WebSockets, SQL, files, PlaceholderAPI and named timers are no longer in `skript-ts`. Change the import; they work as before, scripts already built stay valid, and the type check names every place that is left.
+The builders for HTTP, Cloudflare, WebSockets, SQL, files, PlaceholderAPI and named timers are no longer in `skript-ts`. Change the import; they work as before, and the type check names every place that is left. Scripts have to be [built again](/docs/extensions.md#scripts-and-a-jar-of-different-versions) for the new `skript-ts.jar`.
 
 | Name                                                                                                                                                                          | Before      | Now                             |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------- |

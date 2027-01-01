@@ -44,7 +44,7 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
     );
     const fetchPlain = JSON.parse(emitIr(fetchPlainScript)) as FetchIr;
     const fetchPlainStmt = fetchPlain.body[0]?.body[0];
-    expect(fetchPlainStmt?.id).toBe("skript-ts:httpFetch");
+    expect(fetchPlainStmt?.id).toBe("skript-ts-http:httpFetch");
     expect(fetchPlainStmt?.args.id).toBe("req1");
     expect(fetchPlainStmt?.args.url).toEqual({ kind: "string", value: "https://example.com/data" });
     expect(fetchPlainStmt?.args.timeoutSeconds).toBeUndefined();
@@ -56,7 +56,7 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
     );
     const fetchTimed = JSON.parse(emitIr(fetchTimedScript)) as FetchIr;
     const fetchTimedStmt = fetchTimed.body[0]?.body[0];
-    expect(fetchTimedStmt?.id).toBe("skript-ts:httpFetch");
+    expect(fetchTimedStmt?.id).toBe("skript-ts-http:httpFetch");
     expect(fetchTimedStmt?.args.id).toBe("req1");
     expect(fetchTimedStmt?.args.url).toEqual({ kind: "string", value: "https://example.com/data" });
     expect(fetchTimedStmt?.args.timeoutSeconds).toBe(30);
@@ -70,7 +70,7 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
     );
     const downloadPlain = JSON.parse(emitIr(downloadPlainScript)) as DownloadIr;
     const downloadPlainStmt = downloadPlain.body[0]?.body[0];
-    expect(downloadPlainStmt?.id).toBe("skript-ts:httpDownload");
+    expect(downloadPlainStmt?.id).toBe("skript-ts-http:httpDownload");
     expect(downloadPlainStmt?.args.id).toBe("dl1");
     expect(downloadPlainStmt?.args.url).toEqual({
       kind: "string",
@@ -88,7 +88,7 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
     );
     const downloadTimed = JSON.parse(emitIr(downloadTimedScript)) as DownloadIr;
     const downloadTimedStmt = downloadTimed.body[0]?.body[0];
-    expect(downloadTimedStmt?.id).toBe("skript-ts:httpDownload");
+    expect(downloadTimedStmt?.id).toBe("skript-ts-http:httpDownload");
     expect(downloadTimedStmt?.args.id).toBe("dl1");
     expect(downloadTimedStmt?.args.url).toEqual({
       kind: "string",
@@ -108,10 +108,10 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
       }[];
     };
     const eventTop = eventIr.body[0];
-    expect(eventTop).toMatchObject({ kind: "extEvent", id: "skript-ts:httpResponse" });
+    expect(eventTop).toMatchObject({ kind: "extEvent", id: "skript-ts-http:httpResponse" });
     const sendStmt = eventTop?.body?.[0];
     expect(sendStmt?.kind).toBe("send");
-    expect(sendStmt?.message?.id).toBe("skript-ts:httpBody");
+    expect(sendStmt?.message?.id).toBe("skript-ts-http:httpBody");
 
     const envScript = script(command("env", null, [set(variable("tok"), env(str("MY_TOKEN")))]));
     const envIr = JSON.parse(emitIr(envScript)) as {
@@ -124,17 +124,17 @@ describe("http/env builtin slice (phase 26, engine-only)", () => {
     };
     const setStmt = envIr.body[0]?.body?.[0];
     expect(setStmt?.kind).toBe("setVar");
-    expect(setStmt?.value?.id).toBe("skript-ts:env");
+    expect(setStmt?.value?.id).toBe("skript-ts-http:env");
     expect(setStmt?.value?.args?.name).toEqual({ kind: "string", value: "MY_TOKEN" });
 
     const idOf = (e: { kind: string }): string | undefined => (e as { id?: string }).id;
-    expect(idOf(httpId())).toBe("skript-ts:httpId");
-    expect(idOf(httpStatus())).toBe("skript-ts:httpStatus");
-    expect(idOf(httpBody())).toBe("skript-ts:httpBody");
-    expect(idOf(httpError())).toBe("skript-ts:httpError");
-    expect(idOf(httpSavedPath())).toBe("skript-ts:httpSavedPath");
-    expect(idOf(httpOk())).toBe("skript-ts:httpOk");
-    expect(idOf(env(str("MY_TOKEN")))).toBe("skript-ts:env");
+    expect(idOf(httpId())).toBe("skript-ts-http:httpId");
+    expect(idOf(httpStatus())).toBe("skript-ts-http:httpStatus");
+    expect(idOf(httpBody())).toBe("skript-ts-http:httpBody");
+    expect(idOf(httpError())).toBe("skript-ts-http:httpError");
+    expect(idOf(httpSavedPath())).toBe("skript-ts-http:httpSavedPath");
+    expect(idOf(httpOk())).toBe("skript-ts-http:httpOk");
+    expect(idOf(env(str("MY_TOKEN")))).toBe("skript-ts-http:env");
   });
 
   it("marks http/env constructs as engine-only", () => {

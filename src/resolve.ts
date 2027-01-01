@@ -78,9 +78,19 @@ export function buildFontCharTable(
   allocations: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
   const table = new Map<string, string>();
+  // Glyphs and font spaces share the one registry (and this table):
+  // both resolve to a plain character in text, and the registry
+  // guarantees their characters never collide.
   for (const fontChar of pack.fontChars) {
     const id = formatResourceId(parseResourceId(fontChar.id, pack.namespace));
     const char = allocations.get(id) ?? fontChar.char;
+    if (char !== undefined) {
+      table.set(id, char);
+    }
+  }
+  for (const fontSpace of pack.fontSpaces) {
+    const id = formatResourceId(parseResourceId(fontSpace.id, pack.namespace));
+    const char = allocations.get(id) ?? fontSpace.char;
     if (char !== undefined) {
       table.set(id, char);
     }
@@ -89,10 +99,10 @@ export function buildFontCharTable(
 }
 
 /**
- * Return a copy of `pack` with every font char's `char` filled
- * from `allocations` (keyed by resolved font char id) or its own
- * explicit char. Pack generation requires resolved chars, so a
- * font char left without one is an error here.
+ * Return a copy of `pack` with every font char's and font space's
+ * `char` filled from `allocations` (keyed by resolved font char id)
+ * or its own explicit char. Pack generation requires resolved
+ * chars, so either one left without a char is an error here.
  */
 export function resolvePackFontChars(
   pack: PackDef,
@@ -109,7 +119,18 @@ export function resolvePackFontChars(
     }
     return { ...fontChar, char };
   });
-  return { ...pack, fontChars };
+  const fontSpaces = pack.fontSpaces.map((fontSpace) => {
+    const id = formatResourceId(parseResourceId(fontSpace.id, pack.namespace));
+    const char = allocations.get(id) ?? fontSpace.char;
+    if (char === undefined) {
+      throw new Error(
+        `resolvePackFontChars: font space "${id}" has no resolved char; ` +
+          `auto-allocated chars are resolved by the project build`,
+      );
+    }
+    return { ...fontSpace, char };
+  });
+  return { ...pack, fontChars, fontSpaces };
 }
 
 function isPlainObject(value: object): value is Record<string, unknown> {

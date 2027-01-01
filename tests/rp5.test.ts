@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { defineFontChar, defineItem, definePack, defineTexture } from "../src/resourcepack.js";
+import {
+  defineFontChar,
+  defineFontSpace,
+  defineItem,
+  definePack,
+  defineTexture,
+  type FontSpaceDef,
+} from "../src/resourcepack.js";
 import {
   buildZip,
   encodePng,
@@ -246,6 +253,61 @@ describe("checkPack (RP-5)", () => {
     const { zip, manifest } = rebuildManifest(files, gen.manifest);
     const problems = checkPack(zip, manifest);
     expect(problems.some((p) => p.includes("duplicate font character"))).toBe(true);
+  });
+
+  it("accepts a pack with a space provider, and detects space defects", () => {
+    const gem = gemTexture();
+    const space = (id: string, advance: number, char: string): FontSpaceDef => ({
+      ...defineFontSpace({ id, advance }),
+      char,
+    });
+    const pack = definePack({
+      namespace: "example",
+      description: "Example resource pack",
+      textures: [gem],
+      fontChars: [
+        defineFontChar({ id: "ui/coin_icon", texture: gem, char: "\uE000", height: 8, ascent: -2 }),
+      ],
+      fontSpaces: [space("ui/fwd8", 8, "\uE001"), space("ui/back8", -8, "\uE002")],
+    });
+    const gen = generatePack(pack, () => coinPng);
+    expect(checkPack(gen.zip, gen.manifest)).toEqual([]);
+
+    const withFontJson = (fontJson: unknown) => {
+      const files = new Map(gen.files);
+      files.set(
+        "assets/example/font/default.json",
+        Buffer.from(JSON.stringify(fontJson) + "\n", "utf8"),
+      );
+      return rebuildManifest(files, gen.manifest);
+    };
+    const bitmap = {
+      type: "bitmap",
+      file: "example:item/gem.png",
+      height: 8,
+      ascent: -2,
+      chars: ["\uE000"],
+    };
+
+    // A space advance bound to the glyph's own character duplicates it.
+    const dup = withFontJson({
+      providers: [bitmap, { type: "space", advances: { "\uE000": -8 } }],
+    });
+    let problems = checkPack(dup.zip, dup.manifest);
+    expect(problems.some((p) => p.includes("duplicate font character"))).toBe(true);
+
+    // A non-number advance and a multi-character key are defects.
+    const bad = withFontJson({
+      providers: [bitmap, { type: "space", advances: { "\uE001": "8", ab: 4 } }],
+    });
+    problems = checkPack(bad.zip, bad.manifest);
+    expect(problems.some((p) => p.includes("must be a finite number"))).toBe(true);
+    expect(problems.some((p) => p.includes("exactly one character"))).toBe(true);
+
+    // Advances that are not an object at all.
+    const notObject = withFontJson({ providers: [{ type: "space", advances: [8] }] });
+    problems = checkPack(notObject.zip, notObject.manifest);
+    expect(problems.some((p) => p.includes("advances must be an object"))).toBe(true);
   });
 
   it("detects an IHDR dimension that disagrees with the manifest record", () => {

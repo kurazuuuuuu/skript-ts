@@ -12,6 +12,7 @@ name: Verify
 # divided between two jobs for the mode (see verify-split.ts). The daily
 # run covers every suite: it catches what two pull requests break
 # together, and what Plan misjudged. When it fails, an issue says so.
+# verify-newer.yml calls this file for a daily run on a newer Paper.
 #
 # No credentials are involved: suites that talk to Cloudflare or HTTP
 # bring their own stubs on loopback.
@@ -21,6 +22,13 @@ on:
   schedule:
     - cron: "17 18 * * *"
   workflow_dispatch:
+  # verify-newer.yml runs the same on another Paper.
+  workflow_call:
+    inputs:
+      paper:
+        description: $SANDBOX_PAPER of verify-sandbox.sh; engine mode only, when it is set
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,7 +36,7 @@ permissions:
 # A new push to a pull request stops that pull request's older run.
 # Other runs each get a group of their own, so none is cancelled.
 concurrency:
-  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  group: verify-${{ inputs.paper }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -44,7 +52,7 @@ jobs:
       statuses: read
     outputs:
       # [{"name": "engine"|"engine-1"|..., "mode": "skript"|"engine",
-      #   "suites": "all"|"a,b"|""}, ...]
+      #   "suites": "all"|"a,b"|"", "paper": ""|"newer", "java": 21|25}, ...]
       plan: ${{ steps.local.outputs.pass == 'true' && '[]' || steps.split.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,12 +101,14 @@ jobs:
           # Only the daily run needs it; on a pull request the script
           # builds the pull request's code.
           GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          PAPER: ${{ inputs.paper }}
 
       - id: split
         if: steps.local.outputs.pass != 'true'
         run: node .github/scripts/verify-split.ts "$RUNNER_TEMP/verify-times"
         env:
           PLAN: ${{ steps.plan.outputs.plan }}
+          PAPER: ${{ inputs.paper }}
 
   verify:
     name: Verify ${{ matrix.name }}
@@ -126,13 +136,15 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ matrix.java }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Set up the sandbox server (SHA-256 verified)
         run: bash .github/scripts/verify-sandbox.sh
+        env:
+          SANDBOX_PAPER: ${{ matrix.paper }}
 
       # fetch-libs.sh verifies restored jars against the same pins.
       - if: matrix.mode == 'engine'
@@ -279,6 +291,7 @@ jobs:
 
       - run: bash .github/scripts/verify-report.sh
         env:
+          PAPER: ${{ inputs.paper }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}

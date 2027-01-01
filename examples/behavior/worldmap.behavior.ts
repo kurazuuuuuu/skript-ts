@@ -149,6 +149,10 @@ export default defineBehavior(async (t) => {
     await matches(first, "back at Ver.1");
     must((await readWorldState(serverDir, "world")).version === 1, "the world must say Ver.1");
     // Where an update of the server to a newer Paper leaves the record.
+    // On 1.21.11 overworldDir(worldDir) is worldDir itself, so this rename
+    // is a no-op and the check below cannot see the engine move the file;
+    // only Paper versions that keep the overworld in its own folder
+    // (26.4.1) exercise the move.
     renameSync(record, join(worldDir, "skript-ts-world.json"));
     must((await readWorldState(serverDir, "world")).version === 1, "an update must keep the Ver.");
     await up(history, 2);

@@ -16,4 +16,11 @@ public interface Template {
 
     /** The values of the expressions, in order. */
     List<Object> values();
+
+    /**
+     * The values as the parameters of a prepared statement take them:
+     * text, numbers, booleans and null as they are, anything else as the
+     * text that a script shows for it.
+     */
+    List<Object> parameters();
 }

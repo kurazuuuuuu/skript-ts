@@ -8,9 +8,7 @@ import type {
   TextExprInput,
   TopLevel,
 } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 /** The context of the timer events. */
 export interface TimerCtx {
@@ -39,10 +37,9 @@ function requireTimerId(id: string): string {
   return id;
 }
 
-// The timers are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md): the engine registers their
-// handlers itself, and they have no .sk form.
-const timers = defineBuiltins({
+const timers = defineExtension({
+  namespace: "skript-ts-timers",
+  version: "1.0.0",
   statements: {
     timerCreate: { args: { id: "textLiteral", seconds: "number" } },
     timerStop: { args: { id: "textLiteral" } },

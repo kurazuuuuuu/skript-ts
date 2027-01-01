@@ -1,7 +1,5 @@
 import type { Expr, Stmt, TextExpr, VariableExpr } from "../../index.js";
-// The engine still has these in its own namespace, so they are defined as its builtins.
-// oxlint-disable-next-line no-restricted-imports
-import { defineBuiltins } from "../../extension.js";
+import { defineExtension } from "../../index.js";
 
 // ---------------------------------------------------------------------------
 // Engine builtins (skript-db slice, phase 8): SQL data sources
@@ -25,11 +23,11 @@ import { defineBuiltins } from "../../extension.js";
 // thread; failures do not throw — read dbLastError() afterwards.
 // ---------------------------------------------------------------------------
 
-// The skript-db constructs are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The query is a "template"
-// slot and the store a "variable" slot: the same slot types any
-// extension can use.
-const skriptDb = defineBuiltins({
+// The query is a "template" slot and the store a "variable" slot: the
+// same slot types any extension can use.
+const skriptDb = defineExtension({
+  namespace: "skript-ts-database",
+  version: "1.0.0",
   statements: {
     dbExecute: { args: { datasource: "any", query: "template", store: "variable?" } },
   },

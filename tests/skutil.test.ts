@@ -10,7 +10,7 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     expect(isEngineOnlyScript(welcomeScript)).toBe(false);
   });
 
-  it("the IR carries the file core as builtin extension nodes (namespace skript-ts)", () => {
+  it("the IR carries the file core as extension nodes of its addon", () => {
     const ir = JSON.parse(emitIr(skutilScript)) as {
       body: {
         kind: string;
@@ -31,18 +31,17 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     // /filecreate: delete, create the directory, create the file,
     // then branch on the exists condition.
     expect(ids(0)).toEqual([
-      "skript-ts:fileDelete",
-      "skript-ts:dirCreate",
-      "skript-ts:fileCreate",
+      "skript-ts-files:fileDelete",
+      "skript-ts-files:dirCreate",
+      "skript-ts-files:fileCreate",
       "if",
     ]);
-    expect(ir.body[0]?.body[3]?.cond?.id).toBe("skript-ts:fileExists");
+    expect(ir.body[0]?.body[3]?.cond?.id).toBe("skript-ts-files:fileExists");
     // /filelog: append the argument, then report the line count.
-    expect(ids(1)).toEqual(["skript-ts:fileAppend", "send"]);
+    expect(ids(1)).toEqual(["skript-ts-files:fileAppend", "send"]);
     // /fileescape writes outside the root and checks existence.
-    expect(ids(6)).toEqual(["skript-ts:fileWrite", "if"]);
-    // Builtins ship with the engine: no extensions record.
-    expect(ir.extensions).toBeUndefined();
+    expect(ids(6)).toEqual(["skript-ts-files:fileWrite", "if"]);
+    expect(ir.extensions).toEqual({ "skript-ts-files": "1.0.0" });
   });
 
   it("the IR carries the paths as text expressions", () => {
@@ -59,7 +58,7 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     const dirNode = ir.body[0]?.body[1];
     expect(dirNode?.args?.path).toEqual({ kind: "string", value: "logs" });
     const append = ir.body[1]?.body[0];
-    expect(append?.id).toBe("skript-ts:fileAppend");
+    expect(append?.id).toBe("skript-ts-files:fileAppend");
     // The appended text is a one-part format wrapping the command argument.
     expect(append?.args?.text?.kind).toBe("format");
     const parts = (append?.args?.text as { parts?: { kind: string }[] } | undefined)?.parts;
@@ -96,6 +95,6 @@ describe("skUtilities builtin slice (phase 9, engine-only)", () => {
     } as const;
     expect(isEngineOnlyScript(withAppend)).toBe(true);
     const ir = JSON.parse(emitIr(withAppend)) as { body: { body: { id?: string }[] }[] };
-    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts:fileAppend");
+    expect(ir.body[0]?.body[0]?.id).toBe("skript-ts-files:fileAppend");
   });
 });

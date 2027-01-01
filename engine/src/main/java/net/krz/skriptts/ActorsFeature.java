@@ -107,7 +107,10 @@ final class ActorsFeature extends Feature implements Listener {
                     Actor actor = known(call.text("id"));
                     if (actor == null) return;
                     Location at = call.has("at") ? call.location("at") : null;
-                    if (at == null && call.has("at")) {
+                    // A worldless place has no value here either:
+                    // summoning into it would only un-dismiss the
+                    // actor with nowhere to appear.
+                    if (call.has("at") && (at == null || at.getWorld() == null)) {
                         warnOnce("actor '" + actor.id + "' was not summoned: the place has no value");
                     } else {
                         summon(actor, at);

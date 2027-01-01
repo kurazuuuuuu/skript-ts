@@ -33,6 +33,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [入れ物の中身](reference/containers.ja.md) — エンダーチェスト、
   インベントリのアイテムの一覧、バンドルとシュルカーボックス
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
+- [倒れる一撃](reference/lethal-damage.ja.md)（エンジン専用）— 鎧で減った後の
+  ダメージ、倒れるかどうか
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定
 - [コマンド](reference/commands.ja.md) — 引数、権限、クールダウン
@@ -102,7 +104,7 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [場所で替わる BGM](reference/bgm.ja.md)（エンジン専用）— プレイヤーを
   追いかけて替わる場面
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
-- [リソースパック](reference/resource-packs.md)（英語）
+- [リソースパック](reference/resource-packs.ja.md)
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
 - [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—

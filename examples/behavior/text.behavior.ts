@@ -44,11 +44,11 @@ async function waitNew(
 export default defineBehavior(async (t) => {
   const bot = await t.connect("TextBot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
 
     const cmd = async (text: string): Promise<void> => {
       bot.chat(text);
-      await t.sleep(1000);
+      await t.passTicks(20);
     };
 
     let mark = bot.messages.length;
@@ -130,7 +130,7 @@ export default defineBehavior(async (t) => {
     // at join, so clear the inventory first (the gameplay
     // suite's lesson) and let the clear settle.
     await t.console("clear TextBot");
-    await t.sleep(600);
+    await t.passTicks(12);
     mark = bot.messages.length;
     await cmd("/hands");
     await waitNew(bot, mark, t.mode === "engine" ? "hands: air / air" : "hands: 0 airs / 0 airs");

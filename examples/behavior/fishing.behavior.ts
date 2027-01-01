@@ -43,7 +43,7 @@ async function waitNew(
 export default defineBehavior(async (t) => {
   const bot = await t.connect("FishBot");
   try {
-    await t.sleep(1000); // let the join sequence settle
+    await t.passTicks(20); // let the join sequence settle
     await t.console("clear FishBot");
     await t.console("difficulty peaceful");
     await t.console("time set 1000");
@@ -54,26 +54,27 @@ export default defineBehavior(async (t) => {
     // natural terrain), three blocks of water, and a 3x3
     // casting pad in the middle with its top at -60.
     await t.console("tp FishBot 500.5 -50 499.5");
-    await t.sleep(1500);
+    await t.waitForLoaded(488, 488, 512, 512);
+    await t.passTicks(30);
     await t.console("fill 488 -64 488 512 -64 512 stone");
     await t.console("fill 488 -63 488 512 -56 512 air");
     await t.console("fill 490 -63 490 510 -61 510 water");
     await t.console("fill 499 -63 499 501 -61 501 stone");
     await t.console("tp FishBot 500.5 -60 500.5");
-    await t.sleep(800);
+    await t.passTicks(16);
     await t.console("give FishBot fishing_rod 1");
     await bot.equipItem("fishing_rod");
     await t.console("enchant FishBot minecraft:lure 3");
-    await t.sleep(500);
+    await t.passTicks(10);
 
     // Re-center on the pad and let the rotation settle before
     // a cast (a same-tick cast can go out with the previous
     // rotation, and a slipped bot casts from the wrong spot).
     const readyCast = async (x: number, y: number, z: number): Promise<void> => {
       await t.console("tp FishBot 500.5 -60 500.5");
-      await t.sleep(400);
+      await t.passTicks(8);
       await bot.lookAtPoint(x, y, z);
-      await t.sleep(500);
+      await t.passTicks(10);
     };
 
     // ---------------------------------------------------------
@@ -134,9 +135,9 @@ export default defineBehavior(async (t) => {
     await readyCast(508, -61.3, 500.5);
     const r = bot.messages.length;
     bot.activateItem();
-    await t.sleep(2500);
+    await t.passTicks(50);
     bot.activateItem();
-    await t.sleep(400);
+    await t.passTicks(8);
     bot.deactivateItem();
     await waitNew(bot, r, "reel in", 15_000);
     await waitNew(bot, r, "fish state reel in", 10_000);

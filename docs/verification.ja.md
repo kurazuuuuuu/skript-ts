@@ -114,6 +114,10 @@ Load check では、サーバーが読み込んだ本数と、ビルドした本
 `SKRIPT_TS_SERVER_JVM_ARGS` で行います。
 サーバーは、起動したプロセスより長く残ることはありません。プロセスが
 強制終了されたときも、そばで見張る小さなシェルが気づいて止めます。
+ただし Windows ではこの見張りを使わない（`stopAfterParent` は
+何もしません）ため、起動したプロセスを強制終了するとサーバーが
+残ることがあります。その場合はコンソールかタスクマネージャーから
+止めてください。
 
 意味論プローブ向けの常駐モードもあります。`probe start` で
 サンドボックスをバックグラウンドのホストプロセス配下に1回だけ
@@ -279,6 +283,15 @@ await t.waitUntil(
   スクリプトがそれに対して起こすことを先に待ちます。チャットは別に
   処理されるので、目印が追い越すことがあるためです。待たずに
   `expectNone` を呼ぶとエラーになります。
+- スクリプトの `wait` や `every`、効果の時間を進めるには、
+  `t.passTicks(n)` を使います。サーバーがその分のティックをできるだけ
+  速く処理し（`/tick sprint`、100ティックで約0.1秒）、1つも飛ばしません。
+  実際の時計で動くものは、これでは進みません。ボットが歩く、落ちる、
+  掘る動作、HTTP の通信、`now()`、コマンドのクールダウンなどです。
+  これらは、それが起こすことを待つか、`t.sleep(ms)` で実時間を待ちます。
+- テレポートや `/forceload` のあとに `fill` などを使うときは、先に
+  `t.waitForLoaded(x1, z1, x2, z2)` でその範囲のチャンクを待ちます。
+  読み込みも実際の時計で進み、終わる前の `fill` は失敗します。
 - `waitForEntity` と `waitForNoEntity` が数えるのは、読み込まれている
   チャンクのエンティティだけです。距離はワールドのスポーン地点から測ります。
 - 期限が切れたときは、最後に見た状態をエラーに出します。ボットが
@@ -327,6 +340,21 @@ Cloudflare 系のスイートはローカルのスタブを相手に動くので
 `verify-logs-engine-2` など）という artifact として付きます。
 日次実行が失敗すると、落ちたスイートとそのジョブを書いた Issue を立て、
 開いたままの Issue があればそこにコメントします。次に合格した実行が Issue を閉じます。
+
+サンドボックスと pull request が使うのは、このプロジェクトが対象と
+する Paper 1.21.11 です。エンジンのスイートは、
+`.github/workflows/verify-newer.yml` が新しい Paper でも流します
+（毎日1回と、`main` での手動起動）。新しい版での変化に早く気づくための
+もので、その版への対応を約束するものではありません。実行も Issue も
+別なので、片方の結果がもう片方に隠れることはありません。手元で流すときは、専用のディレクトリに用意
+してください。Java 25 が要ります。ボットはまだ新しい版のプロトコルを
+話せないので、スクリプトが ViaVersion と ViaBackwards も入れます。
+
+```sh
+SANDBOX_PAPER=newer SANDBOX_DIR=build/server-newer bash .github/scripts/verify-sandbox.sh
+(set -a; . .github/scripts/verify-engine.env; bin/skript-ts.mjs verify --engine \
+  --server-dir build/server-newer --java /path/to/jdk25/bin/java)
+```
 
 同じことを push の前に手元で済ませる pre-push フックもあります。
 クローンごとに1回、次のコマンドで入れます。
