@@ -43,6 +43,11 @@ export const onlineScript: Script = script(
       [broadcast(str("online nobody: here"))],
       [broadcast(str("online nobody: gone"))],
     ),
+    ifElse(
+      isOnline(player()),
+      [broadcast(str("online console: here"))],
+      [broadcast(str("online console: gone"))],
+    ),
   ]),
   command("onwaitback", null, [
     wait(3, "seconds"),
