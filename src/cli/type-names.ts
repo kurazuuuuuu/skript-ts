@@ -45,11 +45,12 @@ const LEADING_AMOUNT = /^\s*\d+\s+/;
 
 /**
  * The nodes that take any value, so that an item() in them may mean
- * an entity type: comparisons, and whatever keeps a value or hands it
- * on. Everywhere else an item() is an item.
+ * an entity type: comparisons, messages, and whatever keeps a value or
+ * hands it on. Everywhere else an item() is an item.
  */
 const ANY_VALUE: ReadonlySet<string> = new Set([
   "addVar",
+  "broadcast",
   "callStmt",
   "contains",
   "equals",
@@ -63,6 +64,9 @@ const ANY_VALUE: ReadonlySet<string> = new Set([
   "notEquals",
   "removeVar",
   "return",
+  "send",
+  "sendActionBar",
+  "sendTitle",
   "setVar",
 ]);
 

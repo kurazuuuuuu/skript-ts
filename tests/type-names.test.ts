@@ -186,6 +186,13 @@ describe("findItemNameIssues", () => {
     expect(hard({ kind: "setSlot", item: orElse })).toBe(true);
   });
 
+  it("only warns about an item() that is shown in a message", () => {
+    for (const kind of ["broadcast", "send", "sendActionBar"]) {
+      const [issue] = findItemNameIssues({ kind, message: { kind: "item", name: "cow" } });
+      expect(issue?.hard).toBe(false);
+    }
+  });
+
   it("ignores non-string item names and unrelated kinds", () => {
     const issues = findItemNameIssues({
       itemWithBadName: { kind: "item", name: 42 },

@@ -106,11 +106,14 @@ if (result.stopped.length > 0) {
 }
 console.log("\n== Known differences");
 for (const [{ doc, says, sometimes }, found] of result.known) {
-  // With all kinds run, an entry that matches nothing has been fixed.
-  const gone =
-    found.length === 0 && only === undefined && sometimes !== true
-      ? " -- GONE, remove it from known.ts"
-      : "";
+  // With all kinds run, an entry that matches nothing has been fixed, or is
+  // one that a server start may not show.
+  const none = found.length === 0 && only === undefined;
+  const gone = !none
+    ? ""
+    : sometimes === true
+      ? " -- not this time; GONE if that is so in several runs"
+      : " -- GONE, remove it from known.ts";
   console.log(`${found.length}\t${doc}: "${says}"${gone}`);
 }
 console.log(`\n== Not readable for Skript, so nothing to compare: ${result.unread.size} probes`);

@@ -21,8 +21,6 @@ const NAMED = new Set([
   "(5 dirt, diamond sword)",
 ]);
 const NAMES = new Set(['"dirt"', '"creative"', '""']);
-/** Texts with a code or a tag in them. */
-const STYLED = new Set(['"&cred"', '"<red>x"']);
 const inputs = (d: Difference): string[] => Object.values(d.inputs);
 const CONVERSIONS = "docs/reference/value-conversions.md";
 const ENTITIES = "docs/reference/entities.md";
@@ -38,19 +36,6 @@ const reads = (d: Difference, change: (skript: string) => string): boolean =>
   type(d.skript) === type(d.engine) && change(text(d.skript)) === text(d.engine);
 
 const COMPARISONS = ["equals", "notEquals", "greaterOrEqual", "lessOrEqual", "contains"];
-/** What counts or cuts the characters of a text, or writes it into another. */
-const CHARACTERS = [
-  "charAt",
-  "firstChars",
-  "lastChars",
-  "splitText",
-  "substring",
-  "textLength",
-  "bossBar",
-  "string",
-  "uncoloredText",
-  "unformattedText",
-];
 const TEXT_EXPRESSIONS = [
   "arith",
   "bossBar",
@@ -127,14 +112,6 @@ export const KNOWN: readonly Known[] = [
       ["chest block", "player", "villager", "chest inventory", "player's inventory"].includes(
         d.inputs["container"] ?? "",
       ),
-  },
-  {
-    doc: "docs/reference/text.md",
-    says: "Skript counts and cuts the characters as they are written",
-    matches: (d) =>
-      (of(d, ...CHARACTERS) && inputs(d).some((name) => STYLED.has(name))) ||
-      // `<` and `>` around it make a tag in Skript.
-      (of(d, "string") && d.probe.name.includes('"#ff0000"') && d.probe.form === "text"),
   },
   {
     doc: CONVERSIONS,
