@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "9db96438378fbf9e0e7945e6e7a937f55dc2fcd5ec0e682b3d385000e6a97f4e",
+  "summary": "エンジンのタグ解析 (`Texts.java`) と呼び出し元、追加された例と振る舞いテスト、`src/behavior.ts`、単体テスト、`text.md` の日英を見た。Crit に当たる問題は見つからなかった。色タグが外側の装飾を終える変更は PR の本文と文書に理由があり、golden やテストの期待値を緩める変更も無い。本文には `verify` と `verify --engine` の通過が書かれている。Skript 側の実際の挙動はこの判定では確かめられないため、テストが扱っていない端の書き方は推定にとどまる。指摘は軽いもの 2 件。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "閉じタグ </light red> は空白の形を正規化しない",
+      "detail": "`applyTag` は `/` で始まるタグを、`light red` を `light_red` にする置き換え (Texts.java:214) より前に `closeTag` へ渡す。開きタグは `light_red` として積まれるので、`</light red>` や `</dark red>` はどれにも一致せず、文字として残る。文書は `<light red>` を使える形として載せているが、テスト (`examples/texttags.ts`) は `</light_red>` で閉じる形しか確かめていない。Skript 2.17.1 が `</light red>` をどう読むかは未確認なので、probe で確かめてから合わせるのがよい。",
+      "failureScenario": "`<light red>a</light red>b` と書くと、エンジンでは `</light red>` がそのまま表示され、b も赤のままになる。Skript がこの閉じ方を読む場合は、表示が食い違う。",
+      "file": "engine/src/main/java/net/krz/skriptts/Texts.java",
+      "line": 212
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "formattedMessage が検証の文書に載っていない",
+      "detail": "公開の `BehaviorBot` に `formattedMessage(index)` を足した。`clickChat` などの bot の操作を説明している `docs/verification.md`・`docs/verification.ja.md`・`skills/skript-ts/verification.md` には追記が無く、説明は changelog と型のコメントだけにある。",
+      "failureScenario": "振る舞いテストを書く人やエージェントが文書を読んでも、色を確かめる手段があると分からない。",
+      "file": "src/behavior.ts",
+      "line": 71
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 129965,
+    "outputTokens": 6263,
+    "durationMs": 44657
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs",
+          "src",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 481,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/TextFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "examples/behavior/display.behavior.ts",
+          "examples/behavior/texttags.behavior.ts",
+          "examples/texttags.ts",
+          "docs/changelog/text-tags.md",
+          "docs/reference/text.ja.md",
+          "docs/reference/text.md",
+          "src/behavior.ts",
+          "tests/behavior-tools.test.ts"
+        ]
+      }
+    ]
+  }
+}
