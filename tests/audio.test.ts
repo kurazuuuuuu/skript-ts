@@ -343,7 +343,7 @@ describe("songs", () => {
     expect(() => defineSong("My Song", { tracks: [] })).toThrow(/invalid song name/);
   });
   it("targets a player or a named place", () => {
-    expect(effect(ode.stop({ id: "stage" }))).toBe('delete {skts_song_ode::%"at"%::%"stage"%}');
+    expect(effect(ode.stop({ id: "stage" }))).toBe("delete {skts_song_ode::at::stage}");
     expect(effect(ode.stopAll())).toBe("delete {skts_song_ode::*}");
     expect(effect(ode.play({ to: player(), loop: 3 }))).toBe(
       'skts_song_ode("to", "%uuid of player%", 3, player, player)',

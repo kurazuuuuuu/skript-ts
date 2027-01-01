@@ -351,8 +351,8 @@ final class Values {
         // Dates (feedback C3, probed): a date plus or minus a
         // timespan is the shifted date; every other pairing that
         // involves a date — a timespan plus a date, a date minus
-        // a date, a date with a number, a missing partner — has
-        // no value.
+        // a date, a date with a number, nothing plus a date — has
+        // no value. Plus or minus a missing value it stays as it is.
         if (a instanceof SkriptDate || b instanceof SkriptDate) {
             if ("+".equals(op) && a instanceof SkriptDate da && b instanceof Timespan tb) {
                 return da.plus(tb);
@@ -360,6 +360,7 @@ final class Values {
             if ("-".equals(op) && a instanceof SkriptDate da && b instanceof Timespan tb) {
                 return da.minus(tb);
             }
+            if (b == null && ("+".equals(op) || "-".equals(op))) return a;
             return null;
         }
         if (a instanceof Timespan || b instanceof Timespan) {
@@ -379,7 +380,8 @@ final class Values {
             case "-" -> x - y;
             case "*" -> product(x, y);
             case "/" -> x / y;
-            case "mod" -> x - Math.floor(x / y) * y;
+            // For -2 and 1/3 this is 1/3 and not 0, as in Skript (probed).
+            case "mod" -> (x % y + y) % y;
             default -> null;
         };
     }

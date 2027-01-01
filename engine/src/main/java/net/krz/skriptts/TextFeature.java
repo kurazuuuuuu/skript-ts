@@ -1,13 +1,13 @@
 package net.krz.skriptts;
 
 import org.bukkit.block.Block;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 import static net.krz.skriptts.Values.*;
@@ -40,16 +40,10 @@ final class TextFeature extends Feature {
         });
         on.condition("contains", (cond, ctx) -> evalContains(
                 evalExpr(node(cond.get("container")), ctx), evalExpr(node(cond.get("item")), ctx)));
-        on.condition("startsWith", (cond, ctx) -> {
-            Object target = evalExpr(node(cond.get("target")), ctx);
-            Object prefix = evalExpr(node(cond.get("prefix")), ctx);
-            return target instanceof String s && prefix instanceof String p && s.startsWith(p);
-        });
-        on.condition("endsWith", (cond, ctx) -> {
-            Object target = evalExpr(node(cond.get("target")), ctx);
-            Object suffix = evalExpr(node(cond.get("suffix")), ctx);
-            return target instanceof String s && suffix instanceof String p && s.endsWith(p);
-        });
+        on.condition("startsWith", (cond, ctx) -> allTexts(
+                evalExpr(node(cond.get("target")), ctx), evalExpr(node(cond.get("prefix")), ctx), String::startsWith));
+        on.condition("endsWith", (cond, ctx) -> allTexts(
+                evalExpr(node(cond.get("target")), ctx), evalExpr(node(cond.get("suffix")), ctx), String::endsWith));
         on.expression("textLength", (expr, ctx) -> mapText(evalExpr(node(expr.get("target")), ctx),
                 s -> (double) s.length()));
         on.expression("substring", (expr, ctx) -> {
@@ -68,8 +62,12 @@ final class TextFeature extends Feature {
         on.expression("lastChars", (expr, ctx) -> {
             Object count = evalExpr(node(expr.get("count")), ctx);
             if (!(count instanceof Number c)) return null;
+            // Whole characters are counted, as probed: 2.5 is 2, and
+            // less than 1 (or NaN, which (long) makes 0) is none.
+            long whole = (long) c.doubleValue();
+            if (whole < 1) return null;
             return mapText(evalExpr(node(expr.get("target")), ctx),
-                    s -> substringOf(s, (double) s.length() - c.doubleValue() + 1, s.length()));
+                    s -> substringOf(s, (double) s.length() - whole + 1, s.length()));
         });
         on.expression("charAt", (expr, ctx) -> {
             Object index = evalExpr(node(expr.get("index")), ctx);
@@ -112,7 +110,6 @@ final class TextFeature extends Feature {
             List<String> parts = new ArrayList<>();
             for (Object el : elements) {
                 if (el instanceof String s) parts.add(s);
-                else if (el instanceof Player p) parts.add(p.getName());
             }
             return parts.isEmpty() ? null : String.join(delim, parts);
         });
@@ -120,6 +117,24 @@ final class TextFeature extends Feature {
             mapText(evalExpr(node(expr.get("target")), ctx), Texts::colored));
         on.expression(List.of("uncoloredText", "unformattedText"), (expr, ctx) ->
             mapText(evalExpr(node(expr.get("target")), ctx), Texts::stripColors));
+    }
+
+    /**
+     * Whether a text passes the test. Of a list every text must, and
+     * there must be one; its other entries do not count (probed). The
+     * same goes for a list of beginnings or endings.
+     */
+    private static boolean allTexts(Object target, Object part, BiPredicate<String, String> test) {
+        List<String> texts = textsIn(target);
+        List<String> parts = textsIn(part);
+        return !texts.isEmpty() && !parts.isEmpty()
+                && texts.stream().allMatch(text -> parts.stream().allMatch(p -> test.test(text, p)));
+    }
+
+    private static List<String> textsIn(Object value) {
+        if (value instanceof String s) return List.of(s);
+        if (!(value instanceof List<?> list)) return List.of();
+        return list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
     }
 
     /**

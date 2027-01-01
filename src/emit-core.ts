@@ -287,6 +287,19 @@ export function emitBlock(
 }
 
 /**
+ * Whether Skript's negated form holds exactly when the plain one does
+ * not. Of a value that is missing or no text, "starts with" and "does
+ * not start with" are both false (probed); two texts that are written
+ * out are never missing.
+ */
+function hasExactNegation(c: Cond): boolean {
+  const isText = (e: Expr): boolean => e.kind === "string" || e.kind === "format";
+  if (c.kind === "startsWith") return isText(c.target) && isText(c.prefix);
+  if (c.kind === "endsWith") return isText(c.target) && isText(c.suffix);
+  return true;
+}
+
+/**
  * Emit an if statement, lowering logic conditions (and/or/not) to
  * control flow. The sandbox's Skript 2.17.1 rejects every textual
  * conjunction form probed (bare, parenthesized, =-forms, mixed
@@ -301,7 +314,9 @@ export function emitBlock(
  *                  there is no else to swap into.
  *
  * The lowering is semantically exact: conditions in this subset
- * are pure, and the negated leaf forms are exact negations.
+ * are pure, and the negated leaf forms are exact negations. Where
+ * one is not (see hasExactNegation), the plain form is compared with
+ * false instead.
  */
 export function emitIfLines(
   cond: Cond,
@@ -350,7 +365,10 @@ export function emitIfLines(
       if (elseOpt !== undefined) {
         return emitIfLines(inner, elseOpt, then, level, path, loc);
       }
-      const lines = [own(`${prefix}if ${emitLeafCond(inner, true)}:`, path, loc)];
+      const negated = hasExactNegation(inner)
+        ? emitLeafCond(inner, true)
+        : `(whether ${emitLeafCond(inner, false)}) is false`;
+      const lines = [own(`${prefix}if ${negated}:`, path, loc)];
       lines.push(...emitBlock(then, level + 1, path, "then"));
       return lines;
     }
@@ -383,7 +401,8 @@ export function emitWhileCond(c: Cond): string {
   let inner = c;
   let negated = false;
   for (; inner.kind === "not"; inner = inner.cond) negated = !negated;
-  return inner.kind === "and" || inner.kind === "or" || (inner.kind === "chance" && negated)
+  const negatedByHand = negated && (inner.kind === "chance" || !hasExactNegation(inner));
+  return inner.kind === "and" || inner.kind === "or" || negatedByHand
     ? `${whileOperand(inner, negated)} is true`
     : emitLeafCond(inner, negated);
 }
@@ -395,8 +414,8 @@ function whileOperand(c: Cond, negated: boolean): string {
     const word = (c.kind === "and") === negated ? "or" : "and";
     return `(${whileChain(c, word, negated).join(` ${word} `)})`;
   }
-  // `chance` is the one leaf without a negated form.
-  if (c.kind === "chance" && negated)
+  // `chance` is the one leaf without a negated form, and some have one that is not exact.
+  if (negated && (c.kind === "chance" || !hasExactNegation(c)))
     return `(whether (whether ${emitLeafCond(c, false)}) is false)`;
   return `(whether ${emitLeafCond(c, negated)})`;
 }

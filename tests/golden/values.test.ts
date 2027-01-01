@@ -83,7 +83,8 @@ describe("orElse: the value or its default (feedback #9)", () => {
     ).toBe('on join:\n    broadcast "%({rate} otherwise "total::1")%"\n');
     // A quoted string as a first-level variable index inside
     // a message also fails to load on 2.17.1 (`%{s::%"bread"%}%`
-    // and `%{s::%"total::1"%}%`), in a message either way it
+    // and `%{s::%"total::1"%}%`; a plain word is written bare
+    // and is fine), in a message either way it
     // is written, while the same index in a value position
     // loads and reads back (probed) — so the refusal is not
     // specific to orElse, and does not bite outside messages.
@@ -93,7 +94,7 @@ describe("orElse: the value or its default (feedback #9)", () => {
     expect(() =>
       emit(script(onJoin([broadcast(fmt(variable("stats", fmt("total::", num(1)))))]))),
     ).toThrow(/cannot be embedded in a message/);
-    expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("bread"))))])))).toThrow(
+    expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("big mac"))))])))).toThrow(
       /cannot be embedded in a message/,
     );
     expect(() => emit(script(onJoin([broadcast(fmt(variable("stats", str("a%b"))))])))).toThrow(

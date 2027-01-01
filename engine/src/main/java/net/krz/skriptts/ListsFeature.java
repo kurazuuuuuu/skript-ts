@@ -2,6 +2,8 @@ package net.krz.skriptts;
 
 import net.krz.skriptts.Engine.Store;
 
+import org.bukkit.inventory.ItemStack;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -67,6 +69,10 @@ final class ListsFeature extends Feature {
             // count its evaluated entries.
             Object value = evalExpr(listNode, ctx);
             if (value instanceof List<?> entries) return (double) entries.size();
+            // One value has no size, only items have: their number (probed).
+            ItemStack stack = Items.toItemStack(value);
+            if (stack != null) return (double) stack.getAmount();
+            if (kind(listNode).endsWith("ariable")) return null;
             return value == null ? 0.0 : 1.0;
         });
         on.expression("sortedList", (expr, ctx) -> {

@@ -1184,6 +1184,7 @@ final class Engine extends Evaluator {
                         if (v != null) colorizeInto(v, state, sb);
                     }
                     case "format" -> appendParts(list(partNode.get("parts")), ctx, state, sb);
+                    case "number" -> sb.append(writtenNumber(partNode));
                     default -> sb.append(stringifyText(evalExpr(partNode, ctx)));
                 }
             }
@@ -1207,13 +1208,29 @@ final class Engine extends Evaluator {
             // canonicalizes, etc., exactly as for a single index.
             StringBuilder sb = new StringBuilder(name);
             for (Object seg : list) {
-                sb.append("::").append(indexSegment(evalExpr(node(seg), ctx)));
+                sb.append("::").append(indexSegment(node(seg), ctx));
             }
             return sb.toString();
         }
         Object index = varNode.get("index");
         if (index == null) return name;
-        return name + "::" + indexSegment(evalExpr(node(index), ctx));
+        return name + "::" + indexSegment(node(index), ctx);
+    }
+
+    private String indexSegment(Map<String, Object> index, Ctx ctx) {
+        return "number".equals(kind(index)) ? writtenNumber(index) : indexSegment(evalExpr(index, ctx));
+    }
+
+    /**
+     * A number written out in the script, as a part of a text or as
+     * an index: it keeps all its decimals ("0.005"), where a number
+     * that was worked out is rounded to two (probed).
+     */
+    private static String writtenNumber(Map<String, Object> node) {
+        double value = ((Number) node.get("value")).doubleValue();
+        return value == Math.rint(value)
+                ? formatNumber(value)
+                : java.math.BigDecimal.valueOf(value).toPlainString();
     }
 
     /** The storage base of a list variable (its name, lowercased like variable names). */

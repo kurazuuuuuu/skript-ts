@@ -152,10 +152,10 @@ describe("multi-level variable indices (ext-varindex)", () => {
       indices: [player(), str("mining")],
     });
     expect(emit(script(onJoin([set(variable("xp", player(), str("mining")), num(3))])))).toBe(
-      'on join:\n    set {xp::%player%::%"mining"%} to 3\n',
+      "on join:\n    set {xp::%player%::mining} to 3\n",
     );
     expect(emit(script(onJoin([set(localVar("xp", str("a"), num(2)), num(1))])))).toBe(
-      'on join:\n    set {_xp::%"a"%::%2%} to 1\n',
+      "on join:\n    set {_xp::a::2} to 1\n",
     );
   });
   it("playerVar with extra indices builds the same nodes as variable(name, player, ...)", () => {
@@ -173,9 +173,9 @@ describe("multi-level variable indices (ext-varindex)", () => {
       ),
     ).toBe(
       "on join:\n" +
-        '    set {xp::%player%::%"mining"%} to 100\n' +
-        '    add 5 to {xp::%player%::%"mining"%}\n' +
-        '    delete {xp::%player%::%"mining"%}\n',
+        "    set {xp::%player%::mining} to 100\n" +
+        "    add 5 to {xp::%player%::mining}\n" +
+        "    delete {xp::%player%::mining}\n",
     );
   });
   it("localHandle with indices builds the same nodes as localVar(name, ...)", () => {
@@ -193,15 +193,15 @@ describe("multi-level variable indices (ext-varindex)", () => {
       ),
     ).toBe(
       "on join:\n" +
-        '    set {_scratch::%"a"%::%"b"%} to 7\n' +
-        '    delete {_scratch::%"a"%::%"b"%}\n' +
-        '    set {_out} to {_scratch::%"a"%::%"b"%}\n',
+        "    set {_scratch::a::b} to 7\n" +
+        "    delete {_scratch::a::b}\n" +
+        "    set {_out} to {_scratch::a::b}\n",
     );
-    // The same quoted indices inside a message interpolation
-    // fail to load on Skript 2.17.1 (probed), so they refuse
-    // at build time instead.
+    // An index that needs its quotes fails to load inside a
+    // message on Skript 2.17.1 (probed), so it refuses at
+    // build time instead.
     expect(() =>
-      emit(script(onJoin([send(player(), fmt("s=", scratch.get(str("a"), str("b"))))]))),
+      emit(script(onJoin([send(player(), fmt("s=", scratch.get(str("a b"), str("b"))))]))),
     ).toThrow(/cannot be embedded in a message/);
   });
 });

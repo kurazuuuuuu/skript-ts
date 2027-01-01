@@ -16,7 +16,7 @@ development log) — several differ from the "obvious" behavior:
   the fitted `to` the result is **no value** (not an empty
   text, never swapped). `firstChars(t, n)` / `lastChars(t, n)`
   are the same rule with the other end pinned, so a count of
-  0 or less yields no value. `charAt(t, i)` is strict instead:
+  less than 1 yields no value, and 2.5 counts as 2. `charAt(t, i)` is strict instead:
   an index outside 1..length yields no value, and the result
   is a single UTF-16 code unit.
 - `upperCase(t)` / `lowerCase(t)` convert case; a missing
@@ -37,9 +37,9 @@ development log) — several differ from the "obvious" behavior:
   has no loop-index there; this subset keeps sizes and
   loops list-variable-shaped.)
 - `joinText(list[, delim])` concatenates a list's **text**
-  elements (players count as their name). Numbers and other
-  non-text elements are **skipped**, not converted — joining
-  `(1, "x")` yields `"x"`. An empty remainder yields no
+  elements. Players, numbers and other non-text elements are **skipped**, not converted — joining
+  `(1, "x")` yields `"x"`. For players put `nameOf(player())`
+  into the list. An empty remainder yields no
   value; the default delimiter is `""`. A split result can
   be joined directly: `joinText(splitText(t, str(",")),
   str("+"))`.
@@ -53,9 +53,11 @@ development log) — several differ from the "obvious" behavior:
   a chest holds use `hasItem`: for some values Skript's
   `contains` changes its answer there. `startsWith` / `endsWith` are case-**sensitive** —
   the asymmetry is the original's own, pinned by probes.
-  Missing operands are false. All three are leaf conditions
-  with native negated forms, so they work in `whileLoop`
-  heads too.
+  Of a list every text must start or end that way, and there
+  must be one; the same goes for a list as the second operand.
+  Missing operands are false, and `not(...)` of
+  that is true. All three are leaf conditions with native
+  negated forms, so they work in `whileLoop` heads too.
 - `replaceAllIn(var, find, repl[, caseSensitive])` /
   `replaceFirstIn(...)` rewrite the text a scalar variable
   holds: literal, case-insensitive matching by default; an
