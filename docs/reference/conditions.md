@@ -37,7 +37,8 @@ than"). The engine jar implements the same semantics natively.
 Numbers **less than 1e-10 apart are equal** in every comparison, in both
 runtimes: `0.1 + 0.2` is `0.3`, and ten times `0.1` is at least `1`. The
 distance does not grow with the numbers. A negative zero, as in `0 * -1.5`, is
-equal to zero and prints as `-0`.
+equal to zero and prints as `-0`. As the index of a variable it is not `0` but
+an index of its own.
 
 Logic has no textual form in the `.sk` output: Skript 2.17.1
 rejects every conjunction form probed for it (bare, parenthesized,
