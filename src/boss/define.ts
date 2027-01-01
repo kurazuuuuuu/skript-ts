@@ -118,7 +118,7 @@ export interface BossCtx<P extends string = string, K extends string = string> {
   alive(): Cond;
   /** The boss, looked up anew each time; no value when there is no fight. */
   entity(): EntityExpr;
-  /** The health left, from 1 down to 0; no value when there is no fight. */
+  /** The health left, from 1 down to 0; 0 when there is no fight, too. */
   healthRatio(): NumExpr;
   /** There is a fight, and this is its phase. */
   inPhase(phase: P): Cond;

@@ -112,5 +112,6 @@ export const bossScript: Script = script(
         [send(player(), fmt("boss: ", argument(1), ", no fight"))],
       ),
     ],
+    { permission: "skriptts.example.boss" }, // operators have it
   ),
 );

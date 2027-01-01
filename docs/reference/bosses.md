@@ -39,6 +39,8 @@ export default script(...golem.definitions, command("golem", null, [golem.summon
 ```
 
 `examples/boss.ts` is a whole fight, and its behavior suite plays it.
+`examples/bossrules.ts` pins when skills come, what a cancelled hit does,
+and `minShare: 0`.
 
 ## Options
 
@@ -66,6 +68,8 @@ A phase:
   phases, give it two names and one function.
 - The callbacks run in functions, where there is no event: `player()` is
   an error there. Use the players they are given, by `forArena` or `defeated`.
+- Inside a `forArena` in another one, both players are the inner one, as
+  with `loopPlayers`. Keep what you need of the outer one in a variable.
 - Equipment, attributes and tags belong into `enter` of the first phase.
 
 ## Statements and conditions
@@ -84,7 +88,7 @@ Everything else can be used in any script, and in the callbacks.
 | `inPhase(phase)` | Condition: there is a fight, and this is its phase.                          |
 | `is(entity)`     | Condition: the entity is this boss, also in `onDeath`.                       |
 | `entity()`       | The boss. No value without a fight; do not keep it in a variable.            |
-| `healthRatio()`  | The health left, from 1 down to 0.                                           |
+| `healthRatio()`  | The health left, from 1 down to 0. Also 0 without a fight.                   |
 
 In the callbacks, `summon`, `dismiss` and `is` are not on `boss`; use the
 constant that `defineBoss` returned.
