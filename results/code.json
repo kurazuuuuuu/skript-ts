@@ -1,0 +1,51 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "d30157c10a99a2af3eedb3af24bfb71b488c001db30259465da427e40f08556b",
+  "summary": "判定した範囲は、検証計画のスクリプト3本、`src/cli.ts` の Load check、テスト3ファイル、`docs/verification` の英語版と日本語版です。Crit と Major に当たる問題は見つかりませんでした。消した export を参照し続ける箇所は無く、読み込み本数の比較はログの解析と配置の処理に合っていて、英日の文書も実装と対応しています。テストの削除は、消した「ライブラリの使用箇所を読み取る処理」に対応するものです。Skript モードの対象を減らす点は、理由が PR の本文と文書に書かれているので関所の違反とはせず、残る穴を1件だけ minor にしました。テストと verify はここでは実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ボット側の変更では Skript モードが一切起動しない",
+      "detail": "`src/behavior.ts` とその分割ファイル (`verify-affected.ts` の PATH_RULES と `effectOfPath`)、および mineflayer の更新 (`planDependencies`) は、エンジンモードだけで流すようになりました。読み込みの確認も Skript では走りません。コメントは「ボットを動かすものは両モードで同じ」としていますが、スイートの期待値にはモードで違う出力があります (例: `conversions.behavior.ts` の Skript 側の `entity.minecraft.cow`、`air [01]`)。Skript 側の分岐はエンジンの実行では通りません。この縮小にはオーナー自身の指定の引用が無く、本文ではこの PR とまとめ役のエージェントの判断とされています。",
+      "failureScenario": "`src/behavior.ts` のチャット文字列の組み立てを変えて、Skript の出力 (翻訳キーを含むメッセージなど) の読み取りだけが壊れると、PR の検証は通り、マージ後の日次の実行で初めて失敗します。",
+      "file": ".github/scripts/verify-affected.ts",
+      "line": 105
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 319275,
+    "outputTokens": 8797,
+    "durationMs": 63106
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          ".github",
+          "docs",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 702,
+        "files": [
+          "tests/cli-entry/fixture.ts",
+          "tests/cli-entry/skript-load.test.ts",
+          "tests/verify-affected.test.ts",
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-plan.ts",
+          ".github/scripts/verify-suites.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "src/cli.ts"
+        ]
+      }
+    ]
+  }
+}
