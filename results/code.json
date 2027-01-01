@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "caaf50045258b3489f934a5e1c7e4d686d5a4b80dcb003e78d93f1e8d9022810",
+  "summary": "Crit はありません。`defeated` の `give` を `giveItem` に置き換える処理を、エンジンの `give`・`giveItem` の実装、型名の検査、追加されたテストと見本に照らしました。ボスはエンジン専用なので `.sk` の出力は変わらず、個数の扱いと足元への落下も本文の説明どおりで、テストを緩めた箇所もありません。残るのは、`items` の文書が新しい例外に追いついていないことと、未知のアイテム名で実行時の警告が出なくなることの 2 点で、どちらも軽いものです。単体テストと verify は実行しておらず、読んで確かめただけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "未知のアイテム名で実行時の警告が出なくなる",
+      "detail": "エンジンの `give` は、名前を解決できないと `unknown item '…' in give effect` をログに出します (`ItemsFeature.java` 39〜40 行)。`giveItem` は `toItemStack` が null を返すと何も記録せずに進みます。`defeated` の `give` はすべて `giveItem` に置き換わるので、この警告が失われます。ビルド時に近い候補が無い名前は警告だけで通ります。先頭に個数が付いた名前 (`3 stone`) も警告だけで、その警告文は `give()` の第 3 引数ではなく `withAmount()` を勧める形に変わります。",
+      "failureScenario": "`defeated` に `give(p, \"ruby\", 1)` のような解決できない名前を書いてデプロイすると、ボスを倒しても何も渡らず、サーバーのログにも手がかりが残りません。",
+      "file": "src/boss/define.ts",
+      "line": 207
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "items の文書が defeated の例外に触れていない",
+      "detail": "`docs/reference/items.md`: `docs/reference/items.md` (101〜108 行付近) と `items.ja.md` (87〜92 行付近) は、素の `give` の入らない分は両ランタイムで消えると書いています。この PR 以降、ボスの `defeated` に直接書いた `give` は足元に落ちます。また `items.md` の型名の検査の節は `give()` の近い綴り間違いを警告だけとしていますが、`defeated` の中では `item()` に置き換わるため、ビルドのエラーになります。後者は `bosses.md` と changelog にも書かれていません (本文にだけあります)。",
+      "failureScenario": "`defeated` に `give(p, \"diamonds\", 5)` と書いていた利用者は、更新後にビルドが失敗します。changelog にも参照の文書にも、その理由が見当たりません。"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 186374,
+    "outputTokens": 4888,
+    "durationMs": 33213
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "examples",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 92,
+        "files": [
+          "src/boss/define.ts",
+          "docs/changelog/boss-reward-room.md",
+          "docs/reference/bosses.ja.md",
+          "docs/reference/bosses.md",
+          "docs/reference/combining.ja.md",
+          "docs/reference/combining.md",
+          "examples/adventure.ts",
+          "examples/behavior/adventure.behavior.ts",
+          "tests/boss.test.ts"
+        ]
+      }
+    ]
+  }
+}
