@@ -473,6 +473,135 @@
     },
     {
       "kind": "command",
+      "name": "bagemptycmp",
+      "args": [],
+      "body": [
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "equals",
+            "left": {
+              "kind": "contentsOf",
+              "item": {
+                "kind": "item",
+                "name": "bundle"
+              }
+            },
+            "right": {
+              "kind": "item",
+              "name": "diamond"
+            }
+          },
+          "then": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-eq: yes"
+              }
+            }
+          ],
+          "else": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-eq: no"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "contains",
+            "container": {
+              "kind": "player"
+            },
+            "item": {
+              "kind": "contentsOf",
+              "item": {
+                "kind": "item",
+                "name": "bundle"
+              }
+            }
+          },
+          "then": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-contains: yes"
+              }
+            }
+          ],
+          "else": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-contains: no"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "if",
+          "cond": {
+            "kind": "greaterThan",
+            "left": {
+              "kind": "contentsOf",
+              "item": {
+                "kind": "item",
+                "name": "stick"
+              }
+            },
+            "right": {
+              "kind": "number",
+              "value": 0
+            }
+          },
+          "then": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-gt: yes"
+              }
+            }
+          ],
+          "else": [
+            {
+              "kind": "send",
+              "target": {
+                "kind": "player"
+              },
+              "message": {
+                "kind": "string",
+                "value": "emptycmp-gt: no"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "command",
       "name": "bagfull",
       "args": [],
       "body": [

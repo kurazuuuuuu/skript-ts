@@ -151,6 +151,9 @@ final class TextFeature extends Feature {
     private static boolean evalContains(Object container, Object item) {
         if (container == null || item == null) return false;
         if (item instanceof List<?> all) {
+            // An empty list of values is contained in nothing
+            // (vacuous truth would pass every check, issue #235).
+            if (all.isEmpty()) return false;
             for (Object one : all) if (!evalContains(container, one)) return false;
             return true;
         }
