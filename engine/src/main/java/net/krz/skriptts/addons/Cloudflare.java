@@ -1,5 +1,6 @@
-package net.krz.skriptts;
+package net.krz.skriptts.addons;
 
+import net.krz.skriptts.Json;
 import net.krz.skriptts.api.VariableRef;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

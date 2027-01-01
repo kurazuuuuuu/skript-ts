@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Handler;
@@ -368,6 +369,10 @@ public final class PluginLifecycleTest {
         breakField("Urls", "permits");
         breakField("Cloudflare", "permits");
         breakField("WebSockets", "registry");
+        // A save in the background would stumble over the missing file.
+        Field writer = SkriptTsPlugin.class.getDeclaredField("variablesWriter");
+        writer.setAccessible(true);
+        ((ExecutorService) writer.get(plugin)).submit(() -> { }).get();
         Path saved = dataFolder.resolve("variables.json");
         Files.deleteIfExists(saved);
         plugin.onDisable();

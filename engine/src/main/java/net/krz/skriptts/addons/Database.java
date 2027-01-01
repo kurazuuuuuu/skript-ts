@@ -1,4 +1,4 @@
-package net.krz.skriptts;
+package net.krz.skriptts.addons;
 
 import net.krz.skriptts.api.RuntimeValue;
 import net.krz.skriptts.api.VariableRef;
