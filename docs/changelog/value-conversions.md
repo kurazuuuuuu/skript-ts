@@ -10,3 +10,5 @@ Two things behave differently in the engine now, as they always did in Skript:
 
 - `setCustomName` also shows the name, and `setCustomName(entity, "")` sets an empty name instead of removing it. **To remove a name, use `clearCustomName(entity)`.** To hide a name, call `setCustomNameVisible(entity, false)` after setting it.
 - `itemCountIn` gives `0` instead of no value when the target has no inventory or the item has no value. An `isSet` check on the count is now always true; check the target instead.
+
+In an extension, `call.location(...)` converts the same way: a block used to mean its corner there, and an offline player nothing.
