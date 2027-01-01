@@ -1,0 +1,3 @@
+### Added: `onBlockChange`, one event for every block that changes, and events for crafters and campfires
+
+Engine-only. `onBlockChange(body, { cause })` runs once for each block that hands, buckets, feet, pistons, explosions, liquids, fire, dispensers, growth or entities are about to change, so one handler protects a place. `changeCause()` and `changeSource()` tell why and from where; a cancel takes the block out of an explosion or a tree, and stops everything else. `onCrafterCraft` and `onCampfireCook` run when a crafter or a campfire finishes something. See [Any block that changes, crafters and campfires](/docs/reference/block-watch.md).

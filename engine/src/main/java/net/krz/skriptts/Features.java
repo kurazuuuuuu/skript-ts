@@ -13,6 +13,7 @@ final class Features {
             new AudioFeature(engine),
             new BlockEventsFeature(engine),
             new BlockChangesFeature(engine),
+            new BlockWatchFeature(engine),
             new BossbarsFeature(engine),
             new ChoicesFeature(engine),
             new ChunkTagsFeature(engine),

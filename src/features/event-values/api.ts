@@ -20,17 +20,17 @@ export function eventCancelled(): Cond {
   return { kind: "eventCancelled" };
 }
 
-/** Construct an event-entity expression: the entity an entity pickup / drop is about; in fishing events, the caught entity (or the caught Item entity for a fish). */
+/** Construct an event-entity expression: the entity an entity pickup / drop is about; in fishing events, the caught entity (or the caught Item entity for a fish); what explodes, or changes a block, in onExplode, onEntityChangeBlock and onBlockChange. */
 export function eventEntity(): EntityExpr {
   return { kind: "eventEntity" } as EntityExpr;
 }
 
-/** Construct an event-location expression: the destination location of a move (or area enter/leave) event, with yaw/pitch; no value outside those events. */
+/** Construct an event-location expression: the destination location of a move (or area enter/leave) event, with yaw/pitch, or the center of an explosion (onExplode); no value outside those events. */
 export function eventLocation(): LocationExpr {
   return { kind: "eventLocation" } as LocationExpr;
 }
 
-/** Construct an event-block expression: the block of a block break / place / click event (no value for air clicks). */
+/** Construct an event-block expression: the block of a block break / place / click event (no value for air clicks) or of the other block events: the piston, the plate, the brewing stand, the block that burns or changes, ... */
 export function eventBlock(): BlockExpr {
   return { kind: "eventBlock" } as BlockExpr;
 }
