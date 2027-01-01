@@ -1,0 +1,30 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "85733de34c417e6319285d3bad19b97a0b6af5b76a4fbd174e99107c47a7c900",
+  "summary": "変更は `examples/behavior/facing.behavior.ts` のテスト準備だけです。強制読み込みを床の全範囲 (チャンク 24〜25 の4つ) に広げ、4隅の読み込みを確かめてから `fill` するようにし、後片付けの範囲もそろえています。期待値とシナリオは削られも緩められもしておらず、`waitUntil` はタイムアウトすると失敗するので、関所は弱くなっていません。`## 概要` の原因と直し方は差分と一致し、指摘はありません。Skript モードの CI は本文の時点で実行中とされているため、結果は必須チェック側で確かめることになります。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 42260,
+    "outputTokens": 1257,
+    "durationMs": 10490
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 19,
+        "files": [
+          "examples/behavior/facing.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
