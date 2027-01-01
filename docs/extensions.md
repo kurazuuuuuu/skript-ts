@@ -10,6 +10,10 @@ typed builders and an optional `.sk` form, and the Java handlers
 that a separate Paper plugin registers with the engine
 ([Engine handlers](#engine-handlers)).
 
+To call the API a plugin already has, no handlers are needed:
+[`definePluginApi`](reference/plugin-apis.md) makes them from a
+declaration in TypeScript.
+
 ## Defining an extension
 
 ```ts

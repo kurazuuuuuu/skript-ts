@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { packageRootDir } from "./toolchain.js";
 
@@ -33,6 +41,16 @@ export const SKRIPT_DISABLED_SUFFIX = ".skript-ts-disabled";
  */
 export const PAPI_LIBS_JAR = "PlaceholderAPI-2.12.3.jar";
 export const PAPI_SANDBOX_JAR = "PlaceholderAPI.jar";
+
+/**
+ * The real Vault, and the plugin that gives it an economy
+ * (engine/test-plugin/). Only for this repository's own samples: a
+ * project that uses skript-ts gets neither, nor does a server that
+ * `watch` deploys to.
+ */
+export const VAULT_LIBS_JAR = "Vault-1.7.3.jar";
+export const VAULT_SANDBOX_JAR = "Vault.jar";
+export const TEST_PLUGIN_JAR = "skript-ts-test-plugin.jar";
 
 /**
  * What the engine's log says went wrong, without a line for it
@@ -97,6 +115,8 @@ export function resolvePapiLib(rootDir: string): string | null {
 export interface InstallEngineOptions {
   /** Explicit engine jar path (--engine-jar); wins over every default location. */
   jarPath?: string;
+  /** Also deploy the plugins that only this repository's samples need, when they are built. */
+  testPlugins?: boolean;
 }
 
 /**
@@ -144,6 +164,11 @@ export function installEngine(
   // so a bad jar fails the run with the sandbox exactly as it was.
   const papiLib = resolvePapiLib(rootDir);
   if (papiLib !== null) verifyPinnedJar(papiLib);
+  const testPlugin = join(rootDir, "engine", "build", TEST_PLUGIN_JAR);
+  const vaultLib = join(rootDir, "engine", "libs", VAULT_LIBS_JAR);
+  const withTestPlugin = opts.testPlugins === true && existsSync(testPlugin);
+  const withVault = withTestPlugin && existsSync(vaultLib);
+  if (withVault) verifyPinnedJar(vaultLib);
   const pluginsDir = join(serverDir, "plugins");
   const changes: string[] = [];
   const skriptJar = join(pluginsDir, "Skript.jar");
@@ -161,6 +186,17 @@ export function installEngine(
   } else {
     changes.push("PlaceholderAPI.jar not found in engine/libs; placeholder support disabled");
   }
+  if (withTestPlugin) {
+    copyFileSync(testPlugin, join(pluginsDir, TEST_PLUGIN_JAR));
+    changes.push(`${TEST_PLUGIN_JAR} deployed`);
+  }
+  if (withVault) {
+    copyFileSync(vaultLib, join(pluginsDir, VAULT_SANDBOX_JAR));
+    // A test has no business asking a website for a newer Vault.
+    mkdirSync(join(pluginsDir, "Vault"), { recursive: true });
+    writeFileSync(join(pluginsDir, "Vault", "config.yml"), "update-check: false\n");
+    changes.push(`${VAULT_SANDBOX_JAR} deployed`);
+  }
   return { note: changes.join(", ") };
 }
 
@@ -174,10 +210,10 @@ export function uninstallEngine(rootDir: string, serverDir: string): PluginSetRe
     rmSync(engineJar);
     changes.push("skript-ts.jar removed");
   }
-  const papiJar = join(pluginsDir, PAPI_SANDBOX_JAR);
-  if (existsSync(papiJar)) {
-    rmSync(papiJar);
-    changes.push("PlaceholderAPI.jar removed");
+  for (const name of [PAPI_SANDBOX_JAR, VAULT_SANDBOX_JAR, TEST_PLUGIN_JAR]) {
+    if (!existsSync(join(pluginsDir, name))) continue;
+    rmSync(join(pluginsDir, name));
+    changes.push(`${name} removed`);
   }
   const skriptJar = join(pluginsDir, "Skript.jar");
   const skriptDisabled = skriptJar + SKRIPT_DISABLED_SUFFIX;

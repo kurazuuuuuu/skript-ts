@@ -12,6 +12,15 @@ export {
   extStatement,
 } from "./extension.js";
 export type * from "./extension.js";
+export { definePluginApi } from "./plugin-api.js";
+export type {
+  PluginApi,
+  PluginApiDef,
+  PluginConditionDef,
+  PluginExpressionDef,
+  PluginStatementDef,
+  PluginValueType,
+} from "./plugin-api.js";
 export { emit, emitWithMap } from "./emit.js";
 export type { EmitResult } from "./emit.js";
 export { toIr, emitIr, isEngineOnlyScript } from "./ir.js";

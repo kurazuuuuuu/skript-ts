@@ -18,7 +18,7 @@ cd "$(dirname "$0")"
 # move it into place once every step has succeeded. The trap cleans
 # up the temporary jar and any sed backup if a step fails midway.
 mkdir -p build
-rm -f build/skript-ts.jar build/skript-ts.jar.tmp
+rm -f build/skript-ts.jar build/skript-ts.jar.tmp build/skript-ts-test-plugin.jar
 trap 'rm -f build/skript-ts.jar.tmp build/classes/plugin.yml.bak' 0
 
 if [ -n "${SKRIPT_TS_JDK:-}" ]; then
@@ -59,6 +59,7 @@ fi
 # silently (an unverified jar on the classpath is a code-execution
 # surface, not just a compile input).
 CP=""
+VAULT=""
 for sum in libs/*.sha512; do
     [ -f "$sum" ] || continue
     jar="${sum%.sha512}"
@@ -66,6 +67,8 @@ for sum in libs/*.sha512; do
         echo "missing $jar — run engine/fetch-libs.sh first" >&2
         exit 1
     fi
+    # Only for the test plugin: the engine must not need Vault.
+    case "$jar" in libs/Vault-*) VAULT="$jar" && continue ;; esac
     CP="${CP:+$CP:}$jar"
 done
 if [ -z "$CP" ]; then
@@ -111,3 +114,13 @@ fi
 "$JAR_CMD" --create --file build/skript-ts.jar.tmp -C build/classes .
 mv build/skript-ts.jar.tmp build/skript-ts.jar
 echo "built engine/build/skript-ts.jar"
+
+# What stands in for other plugins when this repository verifies itself
+# (src/cli/engine.ts). It is not part of any release.
+rm -rf build/test-plugin
+mkdir -p build/test-plugin
+find test-plugin/src -name '*.java' | sort > build/test-plugin.txt
+"$JAVAC" -proc:none --release 21 -encoding UTF-8 -cp "$CP:$VAULT" -d build/test-plugin @build/test-plugin.txt
+cp test-plugin/plugin.yml build/test-plugin/plugin.yml
+"$JAR_CMD" --create --file build/skript-ts-test-plugin.jar -C build/test-plugin .
+echo "built engine/build/skript-ts-test-plugin.jar"

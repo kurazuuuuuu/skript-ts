@@ -83,3 +83,5 @@
 - [リソースパック](reference/resource-packs.md)（英語）
 - [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト
+- [ほかのプラグイン](reference/plugin-apis.ja.md)（エンジン専用）—
+  `definePluginApi` で Vault などの API を呼ぶ

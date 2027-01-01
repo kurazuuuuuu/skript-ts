@@ -44,7 +44,7 @@ public final class ExtensionsTest {
      * interface's signatures, and engine/libs lacks the logging
      * libraries that Plugin's default methods return.
      */
-    private record NamedPlugin(String getName) implements Plugin {
+    record NamedPlugin(String getName) implements Plugin {
         @Override public File getDataFolder() { return null; }
         @Override public PluginDescriptionFile getDescription() { return null; }
         @Override public PluginMeta getPluginMeta() { return null; }
