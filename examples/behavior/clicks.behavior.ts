@@ -24,6 +24,7 @@ export default defineBehavior(async (t) => {
   };
   /** Whether the console finds something: `execute if ... run say`. */
   const holds = async (condition: string, what: string): Promise<void> => {
+    await bot.sync(); // a console command can overtake the click before it
     const mark = bot.messages.length;
     await t.console(`execute if ${condition} run tellraw ClickBot "checked"`);
     for (let i = 0; i < 30 && !bot.messages.slice(mark).includes("checked"); i++) {
