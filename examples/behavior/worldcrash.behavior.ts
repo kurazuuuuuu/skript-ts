@@ -18,6 +18,8 @@ import { WorldCanvas } from "../../src/world/canvas.js";
 import type { MigrationFile } from "../../src/world/migration.js";
 import { openWorld, sameBlock } from "./anvil.js";
 
+// samples: worldmap
+
 // World migrations and a killed server (engine-only). The suite needs
 // a server it may kill, so it boots one of its own next to the
 // sandbox: same jars, a temporary folder, a free port.
