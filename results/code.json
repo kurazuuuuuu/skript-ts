@@ -1,0 +1,42 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "99bf1c81d587e71a8226e81937b3f0a6f9c97e59ee550e72bf7c8b7f68080bfa",
+  "summary": "NPC の選択肢の `to` に `open` と同じ条件の並びを書けるようにする変更で、Crit を含めて指摘はありません。`src/npc/define.ts` では、条件が `run` と `stopIfOver` の後に調べられます。どれも成り立たなければ次の節が未設定のまま何も話さず、`open` と従来の `to: \"節\"`・`null` の扱いも変わっていません。エンジン専用の機能を既存の文の組み合わせで作っていて、IR の形やエンジンは変わらないため、`.sk` とエンジンの食い違いは生じません。テストは追加と強化だけで緩めておらず、英語と日本語の文書、changelog、見本、振る舞いテストは実装と合っています。型チェックとテストは実行できないので、型エラーになるという主張は追加された `@ts-expect-error` のテストと CI に委ねています。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 49377,
+    "outputTokens": 2908,
+    "durationMs": 22427
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "tests",
+          "docs",
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 169,
+        "files": [
+          "src/index.ts",
+          "src/npc/define.ts",
+          "tests/npc.test.ts",
+          "docs/changelog/npc-to-conditions.md",
+          "docs/reference/combining.ja.md",
+          "docs/reference/combining.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "examples/adventure.ts",
+          "examples/behavior/adventure.behavior.ts"
+        ]
+      }
+    ]
+  }
+}
