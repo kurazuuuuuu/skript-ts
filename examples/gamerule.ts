@@ -43,6 +43,20 @@ export const gameRuleScript: Script = script(
     ...tell("doDaylightCycle", gameRuleOf("doDaylightCycle")),
     ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming")),
   ]),
+  command("grlegacy", null, [
+    // The legacy name writes the same rule as its new name: flip it on
+    // and off by the legacy name alone, reading both names back.
+    setGameRule("doDaylightCycle", true),
+    ...tell("doDaylightCycle", gameRuleOf("doDaylightCycle")),
+    ...tell("advance_time", gameRuleOf("advance_time")),
+    setGameRule("doDaylightCycle", false),
+    ...tell("doDaylightCycle", gameRuleOf("doDaylightCycle")),
+    ...tell("advance_time", gameRuleOf("advance_time")),
+    // A number outside the rule's own range is rejected: the rule
+    // stays as it was, and the trigger goes on.
+    setGameRule("maxEntityCramming", -1),
+    ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming")),
+  ]),
   command("grwrite", null, [
     setGameRule("maxEntityCramming", 24, world("world")),
     ...tell("maxEntityCramming", gameRuleOf("maxEntityCramming", world("world"))),
