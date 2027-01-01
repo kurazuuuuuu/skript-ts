@@ -14,6 +14,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
@@ -295,7 +296,7 @@ public final class VariablesValuesTest {
                 "a save does not write into the existing file");
         Path tmp = file.resolveSibling("variables.json.tmp");
         check(Files.notExists(tmp), "and leaves no temporary file");
-        if (Files.getFileStore(file).supportsFileAttributeView("posix")) {
+        if (Files.getFileAttributeView(file, PosixFileAttributeView.class) != null) {
             Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
             loaded.set("other", 5.0);
             check(PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-------"),
