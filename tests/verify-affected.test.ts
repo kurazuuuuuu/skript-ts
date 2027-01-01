@@ -559,8 +559,29 @@ describe("engine changes", () => {
     expectKinds(["WorldFeature", "l.getX()", "l.getY()"], ["xOf", "yOf", "zOf"], "world");
     expectKinds(
       ["PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0"],
-      // Every handler of the class that goes through the helper, healthOf among them.
-      expect.arrayContaining(["healthOf", "setHealth"]),
+      // The helper is outside the handlers, so these are all kinds of the class.
+      [
+        "addToExpr",
+        "applyPotion",
+        "experienceOf",
+        "foodLevelOf",
+        "gameModeOf",
+        "gameModeType",
+        "heal",
+        "healthOf",
+        "levelOf",
+        "maxHealthOf",
+        "removeFromExpr",
+        "removePotion",
+        "saturationOf",
+        "setExperience",
+        "setFoodLevel",
+        "setGameMode",
+        "setHealth",
+        "setLevel",
+        "setMaxHealth",
+        "setSaturation",
+      ],
       "state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
@@ -710,5 +731,75 @@ describe("planDependencies", () => {
 
   it("does not guess when the lockfile looks unfamiliar", () => {
     expect(() => plan("lockfileVersion: '99'\n")).toThrow();
+  });
+});
+
+// The same rules on programs written out here, apart from the samples:
+// what comes out is known without asking the code under test.
+describe("four small programs", () => {
+  const text = (value: string) => ({ kind: "string", value });
+  const program = (...body: readonly unknown[]) => ({
+    kind: "script",
+    body: [{ kind: "event", event: "join", body }],
+  });
+  const player = { kind: "player" };
+  const irs = {
+    place: program({ kind: "send", target: player, message: { kind: "xOf", target: player } }),
+    health: program({
+      kind: "if",
+      cond: { kind: "isSet", target: { kind: "healthOf", target: player } },
+      then: [{ kind: "extStmt", id: "skript-ts:notify", args: { text: text("hurt") } }],
+    }),
+    level: program({ kind: "addToExpr", target: { kind: "levelOf", target: player }, value: 1 }),
+    console: program({ kind: "executeConsoleCommand", command: text("say hi") }),
+  };
+  const used = new Map(Object.entries(irs).map(([name, ir]) => [name, featuresOf(ir)]));
+  const planned = (name: string, from: string, to: string): string | null => {
+    expect(javaSource(name)).toContain(from);
+    const plan = new ModePlan();
+    const head = engineWith({ [name]: javaSource(name).replace(from, to) });
+    planJava(name, engine, head, used, new Set(Object.keys(irs)), plan);
+    return plan.value();
+  };
+
+  it("reads every node, however deep, and the engine builtins", () => {
+    const found = Object.fromEntries([...used].map(([name, kinds]) => [name, [...kinds].sort()]));
+    expect(found).toEqual({
+      place: ["event", "player", "script", "send", "xOf"],
+      health: [
+        "event",
+        "ext:notify",
+        "extStmt",
+        "healthOf",
+        "if",
+        "isSet",
+        "player",
+        "script",
+        "string",
+      ],
+      level: ["addToExpr", "event", "levelOf", "player", "script"],
+      console: ["event", "executeConsoleCommand", "script", "string"],
+    });
+  });
+
+  it("runs exactly those that use a changed handler", () => {
+    const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
+    expect(planned("ConsoleFeature", line, `${line} probe();`)).toBe("console");
+    expect(planned("WorldFeature", "l.getX()", "l.getY()")).toBe("place");
+    expect(
+      planned("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0"),
+    ).toBe("health,level");
+    expect(planned("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("");
+  });
+
+  it("knows the values that are written by another kind's handler", () => {
+    expect(REWRITTEN_KINDS).toEqual({
+      experienceOf: "setExperience",
+      foodLevelOf: "setFoodLevel",
+      healthOf: "setHealth",
+      levelOf: "setLevel",
+      maxHealthOf: "setMaxHealth",
+      saturationOf: "setSaturation",
+    });
   });
 });

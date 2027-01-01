@@ -68,8 +68,12 @@ export default defineBehavior(async (t) => {
       "type undead horse",
       "type zombie horse",
       "is zombie horse",
+      "kept zombie horse, which is undead horse",
+      "in the list with zombie horse",
       "is llama",
       "is trader llama",
+      "kept llama, which is llama",
+      "in the list with llama",
     ]);
     await clear();
 

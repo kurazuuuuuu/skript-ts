@@ -17,7 +17,8 @@ import { MATERIAL_NAMES } from "./material-names.js";
  * newer-version block, and `amount` marks a known name written
  * with a leading amount ("3 stone"), which Skript resolves but
  * the engine does not. `entity` marks the name of an entity type,
- * which means the kind only in some places. `loc` is the item() (or give()) call site
+ * which means the kind only in some places, in one of those places;
+ * where an item is needed it is a wrong name like any other. `loc` is the item() (or give()) call site
  * when the builder captured one.
  */
 export interface ItemNameIssue {
@@ -41,6 +42,29 @@ const CANONICAL_NAMES: readonly string[] = MATERIAL_NAMES.map((name) =>
 );
 /** A leading amount in a written name ("3 stone"). */
 const LEADING_AMOUNT = /^\s*\d+\s+/;
+
+/**
+ * The nodes that take any value, so that an item() in them may mean
+ * an entity type: comparisons, and whatever keeps a value or hands it
+ * on. Everywhere else an item() is an item.
+ */
+const ANY_VALUE: ReadonlySet<string> = new Set([
+  "addVar",
+  "callStmt",
+  "contains",
+  "equals",
+  "extCond",
+  "extExpr",
+  "extStmt",
+  "format",
+  "functionCall",
+  "listAdd",
+  "listRemove",
+  "notEquals",
+  "removeVar",
+  "return",
+  "setVar",
+]);
 
 const CANONICAL_NAME_SET: ReadonlySet<string> = new Set(CANONICAL_NAMES);
 
@@ -72,7 +96,7 @@ export function findItemNameIssues(root: unknown): ItemNameIssue[] {
       continue;
     }
     const suggestions = known ? [] : suggestMaterialNames(lookup);
-    const entity = !known && !entry.give && !amount && ENTITY_NAMES.has(lookup);
+    const entity = entry.anyValue && !known && !amount && ENTITY_NAMES.has(lookup);
     issues.push({
       name: entry.name,
       suggestions,
@@ -114,6 +138,8 @@ interface CollectedItemName {
   name: string;
   /** Written in give() rather than item(). */
   give: boolean;
+  /** An item() in one of the ANY_VALUE nodes. */
+  anyValue: boolean;
   loc?: SourceLoc;
 }
 
@@ -122,7 +148,8 @@ function collectItemNames(root: unknown): CollectedItemName[] {
   const seenKeys = new Set<string>();
   const visited = new WeakSet<object>();
 
-  const visit = (value: unknown): void => {
+  /** `parent` is the kind of the node that the value is in. */
+  const visit = (value: unknown, parent?: string): void => {
     if (typeof value !== "object" || value === null) {
       return;
     }
@@ -133,7 +160,7 @@ function collectItemNames(root: unknown): CollectedItemName[] {
 
     if (Array.isArray(value)) {
       for (const entry of value) {
-        visit(entry);
+        visit(entry, parent);
       }
       return;
     }
@@ -147,16 +174,18 @@ function collectItemNames(root: unknown): CollectedItemName[] {
           : undefined;
     if (written !== undefined) {
       const give = record.kind === "give";
-      const key = `${give ? "give:" : ""}${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
+      const anyValue = !give && parent !== undefined && ANY_VALUE.has(parent);
+      const key = `${give ? "give:" : ""}${anyValue ? "any:" : ""}${LEADING_AMOUNT.test(written) ? "amount:" : ""}${normalizeItemName(written)}`;
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
         const loc = asSourceLoc(record.loc);
-        names.push({ name: written, give, ...(loc !== undefined ? { loc } : {}) });
+        names.push({ name: written, give, anyValue, ...(loc !== undefined ? { loc } : {}) });
       }
     }
 
+    const kind = typeof record.kind === "string" ? record.kind : parent;
     for (const child of Object.values(record)) {
-      visit(child);
+      visit(child, kind);
     }
   };
 

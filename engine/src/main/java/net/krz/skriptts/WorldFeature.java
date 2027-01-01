@@ -61,7 +61,11 @@ final class WorldFeature extends Feature {
 
     @SuppressWarnings("removal")
     private static void setGameRuleStringValue(World world, String name, String value) {
-        if (name != null) world.setGameRuleValue(name, value);
+        try {
+            if (name != null) world.setGameRuleValue(name, value);
+        } catch (RuntimeException e) {
+            // As in setGameRule: a rejected value changes nothing.
+        }
     }
 
     /**
@@ -78,7 +82,12 @@ final class WorldFeature extends Feature {
 
     @SuppressWarnings("unchecked")
     private static <T> void setGameRule(World world, GameRule<T> rule, Object value) {
-        world.setGameRule(rule, (T) value);
+        try {
+            world.setGameRule(rule, (T) value);
+        } catch (RuntimeException e) {
+            // The server rejects a value outside the rule's own range:
+            // the rule stays as it was, and the trigger goes on.
+        }
     }
 
     /** The world a game-rule node names: its expression, or the main world when it has none. */
@@ -215,6 +224,16 @@ final class WorldFeature extends Feature {
                 case "yOf" -> l.getY();
                 default -> l.getZ();
             };
+        });
+        on.expression("yawOf", (expr, ctx) -> {
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            if (l == null) return null;
+            float yaw = l.getYaw() % 360;
+            return exact(yaw < 0 ? yaw + 360 : yaw);
+        });
+        on.expression("pitchOf", (expr, ctx) -> {
+            Location l = asLocation(evalExpr(node(expr.get("target")), ctx));
+            return l == null ? null : exact(l.getPitch());
         });
         on.expression("offsetLoc", (expr, ctx) -> {
             Location l = asLocation(evalExpr(node(expr.get("location")), ctx));

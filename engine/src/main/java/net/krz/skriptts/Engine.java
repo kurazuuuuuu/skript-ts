@@ -327,6 +327,8 @@ final class Engine extends Evaluator {
     private final Map<List<String>, List<Map<String, Object>>> handlersByEvents = new HashMap<>();
     /** Custom functions (phase 13) by exact, case-sensitive name; overloads share a name. */
     Map<String, List<Map<String, Object>>> functions = Map.of();
+    /** Build-time tables (feedback #8) by name: normalized key -> entry value, allocated once per definition at load. */
+    Map<String, Map<String, Object>> tables = Map.of();
     /**
      * Whether a player value used as a variable index keys by the
      * player's UUID (true, the default) or by their name (the
@@ -602,6 +604,48 @@ final class Engine extends Evaluator {
             areas.add(new AreaDef(name, a, b));
         }
         this.areaDefs = areas;
+        // Table definitions (feedback #8): each is allocated
+        // once here into a normalized-key map; lookups read
+        // through it however many there are. Keys normalize by
+        // indexSegment — the variable-index rules — so a lookup
+        // by "BREAD", 5 or "5" lands on the same entry as under
+        // Skript. A duplicate definition replaces the earlier one;
+        // within one, a normalized duplicate keeps its first
+        // entry (the builder rejects both at build time, so
+        // this only guards hand-written IR).
+        Map<String, Map<String, Object>> tableDefs = new LinkedHashMap<>();
+        for (Map<String, Object> top : topLevels) {
+            if (!"tableDef".equals(kind(top))) continue;
+            String rawName = str(top.get("name"));
+            if (rawName == null) continue;
+            // Table names are storage names, and Skript variable
+            // names are case-insensitive, so "Price" and "price"
+            // are the same table here too.
+            String name = rawName.toLowerCase(java.util.Locale.ROOT);
+            if (tableDefs.containsKey(name)) {
+                // Under Skript both definitions' on-load triggers
+                // run in file order and the later fill replaces
+                // the earlier entries, so the later definition
+                // wins here too (the builder documents defining
+                // each name once).
+                logger.warning("skript-ts: duplicate table '" + name + "'; the later definition wins");
+            }
+            Map<String, Object> entries = new LinkedHashMap<>();
+            for (Object pair : list(top.get("entries"))) {
+                List<Object> entry = list(pair);
+                if (entry.size() != 2) continue;
+                String key = str(entry.get(0));
+                Object value = entry.get(1);
+                if (key == null || value == null) continue;
+                // Text entries are literals: color codes parse
+                // into formatting at load, exactly as a string
+                // literal node does under both runtimes.
+                if (value instanceof String text) value = Texts.colorize(text);
+                entries.putIfAbsent(indexSegment(key), value);
+            }
+            tableDefs.put(name, entries);
+        }
+        this.tables = tableDefs;
     }
 
     /** A named cuboid area (ext-events U3): the two corners normalized to min/max block coordinates. */

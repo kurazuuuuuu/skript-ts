@@ -1,6 +1,7 @@
 # Bosses (engine-only)
 
-Part of the [supported subset](../reference.md).
+Part of the [supported subset](../reference.md). To make a boss part of a
+quest, see [Combining](combining.md).
 
 `defineBoss(id, options)` describes a boss fight: an
 [actor](actors.md) with phases, skills, a boss bar, more health than an

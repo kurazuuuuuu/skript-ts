@@ -47,6 +47,7 @@
   ピストン、爆発、液体、火、足、醸造、額縁
 - [エンティティ](reference/entities.md)（英語）— 装備、名前、AI、タグ、
   属性、速度
+- [向きと落下距離](reference/facing.ja.md) — yaw と pitch、落ちた距離
 - [エンティティの種類の名前](reference/entity-types.ja.md) — 種類ごとの
   `typeOf` の値と、その比べ方
 - [表示用エンティティ](reference/displays.ja.md) — 浮かぶ文字、ブロックと
@@ -70,6 +71,8 @@
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
   報酬
+- [クエスト・ボス・NPC を組み合わせて作る](reference/combining.ja.md)
+  （エンジン専用）— 1 つの物語の見本と、そのつなぎ方
 - [チャットの選択肢](reference/choices.ja.md) — 押して答える文字(エンジン専用)
 - [NPC](reference/npcs.ja.md) — 会話するキャラクター(エンジン専用)
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
@@ -77,4 +80,5 @@
 - [音と音楽](reference/audio.ja.md)
 - [画面表示エフェクトとボスバー](reference/titles-and-boss-bars.ja.md)
 - [リソースパック](reference/resource-packs.md)（英語）
+- [表](reference/tables.ja.md) — ビルド時に決まる読み取り専用の表
 - [Cloudflare](reference/cloudflare.md)（英語）— R2 オブジェクト

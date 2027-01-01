@@ -11,6 +11,27 @@ function etCompare(mob: entity):
         broadcast "et is llama"
     if {_mob} is trader llama:
         broadcast "et is trader llama"
+    set {_kind} to zombie horse
+    delete {_kinds::*}
+    add zombie horse to {_kinds::*}
+    if type of {_mob} is {_kind}:
+        broadcast "et kept zombie horse, which is %{_kind}%"
+    if {_kinds::*} contains type of {_mob}:
+        broadcast "et in the list with zombie horse"
+    set {_kind} to zombified piglin
+    delete {_kinds::*}
+    add zombified piglin to {_kinds::*}
+    if type of {_mob} is {_kind}:
+        broadcast "et kept zombified piglin, which is %{_kind}%"
+    if {_kinds::*} contains type of {_mob}:
+        broadcast "et in the list with zombified piglin"
+    set {_kind} to llama
+    delete {_kinds::*}
+    add llama to {_kinds::*}
+    if type of {_mob} is {_kind}:
+        broadcast "et kept llama, which is %{_kind}%"
+    if {_kinds::*} contains type of {_mob}:
+        broadcast "et in the list with llama"
 
 command /ettypes:
     trigger:

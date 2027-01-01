@@ -140,6 +140,21 @@ describe("clickChat", () => {
   });
 });
 
+describe("formattedMessage", () => {
+  it("names the look of each part, with what it takes from its parent", () => {
+    fake.say("Hi you all!", {
+      extra: [
+        { "": "Hi " },
+        { text: "you ", color: "red", bold: 1, extra: [{ text: "a", bold: 0 }, { text: "ll" }] },
+        { text: "!", color: "#FF8800", bold: 0 },
+      ],
+    });
+    fake.say("plain");
+    expect(bot.formattedMessage(0)).toBe("{}Hi {red bold}you {red}a{red bold}ll{#ff8800}!");
+    expect(bot.formattedMessage(1)).toBe("{}plain");
+  });
+});
+
 describe("waiting for a state", () => {
   it("shows the last value when time is up", async () => {
     let n = 0;

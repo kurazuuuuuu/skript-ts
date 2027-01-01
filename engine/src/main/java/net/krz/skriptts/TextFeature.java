@@ -115,7 +115,7 @@ final class TextFeature extends Feature {
             return parts.isEmpty() ? null : String.join(delim, parts);
         });
         on.expression(List.of("coloredText", "formattedText"), (expr, ctx) ->
-            mapText(evalExpr(node(expr.get("target")), ctx), Texts::colorize));
+            mapText(evalExpr(node(expr.get("target")), ctx), Texts::colored));
         on.expression(List.of("uncoloredText", "unformattedText"), (expr, ctx) ->
             mapText(evalExpr(node(expr.get("target")), ctx), Texts::stripColors));
     }
