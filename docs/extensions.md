@@ -240,9 +240,9 @@ name, with `get()` and `set(value)` (null deletes it).
 `setWithEntries(value, entries)` also replaces its entries: for
 the variable `rows`, the key `name::1` is the entry `rows::name::1`.
 The parts of a key are indices as in a script: `Name::01` is the same
-key. So are numbers that differ only in the third decimal, or, when they
-are as long as an id of 18 digits, in their last digits. Of the entries
-with one key, the last one stays.
+key. Numbers are rounded to two decimals, and one as long as an id of 18
+digits loses its last ones. Of the entries that get the same key, the
+last one stays.
 `call.textList(...)` returns a `textListLiteral` slot.
 `call.eventPlayer()` is the
 running trigger's player, and `call.eventValue(key)` reads a value
