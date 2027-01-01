@@ -14,6 +14,12 @@ import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 // shapes hold together. A data-less DUST spawn is rejected by
 // Paper (missing DustOptions), which the engine now supplies.
 
+interface TrailData {
+  target: { x: number; y: number; z: number };
+  colour: number;
+  duration: number;
+}
+
 interface ParticlePacket {
   type: string;
   x: number;
@@ -23,6 +29,7 @@ interface ParticlePacket {
   amount: number;
   color?: number;
   scale?: number;
+  trail?: TrailData;
 }
 
 /** A packet plus the bot's position when its command was sent (the effect centre for player-centred shapes). */
@@ -36,7 +43,15 @@ interface RawParticleData {
   z?: number;
   velocityOffset?: number;
   amount?: number;
-  particle?: { type?: string; data?: { color?: number; scale?: number } };
+  particle?: {
+    type?: string;
+    data?: {
+      color?: number;
+      scale?: number;
+      target?: { x: number; y: number; z: number };
+      duration?: number;
+    };
+  };
 }
 
 /** Collect world_particles packets off the raw client (the wrapper keeps no particle log; this stays suite-local). */
@@ -60,10 +75,24 @@ function watchParticles(bot: BehaviorBot): ParticlePacket[] {
       amount: p.amount ?? 0,
       color: p.particle?.data?.color,
       scale: p.particle?.data?.scale,
+      ...(p.particle?.type === "trail" && p.particle.data?.target !== undefined
+        ? {
+            trail: {
+              target: p.particle.data.target,
+              colour: p.particle.data.color ?? -1,
+              duration: p.particle.data.duration ?? -1,
+            },
+          }
+        : {}),
     });
   });
   return packets;
 }
+
+const distance = (
+  a: { x: number; y: number; z: number },
+  b: { x: number; y: number; z: number },
+): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -183,6 +212,84 @@ export default defineBehavior(async (t) => {
       `/spiral first frame color ${String(first.color)}, want orange`,
     );
     check(last.color === 0xff0088, `/spiral last frame color ${String(last.color)}, want pink`);
+
+    // /guide: the player who typed it gets the two trails and the
+    // circle; somebody next to them gets nothing.
+    const other = await t.connect("Bystander");
+    try {
+      const seen = watchParticles(other);
+      const apart = distance(other.position(), bot.position());
+      check(apart < 30, `the bystander stands ${apart.toFixed(0)} blocks away, too far to compare`);
+      const guide = await run("/guide", "guide shown");
+      check(
+        guide.filter((p) => p.type === "trail").length === 2,
+        `/guide sent ${guide.filter((p) => p.type === "trail").length} trail packets, want 2`,
+      );
+      // The trails carry their data: gold, 20 ticks staying at the
+      // player and 30 ticks gliding two blocks up.
+      const trails = guide.filter((p) => p.type === "trail");
+      check(
+        trails.every((p) => p.trail?.colour === 0xffd060),
+        `/guide trail colours ${trails.map((p) => String(p.trail?.colour)).join(",")}, want gold`,
+      );
+      const stay = trails.find((p) => p.trail?.duration === 20);
+      const climb = trails.find((p) => p.trail?.duration === 30);
+      check(
+        stay !== undefined && climb !== undefined,
+        "/guide trail durations should be 20 and 30",
+      );
+      const flat = (p: CenteredPacket): number =>
+        Math.hypot((p.trail?.target.x ?? 0) - p.center.x, (p.trail?.target.z ?? 0) - p.center.z);
+      check(
+        stay !== undefined &&
+          flat(stay) < 0.6 &&
+          Math.abs((stay.trail?.target.y ?? 0) - stay.center.y) < 0.6,
+        "/guide staying trail should target the player",
+      );
+      check(
+        climb !== undefined &&
+          flat(climb) < 0.6 &&
+          (climb.trail?.target.y ?? 0) - climb.center.y > 1.4 &&
+          (climb.trail?.target.y ?? 0) - climb.center.y < 2.6,
+        "/guide climbing trail should target two blocks up",
+      );
+      check(guide.filter((p) => p.type === "flame").length === 8, "/guide should send 8 flames");
+      await run("/ring", "ring spawned");
+      await sleep(300);
+      check(
+        seen.every((p) => p.type !== "trail"),
+        "the bystander saw the trail that was for the other player",
+      );
+      check(
+        seen.filter((p) => p.type === "flame").length === 12,
+        `the bystander saw ${seen.filter((p) => p.type === "flame").length} flames, want the 12 of /ring`,
+      );
+
+      // /guide-none: a `to` holding no player shows the spawn to
+      // nobody — not even the player standing at it — and the
+      // command still finishes (its broadcast arrived).
+      const none = await run("/guide-none", "guide none shown");
+      check(
+        none.filter((p) => p.type === "flame").length === 0,
+        "/guide-none should send no flames to anyone",
+      );
+
+      // /guide-far: the only viewer stands over 512 blocks from
+      // the place, so they get nothing either — the command
+      // still finishes, and the bystander still sees nothing new.
+      const far = await run("/guide-far", "guide far shown");
+      check(
+        far.filter((p) => p.type === "flame").length === 0,
+        "/guide-far should send no flames to the far player",
+      );
+      await sleep(300);
+      check(
+        seen.filter((p) => p.type === "flame").length === 12,
+        "the bystander saw flames from /guide-none or /guide-far",
+      );
+    } finally {
+      other.disconnect();
+    }
 
     // /dustplain: one white dust particle at the player, size 1.
     const plainDust = await run("/dustplain", "dust spawned");

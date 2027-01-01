@@ -1,10 +1,12 @@
 package net.krz.skriptts;
 
+import net.krz.skriptts.Engine.Ctx;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Firework;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.meta.FireworkMeta;
 
 import java.util.ArrayList;
@@ -61,18 +63,30 @@ final class ParticlesFeature extends Feature {
                         Color color = dustColor == null ? Color.WHITE : parseHexColor(dustColor);
                         if (color == null) color = Color.WHITE;
                         double size = stmt.get("dustSize") == null ? 1 : num(stmt.get("dustSize"));
-                        loc.getWorld().spawnParticle(particle, loc, count, spread, spread, spread,
-                                speed, new Particle.DustOptions(color, (float) size));
+                        show(stmt, ctx, particle, loc, count, spread, speed,
+                                new Particle.DustOptions(color, (float) size));
+                    } else if (particle == Particle.TRAIL && stmt.get("trail") instanceof Map) {
+                        // Glides to its target and ends there after the
+                        // given ticks. Without a target it has nowhere
+                        // to go, so nothing is shown.
+                        Map<String, Object> trail = node(stmt.get("trail"));
+                        Location target = asLocation(evalExpr(node(trail.get("target")), ctx));
+                        String trailColor = str(trail.get("color"));
+                        Color color = trailColor == null ? null : parseHexColor(trailColor);
+                        if (target != null) {
+                            show(stmt, ctx, particle, loc, count, spread, speed,
+                                    new Particle.Trail(target, color == null ? Color.WHITE : color,
+                                            Math.max(1, (int) num(trail.get("ticks")))));
+                        }
                     } else if (hasMotion) {
                         // The builder fills a missing speed with 1
                         // (the plain-call default); belt and braces
                         // for hand-written IR.
                         double plainSpeed = stmt.get("particleSpeed") == null
                                 ? 1 : speed;
-                        loc.getWorld().spawnParticle(particle, loc, count, spread, spread, spread,
-                                plainSpeed, null);
+                        show(stmt, ctx, particle, loc, count, spread, plainSpeed, null);
                     } else {
-                        loc.getWorld().spawnParticle(particle, loc, count);
+                        show(stmt, ctx, particle, loc, count, 0, 1, null);
                     }
                 } catch (RuntimeException e) {
                     logger.warning("skript-ts: cannot spawn particle '" + name + "': " + e.getMessage());
@@ -106,6 +120,7 @@ final class ParticlesFeature extends Feature {
                             ? 0 : num(stmt.get("particleSpread"));
                     List<Object> dusts = list(stmt.get("dust"));
                     List<Object> points = list(stmt.get("points"));
+                    List<Player> to = viewers(stmt, ctx);
                     for (int index = 0; index < points.size(); index++) {
                         List<Object> point = list(points.get(index));
                         if (point.size() < 3) continue;
@@ -121,12 +136,10 @@ final class ParticlesFeature extends Feature {
                                 if (parsed != null) color = parsed;
                                 if (dust.get("size") != null) size = num(dust.get("size"));
                             }
-                            center.getWorld().spawnParticle(particle, at, count,
-                                    spread, spread, spread, speed,
+                            show(to, particle, at, count, spread, speed,
                                     new Particle.DustOptions(color, (float) size));
                         } else {
-                            center.getWorld().spawnParticle(particle, at, count,
-                                    spread, spread, spread, speed, null);
+                            show(to, particle, at, count, spread, speed, null);
                         }
                     }
                 } catch (RuntimeException e) {
@@ -182,6 +195,39 @@ final class ParticlesFeature extends Feature {
             }
             cont.run();
         });
+    }
+
+    /** The players of the `to` option, or null for everyone near the place. */
+    private List<Player> viewers(Map<String, Object> stmt, Ctx ctx) {
+        return stmt.get("to") == null ? null : playersOf(evalExpr(node(stmt.get("to")), ctx));
+    }
+
+    private void show(Map<String, Object> stmt, Ctx ctx, Particle particle, Location at, int count,
+                      double spread, double speed, Object data) {
+        show(viewers(stmt, ctx), particle, at, count, spread, speed, data);
+    }
+
+    /** One spawn call, for everyone near the place or only for the given players near it. */
+    private static void show(List<Player> to, Particle particle, Location at, int count,
+                             double spread, double speed, Object data) {
+        if (to == null) {
+            at.getWorld().spawnParticle(particle, at, count, spread, spread, spread, speed, data);
+        } else if (!to.isEmpty()) {
+            // Only players who can see the place (the documented
+            // range): online, in the same world, within 512
+            // blocks. A far, other-world or disconnected entry
+            // is skipped, never an error; force only lifts the
+            // client's distance/settings limiter inside that
+            // range.
+            List<Player> visible = to.stream()
+                    .filter(p -> p.isOnline() && at.getWorld().equals(p.getWorld())
+                            && p.getLocation().distanceSquared(at) <= 512.0 * 512.0)
+                    .toList();
+            if (!visible.isEmpty()) {
+                at.getWorld().spawnParticle(particle, visible, null, at.getX(), at.getY(), at.getZ(), count,
+                        spread, spread, spread, speed, data, true);
+            }
+        }
     }
 
     /**

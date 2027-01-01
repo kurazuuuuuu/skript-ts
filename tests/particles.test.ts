@@ -46,8 +46,8 @@ describe("Particles & fireworks (feedback D, engine-only)", () => {
     ]);
     const kinds = stmts.map((s) => s.kind);
     expect(kinds.filter((k) => k === "wait")).toHaveLength(5); // spiral: 6 frames
-    // One spawnParticles statement per frame: ring + wave + spiral's 6 frames.
-    expect(kinds.filter((k) => k === "spawnParticles")).toHaveLength(8);
+    // One spawnParticles statement per frame: ring + guide + wave + spiral's 6 frames.
+    expect(kinds.filter((k) => k === "spawnParticles")).toHaveLength(9);
     expect(kinds[kinds.length - 1]).toBe("broadcast");
     // The counted spawn carries its count; the defaulted one omits it.
     expect(stmts[0]).toMatchObject({ kind: "spawnParticle", particle: "FLAME", count: 10 });
@@ -584,6 +584,43 @@ describe("particleShape and animateParticles", () => {
       ["#FF0000", "#0000FF"],
       ["#00FF00", "#FFFF00"],
     ]);
+  });
+
+  it("to and trail are carried, and trail belongs to TRAIL", () => {
+    const at = locationOf(player());
+    const trail = { target: at, color: "#FFD060", ticks: 20 };
+    expect(spawnParticle("TRAIL", at, 1, { to: player(), trail })).toMatchObject({
+      kind: "spawnParticle",
+      to: { kind: "player" },
+      trail,
+    });
+    expect(spawnParticles("FLAME", at, [[0, 0, 0]], { to: player() })).toMatchObject({
+      to: { kind: "player" },
+    });
+    expect(
+      animateParticles("FLAME", at, circleCurve(1), { frames: 2, points: 2, to: player() }).filter(
+        (s) => "to" in s,
+      ),
+    ).toHaveLength(2);
+    expect(spawnParticle("FLAME", at)).not.toHaveProperty("to");
+    expect(() => spawnParticle("TRAIL", at)).toThrow(RangeError);
+    expect(() => spawnParticle("FLAME", at, 1, { trail })).toThrow(RangeError);
+    expect(() => spawnParticle("TRAIL", at, 1, { trail: { ...trail, ticks: 0 } })).toThrow(
+      RangeError,
+    );
+    expect(() => spawnParticle("TRAIL", at, 1, { trail: { ...trail, color: "red" } })).toThrow(
+      RangeError,
+    );
+    expect(() => spawnParticle("TRAIL", at, 1, { trail: { ...trail, color: "red" } })).toThrow(
+      /trail color must be/,
+    );
+    expect(() => spawnParticle("TRAIL", at, 1, { trail: { ...trail, ticks: 1.5 } })).toThrow(
+      RangeError,
+    );
+    // A TRAIL needs its own target, so the per-point builders refuse it.
+    expect(() => spawnParticles("TRAIL", at, [[0, 0, 0]])).toThrow(RangeError);
+    expect(() => particleShape("TRAIL", at, circleCurve(1))).toThrow(RangeError);
+    expect(() => animateParticles("TRAIL", at, circleCurve(1), { frames: 2 })).toThrow(RangeError);
   });
 
   it("animation options validate", () => {

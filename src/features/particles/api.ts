@@ -1,4 +1,4 @@
-import type { LocationExprInput, Stmt } from "../../ast.js";
+import type { Expr, LocationExprInput, Stmt } from "../../ast.js";
 import { withLoc } from "../../builder.js";
 import { wait } from "../control/api.js";
 import { offsetLocation } from "../world/api.js";
@@ -71,6 +71,16 @@ export interface DustStyle {
   size?: number;
 }
 
+/** Where a "TRAIL" particle goes, and how it looks. */
+export interface TrailStyle {
+  /** The place it glides to, in a straight line. The same place as the spawn keeps it where it is. */
+  target: LocationExprInput;
+  /** The color as a "#RRGGBB" hex string. */
+  color: string;
+  /** How long it takes, and lasts, in ticks: a whole number, 1 or more. */
+  ticks: number;
+}
+
 /** The optional settings of spawnParticle beyond name, place and count. */
 export interface SpawnParticleOptions {
   /** Dust color/size, applied only when the particle is "DUST" (ignored otherwise). */
@@ -90,6 +100,10 @@ export interface SpawnParticleOptions {
    * call (no spread).
    */
   spread?: number;
+  /** Who sees it: a player or a list of players. Absent, everyone near the place. */
+  to?: Expr;
+  /** The flight of a "TRAIL" particle, which needs one; not allowed for another particle. */
+  trail?: TrailStyle;
 }
 
 function requireMotion(value: number, what: string): number {
@@ -101,9 +115,9 @@ function requireMotion(value: number, what: string): number {
 
 const DUST_COLOR_PATTERN: RegExp = /^#[0-9a-fA-F]{6}$/;
 
-function requireDustColor(color: string): string {
+function requireDustColor(color: string, what = "dust color"): string {
   if (typeof color !== "string" || !DUST_COLOR_PATTERN.test(color)) {
-    throw new RangeError(`dust color must be a "#RRGGBB" hex string, got ${String(color)}`);
+    throw new RangeError(`${what} must be a "#RRGGBB" hex string, got ${String(color)}`);
   }
   return color;
 }
@@ -138,7 +152,19 @@ export function spawnParticle(
   if (count !== undefined && (typeof count !== "number" || !Number.isFinite(count))) {
     throw new RangeError(`particle count must be a finite number, got ${String(count)}`);
   }
-  const dust = options.dust;
+  const { dust, trail } = options;
+  if ((name === "TRAIL") !== (trail !== undefined)) {
+    throw new RangeError(
+      name === "TRAIL"
+        ? "a TRAIL particle needs the trail option: { target, color, ticks }"
+        : `the trail option is for the TRAIL particle, not ${name}`,
+    );
+  }
+  if (trail !== undefined && (!Number.isInteger(trail.ticks) || trail.ticks < 1)) {
+    throw new RangeError(
+      `trail ticks must be a whole number, 1 or more, got ${String(trail.ticks)}`,
+    );
+  }
   return withLoc({
     kind: "spawnParticle",
     particle: name,
@@ -150,6 +176,16 @@ export function spawnParticle(
           ...(dust.size !== undefined ? { dustSize: requireDustSize(dust.size) } : {}),
         }
       : {}),
+    ...(trail !== undefined
+      ? {
+          trail: {
+            target: trail.target,
+            color: requireDustColor(trail.color, "trail color"),
+            ticks: trail.ticks,
+          },
+        }
+      : {}),
+    ...(options.to !== undefined ? { to: options.to } : {}),
     // Speed and spread travel together: giving only one still
     // fills the other's plain-call default — speed 1 for ordinary
     // particles, 0 for "DUST" (whose engine-supplied dust spawn
@@ -182,6 +218,8 @@ export interface SpawnParticlesOptions {
   speed?: number;
   /** Random spread around each point, per axis (a Gaussian standard deviation). */
   spread?: number;
+  /** Who sees them: a player or a list of players. Absent, everyone near the place. */
+  to?: Expr;
 }
 
 /**
@@ -219,6 +257,12 @@ function spawnParticlesNode(
   options: SpawnParticlesOptions = {},
 ): Stmt {
   const name = requireParticleName(particle);
+  if (name === "TRAIL") {
+    throw new RangeError(
+      '"TRAIL" needs its own target per particle, so spawnParticles/particleShape/' +
+        "animateParticles cannot spawn it — use spawnParticle with the trail option",
+    );
+  }
   if (!Array.isArray(points) || points.length === 0) {
     throw new RangeError("spawnParticles needs at least one point");
   }
@@ -263,6 +307,7 @@ function spawnParticlesNode(
     points: baked,
     ...(count !== undefined ? { count } : {}),
     ...(checkedDust !== undefined ? { dust: checkedDust } : {}),
+    ...(options.to !== undefined ? { to: options.to } : {}),
     ...(options.speed !== undefined || options.spread !== undefined
       ? {
           particleSpeed: requireMotion(
@@ -382,6 +427,8 @@ const MAX_TOTAL_POINTS = 10000;
 
 /** The options shared by particleShape and animateParticles. */
 export interface ParticleStyleOptions {
+  /** Who sees it: a player or a list of players. Absent, everyone near the place. */
+  to?: Expr;
   /** Points sampled along the curve (default 32); ignored when the shape is a ready point list. */
   points?: number;
   /** Particles spawned at each point (default 1). */
@@ -559,6 +606,7 @@ function frameStatement(
       ...(hasDust ? { dust: dusts.map((d) => d ?? { color: "#FFFFFF" }) } : {}),
       speed: options.speed !== undefined ? requireMotion(options.speed, "particle speed") : 0,
       spread: options.spread !== undefined ? requireMotion(options.spread, "particle spread") : 0,
+      ...(options.to !== undefined ? { to: options.to } : {}),
     },
   );
 }
