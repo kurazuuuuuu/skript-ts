@@ -1,0 +1,90 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "e944c12a543db599aabaa3b81c9831f5807f639debc21ecb56171ffb52175537",
+  "summary": "`.github` の選定スクリプト (verify-suites / affected / plan)、日次の報告と時間取得のシェル、`verify.yml`、単体テスト、文書、振る舞いスイートの `// samples:` 行を確認しました。サンプルとスイートの対応は、旧 `SUITES_OF_SAMPLE` の分が宣言行に移されています。クリーンルーム・セキュリティ・.sk/エンジンの挙動に関わる問題や、Crit に当たる関所の緩みは確認できませんでした。主な指摘は、ボットのライブラリ変更時の「確かに使っている」の判定が mode と環境変数の条件しか見ておらず、本文の説明より少ないスイートになりうる点です。テストと CI はこちらでは実行しておらず、静的に読んだ結果です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "mode・env 以外の条件内の呼び出しを「確かに使う」と数える",
+      "detail": "`verify-suites.ts` の `conditional` は、スイートの本文に `mode` か `process.env` があるかしか見ません (125行目)。そのため `if (応答による条件) await bot.x()`、途中の `return` の後、呼ばれない関数の中の呼び出しも `does` に入ります。`ofLibrary` はその部品が確実に使われるとみなし、貪欲法でそのスイート1つだけを選ぶことがあります。\n\nこれは、本文の「条件の中や分割代入など、使っているかどうかが確かでない機能は、確かに使っているとはみなしません」と、`docs/verification{,.ja}.md` の「はっきりしないときは必ず多いほうを選ぶ」に食い違います。\n\nまた、`src/behavior.ts` と同じ PR でスイート A にこの形の呼び出しを足すと、部品の担当が A に移り、実際に使っているスイート B がその PR の検証から外れえます。ファイル冒頭の「Within one pull request that is no way around a suite」も成り立ちません。",
+      "failureScenario": "スイート A が `if (bot.messages.length > 99) await bot.clickChat(...)` のように実際には通らない呼び出しを持つと、`clickChat` を壊す変更で本当に使うスイート B が選ばれないことがあります。その場合は PR の検証が合格し、日次の実行まで気づけません。",
+      "file": ".github/scripts/verify-suites.ts",
+      "line": 197
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "読み取れない import があってもライブラリ変更の選定に反映されない",
+      "detail": "`unclear` が使われるのは `ofFile` だけです。`ofLibrary` と `using` (パック・認証情報) は、読めた本文だけで判断します。`readSuites` は `examples/behavior/` を再帰せずに読むため、サブフォルダの補助ファイルや変数の `import()` の先の呼び出しは、`may`・`does`・`text` に入りません。これは「読み切れなければ多く流す」という説明に反します。現状のスイートには該当するものは見当たりません。",
+      "failureScenario": "新しいスイートが `./helpers/x.js` の中だけで `bot.clickChat` を呼ぶと、`clickChat` を変える PR でそのスイートが選ばれないことがあります。",
+      "file": ".github/scripts/verify-suites.ts",
+      "line": 195
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "samples 宣言の誤りをテストが検出できない",
+      "detail": "以前はサンプルとスイートの対応が `.github/` にあり、変えるには人の確認が必要でした。また「reaches every suite from a sample」テストが、サンプルの無いスイートを `bottools` とワールドの2つに限っていました。\n\n今はこのテストが無くなり、`// samples: events3` を `// samples: none` や別の実在するサンプル名に書き換えても、単体テストは通ります。実際の fishing・http・gameplay などの対応を固定するテストもありません。本文は「レビューで見る必要があります」としていますが、このリポジトリの PR は人のレビューを通らずにマージされます。",
+      "failureScenario": "ある PR が `fishing.behavior.ts` の宣言を `// samples: none` に変えてマージされると、以後 `events3` サンプルを変える PR では fishing スイートが走りません。",
+      "file": "tests/verify-affected.test.ts",
+      "line": 112
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "JSDoc 形式の samples 行は黙って無視される",
+      "detail": "`samplesLine` と `misspelledSamples` は `//` か `/*` で始まる行しか見ません。ブロックコメント内の ` * samples: bank` は検出されません。同名のサンプルを持つスイートでは、テストも落ちずに追加の指定が無視されます。本文の「この行を読み取れないスイートはどのサンプルでも実行」と違います。",
+      "failureScenario": "`kit.behavior.ts` の先頭の JSDoc に ` * samples: bank` と書くと、`bank` サンプルの変更で kit スイートは走りません。",
+      "file": ".github/scripts/verify-suites.ts",
+      "line": 63
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 207265,
+    "outputTokens": 10123,
+    "durationMs": 69680
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          ".github",
+          "tests",
+          "docs",
+          "examples",
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 1263,
+        "files": [
+          ".github/scripts/verify-affected.ts",
+          ".github/scripts/verify-plan.ts",
+          ".github/scripts/verify-report.sh",
+          ".github/scripts/verify-suites.ts",
+          ".github/scripts/verify-times.sh",
+          ".github/workflows/verify.yml",
+          "tests/verify-affected.test.ts",
+          "tests/verify-split.test.ts",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "examples/behavior/actorsrestart.behavior.ts",
+          "examples/behavior/bottools.behavior.ts",
+          "examples/behavior/fishing.behavior.ts",
+          "examples/behavior/fishing2.behavior.ts",
+          "examples/behavior/gameplay.behavior.ts",
+          "examples/behavior/http.behavior.ts",
+          "examples/behavior/loadorder1.behavior.ts",
+          "examples/behavior/mundosk-border.behavior.ts",
+          "examples/behavior/worldcrash.behavior.ts",
+          "AGENTS.md"
+        ]
+      }
+    ]
+  }
+}
