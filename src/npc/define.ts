@@ -88,6 +88,10 @@ function stepsOf(
   to: NpcChoice["to"],
 ): readonly (readonly [CondLike | null, string])[] {
   if (to === null) return [];
+  // In a dialog the types do not know, for example from a file.
+  if (typeof to !== "string" && typeof to !== "function") {
+    throw new RangeError(`npc "${id}": ${where} needs the node to go on with, or null`);
+  }
   const steps = (typeof to === "string" ? [to] : to(player())).map((step) =>
     typeof step === "string" ? ([null, step] as const) : step,
   );

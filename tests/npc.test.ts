@@ -209,6 +209,10 @@ describe("defineNpc", () => {
     expect(() => loose({ Hello: hello }, ["Hello"])).toThrow('invalid node name "Hello"');
     expect(() => loose({ hello, lost: hello })).toThrow('nothing leads to "lost"');
     expect(() => loose({ hello, late: hello }, ["hello", "late"])).toThrow("open can only end");
+    const lacking = { ...hello, choices: { yes: { label: "[Yes]" } as never } };
+    expect(() => loose({ hello: lacking })).toThrow(
+      'npc "smith": the choice "yes" in "hello" needs the node to go on with, or null',
+    );
     const Yes = { label: "[Yes]", to: null };
     expect(() => loose({ hello: { ...hello, choices: { Yes } } })).toThrow('choice name "Yes"');
     expect(() => loose({ hello: { ...hello, choices: {} } })).toThrow(RangeError);
