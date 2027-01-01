@@ -16,6 +16,8 @@
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
   投射物の命中、スニーク、精錬、移動などは
   [英語版](reference/events.md)だけにあります
+- [入れ物の中身](reference/containers.ja.md) — エンダーチェスト、
+  インベントリのアイテムの一覧、バンドルとシュルカーボックス
 - [区域](reference/areas.ja.md) — 名前つきの箱と、その出入り
 - [右クリックと左クリック](reference/clicks.ja.md) — 両手、空への
   クリック、手の指定
@@ -49,13 +51,17 @@
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
 - [ワールド操作と周期イベント](reference/world.ja.md)
+- [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに
+  裏で読み込む(エンジン専用)
 - [範囲をまとめて変える](reference/fill-blocks.ja.md) — 1 つの文で多くの
   ブロックを変える(エンジン専用)
+- [ワールドボーダー](reference/world-border.ja.md) — 大きさと中心、時間をかけた変更
 - [ワールドペイント](reference/paint.ja.md) — 形状とフィル
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
 - [チャットの選択肢](reference/choices.ja.md) — 押して答える文字(エンジン専用)
+- [NPC](reference/npcs.ja.md) — 会話するキャラクター(エンジン専用)
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による
   演出、ダストの色と大きさ
 - [音と音楽](reference/audio.ja.md)

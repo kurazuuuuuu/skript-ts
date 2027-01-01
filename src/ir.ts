@@ -104,7 +104,7 @@ export function isEngineOnlyScript(script: Script): boolean {
   return containsEngineOnly(toIr(script));
 }
 
-/** Serialize a Script to the exact IR JSON text written to `.ir.json` files. */
+/** Serialize a Script to the exact IR JSON text written to `.ir.json` files. No indentation: the engine parses it, and baked data (e.g. particle points) should stay small. */
 export function emitIr(script: Script): string {
-  return JSON.stringify(toIr(script), null, 2) + "\n";
+  return JSON.stringify(toIr(script)) + "\n";
 }
