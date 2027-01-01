@@ -1,0 +1,52 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "03da4502e5c05abc1ea563d28c2f31b61cb33a061187643bb7cdacb8a69b738f",
+  "summary": "エンジンのボスバーと持ち物の変更、追加された例と振る舞いテスト、文書を、周りのエンジンコードや builder・エミッタと照らして確認し、Crit・Major・Minor に当たる問題は見つかりませんでした。`.sk` の出力は変わっておらず、golden やテストを緩める変更もありません。本文には `handletexts` を Skript と `verify --engine` の両方で通した記録があります (この判定では実行結果そのものは確認していません)。既存の問題として、`setBossBarTitle` はコメントでは値なしなら何もしないとされていますが、`renderText` を通すため実際には書き込みが起きます。また `InventoriesFeature.createChestInventory` のコメント「だれも見ていなくても `nameOf` でタイトルが読める」は、今回の `inventoryTitle` の変更で実態と合わなくなりました (このファイルは差分の外です)。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "holderText の追加で formatNumber の Javadoc がずれた",
+      "detail": "新しい `holderText` が、`/** Whole numbers print without a fraction ... */` と `formatNumber` の説明コメントの間に入りました。数の表示についてのコメントが `holderText` の直前に残り、Javadoc が 2 つ並んでいます。`holderText` をこの行より上に移すか、古い行を `formatNumber` の側へ戻してください。",
+      "failureScenario": "次にこのコードを読むエージェントが、数の表示の説明を `holderText` のものと取り違える可能性があります。挙動への影響はありません。",
+      "file": "engine/src/main/java/net/krz/skriptts/Texts.java",
+      "line": 335
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 305342,
+    "outputTokens": 7612,
+    "durationMs": 53885
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 247,
+        "files": [
+          "examples/behavior/handletexts.behavior.ts",
+          "examples/handletexts.ts",
+          "engine/src/main/java/net/krz/skriptts/BossbarsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/ItemsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/Values.java",
+          "docs/changelog/handle-texts.md",
+          "docs/reference/items.ja.md",
+          "docs/reference/items.md",
+          "docs/reference/titles-and-boss-bars.ja.md",
+          "docs/reference/titles-and-boss-bars.md"
+        ]
+      }
+    ]
+  }
+}
