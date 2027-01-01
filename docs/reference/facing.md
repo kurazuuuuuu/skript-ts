@@ -22,7 +22,8 @@ the real Skript 2.17.1: both runtimes give the same numbers.
   straight down.
 - Both take an entity, a player or a location. A location made with
   `location()` reads 0. A block that faces somewhere, like a chest or a piston,
-  reads that direction, and any other block 0 (the pitch of a block that faces
+  reads that direction, and any other block 0, also
+  a standing sign, a banner or a head (the pitch of a block that faces
   sideways is written `-0`, and is equal to 0). For anything else there is no value.
 
 ## Fall distance
