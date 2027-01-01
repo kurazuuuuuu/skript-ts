@@ -1,0 +1,73 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "0b364e829cf98e5e8c0115f05b51dbd7c9bfb2bb0189ddc50443369e275c9428",
+  "summary": "NPC・クエスト・ボスを src/addons/ に移し、import を公開の入口に切り替える差分を確認しました。changedBy から changedVariables への移動と requireReadyItem の書き換えは、読んだ限り判定条件が同じです。equals は公開の入口でも builder.ts の同じ関数で、loc.ts の除外パス、package.json の exports、古いパスの参照にも問題は見つかりませんでした。tests の変更は import とコメントの追従で期待値は緩んでおらず、古い import を残さない点も本文の説明と一致します。lint の overrides が実際に効くかと verify の結果は、この環境では実行して確かめていません。指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 236783,
+    "outputTokens": 4440,
+    "durationMs": 33256
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "root",
+          "tests",
+          "examples",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 603,
+        "files": [
+          "src/addons/boss/define.ts",
+          "src/addons/boss/index.ts",
+          "src/addons/npc/created.ts",
+          "src/addons/npc/define.ts",
+          "src/addons/npc/index.ts",
+          "src/addons/quest/define.ts",
+          "src/addons/quest/index.ts",
+          "src/addons/quest/reward.ts",
+          "src/callbacks.ts",
+          "src/cli/missing-definitions.ts",
+          "src/cli/project.ts",
+          "src/index.ts",
+          "src/loc.ts",
+          "docs/changelog/game-addons.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/addons.ja.md",
+          "docs/reference/addons.md",
+          "docs/reference/bosses.ja.md",
+          "docs/reference/bosses.md",
+          "docs/reference/combining.ja.md",
+          "docs/reference/combining.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "docs/reference/quests.ja.md",
+          "docs/reference/quests.md",
+          "package.json",
+          "vite.config.ts",
+          "tests/boss.test.ts",
+          "tests/missing-definitions.test.ts",
+          "tests/npc.test.ts",
+          "tests/quest.test.ts",
+          "examples/actordisplays.ts",
+          "examples/adventure.ts",
+          "examples/boss.ts",
+          "examples/bossrules.ts",
+          "examples/npc.ts",
+          "examples/quest.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
