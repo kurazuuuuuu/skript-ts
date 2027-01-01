@@ -5,7 +5,11 @@ export default defineConfig({
   // Oxfmt (via `vp fmt`). Options follow the Prettier-compatible
   // defaults; the codebase is written in that style (double quotes,
   // semicolons, trailing commas), so only deviations are normalized.
-  fmt: {},
+  fmt: {
+    // .ir.json fixtures are the exact compact output of emitIr();
+    // formatting them would re-add the indentation the IR drops.
+    ignorePatterns: ["tests/fixtures/*.ir.json"],
+  },
   // tools/ai-review is a separate package with its own vitest config
   // and test settings (`pnpm --dir tools/ai-review test`).
   test: {
