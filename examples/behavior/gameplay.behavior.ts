@@ -291,6 +291,31 @@ export default defineBehavior(async (t) => {
     await waitNew(bot, m, "break blocked for GameBot", 8000);
     await t.sleep(300);
     expectBlock(bot, cx - 1, cy - 1, cz, "dirt");
+
+    // Blocks with no item form (a potted allium, a wall torch): the
+    // break event has no event-item value for them (probed against
+    // the real Skript 2.17.1 — it reports <none>, never a mapped item
+    // like the torch of a wall torch), and the handler must still run
+    // and cancel the break. On the engine before the fix, building
+    // the event-item threw ("POTTED_ALLIUM isn't an item") before any
+    // handler ran, so the block broke anyway; Skript never threw.
+    await t.console(`setblock ${cx - 1} ${cy - 1} ${cz} potted_allium`);
+    m = bot.messages.length;
+    await Promise.race([bot.digAt(cx - 1, cy - 1, cz).catch(() => undefined), t.sleep(6000)]);
+    bot.stopDigging();
+    await waitNew(bot, m, "break blocked for GameBot", 8000);
+    await t.sleep(300);
+    expectBlock(bot, cx - 1, cy - 1, cz, "potted_allium");
+
+    // The wall torch hangs on the stone to its north (the ring set
+    // above), facing the bot.
+    await t.console(`setblock ${cx - 1} ${cy - 1} ${cz} wall_torch[facing=south]`);
+    m = bot.messages.length;
+    await Promise.race([bot.digAt(cx - 1, cy - 1, cz).catch(() => undefined), t.sleep(6000)]);
+    bot.stopDigging();
+    await waitNew(bot, m, "break blocked for GameBot", 8000);
+    await t.sleep(300);
+    expectBlock(bot, cx - 1, cy - 1, cz, "wall_torch");
   } finally {
     bot.disconnect();
   }

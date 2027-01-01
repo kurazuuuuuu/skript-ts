@@ -38,8 +38,13 @@ final class ItemsFeature extends Feature {
                 int amount = (int) num(stmt.get("amount"));
                 if (mat == null) {
                     logger.warning("skript-ts: unknown item '" + stmt.get("itemName") + "' in give effect");
-                } else if (amount > 0) {
+                } else if (amount > 0 && (mat.isItem() || mat.isAir())) {
                     target.getInventory().addItem(new ItemStack(mat, amount));
+                } else if (amount > 0) {
+                    // A name with no item form (a potted plant, a wall
+                    // torch, ...) cannot be built as a stack; warn and
+                    // give nothing rather than throw out of the handler.
+                    logger.warning("skript-ts: '" + stmt.get("itemName") + "' in give effect has no item form");
                 }
             }
             cont.run();

@@ -49,8 +49,11 @@ final class BlockEventsFeature extends Feature implements Listener {
         // Skript's break event-item is the broken block in item
         // form, not the tool in hand (verified live against the
         // real Skript: digging grass while holding a sword still
-        // reported the block, "grass block").
-        ctx.eventItem = new ItemStack(event.getBlock().getType());
+        // reported the block, "grass block"). A block whose material
+        // has no item form (a potted plant, a wall torch, fire, ...)
+        // reports no event-item at all — blockItem never throws, so
+        // the handlers (and cancelling the break) always run.
+        ctx.eventItem = blockItem(event.getBlock().getType());
         ctx.cancellable = event;
         engine.fireEvent("blockBreak", ctx, false);
     }

@@ -42,7 +42,7 @@ final class SmeltingFeature extends Feature implements Listener {
         // setSmeltedItem).
         Engine.Ctx ctx = new Engine.Ctx();
         ctx.eventBlock = event.getBlock();
-        ctx.eventItem = new ItemStack(event.getBlock().getType());
+        ctx.eventItem = blockItem(event.getBlock().getType());
         ctx.smeltSource = normalizeItem(event.getSource() == null ? null : event.getSource().clone());
         ctx.smeltEvent = event;
         ctx.cancellable = event;

@@ -75,7 +75,7 @@ final class ResourcePacksFeature extends Feature implements Listener {
             String baseItem = (String) expr.get("baseItem");
             if (baseItem == null) return null;
             Material material = Material.matchMaterial(baseItem);
-            if (material == null) return null;
+            if (material == null || (!material.isItem() && !material.isAir())) return null;
             ItemStack stack = new ItemStack(material, 1);
             ItemMeta meta = stack.getItemMeta();
             if (meta != null) {

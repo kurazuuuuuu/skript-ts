@@ -21,6 +21,7 @@ import {
   onDamage,
   onLeftClick,
   onRightClick,
+  or,
   param,
   player,
   returnValue,
@@ -41,7 +42,9 @@ import {
 // both hands via toolOf(player()) / offHandToolOf(player()) —
 // in a break, event-item is the broken block in item form,
 // never the tool in hand. Entirely core constructs, so
-// it runs under both runtimes: dirt cannot be broken and stone
+// it runs under both runtimes: dirt cannot be broken (nor a potted
+// allium or a wall torch — blocks whose material has no item form, so
+// their break has no event-item to build) and stone
 // cannot be placed (both are cancelled), clicks are announced, and
 // damage is reported — ShieldBot takes no damage at all and
 // HalfBot takes half.
@@ -57,7 +60,11 @@ export const gameplayScript: Script = script(
   defineFunction("entityLabel", [param("e", "entity")], "text", [returnValue(fmt(localVar("e")))]),
   onBlockBreak([
     ifElse(
-      equals(typeOf(eventBlock()), item("dirt")),
+      or(
+        equals(typeOf(eventBlock()), item("dirt")),
+        equals(typeOf(eventBlock()), item("potted allium")),
+        equals(typeOf(eventBlock()), item("wall torch")),
+      ),
       [broadcast(fmt("break blocked for ", player())), cancelEvent()],
       [
         broadcast(
