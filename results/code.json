@@ -1,0 +1,33 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "fdce664421c87cb8e5fa4c1769bbd29dc00e256bbb07b471c15d90f54a612a34",
+  "summary": "`examples/sharpsk.ts` に18・22ティック後の知らせを足し、動作テストで届いた順番を確かめる変更で、指摘はありません。期待する順番はエンジンの `Timers.java` (20ティックごとの共有タスク) と合っています。タイマーを作ったタイミングがずれても順番は変わらず、`passTicks(90)` は最後の知らせまでを含みます。一時停止と停止の確認は待つティック数が以前と同じ (8・48・8・68) で、知らせの文言も `tick demo` の件数に混ざらないため、関所は緩んでいません。`tests/sharpsk.test.ts` の更新は足したハンドラに対応しています。本文のとおり、タイマーが addon に移った後の版での verify 結果はまだ無く、`Verify (Skript + engine)` で確かめる必要があります。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 78285,
+    "outputTokens": 2867,
+    "durationMs": 21158
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 60,
+        "files": [
+          "examples/behavior/sharpsk.behavior.ts",
+          "examples/sharpsk.ts",
+          "tests/sharpsk.test.ts"
+        ]
+      }
+    ]
+  }
+}
