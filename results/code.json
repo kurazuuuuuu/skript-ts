@@ -1,0 +1,62 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "282560cad8da89edbfb81567a340fc0c3555f0a2a6ca6e54ac984baa02318568",
+  "summary": "`Variables.java` の差分と周辺コード、`SkriptTsPlugin.onDisable`、追加テスト、英日の `docs/engine` を確認し、Crit に当たる問題は見つかりませんでした。テストは追加だけで関所は緩んでおらず、前の版が残す `tmp-final-<store>-<generation>` も名前の末尾の数字で読めます。英語版と日本語版の文書は、20 秒と 1 秒の待ちについて実装と合っています。指摘は、短い待ちでも停止中には積み重なること、再有効化時の弱さが本文の説明より広いこと、直接書きの経路で写しの削除条件が変わったことの 3 件です。テストと verify は実行しておらず、本文の報告を読んだだけです。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "停止中の 1 秒の待ちは変更のたびに積み重なる",
+      "detail": "一度期限が切れた後も、`save()` は呼ばれるたびに最大 `stuckSaveTimeoutMillis`（1 秒）待ちます。実行中の書き込みがあれば、その待ちと自分の書き込みの待ちで最大 2 秒です。停止中はスケジューラがタスクを拒むため、`requestSave()` が変更のたびに `save()` を呼び、`onDisable` の `engine.programEnds()` 中の変更もこれに当たります。最初の最大 40 秒に 1 回ごとの待ちが加わるので、本文の「待ちが重ならない」は成り立たず、変更が約 20 回で 60 秒に達します。呼び出しのたびに固まる daemon スレッドも増えます。",
+      "failureScenario": "ファイルシステムが応答しない状態で停止し、終了時の処理が変数を 25 回変えると、40 秒に約 24 秒が足されて Paper の watchdog（既定 60 秒）を超えます。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 651
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "再有効化後、旧インスタンスが新しい内容を上書きしうる",
+      "detail": "削除した `newestStoreByFile` は、旧インスタンスの書き込みがファイルを置き換えることも防いでいました。今の `isSuperseded` は自インスタンスの世代しか見ず、`replaceLock` もインスタンスごとです。そのため、旧インスタンスの最新の書き込み（停止時に待ちを打ち切ったもの）が後から戻ると、新インスタンスが保存した内容を古い内容で置き換えます。PR の本文が意図的な弱さとして挙げるのは一時ファイルの衝突だけで、この上書きには触れていません。`docs/engine.md` と `docs/engine.ja.md` にも制限の記述がありません。",
+      "failureScenario": "ファイルシステムが固まった状態でプラグインを無効にし、同じクラスのまま再有効化して変数を保存した後に旧い書き込みが戻ると、`variables.json` が古い内容に戻り、次の起動で新しい変更が失われます。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 885
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "直接書きが追い越された場合に写しが残るようになった",
+      "detail": "変更前は、同じインスタンス内では `supersededByNewerStore()` が false なので、`direct || !supersededByNewerStore()` は常に真で、写しは必ず消えていました。今は `if (direct)` のため、`writeDirectly` が追い越されて false を返すと写しが残ります。本文は固まっていないときの挙動を変えず、#308 の 2 つ目は見送るとしているので、意図した変更かを確かめてください。意図していなければ、無条件の `deleteQuietly(tmp)` にすると元の挙動になります。",
+      "failureScenario": "置き換えられないファイルで、`move` の失敗と直接書きの間に新しい `save()` が始まると、古い内容の `variables.json.tmp*` が次の読み込みか片付けまで残ります。",
+      "file": "engine/src/main/java/net/krz/skriptts/Variables.java",
+      "line": 942
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 105442,
+    "outputTokens": 6049,
+    "durationMs": 41722
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 230,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/tests/VariablesSaveTest.java",
+          "docs/engine.ja.md",
+          "docs/engine.md"
+        ]
+      }
+    ]
+  }
+}
