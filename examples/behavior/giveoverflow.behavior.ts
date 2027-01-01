@@ -180,6 +180,41 @@ export default defineBehavior(async (t) => {
       );
     }
     await bot.expectInventoryItem("diamond_sword");
+
+    // Phase two: plain give() into the same full bags. Unlike
+    // giveItem under the engine, what does not fit vanishes
+    // in BOTH runtimes — no drop, no held sword (the docs
+    // state this difference; feedback #3 measured the engine
+    // side).
+    await t.console("clear PrizeBot");
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if ((await bot.inventoryItemInfo("diamond_sword", 300)) === null) break;
+      await t.console("clear PrizeBot");
+      await t.sleep(300);
+    }
+    await t.console("tp PrizeBot 500 -60 500");
+    await t.sleep(1000);
+    bot.chat("/fillbags");
+    await bot.waitForMessage(/fillbags: done/);
+    await bot.expectInventoryItem("dirt");
+    await sweep();
+    bot.chat("/giveplain");
+    await bot.waitForMessage(/giveplain: done/);
+    let plainDropped = 0;
+    const plainDeadline = Date.now() + 1500;
+    while (Date.now() < plainDeadline) {
+      plainDropped = Math.max(plainDropped, bot.countEntities("item"));
+      await t.sleep(50);
+    }
+    if (plainDropped !== 0) {
+      throw new Error(
+        `${t.mode} mode: plain give() must vanish, saw ${plainDropped} dropped item(s)`,
+      );
+    }
+    if ((await bot.inventoryItemInfo("diamond_sword", 500)) !== null) {
+      throw new Error("plain give() sword is in the inventory despite a full inventory");
+    }
+    await t.console("clear PrizeBot");
   } finally {
     bot.disconnect();
   }

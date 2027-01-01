@@ -140,6 +140,10 @@ describe("preview of fillBlocks", () => {
   it("leaves a block that is the same already, and what is around it, alone", () => {
     const lone = blocks(run([box("oak fence", false)]));
     expect(blocks(run([box("oak fence", false), box("oak fence")]))).toEqual(lone);
+    const joined = blocks(run([box("oak fence")]));
+    const again = t.fillBlocks(at(0, 64, 0), at(0, 64, 0), t.item("oak fence"));
+    expect(joined).not.toEqual(lone);
+    expect(blocks(run([box("oak fence"), again]))).toEqual(joined);
   });
 
   it("notes what is outside the build height and skips what is over the limit", () => {

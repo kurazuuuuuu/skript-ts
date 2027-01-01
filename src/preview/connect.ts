@@ -47,6 +47,19 @@ function joins(self: BlockState, family: Family, other: BlockState, facing: Dire
   return isFullCube(other);
 }
 
+const JOINTS: ReadonlySet<string> = new Set(["north", "south", "east", "west", "up"]);
+
+/** Whether a state is another one that has only been joined to its neighbours. */
+export function isJoined(map: VoxelMap, id: number, lone: number): boolean {
+  const { states } = map.palette;
+  const state = states[id] as BlockState;
+  return (
+    familyOf(state.name) !== null &&
+    state.name === (states[lone] as BlockState).name &&
+    Object.keys(state.props).every((name) => JOINTS.has(name))
+  );
+}
+
 /**
  * Settle connections around a block that was just written: its
  * neighbours look at it again and, when `self`, it looks at them. A
