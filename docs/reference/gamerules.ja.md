@@ -40,6 +40,8 @@ set(localVar("cramming"), gameRuleOf("maxEntityCramming")),
   名前が変わりましたが、旧コマンド名もここでは使えます。測ったところ:
   `disableRaids` は正規のルール `raids` と逆向きで(`disableRaids: true` は
   `raids: false` と読みます)、`doFireTick` は整数ルール
-  `fire_spread_radius_around_player` の上にある真偽値の見方です
-  (`true` と書くとそのルールを 128 にし、数では何も起きません)。
+  `fire_spread_radius_around_player` の上にある真偽値の見方です。
+  そのルールが 0 以外なら(3 でも 128 でも)`true` と読み、0 では
+  `false` と読みます。`true` と書くとそのルールを 128 に、`false` と
+  書くと 0 にし、数では何も起きません。
   正規の名前は `/gamerule` コマンド自身のものです。

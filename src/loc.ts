@@ -5,19 +5,15 @@ import type { SourceLoc } from "./ast.js";
 const LIB_FILE = /(?:^|[/\\])(?:api|audio-api|loc|extension)\.(?:ts|js)$/;
 
 /**
- * The library's other builder files. Users have files of these names
- * too, so they are told apart by their place: as a path, and as the
- * path of a file:// URL (the same except on Windows).
+ * The library's other builder files, as OS paths. Users have files of
+ * these names too, so they are told apart by their place.
  */
 const LIB_BUILDERS: readonly string[] = [
   "./features/",
   "./addons/",
   "./builder.ts",
   "./builder.js",
-].flatMap((name) => {
-  const url = new URL(name, import.meta.url);
-  return [fileURLToPath(url), decodeURIComponent(url.pathname)];
-});
+].map((name) => fileURLToPath(new URL(name, import.meta.url)));
 
 /**
  * Captures the user source location that called a builder function.
@@ -38,11 +34,11 @@ export function captureLoc(): SourceLoc | undefined {
     if (m === null) continue;
     let file = m[1] as string;
     if (file.startsWith("file://")) {
-      file = file.slice("file://".length);
       try {
-        file = decodeURIComponent(file);
+        // The OS path: on Windows this turns /C:/... into C:\...
+        file = fileURLToPath(file);
       } catch {
-        // Keep the already-stripped path if decoding fails.
+        // Not a file URL we can convert; keep it as it is.
       }
     }
     if (file.startsWith("node:")) continue;

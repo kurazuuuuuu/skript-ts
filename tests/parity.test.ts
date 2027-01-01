@@ -8,7 +8,7 @@ import { emit } from "../src/emit.js";
 import { emitIr } from "../src/ir.js";
 import { readCatalog } from "../tools/parity/catalog.js";
 import { styledText } from "../tools/parity/chat.js";
-import { compare, readable, type Known } from "../tools/parity/compare.js";
+import { compare, readable, type Difference, type Known } from "../tools/parity/compare.js";
 import { NOT_CALLED, VOLATILE } from "../tools/parity/config.js";
 import { KNOWN } from "../tools/parity/known.js";
 import { buildProgram } from "../tools/parity/program.js";
@@ -136,5 +136,129 @@ describe("parity: the known differences", () => {
     const flat = (file: string): string =>
       readFileSync(join(root, file), "utf8").replace(/\s+/g, " ");
     expect(flat(doc)).toContain(says);
+  });
+
+  const entry = (says: string): Known => {
+    const found = KNOWN.find((known) => known.says === says);
+    if (found === undefined) throw new Error(`no known entry: ${says}`);
+    return found;
+  };
+  const difference = (
+    probe: Pick<Difference["probe"], "kind" | "name" | "form">,
+    inputs: Record<string, string>,
+    skript: string,
+    engine: string,
+  ): Difference => ({
+    probe: {
+      command: "parity1",
+      number: 1,
+      section: "expr",
+      rows: ["-"],
+      columns: ["-"],
+      fields: {},
+      ...probe,
+    },
+    inputs,
+    skript,
+    engine,
+  });
+
+  it.each([
+    ["grass block", "=grass block|<none>|2147483647 grass blocks"],
+    ["chest block", "=chest|<none>|2147483647 chests"],
+  ])("checks the engine value and type of an infinite %s", (base, engine) => {
+    const infinite = entry("An infinite amount of a block is `0 airs` in Skript");
+    const probe = {
+      kind: "itemWithAmount",
+      name: "itemWithAmount(base, amount)",
+      form: "variable" as const,
+    };
+    const good = difference(probe, { base, amount: "1/0" }, "=air|<none>|0 airs", engine);
+    expect(infinite.matches(good)).toBe(true);
+    expect(infinite.matches({ ...good, engine: engine.replace("2147483647", "0") })).toBe(false);
+    expect(infinite.matches({ ...good, engine: engine.replace(/^=[^|]+/, "=air") })).toBe(false);
+    expect(infinite.matches({ ...good, skript: "=dirt|<none>|0 airs" })).toBe(false);
+  });
+
+  it("checks the engine name and missing custom name of the crafting grid", () => {
+    const crafting = entry("prints `<lang:container.crafting>` in Skript");
+    const nameProbe = { kind: "nameOf", name: "nameOf(target)", form: "variable" as const };
+    const customProbe = {
+      kind: "customNameOf",
+      name: "customNameOf(target)",
+      form: "variable" as const,
+    };
+    const inputs = { target: "player's inventory" };
+    const name = difference(
+      nameProbe,
+      inputs,
+      "=<none>|<none>|<lang:container.crafting>",
+      "=<none>|<none>|Crafting",
+    );
+    expect(crafting.matches(name)).toBe(true);
+    expect(crafting.matches({ ...name, engine: "=<none>|<none>|<lang:container.crafting>" })).toBe(
+      false,
+    );
+    expect(crafting.matches({ ...name, engine: "=<none>|<none>|Chest" })).toBe(false);
+    expect(crafting.matches({ ...name, engine: "=text|<none>|Crafting" })).toBe(false);
+    expect(crafting.matches({ ...name, inputs: { target: "dirt" } })).toBe(false);
+
+    const custom = difference(customProbe, inputs, "=<none>|<none>|<lang:container.crafting>", "-");
+    expect(crafting.matches(custom)).toBe(true);
+    expect(
+      crafting.matches({ ...custom, engine: "=<none>|<none>|<lang:container.crafting>" }),
+    ).toBe(false);
+
+    const nameText = difference(
+      { ...nameProbe, form: "text" },
+      inputs,
+      "=<none>|<none>|<<lang:container.crafting>>",
+      "=<none>|<none>|<Crafting>",
+    );
+    expect(crafting.matches(nameText)).toBe(true);
+    expect(crafting.matches({ ...nameText, engine: "=<none>|<none>|Crafting" })).toBe(false);
+
+    const customText = difference(
+      { ...customProbe, form: "text" },
+      inputs,
+      "=<none>|<none>|<<lang:container.crafting>>",
+      "=<none>|<none>|<<none>>",
+    );
+    expect(crafting.matches(customText)).toBe(true);
+    expect(crafting.matches({ ...customText, engine: "-" })).toBe(false);
+  });
+
+  it.each([
+    ["variable", "=chest inventory|<none>|inventory of <none>"],
+    ["direct", "=chest inventory|<none>|inventory of <none>"],
+    ["text", "=<none>|<none>|<inventory of <none>>"],
+  ] as const)(
+    "checks the engine chest inventory when Skript ends the script (%s)",
+    (form, engine) => {
+      const chest = entry("while Skript ends the script there");
+      const probe = { kind: "chestInventory", name: "chestInventory(rows)", form };
+      const good = difference(probe, { rows: "0" }, "!", engine);
+      expect(chest.matches(good)).toBe(true);
+      expect(
+        chest.matches({
+          ...good,
+          engine: engine.replace("inventory of <none>", "inventory of Alex"),
+        }),
+      ).toBe(false);
+      expect(chest.matches({ ...good, engine: "=text|<none>|inventory of <none>" })).toBe(false);
+      expect(chest.matches({ ...good, skript: "-" })).toBe(false);
+    },
+  );
+
+  it('checks the engine text and stack of item("3 dirt")', () => {
+    const item = entry("Skript reads `3 stone` as a stack of 3");
+    const probe = { kind: "item", name: 'item() "3 dirt"', form: "variable" as const };
+    const good = difference(probe, {}, "=dirt|<none>|3 dirts", "=<none>|<none>|3 dirt");
+    expect(item.matches(good)).toBe(true);
+    expect(item.matches({ ...good, engine: "=text|<none>|3 dirt" })).toBe(false);
+    expect(item.matches({ ...good, engine: "=<none>|<none>|3 dirts" })).toBe(false);
+    expect(item.matches({ ...good, engine: "=dirt|<none>|3 dirts" })).toBe(false);
+    expect(item.matches({ ...good, skript: "=dirt|<none>|3 dirt" })).toBe(false);
+    expect(item.matches({ ...good, probe: { ...good.probe, name: 'item() "stone"' } })).toBe(false);
   });
 });

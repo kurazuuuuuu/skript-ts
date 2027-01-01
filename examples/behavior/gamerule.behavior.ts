@@ -66,9 +66,13 @@ export default defineBehavior(async (t) => {
       "disableRaids: false",
       "raids: true",
       "doFireTick: true",
+      "fire_spread_radius_around_player: 3",
+      "doFireTick: true",
       "fire_spread_radius_around_player: 128",
       "doFireTick: true",
       "fire_spread_radius_around_player: 128",
+      "doFireTick: false",
+      "fire_spread_radius_around_player: 0",
     );
 
     await expectRun("grwrite", "maxEntityCramming: 24", "advance_time: false", "unknown: <none>");
@@ -77,6 +81,7 @@ export default defineBehavior(async (t) => {
     // false once at start; doDaylightCycle is the same rule).
     await t.console("gamerule advance_time false");
     await t.console("gamerule max_entity_cramming 24");
+    await t.console("gamerule fire_spread_radius_around_player 128");
     bot.disconnect();
   }
 });
