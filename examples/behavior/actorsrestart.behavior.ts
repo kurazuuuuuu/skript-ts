@@ -1,6 +1,8 @@
 import { defineBehavior } from "../../src/behavior.js";
 import { actorServer, expect, HAG, SMITH } from "./actorserver.js";
 
+// samples: actors
+
 // Actors (examples/actors.ts): nothing of them stays in the world, also
 // after a crash. Nor does a chunk that unloads for a moment leave a
 // second body.

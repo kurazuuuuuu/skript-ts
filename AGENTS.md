@@ -102,8 +102,11 @@ of `tools/ai-review` run on GitHub in any case. Notes for agents:
   to ten of them itself, counting both modes together (five suites in
   both modes are ten); a longer plan it leaves to CI, and says so.
   Run the push in the background.
-- A new sample or suite whose names do not match needs an entry in
-  `.github/scripts/verify-affected.ts`; a unit test says so.
+- A new suite needs no entry anywhere. When its name is not that of the
+  sample it drives, it names the samples in a line `// samples: a, b`
+  (`none` for one without a sample); a unit test says so. Only a sample
+  that no suite drives needs an entry, in
+  `.github/scripts/verify-affected.ts`.
 - Write the pull request body to a file first and push with
   `PR_BODY_FILE=<file> git push`; without a body the AI review is
   left to GitHub. Later pushes read the open pull request. For a new

@@ -1,5 +1,7 @@
 import { defineBehavior, type BehaviorBot } from "../../src/behavior.js";
 
+// samples: loadorder2
+
 // Load order across scripts (feedback B4): two scripts handle
 // the same chat event at the same priority, each appending
 // its name to a shared list. The append order is the merged

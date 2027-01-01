@@ -4,38 +4,43 @@ import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildProject } from "../src/cli/project.js";
 import {
-  BOT_SUITES,
   changedKinds,
-  CREDENTIAL_SUITES,
+  chosenSuites,
   effectOfPath,
   type EngineSources,
   featuresOf,
+  LOAD_ONLY,
+  type Mode,
   MODES,
   ModePlan,
   needsComparison,
   MODULE_FEATURES,
-  PACK_SUITES,
   planDependencies,
   planEmitted,
   planJava,
   REWRITTEN_KINDS,
   sameJava,
   SMOKE_SUITES,
-  SUITES_OF_SAMPLE,
   suitesOfSample,
-  WORLD_SUITES,
 } from "../.github/scripts/verify-affected.js";
+import { libraryParts, partsUsed, Suites } from "../.github/scripts/verify-suites.js";
 
 const root = join(import.meta.dirname, "..");
 const behaviorDir = join(root, "examples/behavior");
 const engineDir = join(root, "engine/src/main/java/net/krz/skriptts");
-const suites = new Set(
-  readdirSync(behaviorDir)
-    .filter((name) => name.endsWith(".behavior.ts"))
-    .map((name) => basename(name, ".behavior.ts")),
+const files = new Map(
+  readdirSync(behaviorDir).map((name) => [name, readFileSync(join(behaviorDir, name), "utf8")]),
 );
-const suiteSource = (name: string): string =>
-  readFileSync(join(behaviorDir, `${name}.behavior.ts`), "utf8").replace(/\/\/.*/g, "");
+const samples = new Set(
+  readdirSync(join(root, "examples"))
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => basename(name, ".ts")),
+);
+const suites = new Suites(files, samples);
+const library = readFileSync(join(root, "src/behavior.ts"), "utf8");
+/** The suites of this repository with files added or replaced. */
+const suitesWith = (added: Record<string, string>): Suites =>
+  new Suites(new Map([...files, ...Object.entries(added)]), samples);
 const engine: EngineSources = new Map(
   readdirSync(engineDir)
     .filter((name) => name.endsWith(".java"))
@@ -74,96 +79,151 @@ afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 describe("samples and suites", () => {
   it("knows the suites of every sample", () => {
     const unknown = [...programs.keys()].filter((name) => suitesOfSample(name, suites) === null);
-    expect(unknown, "add a suite, or an entry to SUITES_OF_SAMPLE").toEqual([]);
+    expect(unknown, "add a suite, or an entry to LOAD_ONLY").toEqual([]);
+    expect(LOAD_ONLY.filter((name) => !programs.has(name))).toEqual([]);
   });
 
-  it("reaches every suite from a sample", () => {
-    const reached = new Set([...programs.keys()].flatMap((name) => suitesOfSample(name, suites)));
-    const missed = [...suites].filter((name) => !reached.has(name)).sort();
-    // These have no sample; the rules for paths run them.
-    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(["bottools", ...WORLD_SUITES]);
-    expect(BOT_SUITES).toContain("bottools");
+  it("knows the samples of every suite", () => {
+    expect(suites.undeclared(), 'add a line "// samples: <names>" to the suite').toEqual([]);
+    const named = [...files].flatMap(([file, source]) =>
+      (/^\/\/ samples: (.+)$/m.exec(source)?.[1] ?? "none")
+        .split(", ")
+        .map((sample) => [file, sample] as const),
+    );
+    expect(named.filter(([, sample]) => sample !== "none" && !samples.has(sample))).toEqual([]);
+  });
+
+  it("finds the suites of a sample, whatever they are called", () => {
+    expect(suites.ofSample("actors")).toEqual(["actors", "actorsrestart"]);
+    expect(suites.ofSample("env")).toEqual(["http"]);
+    expect(suites.ofSample("events3")).toEqual(["events3", "fishing", "fishing2"]);
+    expect(suites.ofSample("worldmap")).toEqual(["worldcrash", "worldmap"]);
+    expect(suites.ofSample("bottools")).toEqual([]);
+  });
+
+  it("runs a suite that names no sample for every sample", () => {
+    for (const source of ["", "// samples: kti\n", "// samples:\n"]) {
+      const more = suitesWith({ "another.behavior.ts": source });
+      expect(more.undeclared()).toEqual(["another"]);
+      expect(suitesOfSample("kit", more)).toEqual(["another", "kit"]);
+      expect(suitesOfSample("spawn", more)).toEqual(["another"]);
+      // It does not stand in for the suite that a sample lacks.
+      expect(suitesOfSample("brandnew", more)).toBeNull();
+    }
+    const declared = suitesWith({ "another.behavior.ts": "// samples: kit, bank\n" });
+    expect(declared.ofSample("kit")).toEqual(["another", "kit"]);
+    expect(declared.ofSample("gui")).toEqual(["gui"]);
   });
 
   it("runs a suite for a change to what it imports", () => {
     // The library itself is judged by its output, the bot library by
-    // BOT_SUITES, and how the CLI runs a server by SMOKE_SUITES.
+    // what covers it, and how the CLI runs a server by SMOKE_SUITES.
     const general = ["src/index.ts", "src/behavior.ts", "src/cli/server.ts"];
     const missed: string[] = [];
-    for (const name of suites) {
-      const imports = suiteSource(name).matchAll(/from "(\.\.?\/[^"]+)\.js"/g);
-      for (const [, path] of imports) {
-        const file = `${join("examples/behavior", path as string).replaceAll("\\", "/")}.ts`;
-        if (general.includes(file)) continue;
-        const effect = effectOfPath(file);
-        const runs = effect.kind === "suites" && effect.suites.includes(name);
-        if (!runs && effect.kind !== "all") missed.push(`${name}: ${file}`);
+    for (const [file, source] of files) {
+      for (const [, path] of source.matchAll(/from "(\.\.?\/[^"]+)\.js"/g)) {
+        const imported = `${join("examples/behavior", path as string).replaceAll("\\", "/")}.ts`;
+        const users = suites.importing(imported);
+        if (file.endsWith(".behavior.ts")) expect(users).toContain(basename(file, ".behavior.ts"));
+        if (general.includes(imported)) continue;
+        const effect = effectOfPath(imported);
+        if (effect.kind === "all") continue;
+        const runs =
+          effect.kind === "suites"
+            ? chosenSuites(imported, effect.suites, "engine", suites, library)
+            : [];
+        for (const name of users) {
+          if (runs !== null && !runs.includes(name)) missed.push(`${name}: ${imported}`);
+        }
       }
     }
     expect(missed, "add a rule to PATH_RULES").toEqual([]);
   });
 
-  it("lists only samples and suites that exist", () => {
-    expect(Object.keys(SUITES_OF_SAMPLE).filter((name) => !programs.has(name))).toEqual([]);
-    const named = [
-      ...Object.values(SUITES_OF_SAMPLE).flat(),
-      ...Object.values(PACK_SUITES).flat(),
-      ...SMOKE_SUITES,
-      ...BOT_SUITES,
-      ...CREDENTIAL_SUITES,
-    ];
-    expect(named.filter((name) => !suites.has(name))).toEqual([]);
+  it("follows helpers that import helpers, and runs everything for an unused one", () => {
+    const helper = "examples/behavior/deep.ts";
+    const more = suitesWith({
+      "deep.ts": "export const deep = 1;",
+      "shallow.ts": 'export { deep } from "./deep.js";',
+      "one.behavior.ts": 'import {\n  deep,\n} from "./shallow.js";',
+      "two.behavior.ts": 'const { deep } = await import("./deep.js");',
+      "three.behavior.ts": '// import "./deep.js"',
+    });
+    expect(more.importing(helper)).toEqual(["one", "two"]);
+    const chosen = (index: Suites) => chosenSuites(helper, "importing", "engine", index, library);
+    expect(chosen(more)).toEqual(["one", "two"]);
+    expect(chosen(suites)).toBeNull();
   });
 
-  it("lists every suite that looks into the pack or the credentials", () => {
-    const using = (text: string): string[] =>
-      [...suites].filter((name) => suiteSource(name).includes(text)).sort();
-    const pack = [...using("example.zip"), ...using("example.resourcepack.json")].sort();
-    expect(PACK_SUITES.engine).toEqual([...new Set(pack)]);
-    expect(CREDENTIAL_SUITES).toEqual(using("process.env.SKRIPTTS_CF_"));
+  it("finds the suites that look into the pack or the credentials", () => {
+    const credentials = (mode: Mode) => chosenSuites("x", "credentials", mode, suites, library);
+    expect(credentials("engine")).toEqual(["cfjournal", "cloudflare", "packdist"]);
+    expect(credentials("skript")).toEqual([]);
+    // For the pack, see planEmitted.
   });
 
-  it("covers the bot library as far as suites use it", () => {
-    const library = readFileSync(join(root, "src/behavior.ts"), "utf8");
-    const interfaces = new Map(
-      [...library.matchAll(/^export interface (\w+) \{\n([^]*?)^\}/gm)].map((m) => [
-        m[1] as string,
-        (m[2] as string).replace(/\/\*\*[^]*?\*\/|\/\/.*/g, ""),
-      ]),
-    );
-    const membersOf = (body: string): RegExpMatchArray[] => [
-      ...body.matchAll(/^ {2}(?:readonly )?(\w+)(?:\([^]*?\))?: ([^]*?);$/gm),
-    ];
-    // Each method, and each part of what it returns: two methods that
-    // return the same type fill it in with code of their own.
-    const parts: string[][] = [];
-    for (const [, method, type] of membersOf(interfaces.get("BehaviorBot") ?? "") as string[][]) {
-      parts.push([method as string]);
-      const fields = [...(type as string).matchAll(/(\w+): /g)].map((m) => m[1] as string);
-      for (const [name, body] of interfaces) {
-        if (!new RegExp(`\\b${name}\\b`).test(type as string)) continue;
-        fields.push(...membersOf(body).map((m) => m[1] as string));
-      }
-      parts.push(...fields.map((field) => [method as string, field]));
-    }
-    // What a suite is given besides bots.
-    const context = membersOf(interfaces.get("BehaviorContext") ?? "");
-    parts.push(...context.map((m) => [m[1] as string]));
+  it("lists only suites that exist", () => {
+    expect(SMOKE_SUITES.filter((name) => !suites.names().includes(name))).toEqual([]);
+  });
+});
+
+describe("the bot library", () => {
+  const parts = libraryParts(library);
+  /** What these suites use, themselves and in the helpers they import. */
+  const usedBy = (names: readonly string[]): string[] => {
+    const used = names.flatMap((name) => {
+      const own = files.get(`${name}.behavior.ts`) as string;
+      const helpers = [...own.matchAll(/from "\.\/(\w[\w-]*)\.js"/g)].map((m) => `${m[1]}.ts`);
+      return [own, ...helpers.map((file) => files.get(file) as string)].flatMap((text) => [
+        ...partsUsed(parts, text.replace(/(^|\s)\/\/.*/gm, "")),
+      ]);
+    });
+    return [...new Set(used)].sort();
+  };
+  const engineOnly = (name: string): boolean =>
+    /^ {2}if \(t\.mode !== "engine"\) return;/m.test(files.get(`${name}.behavior.ts`) as string);
+
+  it("is read with its methods and the parts of what they return", () => {
     const names = parts.map((part) => part.join("."));
-    for (const name of ["waitForMessage", "position.x", "windowSlotItem.lore", "cursorItem.lore"]) {
+    for (const name of [
+      ...["waitForMessage", "position.x", "windowSlotItem.lore", "cursorItem.lore"],
+      ...["waitNew.msg", "clickChat.action", "javaPath", "waitUntil", "entityCount"],
+    ]) {
       expect(names).toContain(name);
     }
-    // As far as the text of a suite tells: it names both.
-    const usedBy = (among: Iterable<string>): string[] => {
-      const texts = [...among].map(suiteSource);
-      return parts
-        .filter((part) =>
-          texts.some((text) => part.every((name) => new RegExp(`\\.${name}\\b`).test(text))),
-        )
-        .map((part) => part.join("."));
-    };
-    expect(usedBy(suites)).toEqual(expect.arrayContaining(["windowSlotItem.lore", "javaPath"]));
-    expect(usedBy(BOT_SUITES)).toEqual(usedBy(suites));
+    expect(usedBy(suites.names())).toEqual(
+      expect.arrayContaining(["windowSlotItem.lore", "javaPath"]),
+    );
+    expect(() => libraryParts("export interface BehaviorBot {\n  a: string;\n}\n")).toThrow(
+      /BehaviorContext/,
+    );
+  });
+
+  it("is covered in each mode as far as suites use it", () => {
+    const all = suites.names();
+    expect(usedBy(suites.ofLibrary(library, "engine"))).toEqual(usedBy(all));
+    const inSkript = suites.ofLibrary(library, "skript");
+    expect(inSkript.filter(engineOnly)).toEqual([]);
+    expect(usedBy(inSkript)).toEqual(usedBy(all.filter((name) => !engineOnly(name))));
+  });
+
+  it("runs the suites about the library itself, and any that alone uses a part", () => {
+    expect(suites.ofLibrary(library, "skript")).toContain("bottools");
+    // The first use of a part, in a new suite or in a helper of one.
+    const unused = parts
+      .map((part) => part.join("."))
+      .filter((name) => !usedBy(suites.names()).includes(name) && !name.includes("."));
+    expect(unused).not.toEqual([]);
+    const call = `bot.${unused[0]}();`;
+    const added = (extra: Record<string, string>, mode: Mode): string[] =>
+      suitesWith(extra).ofLibrary(library, mode);
+    expect(added({ "another.behavior.ts": call }, "skript")).toContain("another");
+    expect(added({ "another.behavior.ts": `// ${call}` }, "skript")).not.toContain("another");
+    const shared = { "tool.ts": call, "another.behavior.ts": 'import "./tool.js";' };
+    expect(added(shared, "skript")).toContain("another");
+    const leaves = `  if (t.mode !== "engine") return;\n${call}`;
+    expect(added({ "another.behavior.ts": leaves }, "engine")).toContain("another");
+    expect(added({ "another.behavior.ts": leaves }, "skript")).not.toContain("another");
   });
 });
 
@@ -225,13 +285,12 @@ describe("effectOfPath", () => {
   });
 
   it("runs a set of suites for the bot library", () => {
-    expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: BOT_SUITES, modes: MODES });
+    expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: "library", modes: MODES });
   });
 
   it("runs everything for the server and for unknown paths", () => {
     for (const path of [
       ".github/scripts/verify-sandbox.sh",
-      "examples/behavior/helper.ts",
       "something/new.txt",
       "new.config.js",
     ]) {
