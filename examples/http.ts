@@ -2,8 +2,16 @@ import {
   broadcast,
   command,
   equals,
-  fileContents,
   fmt,
+  ifElse,
+  player,
+  script,
+  send,
+  str,
+} from "../src/index.js";
+import type { Script } from "../src/index.js";
+import { fileContents } from "../src/addons/files/index.js";
+import {
   httpBody,
   httpDownload,
   httpError,
@@ -12,14 +20,8 @@ import {
   httpOk,
   httpSavedPath,
   httpStatus,
-  ifElse,
   onHttpResponse,
-  player,
-  script,
-  send,
-  str,
-} from "../src/index.js";
-import type { Script } from "../src/index.js";
+} from "../src/addons/http/index.js";
 
 // HTTP builtin slice (phase 26). This script is engine-only: the
 // HTTP client lives in the skript-ts engine jar, so there is no .sk

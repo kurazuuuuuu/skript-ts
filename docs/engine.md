@@ -178,6 +178,8 @@ exercising anything). `examples/mundosk.ts` is the sample program.
 
 ### MundoSK slice 1: WebSocket client
 
+Import it from `skript-ts/addons/websockets`.
+
 WebSocket connections are named by a script-chosen id and live in
 the engine (backed by the JDK's `java.net.http.WebSocket`). Messages
 sent before the socket finishes opening are queued and flushed in
@@ -212,6 +214,8 @@ logging and only that one test times out.
 
 ### SharpSK slice 1: timers
 
+Import it from `skript-ts/addons/timers`.
+
 SharpSK's bulk is hooks into other plugins; its standalone headline
 feature is named countdown timers, reimplemented here on the Bukkit
 scheduler. A timer ticks once per second: the remaining time is
@@ -241,6 +245,8 @@ Verified by `examples/behavior/sharpsk.behavior.ts` (full countdown
 to completion, pause freezing the countdown, silent stop).
 
 ### skript-db slice 1: SQL data sources
+
+Import it from `skript-ts/addons/database`.
 
 A data source is a value: build one from a documented URL and keep
 it in a variable (`set(variable("sql"), dataSource(str("sqlite:data.db")))`),
@@ -290,6 +296,8 @@ here; SQLite is the verified path.
 
 ### skUtilities slice 1: the text file core
 
+Import it from `skript-ts/addons/files`.
+
 skUtilities is a GPL-3.0 addon, so — like the engine itself — this
 slice is a clean-room reimplementation from documented behavior
 only; no addon code was consulted. Its flagship area is file
@@ -337,6 +345,8 @@ network access, which this environment restricts from the server
 process, so they would be unverifiable here.
 
 ### Ersatz slice 1: PlaceholderAPI integration
+
+Import it from `skript-ts/addons/placeholders`.
 
 Ersatz is the PlaceholderAPI bridge for Skript; this slice
 reimplements that bridge inside the engine, clean-room from
@@ -399,6 +409,8 @@ sample answers the player's own name for `%skriptts_name%` and
 echoes every other identifier.
 
 ### Phase 26: HTTP requests and `env()` (a skript-ts original extension)
+
+Import it from `skript-ts/addons/http`.
 
 Original Skript has no HTTP client, so this slice is an original
 extension of skript-ts, shaped to fit the existing event and

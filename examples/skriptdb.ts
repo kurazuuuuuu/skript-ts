@@ -1,9 +1,6 @@
 import {
   argument,
   command,
-  dataSource,
-  dbExecute,
-  dbLastError,
   fmt,
   num,
   player,
@@ -14,6 +11,7 @@ import {
   variable,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { dataSource, dbExecute, dbLastError } from "../src/addons/database/index.js";
 
 // skript-db builtin slice (phase 8). This script is engine-only: SQL
 // data sources live in the skript-ts engine jar, so there is no .sk

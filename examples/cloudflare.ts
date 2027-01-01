@@ -1,20 +1,16 @@
 import {
   broadcast,
-  cfD1Query,
-  cfError,
-  cfId,
-  cfOk,
   command,
   equals,
   fmt,
   ifElse,
   num,
-  onCfResponse,
   script,
   str,
   variable,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { cfD1Query, cfError, cfId, cfOk, onCfResponse } from "../src/addons/cloudflare/index.js";
 
 // Cloudflare D1 builtin slice (M4 CF-1). This script is
 // engine-only: the Cloudflare client lives in the skript-ts engine

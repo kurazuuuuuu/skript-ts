@@ -3,20 +3,27 @@
 Part of the [supported subset](../reference.md).
 
 `skript-ts` itself has what every project can use: the forms of Skript and
-the parts to build with. What is made for one kind of game is an addon, with
-an entry of its own in the same package. There is nothing to install or to
-switch on.
+the parts to build with. What is made for one kind of game, or connects to
+something outside the server, is an addon, with an entry of its own in the
+same package. There is nothing to install or to switch on.
 
 ```ts
 import { give, script } from "skript-ts";
 import { defineNpc } from "skript-ts/addons/npc";
 ```
 
-| Import from              | What it has                |
-| ------------------------ | -------------------------- |
-| `skript-ts/addons/boss`  | [`defineBoss`](bosses.md)  |
-| `skript-ts/addons/npc`   | [`defineNpc`](npcs.md)     |
-| `skript-ts/addons/quest` | [`defineQuest`](quests.md) |
+| Import from                     | What it has                                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skript-ts/addons/boss`         | [`defineBoss`](bosses.md)                                                                                                                                        |
+| `skript-ts/addons/cloudflare`   | [R2 objects](cloudflare.md) and D1 queries: `cfR2Put`, `cfD1Query`, `onCfResponse`, ...                                                                          |
+| `skript-ts/addons/database`     | [SQL databases](../engine.md#skript-db-slice-1-sql-data-sources): `dataSource`, `dbExecute`, `dbLastError`                                                       |
+| `skript-ts/addons/files`        | [Text files](../engine.md#skutilities-slice-1-the-text-file-core): `fileWrite`, `fileContents`, ...                                                              |
+| `skript-ts/addons/http`         | [HTTP requests and environment variables](../engine.md#phase-26-http-requests-and-env-a-skript-ts-original-extension): `httpFetch`, `onHttpResponse`, `env`, ... |
+| `skript-ts/addons/npc`          | [`defineNpc`](npcs.md)                                                                                                                                           |
+| `skript-ts/addons/placeholders` | [PlaceholderAPI](../engine.md#ersatz-slice-1-placeholderapi-integration): `placeholderValue`, `onPlaceholderRequest`, ...                                        |
+| `skript-ts/addons/quest`        | [`defineQuest`](quests.md)                                                                                                                                       |
+| `skript-ts/addons/timers`       | [Named countdowns](../engine.md#sharpsk-slice-1-timers): `timerCreate`, `onTimerTick`, ...                                                                       |
+| `skript-ts/addons/websockets`   | [WebSocket connections](../engine.md#mundosk-slice-1-websocket-client): `wsConnect`, `onWsMessage`, ...                                                          |
 
 ## Writing one
 

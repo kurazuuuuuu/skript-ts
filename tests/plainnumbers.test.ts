@@ -12,7 +12,6 @@ import {
   defineFn,
   enchantSlot,
   eventInventory,
-  fileLine,
   firstChars,
   heal,
   healthOf,
@@ -23,7 +22,6 @@ import {
   loopTimes,
   num,
   offsetLocation,
-  onHttpResponse,
   onJoin,
   openGui,
   param,
@@ -52,7 +50,6 @@ import {
   str,
   substring,
   teleport,
-  timerCreate,
   variable,
   wait,
   withAmount,
@@ -60,6 +57,9 @@ import {
   emit,
   setBorderSize,
 } from "../src/index.js";
+import { fileLine } from "../src/addons/files/index.js";
+import { onHttpResponse } from "../src/addons/http/index.js";
+import { timerCreate } from "../src/addons/timers/index.js";
 
 // Plain JavaScript numbers in number slots (NumArg): the builder
 // normalizes a literal to the same { kind: "number", value } node

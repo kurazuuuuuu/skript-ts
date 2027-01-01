@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   broadcast,
-  cfD1Query,
-  cfError,
-  cfId,
-  cfOk,
   command,
   emit,
   emitIr,
@@ -12,11 +8,11 @@ import {
   fmt,
   ifElse,
   isEngineOnlyScript,
-  onCfResponse,
   script,
   str,
   variable,
 } from "../src/index.js";
+import { cfD1Query, cfError, cfId, cfOk, onCfResponse } from "../src/addons/cloudflare/index.js";
 import { builtinView } from "./builtin-view.js";
 import { welcomeScript } from "../examples/welcome.js";
 
