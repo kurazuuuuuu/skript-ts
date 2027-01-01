@@ -59,6 +59,7 @@ describe("build-time tables (feedback #8)", () => {
       ),
     ).toBe(
       "on load:\n" +
+        "    delete {-price::*}\n" +
         "    set {-price::bread} to 5\n" +
         "    set {-price::apple} to 3\n" +
         "\n" +
@@ -120,6 +121,43 @@ describe("build-time tables (feedback #8)", () => {
     expect(() => table("", { a: 1 })).toThrow(RangeError);
     expect(() => table("-price", { a: 1 })).toThrow(RangeError);
     expect(() => table("a::b", { a: 1 })).toThrow(RangeError);
+    expect(() => table("a b", { a: 1 })).toThrow(RangeError);
+    expect(() => table("a%b", { a: 1 })).toThrow(RangeError);
+    expect(() => table('a"b', { a: 1 })).toThrow(RangeError);
+  });
+
+  it("get() applies the entry-key rules to literal keys", () => {
+    expect(() => price.get("a:b")).toThrow(RangeError);
+    expect(() => price.get("a%b")).toThrow(RangeError);
+    expect(() => price.get(" lead")).toThrow(RangeError);
+    expect(() => price.get(Number.NaN)).toThrow(RangeError);
+    expect(() => price.get(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it("numeric keys emit in canonical form on both sides", () => {
+    const nums = table("nums", { "05": 1, "0.5": 2 });
+    expect(
+      emit(
+        script(
+          nums,
+          onJoin([
+            set(variable("a"), nums.get("05")),
+            set(variable("b"), nums.get(5)),
+            set(variable("c"), nums.get("0.50")),
+          ]),
+        ),
+      ),
+    ).toBe(
+      "on load:\n" +
+        "    delete {-nums::*}\n" +
+        "    set {-nums::5} to 1\n" +
+        "    set {-nums::0.5} to 2\n" +
+        "\n" +
+        "on join:\n" +
+        "    set {a} to {-nums::5}\n" +
+        "    set {b} to {-nums::5}\n" +
+        "    set {c} to {-nums::0.5}\n",
+    );
   });
 
   it("keys differing only by case (or numeric form) are a build error", () => {

@@ -21,8 +21,33 @@ function isBareSafeKey(key: string): boolean {
   return key !== "" && key.trim() === key && !/["%{}:]/.test(key);
 }
 
+/**
+ * The canonical numeric form of a key (whole numbers bare,
+ * others at most two decimals — the engine's indexSegment
+ * form): both stored entries and literal lookups are written
+ * in it, so "05", "5.0" and 5 all land on the same Skript
+ * index segment the engine computes.
+ */
+function formatCanonicalNumber(n: number): string {
+  if (Number.isFinite(n) && Number.isInteger(n) && Math.abs(n) < 1e15) {
+    return String(Math.trunc(n));
+  }
+  let formatted = n.toFixed(2);
+  if (formatted.includes(".")) {
+    formatted = formatted.replace(/0+$/, "").replace(/\.$/, "");
+  }
+  return formatted;
+}
+
+function canonicalBareKey(key: string): string {
+  const numeric = key.trim() === "" ? NaN : Number(key);
+  return Number.isFinite(numeric) ? formatCanonicalNumber(numeric) : key;
+}
+
 function indexText(key: string): string {
-  return isBareSafeKey(key) ? key : `%${emitValue({ kind: "string", value: key })}%`;
+  return isBareSafeKey(key)
+    ? canonicalBareKey(key)
+    : `%${emitValue({ kind: "string", value: key })}%`;
 }
 
 export const emitters: Emitters<Nodes> = {
@@ -38,9 +63,9 @@ export const emitters: Emitters<Nodes> = {
       // keys keep the wrapped form.
       const segment =
         e.key.kind === "string" && isBareSafeKey(e.key.value)
-          ? e.key.value
+          ? canonicalBareKey(e.key.value)
           : e.key.kind === "number"
-            ? String(e.key.value)
+            ? formatCanonicalNumber(e.key.value)
             : e.key.kind === "boolean"
               ? String(e.key.value)
               : `%${emitValue(e.key)}%`;
@@ -49,8 +74,13 @@ export const emitters: Emitters<Nodes> = {
     },
   },
   top: {
+    // The delete first matters across a script reload: memory
+    // variables survive it, so without it an entry removed
+    // from the table would keep reading under Skript while the
+    // engine (which reallocates its map per load) reads a miss.
     tableDef: (t, path) => [
       own("on load:", path, t.loc),
+      own("    delete {-" + t.name + "::*}" + "", path, t.loc),
       ...t.entries.map(([key, value]) =>
         own(
           `    set {-` + `${t.name}::${indexText(key)}}` + ` to ${emitValue(literalExpr(value))}`,

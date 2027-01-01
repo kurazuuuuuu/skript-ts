@@ -14,11 +14,17 @@ reads are typed from the entries (a number table reads as
 
 Include the handle — or its `.definition` — in `script()`:
 that is where the entries are stored, once. Under Skript the
-definition emits one `on load` trigger filling memory-only
-variables (`{-price::bread}` and friends, never saved), and
-each `get` is an indexed read of them; in the engine the
-definition allocates one map at load and each `get` reads
-through it. However often the table is read, the entries are
+definition emits one `on load` trigger that first deletes
+the whole `{-price::*}` list and then fills the memory-only
+variables (`{-price::bread}` and friends, never saved) —
+the delete keeps a reload faithful, since memory variables
+survive one and an entry removed from the table must stop
+reading — and each `get` is an indexed read of them; in the
+engine the definition allocates one map at load and each
+`get` reads through it. Define each table name once (names
+are case-insensitive storage): two scripts defining the
+same name share the Skript variables, while the engine
+keeps the first definition. However often the table is read, the entries are
 stored once — not once per lookup, as a `when` chain in
 front of every read would (measured on an 80-entry table
 with three lookups: 1,706 bytes of IR against 15,805 for the
@@ -36,6 +42,10 @@ whitespace, and keys containing `"`, `%`, `{`, `}` or `:`
 (those cannot be written as a variable index in the emitted
 `.sk` — a quoted colon key truncates at the colon under
 Skript, and a quoted key breaks inside message
-interpolations; both probed). Values must be finite scalars
-of one shared type. A missing key reads as no value, like
+interpolations; both probed). The same rules apply to
+literal keys passed to `get()`. Numeric keys are written in
+canonical form (`"05"` and `5` both address the `5` entry),
+matching the engine's index normalization. Table names
+reject whitespace and the same characters. Values must be
+finite scalars of one shared type. A missing key reads as no value, like
 an unset variable. `examples/table.ts` shows all of it.

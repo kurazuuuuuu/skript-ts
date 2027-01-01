@@ -79,10 +79,29 @@ function requireTableName(name: string): string {
       'table name must not start with "-": the prefix is added internally for its storage',
     );
   }
-  if (name.includes("::")) {
-    throw new RangeError(`table name must not contain "::": ${name}`);
+  if (/[\s"%{}:]/.test(name)) {
+    // The name becomes the {-name::key} storage prefix in the
+    // emitted .sk, where these characters break the variable
+    // name (a ":" truncates at the colon, quotes and % break
+    // message interpolations — probed on Skript 2.17.1).
+    throw new RangeError(`table name must not contain whitespace or any of "%{}:: ${name}`);
   }
   return name;
+}
+
+/** The build-time key rules, shared by entries and literal lookup keys. */
+function requireTableKey(tableName: string, key: string): void {
+  if (key === "") {
+    throw new RangeError(`table "${tableName}" must not have an empty key`);
+  }
+  if (key.trim() !== key) {
+    throw new RangeError(
+      `table "${tableName}": key must not have leading or trailing whitespace: ${JSON.stringify(key)}`,
+    );
+  }
+  if (/["%{}:]/.test(key)) {
+    throw new RangeError(`table "${tableName}": key must not contain ", %, {, } or :: ${key}`);
+  }
 }
 
 /**
@@ -112,22 +131,7 @@ export function table<V extends TableValue>(
   let valueType: TableValueType | undefined;
   const seen = new Map<string, string>();
   for (const [key, value] of pairs) {
-    if (key === "") {
-      throw new RangeError(`table "${validName}" must not have an empty key`);
-    }
-    if (key.trim() !== key) {
-      throw new RangeError(
-        `table "${validName}": key must not have leading or trailing whitespace: ${JSON.stringify(key)}`,
-      );
-    }
-    if (/["%{}:]/.test(key)) {
-      // These cannot be written as a variable index in the
-      // emitted .sk (a quoted literal breaks inside message
-      // interpolations and a bare ":" truncates at the colon —
-      // both probed on Skript 2.17.1), so the table refuses
-      // them at build time instead of mis-emitting.
-      throw new RangeError(`table "${validName}": key must not contain ", %, {, } or :: ${key}`);
-    }
+    requireTableKey(validName, key);
     const kind = typeof value;
     if (kind !== "string" && kind !== "number" && kind !== "boolean") {
       throw new TypeError(
@@ -161,6 +165,10 @@ export function table<V extends TableValue>(
     valueType: valueType as TableValueType,
   });
   const get = (key: string | number | Expr, fallback?: TableFallback<V> | Expr): TableResult<V> => {
+    if (typeof key === "string") requireTableKey(validName, key);
+    if (typeof key === "number" && !Number.isFinite(key)) {
+      throw new RangeError(`table "${validName}".get: the key must be a finite number`);
+    }
     const keyExpr = toExpr(key as Value);
     if (!isExprValue(keyExpr)) {
       throw new TypeError(
