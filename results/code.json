@@ -1,0 +1,68 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2655daeca2177865800f8eb5ee0e91ea4adf3be11e93e9eb8e36bc22395d5d2c",
+  "summary": "Crit に当たる問題は見つかりませんでした。エンジンの `relativeBlock`・`offsetLocation`・位置の `-0` 表示と、プレビューの同じ計算を周りのコード (`asLocation`・`blockCenter` など) と照らしました。整数の距離では変更前と同じブロックになり、英日の文書や追加した振る舞いテストの期待値とも合っています。`src` の変更はコメントだけで `.sk` の出力は変わらず、`## 確認したこと` には Skript とエンジンの両方の verify の結果があります。指摘は、本文で説明されていない parity 道具の変更と、古くなったコメントの 2 件です。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "本文に無い known.ts の GONE 判定の緩和が混ざっている",
+      "detail": "`tools/parity` に `Known.sometimes` を足し、`amountOf` の air block の既知の差分は、一致が 0 件でも `GONE` と出さないようにしています (`compare.ts`・`known.ts`・`run.ts`)。これは距離や位置の修正とは関係がなく、`## 概要` にも `## 合意したこと` にも説明がありません (手順書の「合意にない変更の追加」)。内容は `docs/reference/value-conversions.md` の「起動ごとに 0 か 1 が変わる」という記述とは合っています。",
+      "failureScenario": "この差分が将来本当に解消されても、parity の実行結果に `GONE` が出ず、`known.ts` に古い項目が残り続けます。",
+      "file": "tools/parity/known.ts",
+      "line": 79
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "relativeBlock の amount のコメントが実測と食い違う",
+      "detail": "`src/features/world/api.ts` のコメントは、変数が未設定のとき `.sk` 側は値なしになり、エンジンと食い違いうると書いています。一方、`WorldFeature.java` の新しいコメントは、数が無いときはブロックそのものになると実測済み (probed) だとしています。builder は数値しか受け付けないので、今の出力への影響はありません。",
+      "failureScenario": "後で amount に式を許す作業をするエージェントが、このコメントを読んで Skript の挙動を誤解します。",
+      "file": "src/features/world/api.ts",
+      "line": 160
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 124231,
+    "outputTokens": 4944,
+    "durationMs": 34844
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "engine",
+          "src",
+          "docs",
+          "tests",
+          "tools/parity"
+        ],
+        "mode": "diff",
+        "lines": 193,
+        "files": [
+          "examples/behavior/oddplaces.behavior.ts",
+          "examples/oddplaces.ts",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/WorldFeature.java",
+          "src/features/world/api.ts",
+          "src/preview/evaluate.ts",
+          "docs/changelog/relative-places.md",
+          "docs/reference/world.ja.md",
+          "docs/reference/world.md",
+          "tests/preview.test.ts",
+          "tests/verify-affected.test.ts",
+          "tools/parity/compare.ts",
+          "tools/parity/config.ts",
+          "tools/parity/known.ts",
+          "tools/parity/run.ts"
+        ]
+      }
+    ]
+  }
+}
