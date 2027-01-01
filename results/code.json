@@ -1,0 +1,70 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "1bd62621dd153cb4a591b971f1009b06856500f41344184ded13eaa70a202ed2",
+  "summary": "エンジン専用の新機能 tab-list(builder・AST・IR・TabListFeature・文書・例・テスト)を確認し、Crit・Major に当たるものは見つかりませんでした。4 種の IR ノードはエンジン側に対応する解釈があり、.sk エミッタは engine-only で拒否するので、.sk の出力は変わりません。文字は send などと同じ evalShown を通り、値なし・対象なし・負の順序の扱いは文書の記述と一致しています。英語と日本語の参照ドキュメントは両方更新されており、既存のテストや golden を緩める変更もありません。指摘は、共有ハーネス API の説明とテストの確認範囲に関する小さなもの 2 件です。サーバーでの動作と Paper API の実際の挙動は、この判定では実行して確かめていません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "値なしの setTabName が無変化かを確かめていない",
+      "detail": "/tabnovalue は、値なしの setTabName と、値なしのヘッダーを持つ setTabList を実行します。スイートが確かめるのは watchA.headers の件数と完了メッセージだけで、player_info の表示名が変わらないことは見ていません。文書の「名前に値がないときは何も変わらない」という決まりが、テストで固定されていません。",
+      "failureScenario": "エンジンが値なしの名前を空文字として playerListName に渡すように変わっても、tablist スイートは通ります。",
+      "file": "examples/behavior/tablist.behavior.ts",
+      "line": 328
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "playerInfoEntries は順序だけの更新を取りこぼす",
+      "detail": "src/behavior.ts に追加した playerInfoEntries() の説明は、クライアントが知らされる名前と一覧の順序を固定するのに十分だとしています。しかし tablist.behavior.ts の decodeOrderUpdates の説明によると、minecraft-data 1.21.11 はビット 6 と 7 を取り違えています。そのため順序だけの更新では、共有ハーネス側の listPriority が null になります。生バイトからの補いはスイート内にしかなく、この制限は API の説明に書かれていません。",
+      "failureScenario": "別のスイートが setTabOrder の後に playerInfoEntries() で listPriority を待つと、サーバーが正しく送っていてもタイムアウトします。「順序が届かないこと」を確かめる場合は、実装が壊れていても通ります。",
+      "file": "src/behavior.ts",
+      "line": 194
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 169261,
+    "outputTokens": 3724,
+    "durationMs": 27204
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "docs",
+          "engine",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 1111,
+        "files": [
+          "examples/behavior/tablist.behavior.ts",
+          "examples/tablist.ts",
+          "src/api.ts",
+          "src/behavior.ts",
+          "src/features/emitters.ts",
+          "src/features/nodes.ts",
+          "src/features/tab-list/api.ts",
+          "src/features/tab-list/ast.ts",
+          "src/features/tab-list/emit.ts",
+          "docs/changelog/tab-list.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/tab-list.ja.md",
+          "docs/reference/tab-list.md",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/TabListFeature.java",
+          "tests/fixtures/tablist.ir.json",
+          "tests/tab-list.test.ts"
+        ]
+      }
+    ]
+  }
+}
