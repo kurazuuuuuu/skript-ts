@@ -8,6 +8,10 @@ export const emitters: Emitters<Nodes> = {
   cond: {
     sprintStarts: "engine-only",
   },
+  stmt: {
+    setJoinMessage: "engine-only",
+    setQuitMessage: "engine-only",
+  },
   event: {
     join: () => "on join",
     firstJoin: () => "on first join",

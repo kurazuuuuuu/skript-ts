@@ -8,8 +8,8 @@ import type {
   TextExpr,
   TopLevel,
 } from "../../ast.js";
-import type { EventBody, EventOptions } from "../../builder.js";
-import { bodyOf, plainEvent, withLoc } from "../../builder.js";
+import type { EventBody, EventOptions, Value } from "../../builder.js";
+import { bodyOf, plainEvent, toExpr, withLoc } from "../../builder.js";
 import { eventBlock, eventItem } from "../event-values/api.js";
 import { eventInventory } from "../inventories/api.js";
 import { player } from "../values/api.js";
@@ -17,6 +17,26 @@ import { player } from "../values/api.js";
 /** Construct a chat message expression. */
 export function chatMessage(): TextExpr {
   return { kind: "chatMessage" } as TextExpr;
+}
+
+/**
+ * Construct a set-join-message statement (engine-only): replaces the
+ * "<name> joined the game" line that the server sends to everyone.
+ * null sends no line. A text with no value (an unset variable)
+ * changes nothing. It works in onJoin and onFirstJoin before any
+ * wait; anywhere else, functions included, it does nothing. The text
+ * goes through the same showing path as send.
+ */
+export function setJoinMessage(text: Value | null): Stmt {
+  return withLoc({ kind: "setJoinMessage", ...(text === null ? {} : { text: toExpr(text) }) });
+}
+
+/**
+ * Construct a set-quit-message statement (engine-only): like
+ * setJoinMessage, for the "<name> left the game" line, in onQuit.
+ */
+export function setQuitMessage(text: Value | null): Stmt {
+  return withLoc({ kind: "setQuitMessage", ...(text === null ? {} : { text: toExpr(text) }) });
 }
 
 // ---------------------------------------------------------------------------

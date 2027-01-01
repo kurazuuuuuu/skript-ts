@@ -1,9 +1,12 @@
 package net.krz.skriptts;
 
+import net.kyori.adventure.text.Component;
 import net.krz.skriptts.api.Extension;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
+
+import static net.krz.skriptts.Values.*;
 
 /**
  * One feature of the engine: it registers a handler for every node kind
@@ -55,6 +58,12 @@ abstract class Feature extends Evaluator {
 
     final Object evalShown(Map<String, Object> expr, Engine.Ctx ctx) {
         return engine.evalShown(expr, ctx);
+    }
+
+    /** A shown text as a component, or null when it has no value. */
+    final Component shownComponent(Object textNode, Engine.Ctx ctx) {
+        Object shown = evalShown(node(textNode), ctx);
+        return shown == null ? null : Texts.LEGACY.deserialize(Texts.stringify(shown));
     }
 
     final String shownText(Map<String, Object> text, Engine.Ctx ctx) {

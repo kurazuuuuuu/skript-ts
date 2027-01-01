@@ -3,7 +3,6 @@ package net.krz.skriptts;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
-import static net.krz.skriptts.Texts.*;
 import static net.krz.skriptts.Values.*;
 
 /**
@@ -77,12 +76,6 @@ final class TabListFeature extends Feature {
             }
             cont.run();
         });
-    }
-
-    /** A shown text as a component, or null when it has no value. */
-    private Component shownComponent(Object textNode, Engine.Ctx ctx) {
-        Object shown = evalShown(node(textNode), ctx);
-        return shown == null ? null : LEGACY.deserialize(stringify(shown));
     }
 
     private static Component orEmpty(Component component) {

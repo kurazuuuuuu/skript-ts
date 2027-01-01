@@ -1,6 +1,7 @@
 package net.krz.skriptts;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -27,6 +28,32 @@ final class PlayerEventsFeature extends Feature implements Listener {
     @Override
     void register(Kinds on) {
         on.expression("chatMessage", (expr, ctx) -> ctx.chatMessage);
+        // A message of no value (an unset variable) changes nothing;
+        // only a literal null, which leaves no text node, removes it.
+        // Anywhere but in the event itself there is nothing to set,
+        // and after a wait the server has already sent its line.
+        on.statement("setJoinMessage", (stmt, ctx, cont) -> {
+            if (ctx.connectionEvent instanceof PlayerJoinEvent event) {
+                if (stmt.get("text") == null) {
+                    event.joinMessage(null);
+                } else {
+                    Component message = shownComponent(stmt.get("text"), ctx);
+                    if (message != null) event.joinMessage(message);
+                }
+            }
+            cont.run();
+        });
+        on.statement("setQuitMessage", (stmt, ctx, cont) -> {
+            if (ctx.connectionEvent instanceof PlayerQuitEvent event) {
+                if (stmt.get("text") == null) {
+                    event.quitMessage(null);
+                } else {
+                    Component message = shownComponent(stmt.get("text"), ctx);
+                    if (message != null) event.quitMessage(message);
+                }
+            }
+            cont.run();
+        });
         on.condition("sprintStarts", (cond, ctx) ->
                 ctx.cancellable instanceof PlayerToggleSprintEvent event && event.isSprinting());
     }
@@ -35,13 +62,17 @@ final class PlayerEventsFeature extends Feature implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         engine.playerJoins(player);
-        engine.fireEvent("join", baseCtx(player), !player.hasPlayedBefore());
+        Engine.Ctx ctx = baseCtx(player);
+        ctx.connectionEvent = event;
+        engine.fireEvent("join", ctx, !player.hasPlayedBefore());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         engine.playerQuits(event.getPlayer());
-        engine.fireEvent("quit", baseCtx(event.getPlayer()), false);
+        Engine.Ctx ctx = baseCtx(event.getPlayer());
+        ctx.connectionEvent = event;
+        engine.fireEvent("quit", ctx, false);
     }
 
     @EventHandler
