@@ -1,4 +1,5 @@
 import type {
+  BossBarColorName,
   Cond,
   EntityExpr,
   EntityExprInput,
@@ -8,63 +9,76 @@ import type {
   Stmt,
   TopLevel,
   VariableExpr,
-} from "../ast.js";
-import { equals } from "../builder.js";
-import { requireOwnPlayer } from "../callbacks.js";
-import { actor, defineActor, isActor, removeActor, summonActor } from "../features/actors/api.js";
+} from "../../index.js";
 import {
+  actor,
+  add,
   addBossBarViewer,
-  bossBar,
-  removeBossBarViewer,
-  setBossBarColor,
-  setBossBarProgress,
-  type BossBarColorName,
-} from "../features/bossbars/api.js";
-import {
-  attacker,
-  damageAmount,
-  onDamage,
-  onDeath,
-  setDamage,
-  victim,
-} from "../features/combat-events/api.js";
-import {
   and,
-  greaterOrEqual,
-  greaterThan,
-  lessOrEqual,
-  lessThan,
-  not,
-  or,
-} from "../features/conditions/api.js";
-import { cancelEvent, typeOf } from "../features/event-values/api.js";
-import {
-  every,
-  ifElse,
-  loopPlayer,
-  loopPlayers,
-  stopIf,
-  stopTrigger,
-  unless,
-  when,
-} from "../features/control/api.js";
-import { setAttribute, setCustomName } from "../features/entities/api.js";
-import {
   asBossBar,
   asNum,
   asPlayer,
+  attacker,
+  bossBar,
   callStmt,
+  cancelEvent,
+  damageAmount,
+  defineActor,
   defineFunction,
+  deleteVar,
+  distanceBetween,
+  dividedBy,
+  equals,
+  every,
+  fmt,
+  giveItem,
+  greaterOrEqual,
+  greaterThan,
+  healthOf,
+  ifElse,
+  isActor,
+  isSet,
+  item,
+  lessOrEqual,
+  lessThan,
+  localVar,
+  location,
+  loopPlayer,
+  loopPlayers,
+  memoryList,
+  memoryVar,
+  minus,
+  not,
+  onDamage,
+  onDeath,
+  or,
   param,
-} from "../features/functions/api.js";
-import { giveItem, uuidOf, withAmount } from "../features/items/api.js";
-import { memoryList } from "../features/lists/api.js";
-import { dividedBy, minus, remainder, round, times } from "../features/math/api.js";
-import { distanceBetween } from "../features/mob-control/api.js";
-import { healthOf, setHealth } from "../features/player-state/api.js";
-import { fmt, item, str } from "../features/values/api.js";
-import { add, deleteVar, isSet, localVar, memoryVar, set } from "../features/variables/api.js";
-import { location, teleport, world } from "../features/world/api.js";
+  remainder,
+  removeActor,
+  removeBossBarViewer,
+  requireOwnPlayer,
+  round,
+  set,
+  setAttribute,
+  setBossBarColor,
+  setBossBarProgress,
+  setCustomName,
+  setDamage,
+  setHealth,
+  stopIf,
+  stopTrigger,
+  str,
+  summonActor,
+  teleport,
+  times,
+  typeOf,
+  unless,
+  uuidOf,
+  victim,
+  when,
+  withAmount,
+  world,
+} from "../../index.js";
 
 /** What a boss does again and again while a phase lasts. */
 export interface BossSkill<P extends string = string, K extends string = string> {

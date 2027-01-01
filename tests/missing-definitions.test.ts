@@ -11,9 +11,7 @@ import {
   callStmt,
   command,
   defineActor,
-  defineBoss,
   defineFunction,
-  defineQuest,
   isSet,
   player,
   script,
@@ -24,6 +22,8 @@ import {
   when,
 } from "../src/index.js";
 import type { Script, Stmt, TopLevel } from "../src/index.js";
+import { defineBoss } from "../src/addons/boss/index.js";
+import { defineQuest } from "../src/addons/quest/index.js";
 
 const quest = defineQuest("errand", {
   title: "Errand",
@@ -51,11 +51,13 @@ const missing = (...scripts: Script[]): string[] =>
 async function warningsOf(files: Record<string, string>): Promise<string[]> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "missing-definitions-")));
   try {
-    const api = JSON.stringify(pathToFileURL(resolve("src/index.ts")).href);
+    const from = (file: string): string => JSON.stringify(pathToFileURL(resolve(file)).href);
+    const imports =
+      `import { callStmt, defineFunction, onLoad, script } from ${from("src/index.ts")}; ` +
+      `import { defineNpc } from ${from("src/addons/npc/index.ts")};`;
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
-      const names = "callStmt, defineFunction, defineNpc, onLoad, script";
-      writeFileSync(join(dir, name), `import { ${names} } from ${api};\n${text}\n`);
+      writeFileSync(join(dir, name), `${imports}\n${text}\n`);
     }
     const build = { rootDir: dir, srcDir: dir, outDir: join(dir, "out"), ignore: [] };
     return (await buildProject(build)).warnings;

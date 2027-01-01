@@ -1,21 +1,16 @@
-import type {
-  Expr,
-  ItemExpr,
-  LocalVariableExpr,
-  LocationExpr,
-  Stmt,
-  VariableExpr,
-  VarTarget,
-} from "../ast.js";
-import { nodesOf } from "../callbacks.js";
-import { writtenArgs } from "../extension.js";
-import { whileLoop } from "../features/control/api.js";
-import { greaterThan } from "../features/conditions/api.js";
-import { dropItem } from "../features/entities/api.js";
-import { asItem } from "../features/functions/api.js";
-import { amountOf, setItemAmount, withAmount } from "../features/items/api.js";
-import { minus } from "../features/math/api.js";
-import { item } from "../features/values/api.js";
+import type { Expr, ItemExpr, LocalVariableExpr, LocationExpr, Stmt } from "../../index.js";
+import {
+  amountOf,
+  asItem,
+  changedVariables,
+  dropItem,
+  greaterThan,
+  item,
+  minus,
+  setItemAmount,
+  whileLoop,
+  withAmount,
+} from "../../index.js";
 
 const isLocal = (value: unknown, name?: string): boolean => {
   const { kind, name: actual } = value as { kind?: unknown; name?: unknown };
@@ -32,55 +27,13 @@ export function givenItem(stmt: Stmt, player: string): ItemExpr | null {
     : (stmt.item as ItemExpr);
 }
 
-/** The fields of a statement that can only hold a variable. */
-type VariableField<S> = {
-  [F in keyof S]-?: [NonNullable<S[F]>] extends [never]
-    ? never
-    : NonNullable<S[F]> extends VarTarget
-      ? F
-      : never;
-}[keyof S];
-
-/**
- * Whether a statement changes the variable in a field. The keys come
- * from the AST: a new statement with such a field does not compile
- * until it is listed here.
- */
-type Changes = {
-  readonly [S in Stmt as [VariableField<S>] extends [never] ? never : S["kind"]]: {
-    readonly [F in VariableField<S>]: boolean;
-  };
-};
-
-const CHANGES: Changes = {
-  addVar: { variable: true },
-  createBossBarSection: { target: true },
-  deleteVar: { target: true },
-  enchantItem: { target: true },
-  listAdd: { list: true },
-  listRemove: { list: true },
-  removeVar: { variable: true },
-  setItemAmount: { target: true },
-  setItemLore: { target: true },
-  setItemName: { target: true },
-  setItemTag: { target: true },
-  setVar: { variable: true },
-  textReplace: { target: true },
-};
-
-/** The names of the variables the statements change, as far as they show it: not inside functions they call. */
-function changedBy(stmts: readonly Stmt[]): ReadonlySet<string> {
-  const names = new Set<string>();
-  for (const node of nodesOf(stmts)) {
-    const fields = (CHANGES as Readonly<Record<string, Readonly<Record<string, boolean>>>>)[
-      node.kind
-    ];
-    for (const [field, changes] of Object.entries(fields ?? {})) {
-      if (changes) names.add((node[field] as VarTarget).name);
-    }
-    for (const { name } of writtenArgs(node as Parameters<typeof writtenArgs>[0])) names.add(name);
-  }
-  return names;
+/** The variables inside an expression. */
+function variablesIn(value: unknown): { kind: string; name: string }[] {
+  if (typeof value !== "object" || value === null) return [];
+  const { kind, name } = value as { kind?: unknown; name?: unknown };
+  const own = kind === "localVariable" || kind === "variable" || kind === "variableList";
+  const inner = Object.values(value).flatMap(variablesIn);
+  return own ? [{ kind, name: name as string }, ...inner] : inner;
 }
 
 /**
@@ -99,13 +52,10 @@ export function requireReadyItem(
   const fail = (message: string): never => {
     throw new RangeError(`quest "${id}": an item of the reward ${message}`);
   };
-  const changed = changedBy(before);
-  for (const node of nodesOf(given)) {
-    const isGlobal = node.kind === "variable" || node.kind === "variableList";
-    if (
-      (isLocal(node) && !isLocal(node, player)) ||
-      (isGlobal && changed.has((node as unknown as VariableExpr).name))
-    ) {
+  const changed = changedVariables(before);
+  for (const used of variablesIn(given)) {
+    const notReady = used.kind === "localVariable" ? used.name !== player : changed.has(used.name);
+    if (notReady) {
       fail(
         "cannot come from a variable the reward sets; " +
           "build it in place, for example with withName()",

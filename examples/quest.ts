@@ -4,7 +4,6 @@ import {
   asPlayer,
   attacker,
   command,
-  defineQuest,
   equals,
   fmt,
   give,
@@ -19,6 +18,7 @@ import {
   when,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { defineQuest } from "../src/addons/quest/index.js";
 
 // A quest: accept it, kill three zombies, report back. What the
 // commands do here is what the dialog of an NPC would run.

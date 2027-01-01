@@ -1,4 +1,5 @@
 import type { Script } from "../src/index.js";
+import { defineNpc } from "../src/addons/npc/index.js";
 import {
   actor,
   actorDisplay,
@@ -9,7 +10,6 @@ import {
   cmdArg,
   command,
   defineActor,
-  defineNpc,
   fmt,
   hideDisplay,
   isActor,

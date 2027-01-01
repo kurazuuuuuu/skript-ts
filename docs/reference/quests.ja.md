@@ -1,6 +1,7 @@
 # クエスト
 
-[対応サブセット](../reference.ja.md)の一部です。NPC やボスとつなぐ方法は、
+[対応サブセット](../reference.ja.md)の一部で、[addon](addons.ja.md) です。
+`skript-ts/addons/quest` から import します。NPC やボスとつなぐ方法は、
 [組み合わせて作る](combining.ja.md)にあります。
 
 `defineQuest(id, options)` でクエストを書きます。クエストは、プレイヤーが
@@ -9,7 +10,8 @@
 数えるかは、型が確かめます。
 
 ```ts
-import { asPlayer, attacker, defineQuest, fmt, give, onDeath, script, send } from "skript-ts";
+import { asPlayer, attacker, fmt, give, onDeath, script, send } from "skript-ts";
+import { defineQuest } from "skript-ts/addons/quest";
 
 const trial = defineQuest("smith_trial", {
   title: "鍛冶屋の試練",

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  type BossOptions,
-  defineBoss,
   emit,
   emitIr,
   give,
@@ -14,6 +12,7 @@ import {
   type TopLevel,
   when,
 } from "../src/index.js";
+import { type BossOptions, defineBoss } from "../src/addons/boss/index.js";
 import { bossScript } from "../examples/boss.js";
 
 const arena = { center: [0, 64, 0], radius: 10 } as const;
