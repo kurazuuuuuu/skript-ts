@@ -1,0 +1,73 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "94fcecc1f76033d461357221c32954a81ba054751a5ae35ec39ed3aeedc4ee74",
+  "summary": "回復・満腹度・疲労度のイベントと動きの条件について、TS の builder・AST・エンジン専用の登録、エンジン側の実装、文書、テストを照らしました。Crit に当たる問題は見つかりませんでした。新しいノード、イベント、`reasons` フィルタはエンジン専用として扱われ、`.sk` の出力は変わらず、既存のテストも緩められていません。指摘は、ろうそく付きケーキを食べた場合に `eatingFood()` が偽になる端のケース 1 件です。実サーバーと Bukkit の enum はこの判定では確かめておらず、`tests/fixtures/hunger.ir.json` と example の対応は差分の目視と CI のテストに任せています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "ろうそく付きケーキを食べると eatingFood() が偽になる",
+      "detail": "`HungerFeature.onCake` は、クリックしたブロックが `Material.CAKE` のときだけ「食べ始め」を記録します。バニラでは `CANDLE_CAKE` と色付きの `*_CANDLE_CAKE` も右クリックで 1 切れ食べられますが、`PlayerItemConsumeEvent` は起きず、`FoodLevelChangeEvent` の item もありません。そのため `ctx.eatingFood` は false になります。`docs/reference/hunger.md`（と `.ja.md`）の「ケーキでも真」という記述と食い違います。",
+      "failureScenario": "食事だけに代償を付けるスクリプトで、プレイヤーがろうそくを立てたケーキを食べると、満腹度は増えるのに `eatingFood()` が偽になり、代償を回避できます。",
+      "file": "engine/src/main/java/net/krz/skriptts/HungerFeature.java",
+      "line": 90
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 152769,
+    "outputTokens": 4758,
+    "durationMs": 32163
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "src",
+          "docs",
+          "engine",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1053,
+        "files": [
+          "examples/behavior/hunger.behavior.ts",
+          "examples/hunger.ts",
+          "src/api.ts",
+          "src/ast.ts",
+          "src/behavior.ts",
+          "src/builder.ts",
+          "src/emit-core.ts",
+          "src/features/emitters.ts",
+          "src/features/hunger/api.ts",
+          "src/features/hunger/ast.ts",
+          "src/features/hunger/emit.ts",
+          "src/features/nodes.ts",
+          "src/features/player-state/api.ts",
+          "src/features/player-state/ast.ts",
+          "src/features/player-state/emit.ts",
+          "docs/changelog/hunger.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/hunger.ja.md",
+          "docs/reference/hunger.md",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Features.java",
+          "engine/src/main/java/net/krz/skriptts/HungerFeature.java",
+          "engine/src/main/java/net/krz/skriptts/PlayerStateFeature.java",
+          "tests/fixtures/hunger.ir.json",
+          "tests/hunger.test.ts",
+          "tests/verify-affected.test.ts",
+          "skills/skript-ts/type-map.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
