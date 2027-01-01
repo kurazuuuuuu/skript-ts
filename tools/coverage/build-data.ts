@@ -237,16 +237,38 @@ function callsAssertingHelper(text: string, suiteText: string): boolean {
     if (semi > 0 && (brace < 0 || semi < brace)) {
       end = Math.min(end, semi + 1);
     } else if (brace >= 0) {
+      // Count braces outside strings and comments: an apostrophe in a
+      // comment must not start a "string" that swallows the close.
       let depth = 0;
       let quote = "";
+      let lineComment = false;
+      let blockComment = false;
       for (let i = brace; i < rest.length; i++) {
         const ch = rest[i] as string;
+        const next = rest[i + 1] ?? "";
         if (quote) {
           if (ch === "\\") i++;
           else if (ch === quote) quote = "";
           continue;
         }
-        if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+        if (blockComment) {
+          if (ch === "*" && next === "/") {
+            blockComment = false;
+            i++;
+          }
+          continue;
+        }
+        if (lineComment) {
+          if (ch === "\n") lineComment = false;
+          continue;
+        }
+        if (ch === "/" && next === "/") {
+          lineComment = true;
+          i++;
+        } else if (ch === "/" && next === "*") {
+          blockComment = true;
+          i++;
+        } else if (ch === '"' || ch === "'" || ch === "`") quote = ch;
         else if (ch === "{") depth++;
         else if (ch === "}" && --depth === 0) {
           end = Math.min(end, i + 1);
@@ -254,7 +276,17 @@ function callsAssertingHelper(text: string, suiteText: string): boolean {
         }
       }
     }
-    if (/\bthrow\b/.test(rest.slice(0, end))) return true;
+    // Comments are not code: a "throw" mentioned in one is not a throw.
+    if (
+      /\bthrow\b/.test(
+        rest
+          .slice(0, end)
+          .replace(/\/\/[^\n]*/g, "")
+          .replace(/\/\*[\s\S]*?\*\//g, ""),
+      )
+    ) {
+      return true;
+    }
   }
   return false;
 }

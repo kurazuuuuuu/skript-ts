@@ -157,6 +157,25 @@ describe("evidence matching (synthetic suites)", () => {
       'await say(mark, "protected thing");',
     ].join("\n");
     expect(evidenceFound(ev(`await say(mark, "protected thing");`), oneLineAsserting)).toBe(true);
+    // An apostrophe in a comment inside the definition must not hide
+    // its closing brace (and let a later unrelated throw vouch for it).
+    const commentedInput = [
+      "const tp = (place: string) => {",
+      "  // don't throw this away",
+      "  bot.chat(place);",
+      "};",
+      'try { throw new Error("later"); } catch { }',
+      'await tp("somewhere");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await tp("somewhere");`), commentedInput)).toBe(false);
+    const commentedAsserting = [
+      "const say = async (m: number) => {",
+      "  // don't skip this check",
+      '  if (!heard) throw new Error("no");',
+      "};",
+      'await say(mark, "protected thing");',
+    ].join("\n");
+    expect(evidenceFound(ev(`await say(mark, "protected thing");`), commentedAsserting)).toBe(true);
   });
 
   it("accepts a quoted table entry only when the table is asserted on", () => {
