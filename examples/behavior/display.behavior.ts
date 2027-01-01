@@ -157,6 +157,8 @@ export default defineBehavior(async (t) => {
     mark = bot.messages.length;
     await chat("/dbcast");
     await waitMsg(mark, /^Colored News$/);
+    const news = bot.formattedMessage(bot.messages.indexOf("Colored News", mark));
+    if (news !== "{green}Colored News") throw new Error(`unexpected colors: ${news}`);
 
     // -- A number-valued stay is not a title timing (phase
     // 27, R-9): a specified timing part that is not a

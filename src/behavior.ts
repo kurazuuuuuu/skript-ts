@@ -64,6 +64,11 @@ export interface BehaviorBot {
    * is returned.
    */
   clickChat(from: number, label: string, timeoutMs?: number): Promise<ChatClick>;
+  /**
+   * How message number `index` (as in `messages`) is formatted: each part
+   * after its color and styles, such as `{}Hi {red}you {#ff8800 bold}all`.
+   */
+  formattedMessage(index: number): string;
   /** Every entity the bot sees, players included and itself excluded, nearest first. */
   visibleEntities(): VisibleEntity[];
   /** Why the connection is gone (the reason of a kick, for example), or null while it is up. */
@@ -540,6 +545,42 @@ function componentPlainText(v: unknown): string {
   return out;
 }
 
+const STYLES = ["bold", "italic", "underlined", "strikethrough", "obfuscated"] as const;
+
+/** A chat component as `{color styles}text` for every part that looks different. */
+function formattedText(component: unknown): string {
+  let out = "";
+  let last: string | null = null;
+  const visit = (part: unknown, outer: Record<string, unknown>): void => {
+    if (Array.isArray(part)) {
+      // The first of a list is the parent of the rest.
+      const [first, ...rest] = part as unknown[];
+      visit(typeof first === "object" ? { ...first, extra: rest } : first, outer);
+      if (typeof first !== "object") for (const child of rest) visit(child, outer);
+      return;
+    }
+    const record = (typeof part === "object" && part !== null ? part : { text: part }) as Record<
+      string,
+      unknown
+    >;
+    const look = { ...outer };
+    for (const key of ["color", ...STYLES]) {
+      if (record[key] !== undefined) look[key] = record[key];
+    }
+    const text = record.text ?? record[""] ?? "";
+    if (text !== "") {
+      const on = STYLES.filter((style) => Number(look[style] ?? 0) === 1);
+      const now = [String(look.color ?? "").toLowerCase(), ...on].filter(Boolean).join(" ");
+      if (now !== last) out += `{${now}}`;
+      last = now;
+      out += String(text);
+    }
+    for (const child of Array.isArray(record.extra) ? record.extra : []) visit(child, look);
+  };
+  visit(component, {});
+  return out;
+}
+
 /** The parts of a chat component that send a custom click. */
 function customClicks(component: unknown): ChatButton[] {
   const v = plainNbt(component);
@@ -920,6 +961,10 @@ class MineflayerBehaviorBot implements BehaviorBot {
       .slice(from)
       .find((msg) => !SYNC_ANSWER.test(msg) && matches(pattern, msg));
     if (hit !== undefined) throw new Error(`unexpected message: ${hit}`);
+  }
+
+  formattedMessage(index: number): string {
+    return formattedText(this.components[index]);
   }
 
   async clickChat(from: number, label: string, timeoutMs = 10_000): Promise<ChatClick> {

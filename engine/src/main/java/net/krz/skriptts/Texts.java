@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Values.*;
@@ -48,65 +50,111 @@ final class Texts {
     // active outside it (a §r plus the surviving codes — the
     // legacy encoding of the component tree). Unknown tags,
     // stray closing tags and the &#RRGGBB form stay literal
-    // text (all probed). Formatting codes at the very end of a
+    // text (all probed), and so do the tags that have no § code:
+    // gradients, rainbows, clicks, hovers and the like. Formatting codes at the very end of a
     // text format no characters and are dropped, which keeps a
     // parsed value equal to the equivalent hand-written § literal.
     // ------------------------------------------------------------------
 
-    /** The sixteen named colors as legacy code chars. */
-    private static final Map<String, Character> COLOR_TAGS = Map.ofEntries(
-            Map.entry("black", '0'), Map.entry("dark_blue", '1'),
-            Map.entry("dark_green", '2'), Map.entry("dark_aqua", '3'),
-            Map.entry("dark_red", '4'), Map.entry("dark_purple", '5'),
-            Map.entry("gold", '6'), Map.entry("gray", '7'),
-            Map.entry("dark_gray", '8'), Map.entry("blue", '9'),
-            Map.entry("green", 'a'), Map.entry("aqua", 'b'),
-            Map.entry("red", 'c'), Map.entry("light_purple", 'd'),
-            Map.entry("yellow", 'e'), Map.entry("white", 'f'));
+    /** The color names that <color:...> takes, as § codes. */
+    private static final Map<String, String> COLORS = Map.ofEntries(
+            Map.entry("black", "§0"), Map.entry("dark_blue", "§1"),
+            Map.entry("dark_green", "§2"), Map.entry("dark_aqua", "§3"),
+            Map.entry("dark_red", "§4"), Map.entry("dark_purple", "§5"),
+            Map.entry("gold", "§6"), Map.entry("gray", "§7"), Map.entry("grey", "§7"),
+            Map.entry("dark_gray", "§8"), Map.entry("dark_grey", "§8"),
+            Map.entry("blue", "§9"), Map.entry("green", "§a"),
+            Map.entry("aqua", "§b"), Map.entry("red", "§c"),
+            Map.entry("light_purple", "§d"), Map.entry("yellow", "§e"), Map.entry("white", "§f"));
 
-    /** The named styles (and their MiniMessage aliases) as legacy code chars. */
+    /** Names of Skript's own for a color, which work as a tag only (all probed). */
+    private static final Map<String, String> SKRIPT_COLORS = Map.ofEntries(
+            Map.entry("dark_cyan", "§3"), Map.entry("cyan", "§3"), Map.entry("dark_turquoise", "§3"),
+            Map.entry("purple", "§5"),
+            Map.entry("orange", "§6"), Map.entry("dark_yellow", "§6"),
+            Map.entry("silver", "§7"), Map.entry("light_gray", "§7"), Map.entry("light_grey", "§7"),
+            Map.entry("dark_silver", "§8"),
+            Map.entry("light_blue", "§9"), Map.entry("indigo", "§9"),
+            Map.entry("lime", "§a"), Map.entry("light_green", "§a"),
+            Map.entry("light_aqua", "§b"), Map.entry("light_cyan", "§b"), Map.entry("turquoise", "§b"),
+            Map.entry("light_red", "§c"),
+            Map.entry("magenta", "§d"), Map.entry("pink", "§d"),
+            Map.entry("light_yellow", "§e"),
+            Map.entry("brown", "§x§8§3§5§4§3§2"));
+
+    private static final Pattern HEX_TAG = Pattern.compile("#+([0-9a-f]{1,7})");
+
+    /** The named styles (and their aliases) as legacy code chars. */
     private static final Map<String, Character> STYLE_TAGS = Map.ofEntries(
             Map.entry("bold", 'l'), Map.entry("b", 'l'),
             Map.entry("italic", 'o'), Map.entry("i", 'o'), Map.entry("em", 'o'),
-            Map.entry("underlined", 'n'), Map.entry("u", 'n'),
+            Map.entry("underlined", 'n'), Map.entry("underline", 'n'), Map.entry("u", 'n'),
             Map.entry("strikethrough", 'm'), Map.entry("st", 'm'),
-            Map.entry("obfuscated", 'k'), Map.entry("obf", 'k'));
+            Map.entry("obfuscated", 'k'), Map.entry("obf", 'k'), Map.entry("magic", 'k'));
 
     private static boolean isCodeChar(char c) {
         return "0123456789abcdefklmnorx".indexOf(Character.toLowerCase(c)) >= 0;
     }
 
-    /** One open tag on the color parser's stack. */
-    private record TagFrame(String name, boolean color, char code) {}
+    /** One open tag on the color parser's stack: a color (its § codes), or a style that it turns on or off. */
+    private record TagFrame(String tag, String color, char style, boolean on) {}
 
     /** Mutable style state for one colorize pass. */
     static final class ColorState {
-        Character color = null;
+        String color = null;
         final LinkedHashSet<Character> styles = new LinkedHashSet<>();
         final List<TagFrame> stack = new ArrayList<>();
+        /** Whether <newline> is read: it is in what the script writes out, but not by `colored` (probed). */
+        final boolean lines;
+
+        ColorState() {
+            this(true);
+        }
+
+        ColorState(boolean lines) {
+            this.lines = lines;
+        }
+
+        /** What one more open tag does: a color turns all styles off, as its code does (probed). */
+        void apply(TagFrame frame) {
+            if (frame.color() != null) {
+                color = frame.color();
+                styles.clear();
+            } else if (frame.on()) {
+                styles.add(frame.style());
+            } else {
+                styles.remove(frame.style());
+            }
+        }
 
         /** Recompute color/styles from the surviving stack frames. */
         void recompute() {
             color = null;
             styles.clear();
-            for (TagFrame f : stack) {
-                if (f.color()) color = f.code();
-                else styles.add(f.code());
-            }
+            stack.forEach(this::apply);
         }
 
         /** Append the legacy encoding of the full state: §r, then the color, then the styles. */
         void emitState(StringBuilder out) {
             out.append('§').append('r');
-            if (color != null) out.append('§').append(color.charValue());
+            if (color != null) out.append(color);
             for (char s : styles) out.append('§').append(s);
         }
     }
 
     /** Parse & codes and named tags in a text into § formatting codes. */
     static String colorize(String s) {
+        return colorize(s, new ColorState());
+    }
+
+    /** What `colored` and `formatted` make of a text. */
+    static String colored(String s) {
+        return colorize(s, new ColorState(false));
+    }
+
+    private static String colorize(String s, ColorState state) {
         StringBuilder out = new StringBuilder();
-        colorizeInto(s, new ColorState(), out);
+        colorizeInto(s, state, out);
         return stripTrailingCodes(out.toString());
     }
 
@@ -124,6 +172,17 @@ final class Texts {
             char c = s.charAt(i);
             if (c == '&' && i + 1 < s.length() && isCodeChar(s.charAt(i + 1))) {
                 out.append('§').append(Character.toLowerCase(s.charAt(i + 1)));
+                i += 2;
+                continue;
+            }
+            if (c == '\\' && s.startsWith("\\<", i + 1)) {
+                out.append(c);
+                i += 2;
+                continue;
+            }
+            if (c == '\\' && s.startsWith("<", i + 1)) {
+                // An escaped tag is text, without the backslash (probed).
+                out.append('<');
                 i += 2;
                 continue;
             }
@@ -148,73 +207,83 @@ final class Texts {
      */
     private static boolean applyTag(String tag, ColorState state, StringBuilder out) {
         String name = tag.toLowerCase(Locale.ROOT);
-        if (name.startsWith("/")) {
-            String base = name.substring(1);
-            int colon = base.indexOf(':');
-            if (colon >= 0) base = base.substring(0, colon);
-            int at = -1;
-            for (int j = state.stack.size() - 1; j >= 0; j--) {
-                if (state.stack.get(j).name().equals(base)) {
-                    at = j;
-                    break;
-                }
-            }
-            if (at < 0) return false; // stray closing tag: literal text
-            Character oldColor = state.color;
-            Set<Character> oldStyles = new LinkedHashSet<>(state.styles);
-            state.stack.subList(at, state.stack.size()).clear();
-            state.recompute();
-            if (!java.util.Objects.equals(oldColor, state.color) || !oldStyles.equals(state.styles)) {
-                state.emitState(out);
-            }
+        if (name.startsWith("/")) return closeTag(name.substring(1), state, out);
+        // "light red" is "light_red", but only in small letters and with one space.
+        if (tag.equals(name)) name = name.replaceFirst("^(dark|light) ", "$1_");
+        // One that closes itself has nothing to format.
+        boolean empty = name.endsWith("/");
+        if (empty) name = name.substring(0, name.length() - 1);
+        if (state.lines && (name.equals("newline") || name.equals("br"))) {
+            out.append('\n');
             return true;
         }
-        if (name.equals("reset")) {
+        if (name.equals("reset") || name.equals("r")) {
             state.stack.clear();
-            state.color = null;
-            state.styles.clear();
+            state.recompute();
             out.append('§').append('r');
             return true;
         }
-        int colon = name.indexOf(':');
-        if (colon >= 0) {
-            // Only <color:name> / <colour:name> are handled;
-            // richer tags (gradient, click, ...) stay literal.
-            String head = name.substring(0, colon);
-            if (!head.equals("color") && !head.equals("colour")) return false;
-            Character code = COLOR_TAGS.get(name.substring(colon + 1));
-            if (code == null) return false;
-            openTag(state, out, head, true, code);
-            return true;
-        }
-        Character color = COLOR_TAGS.get(name);
-        if (color != null) {
-            openTag(state, out, name, true, color);
-            return true;
-        }
-        Character style = STYLE_TAGS.get(name);
-        if (style != null) {
-            openTag(state, out, name, false, style);
-            return true;
-        }
-        return false;
+        TagFrame frame = openTag(name);
+        if (frame == null) return false;
+        if (empty) return true;
+        state.stack.add(frame);
+        String color = state.color;
+        Set<Character> styles = new LinkedHashSet<>(state.styles);
+        state.apply(frame);
+        if (styles.equals(state.styles) && java.util.Objects.equals(color, state.color)) return true;
+        if (frame.color() != null) out.append(frame.color());
+        else if (frame.on()) out.append('§').append(frame.style());
+        else state.emitState(out);
+        return true;
     }
 
-    /** Open a color or style tag: update the state and emit what changed. */
-    private static void openTag(ColorState state, StringBuilder out, String name, boolean isColor, char code) {
-        state.stack.add(new TagFrame(name, isColor, code));
-        if (isColor) {
-            if (state.color == null || state.color.charValue() != code) {
-                state.color = code;
-                out.append('§').append(code);
-                // A legacy color code clears styles on the client;
-                // re-assert the active ones so the tag's meaning
-                // (color ADDED to the current styles) survives.
-                for (char s : state.styles) out.append('§').append(s);
-            }
-        } else if (state.styles.add(code)) {
-            out.append('§').append(code);
+    /** The color or the style that a tag opens, or null for any other tag. */
+    private static TagFrame openTag(String tag) {
+        int colon = tag.indexOf(':');
+        String name = colon < 0 ? tag : tag.substring(0, colon);
+        String argument = colon < 0 ? "" : tag.substring(colon + 1);
+        if (name.equals("color") || name.equals("colour") || name.equals("c")) {
+            String color = argument.startsWith("#") ? hexColor(argument) : COLORS.get(argument);
+            return color == null ? null : new TagFrame(tag, color, ' ', true);
         }
+        if (name.startsWith("#")) {
+            String color = hexColor(name);
+            return color == null ? null : new TagFrame(name.replaceFirst("^#+", "#"), color, ' ', true);
+        }
+        String color = COLORS.getOrDefault(name, SKRIPT_COLORS.get(name));
+        if (color != null) return new TagFrame(tag, color, ' ', true);
+        boolean not = name.startsWith("!");
+        Character style = STYLE_TAGS.get(not ? name.substring(1) : name);
+        return style == null ? null : new TagFrame(tag, null, style, !not && !argument.equals("false"));
+    }
+
+    /** #ff8800 as § codes; with fewer digits it is the number, so #f80 is 000f80 (probed). */
+    private static String hexColor(String hex) {
+        Matcher digits = HEX_TAG.matcher(hex);
+        if (!digits.matches()) return null;
+        String six = ("00000" + digits.group(1));
+        six = six.substring(six.length() - 6);
+        StringBuilder out = new StringBuilder("§x");
+        for (char digit : six.toCharArray()) out.append('§').append(digit);
+        return out.toString();
+    }
+
+    /** Close the last tag of this name and all that were opened in it; the formatting from before is back. */
+    private static boolean closeTag(String name, ColorState state, StringBuilder out) {
+        int at = -1;
+        for (int j = state.stack.size() - 1; j >= 0 && at < 0; j--) {
+            String open = state.stack.get(j).tag();
+            if (open.equals(name) || open.startsWith(name + ":")) at = j;
+        }
+        if (at < 0) return false; // stray closing tag: literal text
+        String color = state.color;
+        Set<Character> styles = new LinkedHashSet<>(state.styles);
+        state.stack.subList(at, state.stack.size()).clear();
+        state.recompute();
+        if (!java.util.Objects.equals(color, state.color) || !styles.equals(state.styles)) {
+            state.emitState(out);
+        }
+        return true;
     }
 
     /** Drop the § codes at the very end of a text: they format no characters. */
