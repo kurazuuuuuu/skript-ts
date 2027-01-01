@@ -23,13 +23,7 @@ import {
   SMOKE_SUITES,
   suitesOfSample,
 } from "../.github/scripts/verify-affected.js";
-import {
-  libraryFiles,
-  libraryParts,
-  misspelledSamples,
-  partsUsed,
-  Suites,
-} from "../.github/scripts/verify-suites.js";
+import { libraryFiles, misspelledSamples, Suites } from "../.github/scripts/verify-suites.js";
 
 const root = join(import.meta.dirname, "..");
 const behaviorDir = join(root, "examples/behavior");
@@ -43,7 +37,6 @@ const samples = new Set(
     .map((name) => basename(name, ".ts")),
 );
 const suites = new Suites(files, samples);
-const library = readFileSync(join(root, "src/behavior.ts"), "utf8");
 /** A few made-up suites, for tests that a new suite in examples/behavior must not break. */
 const few = (added: Record<string, string> = {}): Suites =>
   new Suites(
@@ -80,6 +73,14 @@ const plansFor = () => ({ skript: new ModePlan(), engine: new ModePlan() });
 
 // The features of the real samples, as verify-plan.ts reads them.
 const programs = new Map<string, Set<string>>();
+/** The sample of each command. */
+const commands = new Map<string, string>();
+const findCommands = (ir: unknown, sample: string): void => {
+  if (typeof ir !== "object" || ir === null) return;
+  const { kind, name } = ir as { kind?: unknown; name?: unknown };
+  if (kind === "command" && typeof name === "string") commands.set(name, sample);
+  for (const value of Object.values(ir)) findCommands(value, sample);
+};
 let outDir = "";
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), "verify-affected-"));
@@ -92,11 +93,15 @@ beforeAll(async () => {
   for (const file of readdirSync(outDir).filter((name) => name.endsWith(".ir.json"))) {
     const ir: unknown = JSON.parse(readFileSync(join(outDir, file), "utf8"));
     programs.set(basename(file, ".ir.json"), featuresOf(ir));
+    findCommands(ir, basename(file, ".ir.json"));
   }
 });
 afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
 describe("samples and suites", () => {
+  const names = (sample: string, suite: string): boolean =>
+    suites.ofSample(sample, false).includes(suite);
+
   it("knows the suites of every sample", () => {
     const unknown = [...programs.keys()].filter((name) => suitesOfSample(name, suites) === null);
     expect(unknown, "add a suite, or an entry to LOAD_ONLY").toEqual([]);
@@ -111,6 +116,26 @@ describe("samples and suites", () => {
         .map((sample) => [file, sample] as const),
     );
     expect(named.filter(([, sample]) => sample !== "none" && !samples.has(sample))).toEqual([]);
+  });
+
+  it("believes a suite without a sample only if it is about the bots themselves", () => {
+    const without = suites
+      .names()
+      .filter((name) => [...samples].every((sample) => !names(sample, name)));
+    expect(without, "name the samples that the suite drives").toEqual(["bottools"]);
+  });
+
+  it("knows the sample of every command that a suite writes out", () => {
+    const missing: string[] = [];
+    for (const name of suites.names()) {
+      const source = files.get(`${name}.behavior.ts`) as string;
+      // `url === "/echo"` is a page of its web server.
+      for (const [, command] of source.matchAll(/(?<!=== )["'`]\/([\w-]+)/g)) {
+        const sample = commands.get(command as string);
+        if (sample !== undefined && !names(sample, name)) missing.push(`${name}: ${sample}`);
+      }
+    }
+    expect(missing, 'add the sample to the line "// samples: <names>"').toEqual([]);
   });
 
   it("has no line that names samples in another way", () => {
@@ -146,6 +171,7 @@ describe("samples and suites", () => {
     "//samples: bank",
     "  // samples: bank",
     "// samples:",
+    "// samples：bank",
     "// samples: bank kit",
     "/* samples: bank */",
     "// samples: bank\n// samples: events3",
@@ -160,9 +186,8 @@ describe("samples and suites", () => {
   });
 
   it("runs a suite for a change to what it imports", () => {
-    // The library itself is judged by its output, the bot library by
-    // what covers it, and how the CLI runs a server by SMOKE_SUITES.
-    const general = ["src/index.ts", "src/behavior.ts", "src/cli/server.ts"];
+    // The library itself is judged by its output, and how the CLI runs a server by SMOKE_SUITES.
+    const general = ["src/index.ts", "src/cli/server.ts"];
     const missed: string[] = [];
     for (const [file, source] of files) {
       for (const [, path] of source.matchAll(/["'`](\.\.?\/[^"'`\s]+)["'`]/g)) {
@@ -176,9 +201,7 @@ describe("samples and suites", () => {
         const effect = effectOfPath(imported);
         if (effect.kind === "all") continue;
         const runs =
-          effect.kind === "suites"
-            ? chosenSuites(imported, effect.suites, "engine", suites, library)
-            : [];
+          effect.kind === "suites" ? chosenSuites(imported, effect.suites, "engine", suites) : [];
         for (const name of users) {
           if (runs !== null && !runs.includes(name)) missed.push(`${name}: ${imported}`);
         }
@@ -189,7 +212,7 @@ describe("samples and suites", () => {
 
   /** The suites for a change to a file in examples/behavior. */
   const forFile = (file: string, index: Suites): readonly string[] | null =>
-    chosenSuites(`examples/behavior/${file}`, "file", "engine", index, library);
+    chosenSuites(`examples/behavior/${file}`, "file", "engine", index);
 
   it("follows helpers that import helpers, and runs everything for an unused one", () => {
     const more = few({
@@ -225,6 +248,8 @@ describe("samples and suites", () => {
     'import { x } from "./missing.js";',
     'import { x } from ".";',
     'import { x } from "./folder/deep.js";',
+    'import { x } from "../helpers/deep.js";',
+    'import { x } from "../../tools/deep.js";',
   ])("runs a suite for every helper when it has %j", (code) => {
     const added = { "deep.ts": "", "two.behavior.ts": 'import "./deep.js";' };
     expect(forFile("deep.ts", few({ ...added, "one.behavior.ts": code }))).toEqual(["one", "two"]);
@@ -261,10 +286,13 @@ describe("samples and suites", () => {
   });
 
   it("finds the suites that look into the pack or the credentials", () => {
-    const credentials = (mode: Mode) => chosenSuites("x", "credentials", mode, suites, library);
+    const credentials = (mode: Mode) => chosenSuites("x", "credentials", mode, suites);
     expect(credentials("engine")).toEqual(["cfjournal", "cloudflare", "packdist"]);
     expect(credentials("skript")).toEqual([]);
     // For the pack, see planEmitted.
+    // One that takes it from a file that is not there to read.
+    const far = suitesWith({ "far.behavior.ts": 'import "./folder/far.js";' });
+    expect(chosenSuites("x", "credentials", "engine", far)).toContain("far");
   });
 
   it("lists only suites that exist", () => {
@@ -272,129 +300,67 @@ describe("samples and suites", () => {
   });
 });
 
-describe("the bot library", () => {
-  const parts = libraryParts(library);
-  /** What these suites use, themselves and in the helpers they import. */
-  const usedBy = (names: readonly string[]): string[] => {
-    const used = names.flatMap((name) => {
-      const own = files.get(`${name}.behavior.ts`) as string;
-      const helpers = [...own.matchAll(/from "\.\/(\w[\w-]*)\.js"/g)].map((m) => `${m[1]}.ts`);
-      return [own, ...helpers.map((file) => files.get(file) as string)].flatMap((text) => [
-        ...partsUsed(parts, text.replace(/(^|\s)\/\/.*/gm, "")),
-      ]);
-    });
-    return [...new Set(used)].sort();
-  };
-  const engineOnly = (name: string): boolean =>
-    /^ {2}if \(t\.mode !== "engine"\) return;/m.test(files.get(`${name}.behavior.ts`) as string);
+describe("Skript mode", () => {
+  const start = "export default defineBehavior(async (t) => {\n";
+  const leave = '  if (t.mode !== "engine") return;\n';
+  const call = '  await t.connect("Bot");\n';
+  const engineOnly = `${start}${leave}${call}});\n`;
 
-  it("is read with its methods and the parts of what they return", () => {
-    const names = parts.map((part) => part.join("."));
-    for (const name of [
-      ...["waitForMessage", "position.x", "windowSlotItem.lore", "cursorItem.lore"],
-      ...["waitNew.msg", "clickChat.action", "javaPath", "waitUntil", "entityCount"],
-    ]) {
-      expect(names).toContain(name);
-    }
-    expect(usedBy(suites.names())).toEqual(
-      expect.arrayContaining(["windowSlotItem.lore", "javaPath"]),
-    );
-    expect(() => libraryParts("export interface BehaviorBot {\n  a: string;\n}\n")).toThrow(
-      /BehaviorContext/,
-    );
-  });
-
-  it("is covered in each mode as far as suites use it", () => {
-    const all = suites.names();
-    expect(usedBy(suites.ofLibrary(library, "engine"))).toEqual(usedBy(all));
-    const inSkript = suites.ofLibrary(library, "skript");
-    expect(inSkript.filter(engineOnly)).toEqual([]);
-    expect(usedBy(inSkript)).toEqual(usedBy(all.filter((name) => !engineOnly(name))));
-  });
-
-  it("runs the suites about the library itself, and any that alone uses a part", () => {
-    expect(suites.ofLibrary(library, "skript")).toContain("bottools");
-    // The first use of a part, in a new suite or in a helper of one.
-    const withNew = library.replace("export interface BehaviorBot {\n", "$&  brandNew(): void;\n");
-    expect(libraryParts(withNew)).toContainEqual(["brandNew"]);
-    const call = "bot.brandNew();";
-    const added = (extra: Record<string, string>, mode: Mode): string[] =>
-      suitesWith(extra).ofLibrary(withNew, mode);
-    expect(added({ "another.behavior.ts": call }, "skript")).toContain("another");
-    expect(added({ "another.behavior.ts": `// ${call}` }, "skript")).not.toContain("another");
-    const shared = { "tool.ts": call, "another.behavior.ts": 'import "./tool.js";' };
-    expect(added(shared, "skript")).toContain("another");
-    // Written in another way, which might be something else.
-    for (const code of [
-      `const { brandNew } = bot;`,
-      `const {\n  sync,\n  brandNew: other,\n} = bot;`,
-      `bot["brandNew"]();`,
-      `bot?.brandNew?.();`,
-      `if (t.mode === "skript") ${call}`,
-      "bot[name]();",
-    ]) {
-      expect(added({ "another.behavior.ts": code }, "skript"), code).toContain("another");
-    }
-  });
-
-  it("skips a suite in Skript mode only if it leaves before it does anything", () => {
-    const leave = '  if (t.mode !== "engine") return;\n';
-    const call = `  await t.bot("Bot").${parts[0]?.[0]}();\n`;
-    const start = "export default defineBehavior(async (t) => {\n";
+  it("skips a suite only if it leaves before it does anything", () => {
     const modes = (source: string): string[] =>
       MODES.filter(
-        (mode) => few({ "another.behavior.ts": source }).using(/t\.bot/, mode).length > 0,
+        (mode) => few({ "another.behavior.ts": source }).runningIn(mode, ["another"]).length > 0,
       );
-    expect(modes(`${start}${leave}${call}});\n`)).toEqual(["engine"]);
+    expect(modes(engineOnly)).toEqual(["engine"]);
     expect(modes(`${start}  // No Skript here.\n${leave}${call}});\n`)).toEqual(["engine"]);
     expect(modes(`${start}${call}${leave}});\n`)).toEqual(MODES);
     const helper = `async function check(t) {\n${leave}}\n`;
     expect(modes(`${helper}${start}${call}});\n`)).toEqual(MODES);
     expect(modes(`${start}${call}});\n${helper}`)).toEqual(MODES);
-  });
-
-  /** The library with a change to what it declares. */
-  const libraryWith = (from: string | RegExp, to: string): string => {
-    const changed = library.replace(from, to);
-    expect(changed).not.toBe(library);
-    return changed;
-  };
-  const START = "export interface BehaviorBot {";
-
-  it("reads a member in any form that it knows", () => {
-    for (const member of [
-      "zap(): void;",
-      "zap?(): void;",
-      "zap?: () => void;",
-      "readonly zap: string;",
-      "zap<T extends (a: string) => void>(use: T): Promise<T>;",
-      "zap(\n    a: { b: string; c: string[] },\n    d?: () => void,\n  ): void;",
-    ]) {
-      const names = libraryParts(libraryWith(START, `${START}\n  ${member}\n`)).map((part) =>
-        part.join("."),
-      );
-      expect(names, member).toEqual(["zap", ...parts.map((part) => part.join("."))]);
+    // An older version kept in a comment.
+    expect(modes(`/*\n${engineOnly}*/\n${start}${call}});\n`)).toEqual(MODES);
+    // What only looks like a comment hides nothing.
+    for (const open of ["  // examples/*.ts\n", '  const all = "examples/*.ts";\n']) {
+      expect(modes(`${start}${open}${call}  /* */\n${leave}});\n`)).toEqual(MODES);
     }
+    expect(modes(`${start}  /* No Skript here. */\n${leave}${call}});\n`)).toEqual(["engine"]);
   });
 
-  it.each([
-    ["a part in another interface", START, "export interface BehaviorBot extends DisplayReader {"],
-    ["a getter", START, `${START}\n  get zap(): string;`],
-    ["a computed name", START, `${START}\n  [zap]: string;`],
-    ["a call signature", START, `${START}\n  (): void;`],
-    ["another type", START, "export type BehaviorBot = Reader & {"],
-    ["a second declaration", START, `export interface BehaviorBot {\n  zap(): void;\n}\n${START}`],
-    ["an unknown type", START, `${START}\n  zap(): Elsewhere;`],
-    ["no such interface", START, "export interface Bot {"],
-  ])("gives up on %s, so that every suite runs", (_, from, to) => {
-    const changed = libraryWith(from, to);
-    expect(() => libraryParts(changed)).toThrow();
-    // verify-plan.ts runs everything for an error.
-    expect(() => suites.ofLibrary(changed, "engine")).toThrow();
+  it("takes the suites for the CLI that do anything there", () => {
+    const smoke = (mode: Mode) => chosenSuites("src/cli.ts", SMOKE_SUITES, mode, suites);
+    expect(smoke("skript")).toEqual(["fontui", "kit", "welcome"]);
+    expect(smoke("engine")).toEqual(SMOKE_SUITES);
+  });
+
+  it("does not start for a suite, a helper or a sample that is for the engine alone", () => {
+    const more = few({
+      "bank.behavior.ts": `import { x } from "./tool.js";\n${engineOnly}`,
+      "tool.ts": "",
+    });
+    for (const file of ["bank.behavior.ts", "tool.ts"]) {
+      const path = `examples/behavior/${file}`;
+      expect(chosenSuites(path, "file", "engine", more)).toEqual(["bank"]);
+      expect(chosenSuites(path, "file", "skript", more)).toEqual([]);
+    }
+    const plans = plansFor();
+    planEmitted("bank.ir.json", more, plans);
+    expect([plans.skript.value(), plans.engine.value()]).toEqual([null, "bank"]);
+    // With a .sk of its own, it still has to load there.
+    planEmitted("bank.sk", more, plans);
+    expect(plans.skript.value()).toBe("");
+  });
+
+  it("starts for a suite that also runs there", () => {
+    expect(chosenSuites("examples/behavior/kit.behavior.ts", "file", "skript", few())).toEqual([
+      "kit",
+    ]);
   });
 });
 
 describe("effectOfPath", () => {
+  /** A few suites in both modes; chosenSuites leaves out those that do nothing in one. */
+  const smoke = { suites: SMOKE_SUITES, modes: MODES };
+
   it.each([
     ["docs/reference.md", "none"],
     ["README.md", "none"],
@@ -434,7 +400,7 @@ describe("effectOfPath", () => {
       libraryFiles((path) => sources[path] ?? null);
     const found = ofLibrary({ ...split, "src/cli/server.ts": "export {};" });
     expect([...found].sort()).toEqual(Object.keys(split).sort());
-    const effect = { kind: "suites", suites: "library", modes: MODES };
+    const effect = { kind: "all", modes: ["engine"] };
     expect(effectOfPath("src/behavior.ts", found)).toEqual(effect);
     for (const part of ["src/behavior-bot.ts", "src/bots/index.ts"]) {
       expect(effectOfPath(part, found)).toEqual({ ...effect, emit: true });
@@ -476,20 +442,19 @@ describe("effectOfPath", () => {
       "src/cli/server.ts",
       "src/cli/new.ts",
     ]) {
-      expect(effectOfPath(file)).toMatchObject({ suites: SMOKE_SUITES, modes: MODES });
+      expect(effectOfPath(file)).toMatchObject(smoke);
     }
   });
 
   it("starts a few suites when the jobs are planned or divided in another way", () => {
     for (const name of ["verify-plan.ts", "verify-split.ts", "verify-times.sh"]) {
-      const effect = { suites: SMOKE_SUITES, modes: MODES };
-      expect(effectOfPath(`.github/scripts/${name}`)).toMatchObject(effect);
+      expect(effectOfPath(`.github/scripts/${name}`)).toMatchObject(smoke);
     }
-    expect(effectOfPath(".github/workflows/verify.yml")).toMatchObject({ suites: SMOKE_SUITES });
+    expect(effectOfPath(".github/workflows/verify.yml")).toMatchObject(smoke);
   });
 
-  it("runs a set of suites for the bot library", () => {
-    expect(effectOfPath("src/behavior.ts")).toMatchObject({ suites: "library", modes: MODES });
+  it("runs every suite of the engine for the bots", () => {
+    expect(effectOfPath("src/behavior.ts")).toEqual({ kind: "all", modes: ["engine"] });
   });
 
   it("runs everything for the server and for unknown paths", () => {
@@ -531,7 +496,8 @@ describe("planEmitted", () => {
   it("knows the example pack, and runs everything for other output", () => {
     expect(plan("example.zip", suites)).toEqual(["fontui", "cfjournal,fontui,packdist"]);
     expect(plan("other.zip")).toEqual(["all", "all"]);
-    expect(plan("brandnew.sk")).toEqual(["all", "all"]);
+    expect(plan("brandnew.sk")).toEqual(["all", null]);
+    expect(plan("brandnew.ir.json")).toEqual([null, "all"]);
   });
 });
 
@@ -971,7 +937,7 @@ describe("planDependencies", () => {
   const lock = readFileSync(join(root, "pnpm-lock.yaml"), "utf8");
   const plan = (head: string): (string | null)[] => {
     const plans = plansFor();
-    planDependencies(lock, head, plans);
+    planDependencies(lock, head, suites, plans);
     return [plans.skript.value(), plans.engine.value()];
   };
   // Give a package another hash, as a new version would.
@@ -982,12 +948,12 @@ describe("planDependencies", () => {
   };
 
   it("runs everything when the bots change, however indirectly", () => {
-    expect(plan(bump("mineflayer"))).toEqual(["all", "all"]);
-    expect(plan(bump("minecraft-data"))).toEqual(["all", "all"]);
+    expect(plan(bump("mineflayer"))).toEqual([null, "all"]);
+    expect(plan(bump("minecraft-data"))).toEqual([null, "all"]);
   });
 
   it("runs a few suites when the CLI's own tools change", () => {
-    expect(plan(bump("tsx"))).toEqual([SMOKE_SUITES.join(), SMOKE_SUITES.join()]);
+    expect(plan(bump("tsx"))).toEqual(["fontui,kit,welcome", SMOKE_SUITES.join()]);
   });
 
   it("runs nothing for the development tools", () => {

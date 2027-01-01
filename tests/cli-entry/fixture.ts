@@ -31,10 +31,19 @@ export interface CliEntryFixture {
    * Run verify against a server that logs `text` when it reads `command`.
    * `received` is every line the server read, in order.
    */
-  verifyEngineFailure(
-    command: string,
-    text: string,
-  ): { status: number | null; failed: string[]; output: string; received: string[] };
+  verifyEngineFailure(command: string, text: string): VerifyResult;
+  /**
+   * Run verify in Skript mode, with one script and two drafts that Skript
+   * leaves alone, against a server that says it loaded `count`.
+   */
+  verifySkriptLoad(count: number): VerifyResult;
+}
+
+interface VerifyResult {
+  status: number | null;
+  failed: string[];
+  output: string;
+  received: string[];
 }
 
 export function setupCliEntryFixture(): CliEntryFixture {
@@ -58,8 +67,11 @@ export function setupCliEntryFixture(): CliEntryFixture {
     });
   }
 
-  // Each stage reads what the engine logged meanwhile (engineFailures).
-  function verifyEngineFailure(command: string, text: string) {
+  function verify(
+    modeArgs: string[],
+    env: NodeJS.ProcessEnv,
+    drafts: readonly string[] = [],
+  ): VerifyResult {
     const dir = newTemp();
     const put = (file: string, content: string): void => {
       mkdirSync(join(dir, file, ".."), { recursive: true });
@@ -69,6 +81,9 @@ export function setupCliEntryFixture(): CliEntryFixture {
     put("ok.ts", "export {};");
     const api = JSON.stringify(join(root, "src/index.ts"));
     put("examples/hello.ts", `import { script } from ${api};\nexport const hello = script();`);
+    for (const draft of drafts) {
+      put(`examples/${draft}`, `import { script } from ${api};\nexport const draft = script();`);
+    }
     const suite = (line: string): string =>
       `export default async (t) => { await t.console("${line}"); await t.sleep(500); };`;
     put("examples/behavior/one.behavior.ts", suite("say one"));
@@ -79,11 +94,16 @@ export function setupCliEntryFixture(): CliEntryFixture {
       "java",
       `#!/bin/bash
 say() { echo "[12:00:00 INFO]: [skript-ts] $1"; }
+if [ -n "$SKRIPT_LOADS" ]; then
+  echo "[12:00:00 INFO]: [Skript] All scripts loaded without errors."
+  echo "[12:00:00 INFO]: [Skript] Loaded $SKRIPT_LOADS scripts with a total of 1 structures in 0.01 seconds"
+fi
 echo "[12:00:00 INFO]: Done (1.000s)!"
 while read -r line; do
   echo "$line" >> received
   if [ "$line" = "$FAIL_AT" ]; then say "$FAIL_WITH"; fi
   case "$line" in
+    "skript reload all") echo "[12:00:00 INFO]: [Skript] Successfully reloaded the config, aliases and all scripts. (1ms)" ;;
     *reload) say "Loaded 1 script(s), 0 top-level structure(s)" ;;
     minecraft:gamerule*) set -- $line; echo "[12:00:00 INFO]: Gamerule $2 is now set to: $3" ;;
     minecraft:difficulty*) echo "[12:00:00 INFO]: The difficulty has been set to Peaceful" ;;
@@ -97,7 +117,7 @@ done
 `,
     );
     chmodSync(join(dir, "java"), 0o755);
-    const args = ["--engine", "--engine-jar", "engine.jar", "--server-dir", "server"];
+    const args = [...modeArgs, "--server-dir", "server"];
     const res = spawnSync(
       process.execPath,
       ["--import", tsxLoader, cliPath, "verify", "--no-container", "--json", ...args],
@@ -108,8 +128,7 @@ done
         env: {
           ...process.env,
           SKRIPT_TS_JAVA: join(dir, "java"),
-          FAIL_AT: command,
-          FAIL_WITH: text,
+          ...env,
         },
       },
     );
@@ -124,6 +143,13 @@ done
     return { status: res.status, failed: failed.map((x) => x.name), output: res.stdout, received };
   }
 
+  // Each stage reads what the engine logged meanwhile (engineFailures).
+  const verifyEngineFailure = (command: string, text: string): VerifyResult =>
+    verify(["--engine", "--engine-jar", "engine.jar"], { FAIL_AT: command, FAIL_WITH: text });
+
+  const verifySkriptLoad = (count: number): VerifyResult =>
+    verify([], { SKRIPT_LOADS: String(count) }, ["-draft.ts", "-old/draft.ts"]);
+
   return {
     get temp() {
       return temp;
@@ -131,5 +157,6 @@ done
     newTemp,
     runNode,
     verifyEngineFailure,
+    verifySkriptLoad,
   };
 }

@@ -101,6 +101,12 @@ With `--json`, progress goes to stderr and a single JSON result
 (per-stage status, mapped errors, behavior results) is printed to
 stdout; the exit code is 0 only when everything passes.
 
+The load check also compares how many scripts the server loaded with how
+many were built, so a script that never got there does not go unnoticed.
+In Skript mode a `.sk` file of your own in `plugins/Skript/scripts` makes
+it fail for that reason; Skript skips files and folders whose name starts
+with `-`, and so does the count.
+
 The sandbox server is booted with capped JVM memory settings
 (512m heap, SerialGC, metaspace/code-cache/direct-memory caps —
 see `src/cli/server.ts` and the memory note in
@@ -415,18 +421,25 @@ and the hook alike, and logs the reason for each. The rules are in
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | library, samples                                                                                                                                                                                      | both sides are built; a changed `X.sk` runs the suites of sample `X` in Skript mode, a changed `X.ir.json` in engine mode                                                                                                                                                           |
 | the example resource pack                                                                                                                                                                             | the suites that look into it                                                                                                                                                                                                                                                        |
-| `examples/behavior/X.behavior.ts`                                                                                                                                                                     | both modes: suite `X`, and those that import it                                                                                                                                                                                                                                     |
-| any other file in `examples/behavior/`                                                                                                                                                                | both modes: the suites that import it, also through another helper, and those with an import that cannot be read; every suite when none is known to                                                                                                                                 |
+| `examples/behavior/X.behavior.ts`                                                                                                                                                                     | suite `X`, and those that import it, in the modes in which they do anything                                                                                                                                                                                                         |
+| any other file in `examples/behavior/`                                                                                                                                                                | the same for the suites that import it, also through another helper, and those with an import that cannot be read; every suite when none is known to                                                                                                                                |
 | an engine feature class (`XFeature.java`), or a class that only feature classes use                                                                                                                   | engine mode: the suites of the samples whose IR contains one of its node kinds; when only handlers in `register` differ, just the kinds of those. Every suite, if other parts of a class differ that listens to server events or overrides a hook of `Feature` (`programEnds`, ...) |
 | `Features.java`, only features added or removed                                                                                                                                                       | engine mode: the suites of the samples that use these features                                                                                                                                                                                                                      |
 | another engine class that serves one feature (`Timers`, `Urls`, `Paint`, ...)                                                                                                                         | engine mode: the suites of the samples that use the feature                                                                                                                                                                                                                         |
 | anything else in the engine (comments aside), a feature class of an unfamiliar shape or that `Features.java` does more with than list, or another order of the features that listen or override hooks | engine mode: every suite                                                                                                                                                                                                                                                            |
-| the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript`                                                                                                                           | both modes: five quick suites that each depend on something the CLI sets up; for the CLI the output is compared as well, as for the library                                                                                                                                         |
+| the part of the CLI that runs `verify`, `verify.yml`, `tsx` or `typescript`                                                                                                                           | five quick suites that each depend on something the CLI sets up, three of which run in Skript mode as well; for the CLI the output is compared as well, as for the library                                                                                                          |
 | world migrations: `src/world/`, `src/cli/world.ts`, `src/cli/block-states.ts`, `examples/worldmap.ts`                                                                                                 | engine mode: `worldmap` and `worldcrash`, as the build emits nothing for them                                                                                                                                                                                                       |
-| the bot library: `src/behavior.ts` and what it imports                                                                                                                                                | both modes: suites that together use everything in it that any suite uses in that mode, found in their code; every suite when the library has a form that the rules cannot read                                                                                                     |
-| mineflayer and its dependencies, the Paper and Skript builds, `src/cli/test-world.ts`                                                                                                                 | everything                                                                                                                                                                                                                                                                          |
+| the bot library: `src/behavior.ts` and what it imports                                                                                                                                                | engine mode: every suite                                                                                                                                                                                                                                                            |
+| mineflayer and its dependencies, the Paper and Skript builds, `src/cli/test-world.ts`                                                                                                                 | everything; for mineflayer only in engine mode                                                                                                                                                                                                                                      |
 | documents, unit tests, other workflows, development tools                                                                                                                                             | nothing                                                                                                                                                                                                                                                                             |
 | an unknown path, or a comparison that fails                                                                                                                                                           | everything                                                                                                                                                                                                                                                                          |
+
+New features are for the engine alone, and the `.sk` output is kept as it
+is. So Skript mode runs only for what can show there: emitted `.sk` files,
+suites that changed and run there (one that begins with
+`if (t.mode !== "engine") return;` does not), and what sets up its server.
+The load check there counts the scripts that Skript loaded, too. What
+else could differ in that mode is left to the daily run.
 
 What a suite is there for is read from its own file, so adding one needs
 no entry in a list. It belongs to the sample of the same name; when it
@@ -436,22 +449,22 @@ drives others, instead or as well, it names them in a line of its own:
 // samples: events3
 ```
 
-`// samples: none` marks a suite that tests the bot library itself; it
-runs whenever the library changes. A suite that has neither a sample of
+`// samples: none` marks a suite that tests the bot library itself. A suite that has neither a sample of
 its name nor such a line runs for a change to any sample, and a unit
 test asks for the line. So does one whose line is not understood, such
 as `// Samples: a` or a second line.
 
 The code is searched, not parsed. Where that leaves a doubt, the rules
-take more suites, never fewer: a method that a suite may use counts as
-used, and a declaration in `src/behavior.ts` that they cannot read runs
-everything.
+take more suites, never fewer.
 
 These lines and the code of the suites come from the pull request, the
 rules from `main`. A pull request cannot keep a suite from running for
-itself by editing them: a suite whose file changes runs, and so do the
+itself by editing them, at least in engine mode (a suite that it makes
+engine-only no longer runs in Skript mode): a suite whose file changes runs, and so do the
 suites that import a changed helper. Later pull requests go by what was
-merged, though, so a review has to check a `// samples:` line. The daily
+merged, though, so a review has to check a `// samples:` line; the unit
+tests only see that it names the sample of every command that the suite
+writes out as `"/name"`, and that no other suite than `bottools` says `none`. The daily
 run takes every suite in any case.
 
 A sample without a suite runs everything, except those listed in
