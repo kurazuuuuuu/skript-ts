@@ -104,6 +104,7 @@ the rest; `--json` carries all of them.
 - Console commands other than `setblock` and `fill` that could place
   blocks, such as `execute` or `clone`.
 - Particles, fireworks, entities and dropped items.
+- `setBlockData` writes (listed as not shown; their block states are not drawn).
 - A `wait` inside a function: on a server the caller goes on meanwhile; in
   a preview the rest of the function runs first.
 

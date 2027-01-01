@@ -27,8 +27,13 @@ declaration in TypeScript.
 - An addon is written with the public API. If that lacks something, the core
   gets a general building block for it; the addon does not reach into the
   library.
-- Most addons are TypeScript only. One that needs Java uses the mechanism on
-  this page, which is also open to projects of your own.
+- A few addons are TypeScript only (boss, npc, quest). Most of the
+  built-in ones need Java in the engine jar — cloudflare, database,
+  files, http, placeholders, timers and websockets register their
+  builtins through the same extension mechanism described below,
+  apart from the core. That mechanism is also open to projects of
+  your own: a new addon that needs Java uses it, rather than
+  reaching into the core.
 - Some basic building blocks are engine-only, such as areas and item tags.
   They are in the core all the same: addons and games are built from them.
 - Quests are an addon that also works as `.sk`, because they only use
