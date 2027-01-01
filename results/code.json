@@ -1,0 +1,81 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "0faa6349fcf2890639d183e9692def78050fbfb9ee71854e629cc65c648b921e",
+  "summary": "手元で回す比較ツール `tools/parity`、その文書、単体テストの追加で、ライブラリ・エンジン・golden・CI の関所は変えていません。専用サーバーは gitignore 済みの `server/parity` に固定され、ループバックで使われます。秘密の扱い、クリーンルーム、本文の合意についても問題は見つからず、Crit はありません。指摘は、道具が比較対象を黙って落とす、または既知の違いに取り込みうる端のケースの minor 4 件です。判定は差分と関連コードを読んだもので、テストやツールは実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "読めない行の列が OMITTED の if に取り違えられる",
+      "detail": "`unreadCells` はエラー行から上へ、20 桁下げの `if {_column} is N:` を探して列を決めます。`load` が `OMITTED`（`math.args#2`）向けに出す `if {_column} is N:` も同じ字下げです。そのため、その後ろにある式の行が Skript に断られると、probe 全体ではなく、省いた値の列だけが除外されます。",
+      "failureScenario": "`math` の round の 2 引数の probe で式の行を Skript が断ると、残りの列は Skript の結果が無いまま比較され、偽の新しい違いが大量に出ます。",
+      "file": "tools/parity/compare.ts",
+      "line": 61
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "既知の違いの判定が広く、別の違いも隠す",
+      "detail": "`known.ts` の `nameOf` と `toolOf` などの matcher は、`text()` で型と数を捨てた文字だけを比べます。文書にある置き換え（`<lang:…>`、`0 airs`）が実際に起きたかは確かめません。そのため、文字が同じで型だけ違う結果も既知になります。`nameOf` では、engine 側を小文字にして比べるので、Skript が `cow`、エンジンが `Cow` のような大文字小文字だけの違いも既知になります。",
+      "failureScenario": "エンジンの変更で `toolOf` の結果の型だけが Skript と違うようになっても、air の正規化の既知の違いに数えられ、新しい違いに出ません。",
+      "file": "tools/parity/known.ts",
+      "line": 19
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "値の無い省略可能な欄は黙って試されない",
+      "detail": "`literalChoices` は、式でない欄に `slot.literals` も `LITERALS` も無い場合、省略可能なら `continue` するだけで、`skipped` にも何も残しません。`docs/parity.md`（と `.ja.md`）は「試す値の無い欄を持つノードを足すと `tests/parity.test.ts` が失敗する」と書いており、実装と食い違います。",
+      "failureScenario": "誰かが既存か新規のノードに省略可能な文字列や数の欄を足すと、テストは通り、その欄を指定した形は一度も比較されません。欄による Skript とエンジンの違いは見逃されます。",
+      "file": "tools/parity/program.ts",
+      "line": 124
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "エミッタが断った形がどこにも報告されない",
+      "detail": "`emits` は例外をすべて捕まえて `program.refused` に入れますが、`run.ts` もテストも `refused` を読んでいません。テストが気づくのは、あるノードの形が全部断られて probe が 1 つも無い場合だけです。",
+      "failureScenario": "エミッタの不具合で、あるノードの list 形だけが例外を投げるようになると、その形は報告にもテストの失敗にも出ないまま比較から消えます。",
+      "file": "tools/parity/program.ts",
+      "line": 362
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 156067,
+    "outputTokens": 7898,
+    "durationMs": 55027
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tools/parity",
+          "docs",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 1824,
+        "files": [
+          "tools/parity/catalog.ts",
+          "tools/parity/chat.ts",
+          "tools/parity/compare.ts",
+          "tools/parity/config.ts",
+          "tools/parity/known.ts",
+          "tools/parity/program.ts",
+          "tools/parity/run.ts",
+          "tools/parity/runtime.ts",
+          "docs/parity.ja.md",
+          "docs/parity.md",
+          "docs/verification.ja.md",
+          "docs/verification.md",
+          "tests/parity.test.ts"
+        ]
+      }
+    ]
+  }
+}
