@@ -26,6 +26,16 @@
 # when title or body turn out different (local-review.ts). A commit that
 # passed is not tested again until main moves.
 #
+# Several pushes are checked at once, each in a checkout of its own, but
+# they queue, first come first served, for what this machine has once:
+#
+#   run      four pushes at a time, for the memory of checkouts and reviews
+#   tests    one: check, test and engine use every core, and tests with a
+#            time limit fail when two of them share the machine
+#   server   one: the servers share ports and directories
+#
+# A push that is killed keeps nobody waiting: see enter().
+#
 # Exit code: 0 passed (or nothing to do), 1 failed.
 set -euo pipefail
 
@@ -58,37 +68,90 @@ fi
 if [ -n "$body_file" ]; then body_file="$(cd "$(dirname "$body_file")" && pwd)/$(basename "$body_file")"; fi
 
 started=$SECONDS
+waited=0
 repo="$(gh repo view "$(git remote get-url "$remote" 2>/dev/null || echo "$remote")" --json nameWithOwner --jq .nameWithOwner)"
 cache="${SKRIPT_TS_GATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/skript-ts-gate}"
-tree="$cache/tree"
-logs="$cache/logs"
-mkdir -p "$cache/passed" "$logs"
+run="$cache/runs/$$"
+tree="$run/tree"
+logs="$cache/logs/${sha:0:8}-$$"
+mkdir -p "$cache/passed" "$cache/runs" "$cache/libs" "$logs"
+find "$cache/logs" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
 
-# One run at a time: they share the checkout, the servers and the ports.
-# The lock is a link to the pid, so there is none without a pid.
-lock="$cache/lock.pid"
-until ln -sn $$ "$lock" 2>/dev/null; do
-    holder="$(readlink "$lock" || true)"
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
-        rm -f "$lock"
-        continue
-    fi
-    log "waiting for another run (pid ${holder:-?})"
-    sleep 10
-done
-gate_ref=""
+# --- the queues ---------------------------------------------------------
+# Does the run with this pid still live? Its pid may be in use again.
+alive() {
+    kill -0 "$1" 2>/dev/null || return 1
+    case "$(ps -o command= -p "$1" || true)" in *gate.sh* | "") return 0 ;; esac
+    return 1
+}
+# The places in a queue, first come first: files named <number>.<pid>.
+places() {
+    # shellcheck disable=SC2012 # nothing but these names in there
+    ls "$1" | sort -t . -k 1,1n -k 2,2n
+}
+# enter QUEUE SIZE: wait until fewer than SIZE runs are ahead.
+# Nothing is ever locked: who is ahead follows from the files, and those
+# of a run that died do not count.
+enter() {
+    local queue="$cache/queue/$1" last mine place ahead said="" since=$SECONDS
+    mkdir -p "$queue"
+    # Take the next number. If another run took a higher one meanwhile, it
+    # may not have seen this one, so try again behind it.
+    while :; do
+        last="$(places "$queue" | tail -n 1)"
+        mine="$((${last%%.*} + 1)).$$"
+        : >"$queue/$mine"
+        [ "$(places "$queue" | tail -n 1)" != "$mine" ] || break
+        rm -f "$queue/$mine"
+    done
+    while :; do
+        ahead=()
+        for place in $(places "$queue"); do
+            [ "$place" != "$mine" ] || break
+            if alive "${place#*.}"; then ahead+=("${place#*.}"); else rm -f "$queue/$place"; fi
+        done
+        [ "${#ahead[@]}" -ge "$2" ] || break
+        if [ "$said" != "${#ahead[@]}" ]; then
+            said="${#ahead[@]}"
+            log "waiting ($1): $said ahead (pid ${ahead[*]})"
+        fi
+        sleep 2
+    done
+    waited=$((waited + SECONDS - since))
+}
+leave() {
+    rm -f "$cache/queue/$1/"*".$$"
+}
+# The servers have a lock of their own as well, a link to the pid. It is
+# the one that versions of this script without queues take.
+server_lock="$cache/lock.pid"
+enter_server() {
+    local holder
+    enter server 1
+    until ln -sn $$ "$server_lock" 2>/dev/null; do
+        holder="$(readlink "$server_lock" || true)"
+        if [ -n "$holder" ] && ! alive "$holder"; then rm -f "$server_lock"; else sleep 2; fi
+    done
+    # What a run that was killed left behind would hold the ports.
+    # shellcheck disable=SC2046 # one word per pid
+    end_all $(pgrep -f -- "--server-dir $cache/server-" || true)
+}
+leave_server() {
+    if [ "$(readlink "$server_lock" || true)" = $$ ]; then rm -f "$server_lock"; fi
+    leave server
+}
+
 # A process and everything it started (the CLI, its servers).
 tree_of() {
     local child
     for child in $(pgrep -P "$1" || true); do tree_of "$child"; done
     echo "$1"
 }
-# Leave no server behind: Paper hangs when it is told to stop while it
-# starts, so what is still there after a while is killed. Only then
-# release the lock, so that the next run finds the ports and worlds free.
-cleanup() {
+# End processes and what they started. Paper hangs when it is told to
+# stop while it starts, so what is still there after a while is killed.
+end_all() {
     local job pid running
-    running="$(for job in $(jobs -p); do tree_of "$job"; done)"
+    running="$(for job in "$@"; do tree_of "$job"; done)"
     for pid in $running; do kill "$pid" 2>/dev/null || true; done
     for _ in $(seq 20); do
         running="$(for pid in $running; do if kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi; done)"
@@ -96,37 +159,56 @@ cleanup() {
         sleep 0.5
     done
     for pid in $running; do kill -9 "$pid" 2>/dev/null || true; done
+}
+gate_ref=""
+git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+# Leave no server behind, and only then let the next run have the ports.
+cleanup() {
+    # shellcheck disable=SC2046 # one word per pid
+    end_all $(jobs -p)
+    leave_server
+    leave tests
     if [ -n "$gate_ref" ]; then git push -q "$remote" ":$gate_ref" || true; fi
-    rm -f "$lock"
+    cd "$cache"
+    if [ -e "$tree" ]; then git --git-dir="$git_dir" worktree remove --force "$tree" || true; fi
+    rm -rf "$run"
+    leave run
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
 # --- the merge commit GitHub would test ---------------------------------
-git fetch -q "$remote" main
-base="$(git rev-parse FETCH_HEAD)"
-if git merge-base --is-ancestor "$sha" "$base"; then
-    log "nothing to test: already in main"
-    exit 0
-fi
 # A pass holds for this commit on this main.
-pass="$cache/passed/$sha-$base"
 passed() { [ -f "$pass.$1" ]; }
-if passed gate && passed verify && passed ai-review; then
-    log "$sha already passed on main $base"
-    exit 0
-fi
-if [ "$(git -C "$tree" rev-parse --git-common-dir 2>/dev/null || true)" != "$(cd "$(git rev-parse --git-common-dir)" && pwd)" ]; then
-    rm -rf "$tree"
-    git worktree prune
-    git worktree add -q --detach "$tree" "$base"
-fi
-git -C "$tree" merge --abort 2>/dev/null || true
-git -C "$tree" checkout -q --force --detach "$base"
-# As empty as the checkout CI gets. What an earlier commit built must not
-# be there: the CLI prefers dist/, and some suites read build/. Only the
-# downloaded libraries stay; fetch-libs.sh verifies them.
-git -C "$tree" clean -ffdxq -e '/engine/libs/*.jar'
+# Sets $base and $pass; fails when there is something to test.
+nothing_to_test() {
+    # Runs of one checkout share FETCH_HEAD and origin/main: write neither.
+    base="$(git ls-remote "$remote" refs/heads/main | cut -f 1)"
+    [ -n "$base" ] || { log "cannot read main of $remote" && exit 1; }
+    if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+        git fetch -q --no-write-fetch-head --refmap= "$remote" main || exit 1
+    fi
+    pass="$cache/passed/$sha-$base"
+    if git merge-base --is-ancestor "$sha" "$base"; then
+        log "nothing to test: already in main"
+    elif passed gate && passed verify && passed ai-review; then
+        log "$sha already passed on main $base"
+    else
+        return 1
+    fi
+}
+if nothing_to_test; then exit 0; fi
+enter run 4
+# main may have moved while this waited.
+if [ "$waited" -gt 0 ] && nothing_to_test; then exit 0; fi
+
+# What runs that were killed left behind. Another run may be at it, too.
+for old in "$cache/runs"/*; do
+    if [ "$old" = "$run" ] || ! alive "${old##*/}"; then rm -rf "$old" || true; fi
+done
+git worktree prune || true
+mkdir -p "$run"
+git worktree add -q --detach "$tree" "$base"
 if ! git -C "$tree" -c commit.gpgsign=false merge -q --no-ff -m "gate: $sha" "$sha" >"$logs/merge.log" 2>&1; then
     cat "$logs/merge.log" >&2
     if [ -n "$(git -C "$tree" ls-files --unmerged)" ]; then
@@ -137,10 +219,6 @@ if ! git -C "$tree" -c commit.gpgsign=false merge -q --no-ff -m "gate: $sha" "$s
     exit 1
 fi
 cd "$tree"
-# build.sh refuses a library that is no longer listed.
-for jar in engine/libs/*.jar; do
-    [ -f "$jar.sha512" ] || rm -f "$jar"
-done
 
 # --- plan, with the scripts CI uses ------------------------------------
 stop() {
@@ -148,7 +226,7 @@ stop() {
     log "$2 (log: $logs/$1.log)"
     exit 1
 }
-plan="$(mktemp)"
+plan="$run/plan"
 GITHUB_EVENT_NAME=pull_request GITHUB_OUTPUT="$plan" bash "$scripts/.github/scripts/ci-plan.sh" >"$logs/plan.log" 2>&1 ||
     stop plan "could not plan the checks"
 pnpm install --frozen-lockfile >"$logs/install.log" 2>&1 || { cat "$logs/install.log" >&2 && exit 1; }
@@ -209,7 +287,18 @@ run_harness() {
     pnpm --dir tools/ai-review test
 }
 run_engine_jar() {
+    # The libraries are downloaded once; fetch-libs.sh verifies them.
+    local sum jar
+    for sum in engine/libs/*.jar.sha512; do
+        jar="${sum%.sha512}"
+        if [ -f "$cache/libs/${jar##*/}" ]; then cp "$cache/libs/${jar##*/}" "$jar"; fi
+    done
     sh engine/fetch-libs.sh
+    for jar in engine/libs/*.jar; do
+        [ ! -f "$cache/libs/${jar##*/}" ] || continue
+        cp "$jar" "$cache/libs/${jar##*/}.$$"
+        mv "$cache/libs/${jar##*/}.$$" "$cache/libs/${jar##*/}"
+    done
     sh engine/build.sh
     sh engine/test.sh
 }
@@ -257,6 +346,7 @@ if planned engine || $engine_planned || $skript_planned; then
 fi
 
 if ! passed gate; then
+    enter tests 1
     done_list="check"
     start check pnpm check
     if planned test; then
@@ -272,7 +362,46 @@ if ! passed gate; then
         done_list+=", engine"
     fi
     finish || exit 1
+    leave tests
     echo "$done_list" >"$pass.gate"
+fi
+
+# The review waits for an answer most of the time, so the server
+# verification runs beside it. Fails only when there is a Crit.
+review() {
+    local body="$run/body" pull="{}" title code=0 verdict
+    if [ -n "$branch" ]; then
+        pull="$(gh pr view "$branch" --repo "$repo" --json state,title,body \
+            --jq 'if .state == "OPEN" then . else {} end' 2>/dev/null || echo '{}')"
+    fi
+    title="${PR_TITLE:-$(jq -r '.title // ""' <<<"$pull")}"
+    title="${title:-$(git log -1 --format=%s "$sha")}"
+    if [ -n "$body_file" ]; then cp "$body_file" "$body"; else jq -r '.body // ""' <<<"$pull" >"$body"; fi
+    if ! grep -q "[^[:space:]]" "$body"; then
+        log "no pull request body yet; ai-review is left to GitHub (give one with --body-file)"
+        return 0
+    fi
+    pnpm --dir "$scripts/tools/ai-review" install --frozen-lockfile >"$logs/install-review.log" 2>&1
+    node "$scripts/tools/ai-review/src/cli.ts" local --base "$base" --body-file "$body" \
+        --title "$title" >"$logs/ai-review.log" 2>"$logs/ai-review.err" || code=$?
+    cat "$logs/ai-review.err" "$logs/ai-review.log" >&2
+    case "$code" in
+        0)
+            if verdict="$(node "$scripts/.github/scripts/local-review.ts" record "$logs/ai-review.log" "$title" "$body")"; then
+                echo "$verdict" >"$pass.ai-review"
+            else
+                log "ai-review: no Crit, but findings; left to GitHub, which posts them"
+            fi
+            ;;
+        1) log "ai-review: Crit found" && return 1 ;;
+        *) log "ai-review could not judge; left to GitHub" ;;
+    esac
+}
+review_pid=""
+if ! passed ai-review; then
+    log "ai-review ..."
+    (review) &
+    review_pid=$!
 fi
 
 if ! $verify_here; then
@@ -281,6 +410,7 @@ if ! $verify_here; then
 elif ! passed verify; then
     # One after the other: two servers at once take too much memory.
     done_list=""
+    if $skript_planned || $engine_planned; then enter_server; fi
     if $skript_planned; then
         start verify-skript run_verify skript 28571 "$skript"
         finish || exit 1
@@ -294,41 +424,11 @@ elif ! passed verify; then
         finish || exit 1
         done_list+="engine [${engine:-load}]"
     fi
+    leave_server
     echo "${done_list:-no suite affected}" >"$pass.verify"
 fi
 
-if ! passed ai-review; then
-    body="$(mktemp)"
-    pull="{}"
-    if [ -n "$branch" ]; then
-        pull="$(gh pr view "$branch" --repo "$repo" --json state,title,body \
-            --jq 'if .state == "OPEN" then . else {} end' 2>/dev/null || echo '{}')"
-    fi
-    title="${PR_TITLE:-$(jq -r '.title // ""' <<<"$pull")}"
-    title="${title:-$(git log -1 --format=%s "$sha")}"
-    if [ -n "$body_file" ]; then cp "$body_file" "$body"; else jq -r '.body // ""' <<<"$pull" >"$body"; fi
-    if grep -q "[^[:space:]]" "$body"; then
-        log "ai-review ..."
-        pnpm --dir "$scripts/tools/ai-review" install --frozen-lockfile >>"$logs/install.log" 2>&1
-        code=0
-        node "$scripts/tools/ai-review/src/cli.ts" local --base "$base" --body-file "$body" \
-            --title "$title" >"$logs/ai-review.log" 2>"$logs/ai-review.err" || code=$?
-        cat "$logs/ai-review.err" "$logs/ai-review.log" >&2
-        case "$code" in
-            0)
-                if verdict="$(node "$scripts/.github/scripts/local-review.ts" record "$logs/ai-review.log" "$title" "$body")"; then
-                    echo "$verdict" >"$pass.ai-review"
-                else
-                    log "ai-review: no Crit, but findings; left to GitHub, which posts them"
-                fi
-                ;;
-            1) log "ai-review: Crit found" && exit 1 ;;
-            *) log "ai-review could not judge; left to GitHub" ;;
-        esac
-    else
-        log "no pull request body yet; ai-review is left to GitHub (give one with --body-file)"
-    fi
-fi
+if [ -n "$review_pid" ]; then wait "$review_pid" || exit 1; fi
 
 # --- record ------------------------------------------------------------
 # The statuses have to be there before the push starts the workflows, so
@@ -343,4 +443,4 @@ for name in gate verify ai-review; do
 done
 git push -q "$remote" ":$gate_ref"
 gate_ref=""
-log "done in $((SECONDS - started))s"
+log "done in $((SECONDS - started))s, of which ${waited}s waiting"

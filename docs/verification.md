@@ -348,6 +348,16 @@ together: five suites in both modes are ten. `git push --no-verify`
 skips the hook and leaves the work to GitHub, as do pull requests from
 Dependabot and forks.
 
+Several pushes are checked at once, up to four, each in a checkout of its
+own. For two things they queue, first come first served: the unit tests
+and the engine build, which use every core, and the servers, whose ports
+and directories exist once. The AI review runs beside the server
+verification. The hook says how many pushes are ahead, a push that is
+killed keeps nobody waiting, and a commit that already passed on this
+`main` does not queue at all. Each run has a folder of its own under
+`~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long
+it took and how much of that was waiting.
+
 GitHub ends an SSH connection after 6 silent minutes (measured). The
 checks can take longer, also because they wait for those of another
 push. The hook then says that nothing was pushed; push again, which is

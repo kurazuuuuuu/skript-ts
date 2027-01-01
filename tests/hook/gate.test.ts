@@ -1,79 +1,27 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
-import { root, setupHookFixture } from "./fixture.js";
+import { describe, expect, it } from "vitest";
+import { setupGateFixture } from "./gate-fixture.js";
 
-const fx = setupHookFixture();
+const { fx, cache, put, gate, change } = setupGateFixture();
 
 describe("gate.sh", () => {
-  const cache = (path: string): string => join(fx.temp, "cache", path);
-  const put = (file: string, text = ""): void => {
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, text);
-  };
   /** The files of the checkout and the server as `verify` finds them. */
   const seen = (): string[] => readFileSync(join(fx.temp, "seen"), "utf8").trim().split("\n");
-  const gate = (extra: NodeJS.ProcessEnv = {}) =>
-    spawnSync("bash", [join(root, ".githooks/gate.sh"), "HEAD"], {
-      cwd: fx.clone,
-      env: {
-        ...fx.env,
-        PATH: `${join(fx.temp, "bin")}:${process.env.PATH}`,
-        SKRIPT_TS_GATE_DIR: join(fx.temp, "cache"),
-        SKRIPT_TS_JDK: join(fx.temp, "jdk"),
-        PR_BODY_FILE: "",
-        PR_TITLE: "",
-        ...extra,
-      },
-      encoding: "utf8",
-    });
-  const change = (name: string): void => {
-    put(join(fx.clone, `docs/${name}.md`));
-    fx.commit(fx.clone, name);
-  };
-
-  beforeEach(() => {
-    fx.script(
-      join(fx.temp, "bin/gh"),
-      `echo "$@" >>"${fx.temp}/gh.log"; [ "$1" != repo ] || echo owner/repo; [ "$1" != pr ] || echo '{}'`,
-    );
-    // The checks before `verify` may build something, too.
-    fx.script(join(fx.temp, "bin/pnpm"), "mkdir -p build && touch build/example.zip");
-    // Plans one suite, and lists what is there when `verify` starts.
-    fx.script(
-      join(fx.temp, "bin/node"),
-      `case "$1 $2" in
-        *verify-plan.ts*) echo 'plan=[{"mode":"skript","suites":"kit"}]' >>"$GITHUB_OUTPUT" ;;
-        *" verify") find . "${fx.temp}/cache/server-skript" -type f | sed "s|^${fx.temp}/cache/||" >"${fx.temp}/seen" ;;
-      esac`,
-    );
-    fx.script(join(fx.temp, "jdk/bin/java"), "");
-    fx.script(join(fx.clone, ".github/scripts/verify-sandbox.sh"), 'mkdir -p "$SANDBOX_DIR"');
-    put(join(fx.clone, ".gitignore"), "build/\ndist/\nnode_modules/\nengine/libs/*.jar\n");
-    put(join(fx.clone, "engine/libs/listed.jar.sha512"));
-    fx.commit(fx.clone, "sandbox");
-    fx.git(fx.clone, "push", "-q", "origin", "main");
-    fx.git(fx.clone, "checkout", "-q", "-b", "topic");
-  });
 
   it("verifies in a checkout and on a server without leftovers", () => {
     change("one");
     const first = gate();
     expect(first.stderr).toContain("recorded local/verify");
+    expect(readdirSync(cache("runs"))).toEqual([]);
+    expect(fx.git(fx.clone, "worktree", "list").split("\n")).toHaveLength(1);
     const stale = [
-      "tree/build/example.zip",
-      "tree/dist/cli.js",
-      "tree/engine/build/classes/Old.class",
-      "tree/engine/libs/unlisted.jar",
-      "tree/node_modules/old/index.js",
       "server-skript/world/level.dat",
       "server-skript/plugins/old.jar",
       "server-skript/plugins/Skript/scripts/old.sk",
       "server-skript/plugins/skript-ts/data/old.json",
     ];
     const downloads = [
-      "tree/engine/libs/listed.jar",
       "server-skript/paper.jar",
       "server-skript/libraries/a.jar",
       "server-skript/plugins/Skript.jar",
@@ -83,8 +31,24 @@ describe("gate.sh", () => {
     expect(gate().stderr).toContain("recorded local/verify");
     const files = seen().map((file) => file.replace(/^\.\//, "tree/"));
     expect(files).toContain("tree/docs/two.md");
+    expect(files.filter((file) => file.startsWith("tree/build/"))).toEqual([]);
     expect(files.filter((file) => stale.includes(file))).toEqual([]);
     expect(files).toEqual(expect.arrayContaining(downloads));
+  });
+
+  it("downloads the engine libraries once, and takes only those listed", () => {
+    fx.script(
+      join(fx.clone, "engine/fetch-libs.sh"),
+      `cd engine; echo libs/*.jar >>"${fx.temp}/libs"; touch libs/listed.jar`,
+    );
+    fx.script(join(fx.clone, "engine/build.sh"), "");
+    fx.script(join(fx.clone, "engine/test.sh"), "");
+    fx.commit(fx.clone, "engine");
+    expect(gate().status).toBe(0);
+    put(cache("libs/unlisted.jar"));
+    change("two");
+    expect(gate().status).toBe(0);
+    expect(readFileSync(join(fx.temp, "libs"), "utf8")).toBe("libs/*.jar\nlibs/listed.jar\n");
   });
 
   it("does not sign the merge it tests", () => {
