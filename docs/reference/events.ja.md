@@ -378,6 +378,9 @@ egg:`）で、第16弾の `{ item }` フィルタ付きです。新値
 エンティティ、`itemOfEntity(entity)` がそのスタック
 （`item of event-dropped item`）で、スタックは
 `eventItem()` でもあります。どちらもキャンセル可です。
+プレイヤーの取得は Skript では 2 つのイベントなので、
+`onPickup` で取り消すと `onEntityPickup` も動きません
+（どちらも優先度なしの形でプローブ済み）。
 
 **釣り**は1つのイベントではなく状態別サブイベントの
 一式です。本家に汎用の `on fishing:` は存在しません
@@ -400,7 +403,9 @@ egg:`）で、第16弾の `{ item }` フィルタ付きです。新値
 `fishingState("bite")` が対応リテラルを作ります
 （未知の名前はビルド時に拒否）。状態変化ハンドラは
 `if equals(eventFishingState(), fishingState("bite"))`
-のように分岐できます。`fishingHook()` はウキで、型名は
+のように分岐できます。状態別のビルダと同じイベントなので、
+優先度のスロットを共有します。優先度が無ければ、どちらが
+取り消しても両方動きます（プローブ済み）。`fishingHook()` はウキで、型名は
 `fish hook` と表示されます。2つの「釣れた」状態では
 `eventEntity()` が釣れたものです。魚の場合はアイテム
 エンティティで、`itemOfEntity(eventEntity())` が釣れた

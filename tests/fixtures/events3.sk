@@ -34,7 +34,17 @@ on fish escape:
 on fishing rod reel in:
     broadcast "reel in"
 
+on fishing line cast:
+    if "%player%" is "Ev3Guard":
+        broadcast "cast refused"
+        cancel event
+
 on fishing state change:
     broadcast "fish state %event-fishing state%"
     if event-fishing state is bite:
         broadcast "bite confirmed via state"
+
+on pick up:
+    if "%player%" is "Ev3Guard":
+        broadcast "pickup refused"
+        cancel event

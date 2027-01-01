@@ -222,6 +222,42 @@ export default defineBehavior(async (t) => {
     await expectAbsent(bot, m, "entity dropped wheat by player");
 
     // ---------------------------------------------------------
+    // What a cancel reaches. The handlers that cancel have no
+    // priority, and neither have those that are looked for.
+    // A cast is one event under two headers, so the state
+    // change is still told; a player pickup is two events, so
+    // the entity form is not.
+    // ---------------------------------------------------------
+    await t.console("tp Ev3Bot 228.5 -60 226.5");
+    const guard = await t.connect("Ev3Guard");
+    try {
+      await t.sleep(1000);
+      await t.console("clear Ev3Guard");
+      await t.console("tp Ev3Guard 218.5 -60 218.5");
+      await t.sleep(600);
+      await t.console("give Ev3Guard fishing_rod 1");
+      await guard.equipItem("fishing_rod");
+      await t.sleep(400);
+      m = bot.messages.length;
+      guard.activateItem();
+      await waitNew(bot, m, "cast refused", 15_000);
+      await waitNew(bot, m, "fish state fishing line cast", 15_000);
+      guard.deactivateItem();
+
+      m = bot.messages.length;
+      await t.console(
+        `summon item 218 -60 218 {Item:{id:"minecraft:wheat",count:1},PickupDelay:0}`,
+      );
+      await waitNew(bot, m, "pickup refused", 15_000);
+      await expectAbsent(bot, m, "entity picked wheat by player");
+      await t.console("kill @e[type=minecraft:item,x=216,y=-61,z=216,dx=4,dy=4,dz=4]");
+    } finally {
+      guard.disconnect();
+    }
+    await t.console("tp Ev3Bot 218.5 -60 218.5");
+    await t.sleep(600);
+
+    // ---------------------------------------------------------
     // Player death: a console kill lands in the player
     // victim filter; the attacker is no value.
     // ---------------------------------------------------------

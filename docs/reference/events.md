@@ -520,7 +520,9 @@ the two are different Bukkit events underneath). In an
 entity drop, and in `onDrop`, `droppedItemEntity()` is the dropped item as
 an entity and `itemOfEntity(entity)` reads the stack it
 carries (`item of event-dropped item`); the stack is also
-`eventItem()`. Cancelling works in both forms.
+`eventItem()`. Cancelling works in both forms. A player pickup is two
+events under Skript, so a cancel in `onPickup` also keeps
+`onEntityPickup` from running (probed with no priority on either).
 
 **Fishing** is a family of state sub-events, not one event —
 the original has no generic `on fishing:` at all (a parse
@@ -543,6 +545,8 @@ The state names are what `eventFishingState()` prints;
 `fishingState("bite")` builds the matching literal (unknown
 names are rejected at build time), so a state-change handler
 can branch: `if equals(eventFishingState(), fishingState("bite"))`.
+It is the same event as the other builder's, so the two share the
+priority slots: without priorities both run, whichever cancels (probed).
 `fishingHook()` is the bobber (its type name prints as
 `fish hook`). In the two catch states `eventEntity()` is
 the caught thing: for a fish it is the item entity, and
