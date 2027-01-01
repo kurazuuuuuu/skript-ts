@@ -19,7 +19,9 @@ development log):
   location — the engine reproduces both forms.
 - **Locations**: `location(x, y, z)` builds a location
   in the server's main world; `location(x, y, z,
-  world)` takes a world expression. A location prints
+  world)` takes a world expression. The options form
+  `location(x, y, z, { world, yaw, pitch })` also gives the location a
+  [facing](facing.md); a teleport there turns the entity to it. A location prints
   as `x: <x>, y: <y>, z: <z>, yaw: <yaw>, pitch:
   <pitch> in '<world>'`. `xOf` / `yOf` / `zOf` read
   coordinates (`x-coordinate of ...`).

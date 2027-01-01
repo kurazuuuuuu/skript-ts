@@ -74,6 +74,14 @@ export default defineBehavior(async (t) => {
     await look(360, 90);
     await expect("facing", "facing: yaw 0, pitch 90 | facing at: 0, 0 | facing block: 0, 0");
 
+    // Teleporting to a location with a facing turns the player to it;
+    // out-of-range angles wrap and clamp as in Skript, and a location
+    // without a facing reads (and teleports to) 0, 0.
+    await expect("faceeast", "facing east: 270, 45");
+    await expect("facewrap", "facing wrap: 40, 90");
+    await expect("facenone", "facing none: 0, 0");
+    await expect("faceloc", "facing loc: 40, 120");
+
     await expect("fallset 7.3", "fall: as set | fall: 7.3 | fall of a stand: 7.3");
     await expect("fallset -2", "fall: as set | fall: -2 | fall of a stand: -2");
 

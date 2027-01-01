@@ -21,10 +21,30 @@ the real Skript 2.17.1: both runtimes give the same numbers.
 - **`pitchOf`** is how far down it looks: -90 is straight up, 0 level, 90
   straight down.
 - Both take an entity, a player or a location. A location made with
-  `location()` reads 0. A block that faces somewhere, like a chest or a piston,
+  `location()` without a facing reads 0, 0. A block that faces somewhere, like a chest or a piston,
   reads that direction, and any other block 0, also
   a standing sign, a banner or a head (the pitch of a block that faces
   sideways is written `-0`, and is equal to 0). For anything else there is no value.
+
+## Giving a location a facing
+
+`location()` takes the facing as options, in the same degrees `yawOf` and
+`pitchOf` read:
+
+```ts
+teleport(player(), location(x, y, z, { yaw: 270, pitch: 45 })),
+```
+
+- The angles are **stored as given**, as in Skript (probed: a location with
+  yaw 400 and pitch 120 prints both unchanged). A teleport wraps the yaw
+  into 0 to 360 and clamps the pitch to -90 to 90, so the player ends up
+  looking east and fully down there.
+- Without a facing the location carries 0, 0, and a teleport to it turns
+  the entity level, whatever it looked at before (measured).
+- In the `.sk` output a facing needs the world before the angles;
+  without one it is the main world, spelled `world of location(0, 0, 0)`
+  (bare `world` would be the event's world, and fails in a function —
+  measured).
 
 ## Fall distance
 
