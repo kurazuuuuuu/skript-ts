@@ -86,11 +86,23 @@ blocks that are neither air nor the base are in place, the world was built
 before it had a record, and the request fails with the code `built`.
 
 1. Write `pending`: this migration is under way.
-2. Load up to 48 chunks at a time (plugin tickets, which do not outlive
-   the server), write cells for up to `budgetMs` per tick, and release
-   each chunk when done.
+2. Load up to 48 chunks at a time, with those around them (plugin
+   tickets, which do not outlive the server), write cells for up to
+   `budgetMs` per tick, and release each chunk when its light has been
+   worked out.
 3. Save the world and wait until it is on disk.
 4. Write the new `version` and drop `pending`.
+
+The server works out light on another thread, and nothing says when it
+is done; a chunk released before that is saved with the old light and keeps
+it. So the engine puts `light` in the place of some air in the chunk, and
+takes it away again. The changes of a chunk are worked out in order: when the
+light there has come and gone, everything before has been worked out as
+well. It takes air that it has just written, if there is any, which the next
+try would put right if the server died in between; else the next air above
+a cell it has written. Up to 144 written chunks wait for that at a time,
+besides the 48. If the light does not follow for 200 ticks, the chunk is
+released anyway, and the console names how many were.
 
 Writing a cell twice does no harm, so whatever step the server died in,
 running the same migration again completes it. The same goes for a migration that

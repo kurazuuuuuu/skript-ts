@@ -12,11 +12,14 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
@@ -51,6 +54,8 @@ final class WorldMigrations {
     private static final Pattern REQUEST = Pattern.compile("([A-Za-z0-9-]{1,64})\\.request\\.json");
     /** Chunks held loaded at a time, including the ones still loading. */
     private static final int CHUNK_WINDOW = 48;
+    /** Chunks held on top of those, written, until their light is worked out. */
+    private static final int SETTLING_WINDOW = 144;
     private static final int DEFAULT_BUDGET_MS = 25;
     private static final int STATUS_INTERVAL_TICKS = 5;
     /** Chunks looked at, spread over the drawing, to tell whether it is built already. */
@@ -59,6 +64,7 @@ final class WorldMigrations {
     private static final int BUILT_PERCENT = 25;
 
     private final JavaPlugin plugin;
+    private final ChunkHolds chunkHolds;
     private final Path dir;
     private final BukkitTask pollTask;
     /** Requests already answered whose file could not be deleted. */
@@ -66,8 +72,9 @@ final class WorldMigrations {
     /** The one migration under way; null when idle. */
     private Job job;
 
-    WorldMigrations(JavaPlugin plugin) {
+    WorldMigrations(JavaPlugin plugin, ChunkHolds chunkHolds) {
         this.plugin = plugin;
+        this.chunkHolds = chunkHolds;
         this.dir = plugin.getDataFolder().toPath().resolve("world");
         // Whatever is here was meant for an earlier run of the server.
         // Its CLI sees the status file disappear and says so.
@@ -243,6 +250,14 @@ final class WorldMigrations {
         private int nextChunk;
         private int held;
         private final ArrayDeque<Loaded> ready = new ArrayDeque<>();
+        /** By chunk key: how many chunks of the drawing at hand need it loaded, next to them or as one. */
+        private final Map<Long, Integer> needed = new HashMap<>();
+        /** By chunk key: the chunks that this job holds. */
+        private final Set<Long> holding = new HashSet<>();
+        /** Written chunks whose light is still being worked out. */
+        private final List<Loaded> settling = new ArrayList<>();
+        /** Chunks whose light was not seen to be worked out. */
+        private int unsettled;
         private long visited;
         private long written;
         private int ticks;
@@ -254,6 +269,11 @@ final class WorldMigrations {
             final Chunk chunk;
             final WorldPatch.Reader in;
             int sections;
+            /** One of the blocks written; air, if there was any. */
+            Block written;
+            boolean air;
+            /** Tells when the light is worked out. */
+            LightMark mark;
 
             Loaded(Chunk chunk, WorldPatch.Reader in, int sections) {
                 this.chunk = chunk;
@@ -439,10 +459,18 @@ final class WorldMigrations {
                 }
                 if (loaded.sections == 0) {
                     ready.poll();
-                    release(loaded.chunk);
+                    held--;
+                    if (loaded.written != null) loaded.mark = LightMark.from(loaded.written);
+                    if (loaded.mark != null) {
+                        settling.add(loaded);
+                    } else {
+                        if (loaded.written != null) unsettled++;
+                        release(loaded.chunk);
+                    }
                 }
             }
-            if (held == 0 && nextChunk == chunks.size()) {
+            settling.removeIf(this::letGo);
+            if (held == 0 && settling.isEmpty() && nextChunk == chunks.size()) {
                 if (telling == null) {
                     finish();
                 } else if (surveyed > 0 && inPlace * 100 >= surveyed * BUILT_PERCENT) {
@@ -457,25 +485,62 @@ final class WorldMigrations {
         }
 
         private void requestChunks() {
-            while (!ended && held < CHUNK_WINDOW && nextChunk < chunks.size()) {
+            while (!ended && held < CHUNK_WINDOW && settling.size() < SETTLING_WINDOW && nextChunk < chunks.size()) {
                 WorldPatch.ChunkPart part = chunks.get(nextChunk++);
                 held++;
-                // Completes on the main thread, at once when the chunk is loaded.
-                world.getChunkAtAsync(part.x(), part.z(), true).whenComplete((chunk, error) -> guarded(() -> {
+                // Light reaches into the chunks around. What it changes there is
+                // only saved when they are loaded, too.
+                List<CompletableFuture<Chunk>> around = new ArrayList<>(9);
+                forEachAround(part.x(), part.z(), (x, z) -> {
+                    needed.merge(Chunk.getChunkKey(x, z), 1, Integer::sum);
+                    around.add(load(x, z));
+                });
+                CompletableFuture.allOf(around.toArray(CompletableFuture[]::new)).thenRun(() -> guarded(() -> {
                     if (ended) return;
-                    if (chunk == null) {
-                        fail("chunk", "cannot load chunk (" + part.x() + ", " + part.z() + "): " + error);
-                        return;
-                    }
-                    world.addPluginChunkTicket(part.x(), part.z(), plugin);
+                    Chunk chunk = world.getChunkAt(part.x(), part.z());
                     ready.add(new Loaded(chunk, new WorldPatch.Reader(patch.cells(), part.offset()), part.sections()));
                 }));
             }
         }
 
+        /** Loads a chunk and keeps it; completes on the main thread, at once when it is loaded. */
+        private CompletableFuture<Chunk> load(int x, int z) {
+            return world.getChunkAtAsync(x, z, true).whenComplete((chunk, error) -> guarded(() -> {
+                if (ended) return;
+                if (chunk == null) {
+                    fail("chunk", "cannot load chunk (" + x + ", " + z + "): " + error);
+                    return;
+                }
+                if (holding.add(Chunk.getChunkKey(x, z))) chunkHolds.hold(world, x, z);
+            }));
+        }
+
+        private void forEachAround(int x, int z, BiConsumer<Integer, Integer> visit) {
+            int reach = telling == null ? 1 : 0; // a survey changes no light
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) visit.accept(x + dx, z + dz);
+            }
+        }
+
+        /** Releases a written chunk once its light is worked out. */
+        private boolean letGo(Loaded loaded) {
+            if (!loaded.mark.settled()) {
+                if (!loaded.mark.overdue()) return false;
+                loaded.mark.restore();
+                unsettled++;
+            }
+            release(loaded.chunk);
+            return true;
+        }
+
+        /** Lets go of a chunk and of those around it, as far as no other one needs them. */
         private void release(Chunk chunk) {
-            held--;
-            world.removePluginChunkTicket(chunk.getX(), chunk.getZ(), plugin);
+            forEachAround(chunk.getX(), chunk.getZ(), (x, z) -> {
+                long key = Chunk.getChunkKey(x, z);
+                if (needed.merge(key, -1, (a, b) -> a + b == 0 ? null : a + b) == null && holding.remove(key)) {
+                    chunkHolds.release(world, x, z);
+                }
+            });
         }
 
         private void writeSection(Loaded loaded) {
@@ -498,6 +563,12 @@ final class WorldMigrations {
                     Blocks.emptyBefore(data.getMaterial(), block);
                     block.setBlockData(data, false);
                     written++;
+                    // Rather air that is part of the drawing: if the server died while
+                    // it is lit up, the next try would put it right.
+                    if (!loaded.air) {
+                        loaded.written = block;
+                        loaded.air = data.getMaterial().isAir();
+                    }
                 }
             }
         }
@@ -508,6 +579,10 @@ final class WorldMigrations {
             world.save(true);
             target.write(world);
             end();
+            if (unsettled > 0) {
+                plugin.getLogger().warning("world migration: the light in " + unsettled
+                        + " chunk(s) was not worked out in time, and may be wrong there");
+            }
             plugin.getLogger().info("world migration: " + world.getName() + " is now Ver." + target.version
                     + " (" + written + " block(s) written)");
             writeStatus(id, "done", world, progress());
@@ -525,7 +600,10 @@ final class WorldMigrations {
             ended = true;
             job = null;
             if (task != null) task.cancel();
-            world.removePluginChunkTickets(plugin);
+            for (Loaded loaded : settling) loaded.mark.restore();
+            settling.clear();
+            for (long key : holding) chunkHolds.release(world, (int) key, (int) (key >> 32));
+            holding.clear();
         }
 
         private Map<String, Object> progress() {

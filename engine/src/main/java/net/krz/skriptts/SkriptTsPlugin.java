@@ -207,7 +207,7 @@ public final class SkriptTsPlugin extends JavaPlugin implements Listener {
         // written only after a deploy completes, so a poll can never
         // observe a half-copied script set.
         reloadPollTask = getServer().getScheduler().runTaskTimer(this, this::pollReloadRequest, 10L, 10L);
-        worldMigrations = new WorldMigrations(this);
+        worldMigrations = new WorldMigrations(this, engine.chunkHolds);
         getLogger().info("skript-ts engine enabled");
     }
 
