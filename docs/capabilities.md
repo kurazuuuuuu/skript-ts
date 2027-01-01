@@ -108,3 +108,8 @@ Each script is read on its own. Variables and WebSocket connections
 belong to the whole server, so another script can put its own data
 source into the variable that this one uses, or open a connection with
 the same id. Neither shows here: compare the entries of all scripts.
+The same goes inside one script: overwriting a whole list variable
+does not clear the recorded data sources of its entries, so a
+`databases` entry can keep naming a data source the list no longer
+holds, with no `null` to tell. Check such a variable's other writers
+before trusting the manifest as a closed list.
