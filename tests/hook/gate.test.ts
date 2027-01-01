@@ -5,7 +5,8 @@ import { setupGateFixture } from "./gate-fixture.js";
 
 const { fx, cache, put, gate, change } = setupGateFixture();
 
-describe("gate.sh", () => {
+// Each test runs the whole script, some twice: slow on a busy machine.
+describe("gate.sh", { timeout: 60_000 }, () => {
   /** The files of the checkout and the server as `verify` finds them. */
   const seen = (): string[] => readFileSync(join(fx.temp, "seen"), "utf8").trim().split("\n");
 

@@ -6,7 +6,7 @@ import { gateScript, setupGateFixture } from "./gate-fixture.js";
 
 const { fx, cache, put, options, change } = setupGateFixture();
 
-describe("gate.sh with several pushes at once", () => {
+describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
   const running: ReturnType<typeof run>[] = [];
   /** Start a process, and collect what it prints. */
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}) => {
@@ -78,7 +78,7 @@ describe("gate.sh with several pushes at once", () => {
       expect(seen).toEqual(shas.flatMap((sha) => [`${name} ${sha}`, `/${name} ${sha}`]));
     }
     expect(pushes[2]?.stderr()).toContain("waiting (tests): 2 ahead");
-  }, 60_000);
+  });
 
   it("does not wait for runs that were killed", async () => {
     change("one");
@@ -96,7 +96,7 @@ describe("gate.sh with several pushes at once", () => {
     expect(stderr()).toContain("recorded local/verify");
     expect(stderr()).not.toContain("waiting (");
     expect(readdirSync(cache("runs"))).toEqual([]);
-  }, 60_000);
+  });
 
   it("reviews while the server verification runs", async () => {
     change("one");
@@ -105,7 +105,7 @@ describe("gate.sh with several pushes at once", () => {
     const { status, stderr } = push("HEAD", { PR_BODY_FILE: join(fx.temp, "body.md") });
     expect(await status).toBe(0);
     expect(stderr()).toContain("recorded local/ai-review");
-  }, 60_000);
+  });
 
   it("keeps one server when a version without queues has the lock", async () => {
     change("one");
@@ -120,7 +120,7 @@ describe("gate.sh with several pushes at once", () => {
     expect(events().filter((event) => event.startsWith("verify"))).toEqual([]);
     process.kill(other);
     expect(await status).toBe(0);
-  }, 60_000);
+  });
 
   it("waits for four runs, but not to hear that a commit passed", async () => {
     change("one");
@@ -133,5 +133,5 @@ describe("gate.sh with several pushes at once", () => {
     expect(await status).toBe(0);
     expect(stderr()).toContain("already passed");
     expect(events()).toEqual([]);
-  }, 60_000);
+  });
 });
