@@ -29,8 +29,6 @@ import { defineExtension } from "../../index.js";
 // side and read as no-ops / no value.
 // ---------------------------------------------------------------------------
 
-// The file core is builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md).
 const fileCore = defineExtension({
   namespace: "skript-ts-files",
   version: "1.0.0",

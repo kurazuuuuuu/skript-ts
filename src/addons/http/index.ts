@@ -59,9 +59,7 @@ function requireHttpId(id: string): string {
   return id;
 }
 
-// HTTP and env() are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The response payload rides
-// on the httpResponse event as event values.
+// The response payload rides on the httpResponse event as event values.
 const connectors = defineExtension({
   namespace: "skript-ts-http",
   version: "1.0.0",

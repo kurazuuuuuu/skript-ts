@@ -72,10 +72,8 @@ function requireCfHandle(handle: string): string {
   return handle;
 }
 
-// The Cloudflare D1 and R2 operations are builtin extension
-// constructs (namespace "skript-ts", see docs/extensions.md). The
-// D1 sql is a template slot and the stores are variable slots; the
-// completion payload rides on the cfResponse event as event values.
+// The D1 sql is a template slot and the stores are variable slots;
+// the completion payload rides on the cfResponse event as event values.
 const cloudflare = defineExtension({
   namespace: "skript-ts-cloudflare",
   version: "1.0.0",

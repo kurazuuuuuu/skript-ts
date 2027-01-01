@@ -23,10 +23,8 @@ import { defineExtension } from "../../index.js";
 // thread; failures do not throw — read dbLastError() afterwards.
 // ---------------------------------------------------------------------------
 
-// The skript-db constructs are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The query is a "template"
-// slot and the store a "variable" slot: the same slot types any
-// extension can use.
+// The query is a "template" slot and the store a "variable" slot: the
+// same slot types any extension can use.
 const skriptDb = defineExtension({
   namespace: "skript-ts-database",
   version: "1.0.0",

@@ -18,11 +18,6 @@ const wsMessageCtx: WsMessageCtx = { wsId: () => wsId(), wsMessage: () => wsMess
 // ---------------------------------------------------------------------------
 // Engine builtins (MundoSK slice, phase 6): WebSocket client
 // connections
-//
-// These are builtin extension constructs (namespace "skript-ts", see
-// docs/extensions.md): the engine registers their handlers itself,
-// and they have no .sk form, so a script using any of them is
-// engine-only.
 // ---------------------------------------------------------------------------
 
 function requireWsId(id: string): string {

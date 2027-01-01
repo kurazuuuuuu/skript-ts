@@ -111,8 +111,10 @@ The constant needs its type written out, because it refers to `shop` itself.
 
 - `namespace`: lower-case letters, digits, `-` and `_`, starting
   with a letter. `skript-ts`, `skript` and `minecraft` are
-  reserved. A later `defineExtension` with the same namespace
-  replaces the earlier one.
+  reserved, and so is every name that begins with `skript-ts-`: it
+  is for the addons of skript-ts, and the engine does not let a
+  plugin register it. A later `defineExtension` with the same
+  namespace replaces the earlier one.
 - `version`: `MAJOR.MINOR.PATCH`.
 - construct and argument names: `^[a-z][A-Za-z0-9]*$`. Builder
   names must be unique within an extension across all four

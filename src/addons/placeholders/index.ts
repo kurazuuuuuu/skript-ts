@@ -65,11 +65,10 @@ function requirePrefixes(prefix: string | readonly string[]): readonly string[] 
   return list;
 }
 
-// The Ersatz constructs are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md). The request event is fired
-// for results: setPlaceholderResult records the answer with the
-// extension API's event results, and the engine reads the handlers'
-// prefixes at load time to register the PAPI expansions.
+// The request event is fired for results: setPlaceholderResult records
+// the answer with the extension API's event results, and the engine
+// reads the handlers' prefixes at load time to register the PAPI
+// expansions.
 const ersatz = defineExtension({
   namespace: "skript-ts-placeholders",
   version: "1.0.0",

@@ -37,9 +37,6 @@ function requireTimerId(id: string): string {
   return id;
 }
 
-// The timers are builtin extension constructs (namespace
-// "skript-ts", see docs/extensions.md): the engine registers their
-// handlers itself, and they have no .sk form.
 const timers = defineExtension({
   namespace: "skript-ts-timers",
   version: "1.0.0",

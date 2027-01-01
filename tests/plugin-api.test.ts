@@ -187,6 +187,7 @@ describe("the declaration of a plugin API", () => {
 
   it("follows the rules of extensions for names", () => {
     expect(() => define({ namespace: "skript-ts" })).toThrow("definePluginApi: namespace");
+    expect(() => define({ namespace: "skript-ts-http" })).toThrow("definePluginApi: namespace");
     expect(() =>
       define({ statements: { act: { call: "a()" } }, conditions: { act: { call: "a()" } } }),
     ).toThrow("builder name 'act' is already used");
