@@ -259,17 +259,6 @@ export function isExprValue(value: unknown): value is Expr {
   );
 }
 
-export function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): number | undefined {
-  const value = opts?.timeoutSeconds;
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 120) {
-    throw new RangeError("timeoutSeconds must be a number between 1 and 120");
-  }
-  return value;
-}
-
 /** An entity type name in the form the runtimes take: "Cave_Spider" becomes "cave spider". */
 export function requireEntityType(name: string): string {
   const canonical =

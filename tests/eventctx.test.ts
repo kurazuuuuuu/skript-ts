@@ -12,10 +12,6 @@ import { describe, expect, it } from "vitest";
 import {
   attacker,
   broadcast,
-  cfError,
-  cfId,
-  cfR2Size,
-  cfSignedUrl,
   chatMessage,
   clickedClickType,
   clickedEntity,
@@ -40,17 +36,11 @@ import {
   fmt,
   guiEventId,
   hookedEntity,
-  httpBody,
-  httpError,
-  httpId,
-  httpSavedPath,
-  httpStatus,
   itemOfEntity,
   onBedEnter,
   onBedLeave,
   onBlockBreak,
   onBlockPlace,
-  onCfResponse,
   onChat,
   onConsume,
   onCraft,
@@ -69,40 +59,59 @@ import {
   onFishReelIn,
   onFishingStateChange,
   onHookInGround,
-  onHttpResponse,
   onInventoryClick,
   onInventoryClose,
   onInventoryDrag,
   onJoin,
   onLeftClick,
   onPickup,
-  onPlaceholderRequest,
   onProjectileHit,
   onQuit,
   onResourcePackStatus,
   onRespawn,
   onRightClick,
   onSwapHand,
-  onTimerComplete,
-  onTimerTick,
   onToggleSneak,
-  onWsClose,
-  onWsMessage,
-  onWsOpen,
-  placeholderIdentifier,
-  placeholderPrefix,
+  onToggleSprint,
   player,
   resourcePackStatus,
   script,
   send,
+  sprintStarts,
   str,
-  timerId,
   toIr,
   victim,
-  wsId,
-  wsMessage,
+  when,
 } from "../src/index.js";
 import type { Stmt, TopLevel } from "../src/index.js";
+import {
+  cfError,
+  cfId,
+  cfR2Size,
+  cfSignedUrl,
+  onCfResponse,
+} from "../src/addons/cloudflare/index.js";
+import {
+  httpBody,
+  httpError,
+  httpId,
+  httpSavedPath,
+  httpStatus,
+  onHttpResponse,
+} from "../src/addons/http/index.js";
+import {
+  onPlaceholderRequest,
+  placeholderIdentifier,
+  placeholderPrefix,
+} from "../src/addons/placeholders/index.js";
+import { onTimerComplete, onTimerTick, timerId } from "../src/addons/timers/index.js";
+import {
+  onWsClose,
+  onWsMessage,
+  onWsOpen,
+  wsId,
+  wsMessage,
+} from "../src/addons/websockets/index.js";
 
 /** Strip call-site locations so two separately built trees compare by shape alone. */
 function stripped(top: TopLevel): unknown {
@@ -375,6 +384,12 @@ describe("typed event contexts: callback form ≡ array form", () => {
     "onToggleSneak",
     onToggleSneak([broadcast(fmt("sneak ", player()))]),
     onToggleSneak((ctx) => [broadcast(fmt("sneak ", ctx.player()))]),
+  );
+  pair(
+    "onToggleSprint (engine-only)",
+    onToggleSprint([when(sprintStarts(), broadcast(fmt("sprint ", player())))]),
+    onToggleSprint((ctx) => [when(ctx.sprintStarts(), broadcast(fmt("sprint ", ctx.player())))]),
+    true,
   );
   pair(
     "onSwapHand (engine-only)",

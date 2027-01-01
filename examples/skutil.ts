@@ -1,6 +1,6 @@
+import { argument, command, fmt, ifElse, player, script, send, str } from "../src/index.js";
+import type { Script } from "../src/index.js";
 import {
-  argument,
-  command,
   dirCreate,
   fileAppend,
   fileContents,
@@ -10,14 +10,7 @@ import {
   fileLine,
   fileLineCount,
   fileWrite,
-  fmt,
-  ifElse,
-  player,
-  script,
-  send,
-  str,
-} from "../src/index.js";
-import type { Script } from "../src/index.js";
+} from "../src/addons/files/index.js";
 
 // skUtilities builtin slice (phase 9). This script is engine-only:
 // the text file core lives in the skript-ts engine jar, so there is

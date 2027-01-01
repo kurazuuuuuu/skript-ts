@@ -25,7 +25,8 @@ clicking through a live GUI; see the development log):
   recorded by `item()` and a did-you-mean suggestion
   (`"stnoe"` → `"stone"`). In `give()`, or behind a leading
   amount (`3 stones`), a near miss is only a warning with the
-  same suggestion. Any other unknown name is a
+  same suggestion; but a `give()` directly in the `reward` of a quest, or in
+  `defeated` of a boss counts as `item()`. Any other unknown name is a
   **warning only** (the build still exits 0 and the warnings
   ride along in the `--json` result), because Skript resolves
   aliases this list does not know and newer Minecraft versions
@@ -36,8 +37,9 @@ clicking through a live GUI; see the development log):
   resolve can still be a silent no-op under the engine, which
   knows material names only. The engine therefore also logs
   **one warning per distinct name** when a name in a
-  paint fill, the paint `replace` option, or
-  `setBlockAt` resolves to no material (for the first 256
+  paint fill, the paint `replace` option,
+  `setBlockAt`, `giveItem`, `withName`, `withLore` or
+  `withAmount` resolves to no material (for the first 256
   names; later ones stay silent) — the operation
   itself stays the documented no-op.
 
@@ -107,7 +109,8 @@ clicking through a live GUI; see the development log):
   engine; the same suite's second phase pins both modes).
   Shops and rewards that must not lose the overflow should
   use `giveItem`, whose engine remainder lands at the
-  player's feet.
+  player's feet. A `give` in `defeated` of a
+  [boss](bosses.md) already works like that.
 - **Hidden item tags (engine-only)**: names and lore
   can be faked by a modified client, so authenticity
   markers live in the item's PersistentDataContainer,

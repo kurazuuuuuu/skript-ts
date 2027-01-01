@@ -5,6 +5,7 @@ import type {
   Expr,
   MaybeBlockExpr,
   MaybeEntityExpr,
+  NumArg,
   NumExpr,
   Stmt,
   TextExpr,
@@ -19,6 +20,7 @@ import {
   requirePriority,
   requireTypeNames,
   toExpr,
+  toNumExpr,
   withLoc,
 } from "../../builder.js";
 import { eventBlock } from "../event-values/api.js";
@@ -39,6 +41,7 @@ export interface DamageCtx {
   victim(): EntityExpr;
   attacker(): MaybeEntityExpr;
   damageAmount(): NumExpr;
+  finalDamage(): NumExpr;
   damageCause(): TextExpr;
 }
 
@@ -58,6 +61,7 @@ const damageCtx: DamageCtx = {
   victim: () => victim(),
   attacker: () => attacker() as Expr as MaybeEntityExpr,
   damageAmount: () => damageAmount(),
+  finalDamage: () => finalDamage(),
   damageCause: () => damageCause(),
 };
 
@@ -167,6 +171,11 @@ export function damageAmount(): NumExpr {
   return { kind: "damageAmount" } as NumExpr;
 }
 
+/** Construct a final-damage expression: what the damage event being handled takes from the victim's health, in hearts, after armor, effects and absorption. After setFinalDamage() it is the amount given there. ENGINE-ONLY. */
+export function finalDamage(): NumExpr {
+  return { kind: "finalDamage" } as NumExpr;
+}
+
 /** Construct a damage-cause expression: the cause of a damage event as a text ("entity attack", "fall", ...). */
 export function damageCause(): TextExpr {
   return { kind: "damageCause" } as TextExpr;
@@ -175,4 +184,16 @@ export function damageCause(): TextExpr {
 /** Construct a set-damage statement: rewrite the amount of the damage event being handled, in hearts, before armor and effects. */
 export function setDamage(value: Value): Stmt {
   return withLoc({ kind: "setDamage", value: toExpr(value) });
+}
+
+/**
+ * Construct a set-final-damage statement: the damage event being handled
+ * takes exactly this much from the victim's health, in hearts. Armor wears
+ * and absorption is used up as without it. It is applied once every handler
+ * has run, so a later setDamage() does not change it: give the handler the
+ * priority "highest" to see what the others have made of the damage.
+ * ENGINE-ONLY.
+ */
+export function setFinalDamage(hearts: NumArg): Stmt {
+  return withLoc({ kind: "setFinalDamage", value: toNumExpr(hearts) });
 }

@@ -167,9 +167,11 @@ questions is the same: probe, don't guess (see
 
 ## Engine-only boundary
 
-Constructs reimplemented from addons (WebSocket, timers, SQL,
-files, PlaceholderAPI, HTTP, `env()`, other plugins with
-`definePluginApi`) exist only in the engine:
-they have no `.sk` form, the emitter throws on them, and the
-build writes IR only. Details per builtin are in the
-repository's `docs/engine.md`.
+Many constructs exist only in the engine: those reimplemented from
+addons (WebSocket, timers, SQL, files, PlaceholderAPI, HTTP,
+`env()`), other plugins with `definePluginApi`, and among others actors, NPCs, bosses, areas, particles
+and `paint`. They have no `.sk` form, the emitter throws on them, and
+the build writes IR only. New features are always engine-only. The
+reference marks those of the core; all addons (`skript-ts/addons/...`)
+except quests are engine-only, and those that were reimplemented are
+described in the repository's `docs/engine.md`.

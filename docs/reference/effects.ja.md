@@ -94,5 +94,5 @@ command("reward", null, [
 コマンドと、`onJoin`・`onQuit`・`onToggleSneak`・`onChat`・
 `onLeftClick`・`onRightClick`・`onBlockBreak`・`onDrop`・
 `onInventoryClose`・`onDamage`・`onDeath`・`onRespawn` です。
-`onLoad` はエンジン専用です。コマンドの本体での順序は
+`onLoad` はエンジンだけで測りました。コマンドの本体での順序は
 `examples/behavior/consolehold.behavior.ts` で固定しています。）

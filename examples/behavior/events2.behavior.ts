@@ -30,16 +30,13 @@ async function waitNew(
   }
 }
 
-// Assert a message does NOT arrive within the settle window
-// after the mark: how a non-matching filter is pinned (the
-// matching control message is awaited separately).
-async function expectAbsent(
-  bot: BehaviorBot,
-  mark: number,
-  pattern: string,
-  settleMs = 1500,
-): Promise<void> {
-  await new Promise((r) => setTimeout(r, settleMs));
+// Assert that a message did NOT arrive since the mark: how a
+// non-matching filter is pinned. The matching control message is
+// awaited first, and the handlers of one event run together, so
+// one that should have been silent has spoken once the server
+// has answered the bot again.
+async function expectAbsent(bot: BehaviorBot, mark: number, pattern: string): Promise<void> {
+  await bot.sync();
   const hit = bot.messages.slice(mark).find((m) => m === pattern);
   if (hit !== undefined) {
     throw new Error(`unexpected message "${hit}" (filter should not have matched)`);
@@ -213,7 +210,10 @@ export default defineBehavior(async (t) => {
     await t.console("difficulty easy");
     await t.console("time set 18000");
     m = bot.messages.length;
-    await t.console(`summon zombie ${bx + 2} ${by} ${bz}`);
+    // The dirt of the sections above still lies where the zombie goes: a
+    // baby, whose eyes are within the block, suffocated there.
+    await t.console(`fill ${bx + 1} ${by} ${bz} ${bx + 2} ${by} ${bz} air`);
+    await t.console(`summon zombie ${bx + 2} ${by} ${bz} {IsBaby:0b}`);
     await waitNew(bot, m, "zombie attack on EvBot", 25_000);
     await t.console("kill @e[type=minecraft:zombie]");
 

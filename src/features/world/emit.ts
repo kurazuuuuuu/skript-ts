@@ -7,10 +7,21 @@ export const emitters: Emitters<Nodes> = {
     locationOf: (e) => `location of ${emitValue(e.target)}`,
     worldOf: (e) => `world of ${emitValue(e.target)}`,
     blockAt: (e) => `block at ${emitValue(e.location)}`,
-    locationAt: (e) =>
-      e.world !== undefined
-        ? `location(${emitValue(e.x)}, ${emitValue(e.y)}, ${emitValue(e.z)}, ${emitValue(e.world)})`
-        : `location(${emitValue(e.x)}, ${emitValue(e.y)}, ${emitValue(e.z)})`,
+    locationAt: (e) => {
+      const at = `location(${emitValue(e.x)}, ${emitValue(e.y)}, ${emitValue(e.z)}`;
+      if (e.yaw === undefined && e.pitch === undefined) {
+        return e.world !== undefined ? `${at}, ${emitValue(e.world)})` : `${at})`;
+      }
+      // With a facing, Skript's location() takes the world before the
+      // angles. Bare `world` there is the event's world, not the main
+      // one (probed: it fails inside a function), so the main world is
+      // spelled through the three-argument location(), which is main.
+      const world = e.world !== undefined ? emitValue(e.world) : "world of location(0, 0, 0)";
+      const yaw = e.yaw !== undefined ? emitValue(e.yaw) : "0";
+      return e.pitch !== undefined
+        ? `${at}, ${world}, ${yaw}, ${emitValue(e.pitch)})`
+        : `${at}, ${world}, ${yaw})`;
+    },
     xOf: (e) => `x-coordinate of ${emitValue(e.target)}`,
     yOf: (e) => `y-coordinate of ${emitValue(e.target)}`,
     zOf: (e) => `z-coordinate of ${emitValue(e.target)}`,

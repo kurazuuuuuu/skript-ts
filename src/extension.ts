@@ -43,6 +43,7 @@ import type {
   WorldExpr,
   WorldExprInput,
 } from "./ast.js";
+import type { EventBody } from "./builder.js";
 import { captureLoc } from "./loc.js";
 
 /** Expression argument slots: the value is an expression of that kind ("any": any expression). */
@@ -215,9 +216,14 @@ export interface ExtConditionDef<A extends ExtArgSpec = ExtArgSpec> {
   doc?: string;
 }
 
-/** An event. `sk` returns the header without its trailing ":" (for example `on rain start`). */
-export interface ExtEventDef<A extends ExtEventArgSpec = ExtEventArgSpec> {
+/**
+ * An event. `sk` returns the header without its trailing ":" (for example `on rain start`).
+ * `context` is what a body written as a function is given: for example the
+ * builders of the values that exist in this event only.
+ */
+export interface ExtEventDef<A extends ExtEventArgSpec = ExtEventArgSpec, X = unknown> {
   args: A;
+  context?: X;
   sk?: (args: ExtSkArgs<A>) => string;
   doc?: string;
 }
@@ -236,6 +242,7 @@ export interface AnyConditionDef extends AnyStatementDef {
 }
 interface AnyEventDef {
   args: ExtEventArgSpec;
+  context?: unknown;
   sk?: (args: never) => string;
   doc?: string;
 }
@@ -289,7 +296,9 @@ export function extCondition<const A extends ExtArgSpec>(
 }
 
 /** An event definition with its sk parameter typed from `args`. */
-export function extEvent<const A extends ExtEventArgSpec>(def: ExtEventDef<A>): ExtEventDef<A> {
+export function extEvent<const A extends ExtEventArgSpec, X = undefined>(
+  def: ExtEventDef<A, X>,
+): ExtEventDef<A, X> {
   return def;
 }
 
@@ -302,10 +311,19 @@ type ArgsParam<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
   ? [args?: ExtArgsInput<A>]
   : [args: ExtArgsInput<A>];
 
-type EventParams<A extends ExtArgSpec> = [RequiredKeys<A>] extends [never]
-  ? | [body: readonly Stmt[], options?: ExtEventOptions]
-    | [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions]
-  : [args: ExtArgsInput<A>, body: readonly Stmt[], options?: ExtEventOptions];
+/** The context a definition declares; without one, a function as the body takes nothing. */
+type ContextOf<V extends AnyEventDef> = V extends { context?: infer X }
+  ? unknown extends X
+    ? undefined
+    : X
+  : undefined;
+
+type EventParams<V extends AnyEventDef, A extends ExtArgSpec = V["args"]> = [
+  RequiredKeys<A>,
+] extends [never]
+  ? | [body: EventBody<ContextOf<V>>, options?: ExtEventOptions]
+    | [args: ExtArgsInput<A>, body: EventBody<ContextOf<V>>, options?: ExtEventOptions]
+  : [args: ExtArgsInput<A>, body: EventBody<ContextOf<V>>, options?: ExtEventOptions];
 
 /** The builders defineExtension returns. Event builders are named on<Event>. */
 export type Extension<
@@ -321,7 +339,7 @@ export type Extension<
   readonly [K in keyof C]: (...args: ArgsParam<C[K]["args"]>) => Cond;
 } & {
   readonly [K in keyof V as `on${Capitalize<K & string>}`]: (
-    ...args: EventParams<V[K]["args"]>
+    ...args: EventParams<V[K]>
   ) => TopLevel;
 };
 
@@ -593,9 +611,10 @@ function defineExtensionImpl<
     const builderName = `on${capitalize(name)}`;
     claim(builderName, id);
     builders[builderName] = (...params: unknown[]): TopLevel => {
-      const argsGiven = !Array.isArray(params[0]);
+      const argsGiven = !Array.isArray(params[0]) && typeof params[0] !== "function";
       const input = argsGiven ? params[0] : undefined;
-      const body = (argsGiven ? params[1] : params[0]) as readonly Stmt[] | undefined;
+      const given = (argsGiven ? params[1] : params[0]) as EventBody<unknown> | undefined;
+      const body = typeof given === "function" ? given(d.context) : given;
       const options = (argsGiven ? params[2] : params[1]) as ExtEventOptions | undefined;
       if (!Array.isArray(body)) {
         throw new Error(`${id}: the event body must be an array of statements`);
@@ -638,6 +657,11 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
   const category = CATEGORY_OF_KIND[kind];
   if (category === undefined) return false;
   return lookup(id, category).def.sk === undefined;
+}
+
+/** The ids of the extension constructs defined so far that have a .sk form. */
+export function extensionsWithSk(): string[] {
+  return [...registry].filter(([, { def }]) => def.sk !== undefined).map(([id]) => id);
 }
 
 /** The arguments of an extension node its handler can write to: those in a "variable" slot. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emit, emitIr, isEngineOnlyScript, timerCreate } from "../src/index.js";
+import { emit, emitIr, isEngineOnlyScript } from "../src/index.js";
+import { timerCreate } from "../src/addons/timers/index.js";
 import { sharpskScript } from "../examples/sharpsk.js";
 import { welcomeScript } from "../examples/welcome.js";
 

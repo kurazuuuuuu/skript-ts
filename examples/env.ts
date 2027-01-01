@@ -1,5 +1,6 @@
-import { argument, broadcast, command, env, fmt, script } from "../src/index.js";
+import { argument, broadcast, command, fmt, script } from "../src/index.js";
 import type { Script } from "../src/index.js";
+import { env } from "../src/addons/http/index.js";
 
 // env() builtin slice (phase 26). This script is engine-only: the
 // envVar expression lives in the skript-ts engine jar, so there is

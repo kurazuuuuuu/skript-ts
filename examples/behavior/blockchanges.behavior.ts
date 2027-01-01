@@ -188,8 +188,11 @@ export default defineBehavior(async (t) => {
     ] as const) {
       await stand(x);
       await t.console(`setblock ${x} -61 786 farmland`);
+      // A fall tramples farmland with a chance of (fall distance - 0.5),
+      // so a short hop can miss. Eight blocks always counts, and the fall
+      // damage (2.5 hearts, healed back on peaceful) cannot kill.
       await hear(`a jump on farmland at ${x}`, ["player changes farmland by PlotBot"], () =>
-        t.console(`tp PlotBot ${x + 0.5} -57 786.5`),
+        t.console(`tp PlotBot ${x + 0.5} -52 786.5`),
       );
       await holds(`block ${x} -61 786 ${left}`, `the farmland at ${x} is ${left}`);
       await clean();

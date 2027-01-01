@@ -1,14 +1,25 @@
 # skript-ts
 
-Write [Skript](https://github.com/SkriptLang/Skript) scripts for Minecraft
-(Paper) servers in **typed TypeScript**, and transpile them to `.sk` files.
+Write server scripts and games for Minecraft (Paper) in **typed TypeScript**.
+
+skript-ts began as a way to write
+[Skript](https://github.com/SkriptLang/Skript) in TypeScript, and it still
+turns programs into `.sk` files. It now also has an engine of its own, a Paper
+plugin that runs the same programs without the Skript plugin and can do more:
+NPCs, bosses, areas, particles, world migrations. skript-ts is an independent
+project and not part of SkriptLang.
+
+| Your server                                      | What you use                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| has the Skript plugin, and you want `.sk` files  | the [`.sk` output](#sk-files-for-skript), which covers a fixed part of the features |
+| is yours to set up, for a game or your own rules | the [engine](#the-engine), which has every feature; the Skript plugin is not needed |
 
 Skript's English-like DSL has very little training data available to AI
 coding agents, so agents write it poorly. TypeScript is the opposite: agents
 know it well, and the type checker acts as a mechanical guardrail — a
 malformed program fails `tsc` before it ever reaches a server. skript-ts is
-a builder-style API that constructs an AST in TypeScript and emits Skript
-source from it.
+a builder-style API that constructs an AST in TypeScript; the build turns it
+into the engine's JSON format and, where possible, into Skript source.
 
 日本語版: [README.ja.md](README.ja.md)
 
@@ -17,28 +28,42 @@ source from it.
 Current release: `v2026.11.11`. Versioning uses the date format
 `vYYYY.MM.DD`.
 
-skript-ts has two runtimes for the same TypeScript programs: a
-transpiler that emits `.sk` files for Skript 2.17.1 on Paper 1.21.11,
-and a clean-room **engine jar** that executes the same subset directly
-on Paper with no Skript plugin involved (see
-[docs/engine.md](docs/engine.md)). Both runtimes are held to the same
-behavior tests.
+### The engine
 
-**Supported versions (feedback A5):** development and the full
-behavior suite target **Paper 1.21.11** with **Skript 2.17.1** —
-that pair is the verified, guaranteed combination. The engine
-compiles against the Paper 1.21 API line. A user's server has
-been observed running these scripts on a much newer Paper API
-build (26.3.build.249) without issues, but that is an
-observation, not a guarantee: other Paper/Skript versions are
-unverified.
+`skript-ts.jar` is a Paper plugin that runs the programs directly. It is a
+clean-room implementation: it contains no Skript code. New features are
+added to the engine only. See [docs/engine.md](docs/engine.md).
+
+### `.sk` files for Skript
+
+The build also writes a `.sk` file for every script that uses only
+constructs with a Skript form. Which constructs those are is
+[fixed](docs/reference.md#the-sk-output): they stay, and bugs in them are
+fixed in both runtimes, but new features do not get a `.sk` form. A script
+that uses an engine-only feature gets no `.sk` file, and `emit()` throws on
+it. The reference marks these features as _engine-only_. All
+[addons](docs/reference/addons.md) except quests are engine-only, too.
+
+### Tested versions
+
+| What                     | Version                    |
+| ------------------------ | -------------------------- |
+| Paper                    | 1.21.11 (build 132)        |
+| Java                     | 21                         |
+| Skript, for `.sk` output | 2.17.1                     |
+| Paper API of the engine  | 1.21.11 (compiled against) |
+
+CI and the behavior tests run on these versions and on no others. The
+scripts have been seen working on a server with Paper 26.3, but no test
+covers Paper 26 yet.
 
 ## Features
 
 - **Typed builder API** — scripts are ordinary TypeScript; `tsc`
   rejects malformed programs before they ever reach a server.
-- **Two runtimes, one program** — transpile to `.sk` for the original
-  Skript plugin, or run the same program on the standalone engine jar.
+- **An engine of its own** — programs run on the engine jar, without the
+  Skript plugin. Those that use only the constructs Skript has can be
+  transpiled to `.sk` as well.
 - **Core language** — comparisons, logic and arithmetic, list
   variables, loops / `while` / `wait`, and custom functions, with
   semantics probed against the real Skript 2.17.1 (never guessed).
@@ -52,10 +77,10 @@ unverified.
   named timers (SharpSK), SQL data sources (skript-db), a sandboxed
   text-file core (skUtilities), PlaceholderAPI bridging (Ersatz),
   plus HTTP requests and `env()` — a skript-ts original extension.
-- **Verified against the real thing** — golden tests for the emitted
-  `.sk`, and mineflayer behavior tests that boot a real Paper server
-  in both modes. Skript parse errors are reported mapped back to
-  TypeScript positions via source maps.
+- **Verified against the real thing** — mineflayer behavior tests boot a
+  real Paper server with the engine, and with Skript for what has a `.sk`
+  form; golden tests fix the emitted `.sk`. Skript parse errors are
+  reported mapped back to TypeScript positions via source maps.
 - **Hot reload for engine mode** — `watch` redeploys on every save
   and the engine reloads the program without a server restart.
 
@@ -89,7 +114,7 @@ const prog = script(
 console.log(emit(prog));
 ```
 
-Output:
+`emit()` returns the `.sk` text:
 
 ```skript
 on first join:
@@ -128,29 +153,19 @@ dependency build scripts are approved — run `pnpm approve-builds`
 and approve `esbuild` (which tsx uses), or allow it beforehand in
 the project's `pnpm-workspace.yaml` (`allowBuilds: { esbuild: true }`).
 
-Sample programs live in [`examples/`](examples/): 28 programs covering
-the welcome flow, kit / spawn / custom commands, a chat-log relay, a
-death counter, the core language (`logic.ts`, `lists.ts`,
-`functions.ts`), gameplay events and filters (`gameplay.ts`,
-`events2.ts`, `events3.ts`), text operations (`text.ts`), items and
-GUIs (`gui.ts`, `gui2.ts`, plus the engine-only cursor sample
-`gui2cursor.ts`), world operations (`world.ts`), player state
-(`state.ts`), display effects and boss bars (`display.ts`,
-`bossbar.ts`), timespans (`timespan.ts`), HTTP requests and `env()`
-(`http.ts`, `env.ts`), and one sample per engine builtin
-(`mundosk.ts`, `sharpsk.ts`, `skriptdb.ts`, `skutil.ts`, `ersatz.ts`).
-They double as golden-test fixtures, and the 29 behavior suites in
-[`examples/behavior/`](examples/behavior/) run them against a real
-server in both modes.
+Sample programs live in [`examples/`](examples/), from a welcome message
+(`welcome.ts`) to a small story with an NPC, a quest and a boss
+(`adventure.ts`). They double as test fixtures: the suites in
+[`examples/behavior/`](examples/behavior/) play them on a real server.
 
 ## Documentation
 
-- [Supported subset (SPEC)](docs/reference.md) — every builder, the
-  `.sk` form it emits, and its verified semantics. Anything not listed
-  there is outside the supported subset.
-- [Extensions](docs/extensions.md) — add statements, expressions,
-  conditions and events from outside the library with
-  `defineExtension()`.
+- [Reference (SPEC)](docs/reference.md) — every builder, the
+  `.sk` form it emits if it has one, and its verified semantics. Anything
+  not listed there is not supported.
+- [Extensions](docs/extensions.md) — what belongs in the core, in an addon
+  and in a game, and how to add statements, expressions, conditions and
+  events of your own with `defineExtension()`.
 - [Using npm libraries at build time](docs/libraries.md) — recipes that
   use npm libraries while building (data files, structures, generated
   shapes, music), and which packages to avoid.

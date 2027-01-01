@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { capabilitiesOf, emit, emitIr, isEngineOnlyScript, str, wsConnect } from "../src/index.js";
+import { capabilitiesOf, emit, emitIr, isEngineOnlyScript, str } from "../src/index.js";
+import { wsConnect } from "../src/addons/websockets/index.js";
 import { mundoskScript } from "../examples/mundosk.js";
 import { welcomeScript } from "../examples/welcome.js";
 

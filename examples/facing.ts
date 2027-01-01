@@ -42,6 +42,41 @@ export const facingScript: Script = script(
     setFallDistance(player(), 0),
     send(player(), "safecamp: done"),
   ]),
+  // A location with a facing: the teleport turns the player to it.
+  command("faceeast", null, [
+    teleport(player(), location(400.5, 101, 400.5, { yaw: 270, pitch: 45 })),
+    send(player(), fmt("facing east: ", yawOf(player()), ", ", pitchOf(player()))),
+    send(player(), "faceeast: done"),
+  ]),
+  // Angles are stored as given (400, 120); the teleport wraps and
+  // clamps them, as in Skript.
+  command("facewrap", null, [
+    teleport(player(), location(400.5, 101, 400.5, { yaw: 400, pitch: 120 })),
+    send(player(), fmt("facing wrap: ", yawOf(player()), ", ", pitchOf(player()))),
+    send(player(), "facewrap: done"),
+  ]),
+  // Without a facing the location reads 0, 0 — and a teleport there
+  // turns the player level, whatever they looked at before.
+  command("facenone", null, [
+    teleport(player(), location(400.5, 101, 400.5)),
+    send(player(), fmt("facing none: ", yawOf(player()), ", ", pitchOf(player()))),
+    send(player(), "facenone: done"),
+  ]),
+  // A location with a facing, read back before any teleport: the
+  // angles are stored as given, so yaw reads wrapped to 0-360 and
+  // pitch reads as stored.
+  command("faceloc", null, [
+    send(
+      player(),
+      fmt(
+        "facing loc: ",
+        yawOf(location(400.5, 101, 400.5, { yaw: 400, pitch: 120 })),
+        ", ",
+        pitchOf(location(400.5, 101, 400.5, { yaw: 400, pitch: 120 })),
+      ),
+    ),
+    send(player(), "faceloc: done"),
+  ]),
   command("fallset", "number", [
     setFallDistance(player(), argument(1)),
     when(equals(fallDistanceOf(player()), argument(1)), send(player(), "fall: as set")),

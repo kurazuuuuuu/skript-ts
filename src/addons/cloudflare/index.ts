@@ -1,5 +1,6 @@
 import type {
   Cond,
+  EventBody,
   Expr,
   MaybeNumExpr,
   MaybeTextExpr,
@@ -8,9 +9,9 @@ import type {
   TextExpr,
   TopLevel,
   VariableExpr,
-} from "../../ast.js";
-import type { EventBody } from "../../builder.js";
-import { bodyOf, requireTimeoutSeconds } from "../../builder.js";
+} from "../../index.js";
+// The engine still has these in its own namespace, so they are defined as its builtins.
+// oxlint-disable-next-line no-restricted-imports
 import { defineBuiltins } from "../../extension.js";
 
 /** The context of an onCfResponse handler: the error is absent on success, the signed URL only on presign completions, the size only on head completions. */
@@ -47,6 +48,17 @@ const cfResponseCtx: CfResponseCtx = {
 // D1 over REST has no session consistency: a read right after a
 // write can observe older data on the real service.
 // ---------------------------------------------------------------------------
+
+function requireTimeoutSeconds(opts?: { timeoutSeconds?: number }): number | undefined {
+  const value = opts?.timeoutSeconds;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 1 || value > 120) {
+    throw new RangeError("timeoutSeconds must be a number between 1 and 120");
+  }
+  return value;
+}
 
 function requireCfId(id: string): string {
   if (typeof id !== "string" || id.trim() === "") {
@@ -145,7 +157,7 @@ const cloudflare = defineBuiltins({
     cfOk: { args: {} },
   },
   events: {
-    cfResponse: { args: {} },
+    cfResponse: { args: {}, context: cfResponseCtx },
   },
 });
 
@@ -173,7 +185,7 @@ export function onCfResponse(body: readonly Stmt[]): TopLevel;
 export function onCfResponse(body: (ctx: CfResponseCtx) => readonly Stmt[]): TopLevel;
 
 export function onCfResponse(body: EventBody<CfResponseCtx>): TopLevel {
-  return cloudflare.onCfResponse(bodyOf(body, cfResponseCtx));
+  return cloudflare.onCfResponse(body);
 }
 
 /** Construct a cf-id expression: the operation id, inside cfResponse events. */

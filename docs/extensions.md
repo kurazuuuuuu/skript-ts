@@ -14,6 +14,33 @@ To call the API a plugin already has, no handlers are needed:
 [`definePluginApi`](reference/plugin-apis.md) makes them from a
 declaration in TypeScript.
 
+## Where a feature goes
+
+| Where     | What belongs there                                                                              | Examples                                               |
+| --------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Core**  | what Skript has as standard, and the basic building blocks that scripts of any kind are made of | variables, events, items, damage, entities, areas      |
+| **Addon** | what is not a standard feature of Skript and not meant to be converted to `.sk`                 | Cloudflare, databases, NPCs, quests, bosses            |
+| **Game**  | the content and the rules of one project                                                        | its maps, texts and item values, in its own repository |
+
+- Addons are kept in this repository. The core never depends on one, and a
+  project chooses those it uses.
+- An addon is written with the public API. If that lacks something, the core
+  gets a general building block for it; the addon does not reach into the
+  library.
+- Most addons are TypeScript only. One that needs Java uses the mechanism on
+  this page, which is also open to projects of your own.
+- Some basic building blocks are engine-only, such as areas and item tags.
+  They are in the core all the same: addons and games are built from them.
+- Quests are an addon that also works as `.sk`, because they only use
+  constructs that have that form. This stays so, and bugs are fixed in both
+  runtimes; what is added to them may be engine-only.
+
+Addons are imported from `skript-ts/addons/`; see
+[Addons](reference/addons.md), also for how to write one. The Java of those
+that need some, such as Cloudflare, HTTP and databases, is not separated yet:
+it is part of the engine, in the namespace `skript-ts`. Do not make the core
+depend on it.
+
 ## Defining an extension
 
 ```ts
@@ -61,6 +88,25 @@ expression and condition builders take their name; event builders
 are `on<Name>` and take `(args, body, options?)`, or
 `(body, options?)` when the event has no required argument.
 `options.priority` works as on the core events.
+
+The body is an array of statements, or a function that returns one. What the
+function is given is the `context` of the event definition, which is the place
+for the values that exist in this event only:
+
+```ts
+const soldCtx: { price(): NumExpr } = { price: () => shop.price() };
+
+const shop = defineExtension({
+  namespace: "shop",
+  version: "1.0.0",
+  expressions: { price: { args: {}, returns: "number" } },
+  events: { sold: { args: {}, context: soldCtx } },
+});
+
+shop.onSold((ctx) => [broadcast(fmt("Sold for ", ctx.price()))]);
+```
+
+The constant needs its type written out, because it refers to `shop` itself.
 
 ### Names
 
@@ -246,8 +292,9 @@ its registrations are removed.
 ## Builtins on the same mechanism
 
 The library's own engine builtins are moving onto this mechanism,
-one slice at a time, under the reserved namespace `skript-ts`. The
-public builders keep their names and signatures (`timerCreate(id,
+one slice at a time, under the reserved namespace `skript-ts`. Those
+that connect to something outside are imported as
+[addons](reference/addons.md). The public builders keep their names and signatures (`timerCreate(id,
 seconds)` and so on); only the IR changes: a builtin is an
 `extStmt` / `extExpr` / `extCond` / `extEvent` node with an id such
 as `skript-ts:timerCreate`, and the engine registers its handlers

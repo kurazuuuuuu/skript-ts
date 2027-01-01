@@ -1,5 +1,6 @@
 import type {
   BlockExpr,
+  Cond,
   InventoryExpr,
   ItemExpr,
   PlayerExpr,
@@ -79,6 +80,12 @@ export interface SwapHandCtx {
   eventItem(): ItemExpr;
 }
 
+/** The context of an onToggleSprint handler: sprintStarts tells the start from the end. */
+export interface ToggleSprintCtx {
+  player(): PlayerExpr;
+  sprintStarts(): Cond;
+}
+
 const playerCtx: PlayerCtx = { player: () => player() };
 
 const chatCtx: ChatCtx = { player: () => player(), chatMessage: () => chatMessage() };
@@ -91,6 +98,11 @@ const craftCtx: CraftCtx = {
   player: () => player(),
   eventItem: () => eventItem(),
   eventInventory: () => eventInventory(),
+};
+
+const toggleSprintCtx: ToggleSprintCtx = {
+  player: () => player(),
+  sprintStarts: () => sprintStarts(),
 };
 
 const swapHandCtx: SwapHandCtx = { player: () => player(), eventItem: () => eventItem() };
@@ -234,6 +246,25 @@ export function onToggleSneak(
 
 export function onToggleSneak(body: EventBody<PlayerCtx>, options?: EventOptions): TopLevel {
   return withLoc(plainEvent("toggleSneak", bodyOf(body, playerCtx), options, "onToggleSneak"));
+}
+
+/** Construct a toggle-sprint event: a player starts or stops sprinting; sprintStarts() tells which. Cancelling keeps the state the server had. ENGINE-ONLY. */
+export function onToggleSprint(body: readonly Stmt[], options?: EventOptions): TopLevel;
+
+export function onToggleSprint(
+  body: (ctx: ToggleSprintCtx) => readonly Stmt[],
+  options?: EventOptions,
+): TopLevel;
+
+export function onToggleSprint(body: EventBody<ToggleSprintCtx>, options?: EventOptions): TopLevel {
+  return withLoc(
+    plainEvent("toggleSprint", bodyOf(body, toggleSprintCtx), options, "onToggleSprint"),
+  );
+}
+
+/** Test, in onToggleSprint, whether the player starts sprinting; false when they stop. isSprinting() still has the old state there. ENGINE-ONLY. */
+export function sprintStarts(): Cond {
+  return { kind: "sprintStarts" };
 }
 
 /** Construct a swap-hand event: a player swaps their main-hand and off-hand items. eventItem() is the item moving into the main hand; the event is cancellable. ENGINE-ONLY: Skript has no swap-hand event under any spelling, so scripts using it deploy IR-only. */

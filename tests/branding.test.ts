@@ -23,7 +23,6 @@ import {
   now,
   num,
   onDamage,
-  onHttpResponse,
   param,
   player,
   returnValue,
@@ -53,6 +52,7 @@ import type {
   TimespanExpr,
   WorldExpr,
 } from "../src/index.js";
+import { onHttpResponse } from "../src/addons/http/index.js";
 
 // Branded expression kinds (feedback T1, full rollout): the brands
 // are type-only, so at runtime every branded builder still builds

@@ -554,8 +554,10 @@ function readMcVersion(serverDir: string): string {
 
 /** Remove per-player state from the sandbox so behavior tests start from a clean slate. */
 function wipeSandboxState(serverDir: string): void {
-  const playerdata = join(serverDir, "world", "playerdata");
-  if (existsSync(playerdata)) {
+  // Newer versions of Minecraft keep it in players/data.
+  for (const dir of ["playerdata", join("players", "data")]) {
+    const playerdata = join(serverDir, "world", dir);
+    if (!existsSync(playerdata)) continue;
     for (const f of readdirSync(playerdata)) {
       if (f.endsWith(".dat") || f.endsWith(".dat_old")) rmSync(join(playerdata, f));
     }
@@ -1363,7 +1365,7 @@ async function main(): Promise<number> {
         const selected = selectBehaviorSuites(namedSuites, opts.fast);
         let failures = 0;
         await fixWorld(server);
-        for (const [index, file] of selected.entries()) {
+        for (const file of selected) {
           const name = basename(file, ".behavior.ts");
           h.update(name);
           const suiteStartedAt = Date.now();
@@ -1381,6 +1383,7 @@ async function main(): Promise<number> {
                 setTimeout(() => reject(new Error("overall test timeout (120s)")), 120_000).unref(),
               ),
             ]);
+            await ctx.release();
             const logged = newEngineFailures();
             if (logged.length > 0) throw new Error(`Engine error: ${logged.join("; ")}`);
             behaviorResults.push({
@@ -1391,6 +1394,7 @@ async function main(): Promise<number> {
           } catch (err) {
             failures++;
             const message = err instanceof Error ? err.message : String(err);
+            await ctx.release().catch(() => {}); // this suite has failed already
             // Read here, too: they belong to this suite, not to the next.
             const error = [message, ...newEngineFailures()].join("; engine error: ");
             behaviorResults.push({
@@ -1403,10 +1407,6 @@ async function main(): Promise<number> {
             // under --json): a CI log then shows which suite failed
             // and why even when the JSON result is never read.
             h.update(`✗ ${name}: ${error.replace(/\s*\n\s*/g, " ")}`);
-          }
-          // Give the single player slot a moment to free up between tests.
-          if (index < selected.length - 1) {
-            await new Promise((r) => setTimeout(r, 1000));
           }
         }
         if (failures > 0) {

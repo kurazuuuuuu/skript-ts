@@ -3,20 +3,28 @@
 [対応サブセット](../reference.ja.md)の一部です。
 
 `skript-ts` 本体にあるのは、どのプロジェクトでも使うもの、つまり Skript の
-書き方と、組み立てるための部品です。特定の種類のゲームのためのものは addon に
-分け、同じパッケージの別の入口から import します。インストールや有効化は
-要りません。
+書き方と、組み立てるための部品です。特定の種類のゲームのためのものと、
+サーバーの外とつなぐものは addon に分け、同じパッケージの別の入口から
+import します。インストールや有効化は要りません。クエスト以外の addon は、
+すべて[エンジン専用](../reference.ja.md#sk-への変換)です。
 
 ```ts
 import { give, script } from "skript-ts";
 import { defineNpc } from "skript-ts/addons/npc";
 ```
 
-| import 元                | 中身                          |
-| ------------------------ | ----------------------------- |
-| `skript-ts/addons/boss`  | [`defineBoss`](bosses.ja.md)  |
-| `skript-ts/addons/npc`   | [`defineNpc`](npcs.ja.md)     |
-| `skript-ts/addons/quest` | [`defineQuest`](quests.ja.md) |
+| import 元                       | 中身                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `skript-ts/addons/boss`         | [`defineBoss`](bosses.ja.md)                                                                                                               |
+| `skript-ts/addons/cloudflare`   | [R2 のファイル](cloudflare.md)(英語)と D1 の問い合わせ: `cfR2Put`、`cfD1Query`、`onCfResponse` など                                        |
+| `skript-ts/addons/database`     | [SQL データベース](../engine.ja.md#skript-db-第1弾-sql-データソース): `dataSource`、`dbExecute`、`dbLastError`                             |
+| `skript-ts/addons/files`        | [テキストファイル](../engine.ja.md#skutilities-第1弾-テキストファイル中核): `fileWrite`、`fileContents` など                               |
+| `skript-ts/addons/http`         | [HTTP リクエストと環境変数](../engine.ja.md#フェーズ26-http-リクエストと-envskript-ts-独自拡張): `httpFetch`、`onHttpResponse`、`env` など |
+| `skript-ts/addons/npc`          | [`defineNpc`](npcs.ja.md)                                                                                                                  |
+| `skript-ts/addons/placeholders` | [PlaceholderAPI](../engine.ja.md#ersatz-第1弾-placeholderapi-連携): `placeholderValue`、`onPlaceholderRequest` など                        |
+| `skript-ts/addons/quest`        | [`defineQuest`](quests.ja.md)                                                                                                              |
+| `skript-ts/addons/timers`       | [名前付きタイマー](../engine.ja.md#sharpsk-第1弾-タイマー): `timerCreate`、`onTimerTick` など                                              |
+| `skript-ts/addons/websockets`   | [WebSocket 接続](../engine.ja.md#mundosk-第1弾-websocket-クライアント): `wsConnect`、`onWsMessage` など                                    |
 
 ## 自分で書く
 

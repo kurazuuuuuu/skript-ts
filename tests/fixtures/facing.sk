@@ -20,6 +20,29 @@ command /safecamp:
         set fall distance of player to 0
         send "safecamp: done" to player
 
+command /faceeast:
+    trigger:
+        teleport player to location(400.5, 101, 400.5, world of location(0, 0, 0), 270, 45)
+        send "facing east: %yaw of player%, %pitch of player%" to player
+        send "faceeast: done" to player
+
+command /facewrap:
+    trigger:
+        teleport player to location(400.5, 101, 400.5, world of location(0, 0, 0), 400, 120)
+        send "facing wrap: %yaw of player%, %pitch of player%" to player
+        send "facewrap: done" to player
+
+command /facenone:
+    trigger:
+        teleport player to location(400.5, 101, 400.5)
+        send "facing none: %yaw of player%, %pitch of player%" to player
+        send "facenone: done" to player
+
+command /faceloc:
+    trigger:
+        send "facing loc: %yaw of location(400.5, 101, 400.5, world of location(0, 0, 0), 400, 120)%, %pitch of location(400.5, 101, 400.5, world of location(0, 0, 0), 400, 120)%" to player
+        send "faceloc: done" to player
+
 command /fallset [<number>]:
     trigger:
         set fall distance of player to arg-1

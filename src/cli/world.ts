@@ -13,6 +13,7 @@ import * as fs from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WorldCanvas } from "../world/canvas.js";
+import { connectBlocks, type ConnectResult, type WorldReader } from "../world/connect.js";
 import { isWorldDefinition, type WorldDefinition } from "../world/define.js";
 import {
   diffWorlds,
@@ -21,11 +22,12 @@ import {
   writeMigration,
   type MigrationFile,
 } from "../world/migration.js";
+import { findWorld, readWorld } from "../world/region.js";
 import { BLOCK_STATES } from "./block-states.js";
 import { createProgress, type ProgressReporter } from "./progress.js";
 import { findItemNameIssues } from "./type-names.js";
 
-export const WORLD_USAGE = `  skript-ts world make <name> [--file <world.ts>] [--dir <migrations>] [--json]
+export const WORLD_USAGE = `  skript-ts world make <name> [--file <world.ts>] [--dir <migrations>] [--server-dir <dir>] [--json]
   skript-ts world up [Ver.] --server-dir <dir> [--file <world.ts>] [--dir <migrations>]
                    [--budget-ms <n>] [--from-scratch] [--json]
   skript-ts world status [--server-dir <dir>] [--file <world.ts>] [--dir <migrations>] [--json]
@@ -69,11 +71,19 @@ export class WorldRequestError extends Error {
 
 // --- make -------------------------------------------------------------
 
-/** Draw, check and diff; returns the new Ver., or null when nothing changed. */
+export interface MakeOptions {
+  /** Look at the blocks around the drawing in the saved world of this server. */
+  serverDir?: string | undefined;
+  /** What was connected, or null with how many blocks were left because `connect` is off. */
+  onConnect?: (result: ConnectResult | null, left: number) => void;
+}
+
+/** Draw, connect, check and diff; returns the new Ver., or null when nothing changed. */
 export async function makeWorldVersion(
   definition: WorldDefinition,
   dir: string,
   name: string,
+  options: MakeOptions = {},
 ): Promise<MigrationFile | null> {
   const history = loadHistory(dir);
   const previous = new WorldCanvas();
@@ -81,12 +91,31 @@ export async function makeWorldVersion(
 
   const canvas = new WorldCanvas(definition);
   await definition.draw(canvas);
+  const { connect } = definition;
+  const settings = typeof connect === "object" ? connect : {};
+  const connects =
+    connect !== undefined && connect !== false && history.length + 1 >= (settings.from ?? 1);
+  let result: ConnectResult | null = null;
+  let world: WorldReader | undefined;
+  if (connects) {
+    world = worldAround(definition.world, options.serverDir, history);
+    result = connectBlocks(canvas, {
+      world,
+      previous,
+      outside: settings.outside ?? true,
+    });
+  }
   // Before the checks: this is also when a computed base names its blocks.
-  const migration = diffWorlds(previous, canvas, {
-    version: history.length + 1,
-    name,
-    parent: history[history.length - 1]?.hash ?? "",
-  });
+  const migration = diffWorlds(
+    previous,
+    canvas,
+    {
+      version: history.length + 1,
+      name,
+      parent: history[history.length - 1]?.hash ?? "",
+    },
+    world === undefined ? undefined : result?.outside,
+  );
   const problems = blockProblems(canvas.palette);
   for (const check of definition.checks ?? []) {
     try {
@@ -99,7 +128,48 @@ export async function makeWorldVersion(
     throw new Error(`checks failed, no Ver. was made:\n  ${problems.join("\n  ")}`);
   }
 
-  return migration === null ? null : writeMigration(dir, migration);
+  const made = migration === null ? null : writeMigration(dir, migration);
+  // Last, because counting what is left connects it.
+  options.onConnect?.(result, connects ? 0 : countApart(canvas));
+  return made;
+}
+
+/** How many blocks would join, for a hint only: a `base` that fails beside the drawing is no error. */
+function countApart(canvas: WorldCanvas): number {
+  try {
+    return connectBlocks(canvas).drawn;
+  } catch {
+    return 0;
+  }
+}
+
+/** The blocks of the server, which has to be at the newest Ver.; undefined when none was named. */
+function worldAround(
+  world: string,
+  serverDir: string | undefined,
+  history: readonly MigrationFile[],
+): WorldReader | undefined {
+  if (serverDir === undefined) {
+    const seen = history.find((migration) => migration.outside !== undefined);
+    if (seen === undefined) return undefined;
+    throw new Error(
+      `Ver.${seen.version} was made with the blocks of the server in view; name the server again with --server-dir, or its neighbours would let go`,
+    );
+  }
+  const { blocks, record } = findWorld(serverDir, world);
+  let recorded: Partial<WorldState> = {};
+  try {
+    recorded = JSON.parse(readFileSync(record, "utf8"));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+  const newest = history[history.length - 1];
+  if (recorded.pending !== undefined || (recorded.hash ?? "") !== (newest?.hash ?? "")) {
+    throw new Error(
+      `the world in ${serverDir} is not at Ver.${newest?.version ?? 0}, which the new Ver. starts from; run "world up" there first`,
+    );
+  }
+  return readWorld(blocks);
 }
 
 /** What the server would refuse: names that are no blocks, and states a block does not take. */
@@ -496,9 +566,29 @@ export async function runWorldCommand(argv: readonly string[], rootDir: string):
 
     if (args.action === "make") {
       const stage = progress.begin("Make");
+      const serverDir = args.serverDir === null ? undefined : resolve(rootDir, args.serverDir);
+      const notes: string[] = [];
+      let connected: { drawn: number; outside: number } | undefined;
+      let unconnected = 0;
       let made: MigrationFile | null;
       try {
-        made = await makeWorldVersion(definition, dir, args.operand as string);
+        made = await makeWorldVersion(definition, dir, args.operand as string, {
+          serverDir,
+          onConnect: (result, left) => {
+            if (result !== null) {
+              connected = { drawn: result.drawn, outside: result.outside.length };
+              if (result.drawn + result.outside.length === 0) return;
+              notes.push(
+                `Connected ${count(connected.drawn)} drawn blocks, and changed ${count(connected.outside)} outside the drawing to join them`,
+              );
+            } else if (left > 0) {
+              unconnected = left;
+              notes.push(
+                `${count(left)} blocks such as fences, walls and panes do not join their neighbours; see "connect" in docs/reference/world-migrations.md`,
+              );
+            }
+          },
+        });
         stage.finish("passed", made === null ? "no changes" : `${count(made.changed)} blocks`);
       } catch (err) {
         stage.finish("failed");
@@ -507,11 +597,21 @@ export async function runWorldCommand(argv: readonly string[], rootDir: string):
       const bytes = made === null ? 0 : readFileSync(made.path).length;
       finish(
         made === null
-          ? { version: null }
-          : { version: made.version, changed: made.changed, bytes, path: made.path },
-        made === null
-          ? ["Nothing differs from the newest Ver., so none was made"]
-          : [`Ver.${made.version} (${made.name}): ${made.path}, ${count(bytes)} bytes`],
+          ? { version: null, connected, unconnected }
+          : {
+              version: made.version,
+              changed: made.changed,
+              bytes,
+              path: made.path,
+              connected,
+              unconnected,
+            },
+        [
+          made === null
+            ? "Nothing differs from the newest Ver., so none was made"
+            : `Ver.${made.version} (${made.name}): ${made.path}, ${count(bytes)} bytes`,
+          ...notes,
+        ],
       );
       return 0;
     }

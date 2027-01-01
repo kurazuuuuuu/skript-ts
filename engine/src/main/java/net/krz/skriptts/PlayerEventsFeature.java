@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.event.player.PlayerToggleSprintEvent;
 
 import static net.krz.skriptts.Items.*;
 
@@ -26,6 +27,8 @@ final class PlayerEventsFeature extends Feature implements Listener {
     @Override
     void register(Kinds on) {
         on.expression("chatMessage", (expr, ctx) -> ctx.chatMessage);
+        on.condition("sprintStarts", (cond, ctx) ->
+                ctx.cancellable instanceof PlayerToggleSprintEvent event && event.isSprinting());
     }
 
     @EventHandler
@@ -112,6 +115,13 @@ final class PlayerEventsFeature extends Feature implements Listener {
         Engine.Ctx ctx = baseCtx(event.getPlayer());
         ctx.cancellable = event;
         engine.fireEvent("toggleSneak", ctx, false);
+    }
+
+    @EventHandler
+    public void onToggleSprint(PlayerToggleSprintEvent event) {
+        Engine.Ctx ctx = baseCtx(event.getPlayer());
+        ctx.cancellable = event;
+        engine.fireEvent("toggleSprint", ctx, false);
     }
 
     @EventHandler

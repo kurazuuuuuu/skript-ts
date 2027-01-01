@@ -9,15 +9,18 @@ export type PlayerEventsEvent =
   | "consume"
   | "craft"
   | "toggleSneak"
+  | "toggleSprint"
   | "swapHand";
 
 export type PlayerEventsExpr = { kind: "chatMessage" };
+
+export type PlayerEventsCond = { kind: "sprintStarts" };
 
 /** What this feature adds to the AST (registered in ../nodes.ts). */
 export interface Nodes {
   event: PlayerEventsEvent;
   expr: PlayerEventsExpr;
-  cond: never;
+  cond: PlayerEventsCond;
   stmt: never;
   top: never;
 }

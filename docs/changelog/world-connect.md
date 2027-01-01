@@ -1,0 +1,3 @@
+### Added: fences, walls, panes and stairs of a world definition join their neighbours (engine-only)
+
+A migration writes blocks without updates, so a fence without its states stayed a lone post. With `connect: true` in `defineWorld`, `skript-ts world make` works out the sides of fences, walls, panes and bars, the post of a wall, the corners of stairs, and gates between walls. States you write are kept, and Vers. that are made already do not change. With `--server-dir` it also looks at the blocks around the drawing. See [the reference](/docs/reference/world-migrations.md#blocks-that-join-their-neighbours).
