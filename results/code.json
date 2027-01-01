@@ -1,0 +1,76 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "8d95e5b1af1451bf6a81aacfef9de835fb28501b6b89120be6de688a22678367",
+  "summary": "外とつなぐ 7 機能の `src/addons/` への移動、`defineExtension` の `context` の追加、テスト・examples・文書の更新を確認し、指摘はありません。`bodyOf` と `toNumExpr` を外した後も、`extension.ts` のイベント処理と `buildArgs` が同じノードを作ります。`timeoutSeconds` の検査も元と同じ内容で、両 addon に移っています。テストの変更は import の付け替えと `context` のテストの追加だけで、期待値の緩和や golden の書き換えはありません。本体や `tools/` に、移した builder を `src/index.js`・`src/api.js` から参照し続けている箇所は、検索した範囲では見つかりませんでした。`pnpm check`・テスト・verify はこの判定では実行していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 456370,
+    "outputTokens": 6722,
+    "durationMs": 44118
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src",
+          "examples",
+          "docs",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 582,
+        "files": [
+          "tests/branding.test.ts",
+          "tests/capabilities.test.ts",
+          "tests/cloudflare.test.ts",
+          "tests/ersatz.test.ts",
+          "tests/eventctx.test.ts",
+          "tests/extension.test.ts",
+          "tests/http.test.ts",
+          "tests/mundosk.test.ts",
+          "tests/packdist.test.ts",
+          "tests/plainnumbers.test.ts",
+          "tests/preview.test.ts",
+          "tests/quest.test.ts",
+          "tests/sharpsk.test.ts",
+          "tests/skriptdb.test.ts",
+          "tests/skutil.test.ts",
+          "src/addons/cloudflare/index.ts",
+          "src/addons/database/index.ts",
+          "src/addons/files/index.ts",
+          "src/addons/http/index.ts",
+          "src/addons/placeholders/index.ts",
+          "src/addons/timers/index.ts",
+          "src/addons/websockets/index.ts",
+          "src/api.ts",
+          "src/builder.ts",
+          "src/extension.ts",
+          "examples/cfjournal.ts",
+          "examples/cloudflare.ts",
+          "examples/env.ts",
+          "examples/ersatz.ts",
+          "examples/http.ts",
+          "examples/mundosk.ts",
+          "examples/packdist.ts",
+          "examples/sharpsk.ts",
+          "examples/skriptdb.ts",
+          "examples/skutil.ts",
+          "docs/changelog/connector-addons.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/extensions.md",
+          "docs/reference/addons.ja.md",
+          "docs/reference/addons.md",
+          "docs/reference/cloudflare.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
