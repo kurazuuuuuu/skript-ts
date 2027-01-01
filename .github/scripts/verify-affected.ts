@@ -82,6 +82,7 @@ export const SMOKE_SUITES: readonly string[] = ["ersatz", "fontui", "kit", "pack
  * call everything it offers that any suite uses.
  */
 export const BOT_SUITES: readonly string[] = [
+  "bottools",
   "customitems",
   "display",
   "events2",
@@ -158,7 +159,7 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   ],
   // Shows that the jobs still start what was planned.
   [
-    /^\.github\/(workflows\/verify\.yml|scripts\/verify-(plan|affected)\.ts)$/,
+    /^\.github\/(workflows\/verify\.yml|scripts\/verify-(plan|affected|split|times)\.(ts|sh))$/,
     { kind: "suites", suites: SMOKE_SUITES, modes: MODES },
   ],
   [/^\.github\//, { kind: "none" }],

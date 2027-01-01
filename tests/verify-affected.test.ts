@@ -80,7 +80,9 @@ describe("samples and suites", () => {
   it("reaches every suite from a sample", () => {
     const reached = new Set([...programs.keys()].flatMap((name) => suitesOfSample(name, suites)));
     const missed = [...suites].filter((name) => !reached.has(name)).sort();
-    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(WORLD_SUITES);
+    // These have no sample; the rules for paths run them.
+    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(["bottools", ...WORLD_SUITES]);
+    expect(BOT_SUITES).toContain("bottools");
   });
 
   it("runs a suite for a change to what it imports", () => {
@@ -212,6 +214,14 @@ describe("effectOfPath", () => {
     ]) {
       expect(effectOfPath(file)).toMatchObject({ suites: SMOKE_SUITES, modes: MODES });
     }
+  });
+
+  it("starts a few suites when the jobs are planned or divided in another way", () => {
+    for (const name of ["verify-plan.ts", "verify-split.ts", "verify-times.sh"]) {
+      const effect = { suites: SMOKE_SUITES, modes: MODES };
+      expect(effectOfPath(`.github/scripts/${name}`)).toMatchObject(effect);
+    }
+    expect(effectOfPath(".github/workflows/verify.yml")).toMatchObject({ suites: SMOKE_SUITES });
   });
 
   it("runs a set of suites for the bot library", () => {
@@ -527,14 +537,14 @@ describe("engine changes", () => {
   it("runs the suites of the samples that use a changed handler", () => {
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
     expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
-      "actormobs,boss,consolecmd,consolehold,mobcontrol",
+      "actormobs,boss,bossrules,consolecmd,consolehold,mobcontrol",
     );
     expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe(
       "blockchanges,conversions,terrain,world",
     );
-    // Reached through healthOf as well, which only these five use.
+    // Reached through healthOf as well, which only these six use.
     expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "boss,conversions,mobcontrol,stale,state",
+      "boss,bossrules,conversions,mobcontrol,stale,state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.

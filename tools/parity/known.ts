@@ -8,9 +8,78 @@ import type { Difference, Known } from "./compare.js";
 const text = (result: string): string => result.split("|").slice(2).join("|");
 const of = ({ probe }: Difference, ...kinds: string[]): boolean => kinds.includes(probe.kind);
 
+/** The values that the engine holds as text and Skript does not. */
+const NAMED = new Set(["dirt", "diamond sword", "air", "creative", "rain", "13:00"]);
+const NAMES = new Set(['"dirt"', '"creative"', '""']);
+const inputs = (d: Difference): string[] => Object.values(d.inputs);
+const CONVERSIONS = "docs/reference/value-conversions.md";
+
+/** Skript has no value, or the condition is false. */
+const nothing = (result: string): boolean => result === "-" || text(result).includes("<none>");
+
+const TEXT_EXPRESSIONS = [
+  "arith",
+  "charAt",
+  "coloredText",
+  "firstChars",
+  "formattedText",
+  "joinText",
+  "lastChars",
+  "lowerCase",
+  "splitText",
+  "substring",
+  "textLength",
+  "uncoloredText",
+  "unformattedText",
+  "upperCase",
+];
+const ITEM_EXPRESSIONS = [
+  "amountOf",
+  "canHoldItem",
+  "customModelDataOf",
+  "itemWithAmount",
+  "itemWithLore",
+];
+
 export const KNOWN: readonly Known[] = [
   {
-    doc: "docs/reference/value-conversions.md",
+    doc: CONVERSIONS,
+    says: "a game mode, a weather and a clock time are texts in the engine",
+    matches: (d) =>
+      (nothing(d.skript) &&
+        of(d, ...TEXT_EXPRESSIONS) &&
+        inputs(d).some((name) => NAMED.has(name))) ||
+      (of(d, "equals", "notEquals", "contains") &&
+        inputs(d).some((name) => NAMED.has(name)) &&
+        inputs(d).some((name) => NAMES.has(name))) ||
+      (of(d, "itemWithName") && NAMED.has(d.inputs["name"] ?? "")) ||
+      (of(d, "item") && text(d.skript) === text(d.engine)),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "works in the engine where an item is expected",
+    matches: (d) =>
+      nothing(d.skript) &&
+      of(d, "itemWithName", ...ITEM_EXPRESSIONS) &&
+      inputs(d).includes('"dirt"'),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "prints `0 dirts` in Skript and `0 airs` in the engine",
+    matches: (d) => of(d, "itemWithAmount") && /^0 .*s( named .*)?$/.test(text(d.skript)),
+  },
+  {
+    doc: CONVERSIONS,
+    says: "With an empty hand kept in a variable it is true in Skript",
+    matches: (d) => of(d, "hasItem") && d.inputs["item"] === "empty hand",
+  },
+  {
+    doc: CONVERSIONS,
+    says: "For an air block Skript says `0` or `1`",
+    matches: (d) => of(d, "amountOf") && inputs(d).includes("air block"),
+  },
+  {
+    doc: CONVERSIONS,
     says: "inside `fmt()` it prints `<lang:entity.minecraft.cow>`",
     // Compared as words: <lang:entity.minecraft.armor_stand> and "Armor Stand".
     matches: (d) =>

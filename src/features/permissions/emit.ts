@@ -10,5 +10,7 @@ export const emitters: Emitters<Nodes> = {
         : `${emitValue(c.target)} has permission "${escapeText(c.permission)}"`,
     isOp: (c, negated) =>
       negated ? `${emitValue(c.target)} is not op` : `${emitValue(c.target)} is op`,
+    isOnline: (c, negated) =>
+      negated ? `${emitValue(c.target)} is not online` : `${emitValue(c.target)} is online`,
   },
 };

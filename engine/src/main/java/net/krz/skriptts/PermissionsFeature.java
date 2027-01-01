@@ -21,5 +21,9 @@ final class PermissionsFeature extends Feature {
             Object target = evalExpr(node(cond.get("target")), ctx);
             return target instanceof OfflinePlayer p && p.isOp();
         });
+        on.condition("isOnline", (cond, ctx) -> {
+            Object target = evalExpr(node(cond.get("target")), ctx);
+            return target instanceof OfflinePlayer p && p.isOnline();
+        });
     }
 }

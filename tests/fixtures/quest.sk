@@ -171,6 +171,8 @@ command /quest [<text>]:
                 send "試練: まだ受けていない" to player
             if quest_smith_trial_stage(player) is "hunt":
                 send "試練: 狩りの途中" to player
+            if quest_smith_trial_stage(player) is "report":
+                send "試練: 狩りを終えた" to player
             if quest_smith_trial_stage(player) is "done":
                 send "試練: 終えた" to player
             send "試練の目標: %quest_smith_trial_goal(player)%" to player

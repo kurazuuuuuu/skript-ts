@@ -63,6 +63,7 @@ export default script(
 | `reset(p)`                   | `p` の記録をすべて消します。もう一度始められるようになります              |
 | `is(p, stage)`               | 条件: `p` がこの段階にいる。終えたかどうかは `"done"`                     |
 | `notStarted(p)`              | 条件: `p` がまだ始めていない                                              |
+| `byStage(p, values)`         | 段階ごとの値。`[条件, 値]` の組で返します（下の例）                       |
 | `goal(p)`                    | 今の目標の文。数があれば `ゾンビを倒す (1/3)`。段階の外では値がありません |
 
 - `progress` に渡せるのは、`count` のある段階だけです。
@@ -71,6 +72,14 @@ export default script(
   サーバーが強制終了したときだけは例外です（[保存されるもの](#保存されるもの)）。
 - プレイヤーがいなければ何もしません。ゾンビが落下やスケルトンに倒された
   とき、`asPlayer(attacker())` には値がありません。
+
+段階ごとに違うことを話す [NPC](npcs.ja.md) は、`open` を `byStage` で書けます。
+`notStarted`、すべての段階、`done` の値が要ります。あとから段階を足して
+ここに書き忘れると、型エラーになります。
+
+```ts
+open: (p) => trial.byStage(p, { notStarted: "hello", hunt: "busy", report: "thanks", done: "idle" }),
+```
 
 ## 報酬と持ち物の空き
 

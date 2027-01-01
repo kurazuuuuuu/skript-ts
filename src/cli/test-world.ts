@@ -7,8 +7,12 @@ import type { SandboxServer } from "./server.js";
  * the next one picks up. So nothing happens but what a suite asks for,
  * and every suite starts from the same state. A suite that needs night
  * or hostile mobs sets the time or the difficulty itself.
+ *
+ * All commands carry their namespace: a script may define a /kill or a
+ * /weather of its own, which would run instead. And every answer is
+ * checked, so that a command that did nothing does not pass unnoticed.
  */
-type Console = Pick<SandboxServer, "mark" | "sendCommand" | "waitForLine">;
+type Console = Pick<SandboxServer, "mark" | "sendCommand" | "waitForLine" | "logLines">;
 
 const GAMERULES = {
   spawn_mobs: "false",
@@ -23,7 +27,7 @@ const GAMERULES = {
 export async function fixWorld(server: Console): Promise<void> {
   for (const [rule, value] of Object.entries(GAMERULES)) {
     const mark = server.mark();
-    server.sendCommand(`gamerule ${rule} ${value}`);
+    server.sendCommand(`minecraft:gamerule ${rule} ${value}`);
     const [answer] = await server.waitForLine(
       /Gamerule \S+ is now set to: \S+|Incorrect argument for command/,
       30_000,
@@ -35,15 +39,40 @@ export async function fixWorld(server: Console): Promise<void> {
   }
 }
 
-/** Before each suite. Reaches the entities in loaded chunks. */
+const KILLED = /\]: (Killed .+|No entity was found)$/;
+
+/** The commands before each suite, with what the server answers to them. */
+const RESET: readonly (readonly [command: string, answer: RegExp])[] = [
+  [
+    "minecraft:difficulty peaceful",
+    /\]: The difficulty (has been set to Peaceful|did not change; it is already set to peaceful)$/,
+  ],
+  ["minecraft:time set 1000", /\]: Set the time to 1000$/],
+  ["minecraft:kill @e[type=!minecraft:player]", KILLED],
+  // What those dropped.
+  ["minecraft:kill @e[type=minecraft:item]", KILLED],
+  ["minecraft:weather clear", /\]: Set the weather to clear$/],
+];
+
+/** Before each suite. Reaches the entities in loaded chunks. Throws when a command did not work. */
 export async function resetWorld(server: Console): Promise<void> {
   const mark = server.mark();
-  server.sendCommand("difficulty peaceful");
-  server.sendCommand("time set 1000");
-  server.sendCommand("kill @e[type=!minecraft:player]");
-  // What those dropped.
-  server.sendCommand("kill @e[type=minecraft:item]");
-  server.sendCommand("weather clear");
-  // The console runs in order, so the last answer stands for all.
-  await server.waitForLine(/Set the weather to clear/, 30_000, mark);
+  for (const [command] of RESET) server.sendCommand(command);
+  // The console runs in order: with the last answer, all of them are there.
+  // When it does not come, what did come says more than the timeout.
+  const cause: unknown = await server.waitForLine(RESET.at(-1)![1], 30_000, mark).then(
+    () => undefined,
+    (err: unknown) => err,
+  );
+  const said = server.logLines.slice(mark);
+  let from = 0;
+  for (const [command, answer] of RESET) {
+    const at = said.findIndex((line, i) => i >= from && answer.test(line));
+    if (at < 0) {
+      throw new Error(`"${command}" did not work; the server said: ${said.join(" | ")}`, {
+        cause,
+      });
+    }
+    from = at + 1;
+  }
 }

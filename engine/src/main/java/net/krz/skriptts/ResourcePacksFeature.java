@@ -105,8 +105,8 @@ final class ResourcePacksFeature extends Feature implements Listener {
         on.expression("customModelDataOf", (expr, ctx) -> {
             // The probed contract: an item target with no CMD
             // reads 0; a non-item target has no value.
-            Object targetValue = evalExpr(node(expr.get("target")), ctx);
-            if (!(targetValue instanceof ItemStack stack)) return null;
+            ItemStack stack = toItemStack(evalExpr(node(expr.get("target")), ctx));
+            if (stack == null) return null;
             Float first = cmdFirstFloat(stack);
             return first == null ? 0.0 : (double) first.floatValue();
         });

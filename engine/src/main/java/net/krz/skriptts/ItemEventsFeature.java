@@ -55,6 +55,7 @@ final class ItemEventsFeature extends Feature implements Listener {
     public void onDrop(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
         Engine.Ctx ctx = baseCtx(player);
+        ctx.droppedItem = event.getItemDrop();
         ctx.eventItem = event.getItemDrop().getItemStack();
         ctx.cancellable = event;
         engine.fireEvent("drop", ctx, false);

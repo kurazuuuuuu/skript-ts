@@ -112,6 +112,12 @@ When the reference does not state a behavior, measure it:
    server process or `session.lock` is left behind.
    `probe status` reports liveness.
 
+The world of `server/` still has what the last `verify` set: peaceful
+difficulty, no natural spawns, time and weather standing still, no
+random ticks. When the behavior depends on it, set it back first:
+`difficulty easy`, `gamerule spawn_mobs true`, `gamerule advance_time
+true`.
+
 Record what you measured in the change (and in
 `docs/reference.md` when it generalizes). Never encode a guessed
 behavior into the API, the emitter, or the engine.
@@ -134,4 +140,7 @@ while global variables persist — the same semantics as
 - `verify` wipes per-player state (playerdata, `variables.csv`,
   `ops.json`) before booting so behavior tests start clean;
   `--no-fresh` keeps it. The world itself persists between
-  runs — behavior tests are written to tolerate that.
+  runs — behavior tests are written to tolerate that. With or
+  without `--no-fresh` they remove the entities in the loaded
+  chunks and change game rules, so never run them on a server
+  somebody plays on.

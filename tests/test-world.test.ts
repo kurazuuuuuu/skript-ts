@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { fixWorld, resetWorld } from "../src/cli/test-world.js";
 
-/** A console that answers at once, with the lines Paper 1.21.11 prints. */
-function fakeServer(answer: (command: string) => string) {
+/** What Paper 1.21.11 answers. */
+function paper(command: string): string {
+  const [, name, args] = /^(?:minecraft:)?(\S+) (.*)$/.exec(command)!;
+  if (name === "gamerule") return `Gamerule ${args!.replace(" ", " is now set to: ")}`;
+  if (name === "difficulty") return "The difficulty has been set to Peaceful";
+  if (name === "time") return "Set the time to 1000";
+  if (name === "weather") return "Set the weather to clear";
+  if (name === "kill") return args!.includes("item") ? "Killed Leather" : "No entity was found";
+  return "Unknown or incomplete command, see below for error";
+}
+
+/** A console that answers at once. */
+function fakeServer(answer: (command: string) => string = paper) {
   const commands: string[] = [];
   const lines: string[] = [];
   return {
     commands,
+    logLines: lines,
     mark: () => lines.length,
     sendCommand(command: string) {
       commands.push(command);
@@ -24,24 +36,47 @@ function fakeServer(answer: (command: string) => string) {
 
 describe("the world of the behavior suites", () => {
   it("fails when the server does not take a game rule", async () => {
-    const set = (command: string): string =>
-      command.replace(/^gamerule (\S+) (\S+)$/, "Gamerule $1 is now set to: $2");
-    const good = fakeServer(set);
+    const good = fakeServer();
     await fixWorld(good);
-    expect(good.commands).toContain("gamerule spawn_mobs false");
+    expect(good.commands).toContain("minecraft:gamerule spawn_mobs false");
 
     const old = fakeServer((command) =>
-      command.includes("advance_time") ? "Incorrect argument for command" : set(command),
+      command.includes("advance_time") ? "Incorrect argument for command" : paper(command),
     );
     await expect(fixWorld(old)).rejects.toThrow(/advance_time/);
   });
 
   it("removes what the killed mobs drop as well", async () => {
-    const server = fakeServer((command) =>
-      command === "weather clear" ? "Set the weather to clear" : "",
-    );
+    const server = fakeServer();
     await resetWorld(server);
-    const kills = server.commands.filter((command) => command.startsWith("kill"));
-    expect(kills).toEqual(["kill @e[type=!minecraft:player]", "kill @e[type=minecraft:item]"]);
+    const kills = server.commands.filter((command) => command.includes("kill"));
+    expect(kills).toEqual([
+      "minecraft:kill @e[type=!minecraft:player]",
+      "minecraft:kill @e[type=minecraft:item]",
+    ]);
+  });
+
+  it("does not care about commands of the scripts with the same names", async () => {
+    const server = fakeServer((command) =>
+      command.startsWith("minecraft:") ? paper(command) : "a script's answer",
+    );
+    await fixWorld(server);
+    await resetWorld(server);
+  });
+
+  it.each(["difficulty", "time", "kill", "weather"])("fails when %s did not work", async (name) => {
+    const server = fakeServer((command) =>
+      command.startsWith(`minecraft:${name} `) ? "a script's answer" : paper(command),
+    );
+    await expect(resetWorld(server)).rejects.toThrow(
+      new RegExp(`"minecraft:${name} .*" did not work; the server said: .*a script's answer`),
+    );
+  });
+
+  it("does not take the answer to one kill for both", async () => {
+    const server = fakeServer((command) =>
+      command.includes("type=minecraft:item") ? "a script's answer" : paper(command),
+    );
+    await expect(resetWorld(server)).rejects.toThrow(/type=minecraft:item\]" did not work/);
   });
 });
