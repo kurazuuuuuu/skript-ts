@@ -535,16 +535,33 @@ describe("engine changes", () => {
   });
 
   it("runs the suites of the samples that use a changed handler", () => {
+    // Only one suite is named for each: a full list would change with every new sample.
+    const expectKinds = (
+      [name, from, to]: readonly [string, string, string],
+      expected: readonly string[],
+      known: string,
+    ): void => {
+      const head = engineWith({ [name]: javaSource(name).replace(from, to) });
+      const kinds = changedKinds(name, engine, head) ?? [];
+      expect(kinds, name).toEqual(expected);
+      const using = [...programs]
+        .filter(([, used]) => kinds.some((kind) => used.has(kind)))
+        .flatMap(([sample]) => suitesOfSample(sample, suites) ?? []);
+      expect(using, name).toContain(known);
+      expect(change(name, from, to), name).toBe([...new Set(using)].sort().join(","));
+    };
     const line = 'on.statement("executeConsoleCommand", (stmt, ctx, cont) -> {';
-    expect(change("ConsoleFeature", line, `${line} probe();`)).toBe(
-      "actormobs,boss,bossrules,consolecmd,consolehold,mobcontrol",
+    expectKinds(
+      ["ConsoleFeature", line, `${line} probe();`],
+      ["executeConsoleCommand"],
+      "consolecmd",
     );
-    expect(change("WorldFeature", "l.getX()", "l.getY()")).toBe(
-      "conversions,oddplaces,terrain,world",
-    );
-    // Reached through healthOf as well, which only these six use.
-    expect(change("PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0")).toBe(
-      "boss,bossrules,conversions,mobcontrol,stale,state",
+    expectKinds(["WorldFeature", "l.getX()", "l.getY()"], ["xOf", "yOf", "zOf"], "world");
+    expectKinds(
+      ["PlayerStateFeature", "clampHealth(value * 2.0", "clampHealth(value * 3.0"],
+      // Every handler of the class that goes through the helper, healthOf among them.
+      expect.arrayContaining(["healthOf", "setHealth"]),
+      "state",
     );
     expect(change("SidebarsFeature", "Sidebars.clear(target)", "probe()")).toBe("sidebar");
     // `eventPlayer` is only in the spawn sample, which has no suite.
