@@ -81,6 +81,19 @@ final class Items {
         return null;
     }
 
+    /**
+     * A bare item name as the stack it binds to at an item-typed
+     * boundary (a function parameter, a plugin argument): a fresh
+     * stack of one, except a bare `air`, which is the empty stack
+     * of amount 0 there (probed inside functions). Null when the
+     * name is no material (or has no item form).
+     */
+    static ItemStack itemNameStack(String name) {
+        Material material = resolveMaterial(name);
+        if (material == null) return null;
+        return material.isAir() ? new ItemStack(material) : toItemStack(name);
+    }
+
     private static ItemStack oneOf(Material material) {
         if (material.isAir()) return new AirItemStack();
         // A material with no item form (a potted plant, a wall torch,

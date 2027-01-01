@@ -1,5 +1,6 @@
 import {
   add,
+  amountOf,
   argument,
   broadcast,
   call,
@@ -7,7 +8,9 @@ import {
   command,
   defineFunction,
   fmt,
+  giveItem,
   ifElse,
+  item,
   lessOrEqual,
   lessThan,
   listAdd,
@@ -20,6 +23,7 @@ import {
   notEquals,
   num,
   onJoin,
+  orElse,
   param,
   player,
   returnValue,
@@ -29,9 +33,12 @@ import {
   stopTrigger,
   str,
   times,
+  toolOf,
+  typeOf,
   variable,
   wait,
   whileLoop,
+  withAmount,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 
@@ -52,13 +59,23 @@ import type { Script } from "../src/index.js";
 //   slowFn()               waits 1 second, then returns — the
 //                          caller never sees the value (the call
 //                          detaches at the wait, per Skript)
-//   ov(number) / ov(text)  overloads, dispatched by argument type
+//   ov(number) / ov(text) / ov(item)  overloads, by argument type
+//   itemDesc(i)    describes an item argument from inside (echo /
+//                  type / amount), for the bare-name item tests
+//   itemEcho(i)    returns its item argument unchanged
+//   makePick()     returns a bare item name
+//   pickDefault(i = stone pickaxe)  the same, as a default value
+//   gift(p, i)     hands its item argument to a player
 //
 // Commands:
 //   /greet <text>   /greetlit   /greet2 <text>   /greet3 <text>
 //   /fact <int>     /double <int>   /badcall (runtime type mismatch)
 //   /sumto <int>    /sum3       /scope <text>
 //   /announce <int> /slow       /ov <int>   /ovt <text>
+//   /itemdesc       (bare item names to item parameters, in every
+//                    form; also gifts one to the caller)
+//   /itemtool       (the held item described through a function)
+//   /ovitem
 export const functionsScript: Script = script(
   onJoin([
     // A text value in a global, for the /badcall mismatch demo:
@@ -113,6 +130,41 @@ export const functionsScript: Script = script(
   ]),
   defineFunction("ov", [param("a", "number")], "text", [returnValue(fmt("num:", localVar("a")))]),
   defineFunction("ov", [param("a", "text")], "text", [returnValue(fmt("text:", localVar("a")))]),
+  defineFunction("ov", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  // The item overload declared first: a text-typed argument must
+  // still pick the text overload (Skript resolves it statically).
+  defineFunction("ov2", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  defineFunction("ov2", [param("a", "text")], "text", [returnValue(fmt("text:", localVar("a")))]),
+  // The plural `texts` overload first: a bare item name is no text
+  // element, so it still picks the item overload.
+  defineFunction("ov3", [param("a", "texts")], "text", [
+    returnValue(fmt("texts:", localList("a"))),
+  ]),
+  defineFunction("ov3", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  // A bare item name binds to an item parameter (probed on Skript:
+  // inside, it is a stack of one whose type is the material and
+  // whose amount is 1; a bare `air` is the empty stack).
+  defineFunction("itemDesc", [param("i", "item")], "text", [
+    returnValue(
+      fmt(
+        "inner=[",
+        localVar("i"),
+        "] type=[",
+        typeOf(localVar("i")),
+        "] amt=[",
+        amountOf(localVar("i")),
+        "]",
+      ),
+    ),
+  ]),
+  defineFunction("itemEcho", [param("i", "item")], "item", [returnValue(localVar("i"))]),
+  defineFunction("makePick", [], "item", [returnValue(item("stone pickaxe"))]),
+  defineFunction("pickDefault", [param("i", "item", item("stone pickaxe"))], "item", [
+    returnValue(localVar("i")),
+  ]),
+  defineFunction("gift", [param("p", "player"), param("i", "item")], null, [
+    giveItem(localVar("p"), localVar("i")),
+  ]),
   command("greet", "text", [send(player(), call("greet", argument(1)))]),
   command("greetlit", null, [send(player(), fmt("lit=", call("greet", str("World"))))]),
   command("greet2", "text", [send(player(), fmt("greet2=", call("greetTimes", argument(1))))]),
@@ -146,4 +198,50 @@ export const functionsScript: Script = script(
   ]),
   command("ov", "integer", [send(player(), fmt("ov=", call("ov", argument(1))))]),
   command("ovt", "text", [send(player(), fmt("ov=", call("ov", argument(1))))]),
+  command("itemdesc", null, [
+    set(variable("fnitem"), item("stone pickaxe")),
+    send(player(), fmt("desc-bare=[", call("itemDesc", item("stone pickaxe")), "]")),
+    send(player(), fmt("desc-var=[", call("itemDesc", variable("fnitem")), "]")),
+    send(
+      player(),
+      fmt("desc-counted=[", call("itemDesc", withAmount(item("stone pickaxe"), num(3))), "]"),
+    ),
+    send(player(), fmt("desc-air=[", call("itemDesc", item("air")), "]")),
+    send(
+      player(),
+      fmt(
+        "desc-ow-item=[",
+        call("itemDesc", orElse(variable("fnnever"), item("stone pickaxe"))),
+        "]",
+      ),
+    ),
+    send(
+      player(),
+      fmt("desc-ow-text=[", call("itemDesc", orElse(variable("fnnever"), str("stone"))), "]"),
+    ),
+    send(player(), fmt("echo-bare=[", call("itemEcho", item("stone pickaxe")), "]")),
+    set(variable("fnr"), call("makePick")),
+    send(
+      player(),
+      fmt(
+        "fret=[",
+        variable("fnr"),
+        "] type=[",
+        typeOf(variable("fnr")),
+        "] amt=[",
+        amountOf(variable("fnr")),
+        "]",
+      ),
+    ),
+    send(player(), fmt("fdef=[", call("pickDefault"), "]")),
+    callStmt("gift", player(), item("stone pickaxe")),
+    send(player(), str("gift=done")),
+  ]),
+  command("itemtool", null, [
+    send(player(), fmt("tool=[", call("itemDesc", toolOf(player())), "]")),
+  ]),
+  command("ovitem", null, [send(player(), fmt("ov=", call("ov", item("stone pickaxe"))))]),
+  command("ov2t", "text", [send(player(), fmt("ov2=", call("ov2", argument(1))))]),
+  command("ov2item", null, [send(player(), fmt("ov2=", call("ov2", item("stone pickaxe"))))]),
+  command("ov3item", null, [send(player(), fmt("ov3=", call("ov3", item("stone pickaxe"))))]),
 );

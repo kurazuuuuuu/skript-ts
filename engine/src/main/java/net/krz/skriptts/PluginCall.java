@@ -275,7 +275,11 @@ final class PluginCall {
             // most plugin code would NPE on getWorld() (issue #283).
             case "location" -> to == Location.class
                     ? new Conversion(0, v -> asLocation(v) instanceof Location l && l.getWorld() != null ? l.clone() : null) : null;
-            case "item" -> to == ItemStack.class ? new Conversion(0, v -> v instanceof ItemStack i ? i.clone() : null) : null;
+            // A bare item name materializes, as a stack is cloned:
+            // the script's item value of amount 1 is its name.
+            case "item" -> to == ItemStack.class ? new Conversion(0,
+                    v -> v instanceof ItemStack i ? i.clone()
+                            : v instanceof String s ? Items.itemNameStack(s) : null) : null;
             case "world" -> to == World.class ? pass(0, to) : null;
             case "block" -> to == Block.class ? pass(0, to) : null;
             case "timespan" -> to == Duration.class

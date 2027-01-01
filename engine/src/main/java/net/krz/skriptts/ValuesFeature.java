@@ -35,9 +35,20 @@ final class ValuesFeature extends Feature {
         // `x otherwise y` this mirrors).
         on.expression("otherwise", (expr, ctx) -> {
             Object value = evalExpr(node(expr.get("value")), ctx);
-            if (value != null && !(value instanceof List<?> l && l.isEmpty())) return value;
-            return evalExpr(node(expr.get("fallback")), ctx);
+            if (value != null && !(value instanceof List<?> l && l.isEmpty())) {
+                noteOtherwiseBranch(ctx, node(expr.get("value")));
+                return value;
+            }
+            Object fallback = evalExpr(node(expr.get("fallback")), ctx);
+            noteOtherwiseBranch(ctx, node(expr.get("fallback")));
+            return fallback;
         });
+    }
+
+    /** Remember which branch an otherwise took, for the item/text check at function boundaries. */
+    private static void noteOtherwiseBranch(Ctx ctx, java.util.Map<String, Object> branch) {
+        String k = kind(branch);
+        if (!"otherwise".equals(k)) ctx.otherwiseKind = k;
     }
 
     /**

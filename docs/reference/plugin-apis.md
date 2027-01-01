@@ -88,7 +88,10 @@ joined with `.`.
 
 - Nothing is called when an argument has no value, or is a player who is
   offline where the method needs a `Player`. A location with no world
-  counts as no value, both ways.
+  counts as no value, both ways. An `item` argument given as a bare
+  item name (`item("stone pickaxe")`) reaches the method as a stack
+  of one (a bare `air` as the empty stack); a text value naming a
+  material does the same, as no item/text tag is kept on a string.
 - A `text` argument is the value as a text, the same text an extension's
   `text()` argument would get: a literal or `fmt()` text has the color
   codes at its very end dropped (they format nothing), while a value's

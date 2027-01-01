@@ -1,16 +1,25 @@
 import {
   argument,
+  call,
   cmdArg,
   command,
+  defineFunction,
   definePluginApi,
   fmt,
   give,
   ifElse,
+  item,
+  localVar,
+  num,
+  param,
   player,
+  returnValue,
   script,
   send,
   stopTrigger,
+  str,
   unless,
+  withAmount,
 } from "../src/index.js";
 import type { Script } from "../src/index.js";
 
@@ -48,6 +57,20 @@ export const economy = definePluginApi({
   },
 });
 
+// The test plugin's own statics, for the item-argument probe: what
+// stack a call receives when the script passes a bare item name.
+const items = definePluginApi({
+  namespace: "testitems",
+  plugin: "SkriptTsTest",
+  statics: "net.krz.skriptts.testplugin.TestPlugin",
+  expressions: {
+    describe: { args: { item: "item" }, returns: "text", call: "describeItem($item)" },
+  },
+});
+
+// The extension-handler probe (Call.item()) lives in extitem.ts, so
+// this sample stays loadable with a real Vault alone.
+
 // Not installed: the script loads all the same, with a warning in the log.
 const missing = definePluginApi({
   namespace: "missing",
@@ -57,6 +80,20 @@ const missing = definePluginApi({
 });
 
 export const vaultScript: Script = script(
+  // Engine-only overload probe: a text-valued call between the
+  // item and object overloads picks object (Skript cannot resolve
+  // this call at all, so it lives only here).
+  defineFunction("vov", [param("a", "item")], "text", [returnValue(fmt("item:", localVar("a")))]),
+  defineFunction("vov", [param("a", "object")], "text", [
+    returnValue(fmt("object:", localVar("a"))),
+  ]),
+  defineFunction("vtextStone", [], "text", [returnValue(str("stone"))]),
+  // Engine-only return probe: a text value naming a material,
+  // returned from an item function, gives its stack here (no value
+  // under Skript — see functions.md).
+  defineFunction("vret", [], "item", [returnValue(call("vtextStone"))]),
+  command("vaultov", null, [send(player(), fmt("vov=", call("vov", call("vtextStone"))))]),
+  command("vaultret", null, [send(player(), fmt("vret=", call("vret")))]),
   command("vaultcheck", null, [
     ifElse(
       economy.available(),
@@ -88,6 +125,14 @@ export const vaultScript: Script = script(
       ),
     ],
   ),
+  command("vaultitems", null, [
+    send(player(), fmt("bare=", items.describe({ item: item("stone pickaxe") }))),
+    send(
+      player(),
+      fmt("counted=", items.describe({ item: withAmount(item("stone pickaxe"), num(3)) })),
+    ),
+    send(player(), fmt("air=", items.describe({ item: item("air") }))),
+  ]),
   command("vaultbuy", null, [
     unless(
       economy.take({ player: player(), amount: 50 }),
