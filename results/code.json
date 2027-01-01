@@ -1,0 +1,47 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "8fbf1a48a5ffde3ea7f3e16a1d08b8ddbd696e9e58dc460c8e33e431f7a04938",
+  "summary": "対象の 15 ファイル (見本、動作テスト、日英の案内と相互リンク、書き方の手引きの 1 行、verify-affected の期待値) を確認し、指摘はありません。案内の記述を `src/quest/define.ts`・`src/npc/define.ts`・`src/boss/define.ts`・`src/cli/missing-definitions.ts` と照らし、食い違いは見つかりませんでした。`tests/verify-affected.test.ts` の変更は新しいスイート `adventure` が加わったことへの追従で、本文にも理由があるため、関所は緩んでいません。見本の ID と座標について、ほかの見本との衝突は見当たりませんでした。見本はエンジン専用で生成する .sk には影響せず、本文には `verify --engine --suites adventure` の合格が書かれています (この判定ではコマンドを実行していません)。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 242325,
+    "outputTokens": 4421,
+    "durationMs": 30497
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "examples",
+          "docs",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 455,
+        "files": [
+          "examples/adventure.ts",
+          "examples/behavior/adventure.behavior.ts",
+          "docs/changelog/adventure-sample.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/bosses.ja.md",
+          "docs/reference/bosses.md",
+          "docs/reference/combining.ja.md",
+          "docs/reference/combining.md",
+          "docs/reference/npcs.ja.md",
+          "docs/reference/npcs.md",
+          "docs/reference/quests.ja.md",
+          "docs/reference/quests.md",
+          "tests/verify-affected.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
