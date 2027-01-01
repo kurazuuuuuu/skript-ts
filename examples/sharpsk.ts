@@ -1,4 +1,15 @@
-import { broadcast, command, fmt, ifElse, num, player, script, send, str } from "../src/index.js";
+import {
+  broadcast,
+  command,
+  fmt,
+  ifElse,
+  num,
+  player,
+  script,
+  send,
+  str,
+  wait,
+} from "../src/index.js";
 import type { Script } from "../src/index.js";
 import {
   onTimerComplete,
@@ -25,13 +36,21 @@ import {
 //   /timerleft    report whether the timer is active and, if so,
 //                 how many seconds are left
 // The tick event fires every second while the timer runs; the
-// complete event fires once when the countdown reaches zero.
+// complete event fires once when the countdown reaches zero. A second
+// is 20 ticks: two notices, 18 and 22 ticks after each tick event, come
+// just before and just after the next one.
 export const sharpskScript: Script = script(
   command("timerstart", null, [
     timerCreate("demo", num(3)),
     send(player(), str("timer demo started")),
   ]),
   onTimerTick([broadcast(fmt("tick ", timerId(), " left ", timerTimeLeft(timerId())))]),
+  onTimerTick([
+    wait(18, "ticks"),
+    broadcast(str("18 ticks later")),
+    wait(4, "ticks"),
+    broadcast(str("22 ticks later")),
+  ]),
   onTimerComplete([broadcast(fmt("timer ", timerId(), " complete"))]),
   command("timerpause", null, [timerPause("demo"), send(player(), str("timer demo paused"))]),
   command("timerresume", null, [timerResume("demo"), send(player(), str("timer demo resumed"))]),
