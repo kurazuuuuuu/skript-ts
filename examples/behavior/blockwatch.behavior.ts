@@ -167,6 +167,42 @@ export default defineBehavior(async (t) => {
     await holds("block 834 -60 787 air", "the head is gone");
     await clean();
 
+    // A sticky piston outside the plot retracting with nothing to pull
+    // fires no retract event at all (measured): the head goes back
+    // unannounced. The plain piston above is the empty retract that
+    // does announce.
+    await run("setblock 835 -60 787 sticky_piston[facing=east]");
+    await hear(
+      "the sticky piston extends empty",
+      ["piston: air by <none>", "piston from sticky piston"],
+      () => t.console("setblock 835 -60 788 redstone_block"),
+    );
+    const stickyMark = bot.messages.length;
+    await t.console("setblock 835 -60 788 air");
+    await t.sleep(800);
+    if (bot.messages.slice(stickyMark).some((m) => m.startsWith("piston"))) {
+      throw new Error("an empty sticky retract announced itself");
+    }
+    await holds("block 836 -60 787 air", "the sticky head is gone");
+    await clean();
+
+    // Cancelling that empty retract stops it whole: a piston at the
+    // plot edge with its head (placed by hand) in the plot, powered and
+    // then unpowered, keeps its head.
+    await run(
+      "setblock 819 -60 787 piston[facing=east]",
+      "setblock 820 -60 787 piston_head[facing=east]",
+      "setblock 819 -60 788 redstone_block",
+    );
+    await t.sleep(600);
+    await t.console("setblock 819 -60 788 air");
+    await t.sleep(600);
+    await holds(
+      "block 820 -60 787 piston_head",
+      "the cancelled retract keeps the head in the plot",
+    );
+    await clean();
+
     // A sticky piston retracting: it tries to pull a block of the plot
     // back out, and the pull is stopped as a whole.
     await run("setblock 818 -60 787 sticky_piston[facing=east]", "setblock 819 -60 787 air");
