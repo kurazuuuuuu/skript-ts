@@ -1,0 +1,33 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "2021e1a6b9da72597794e7e8ae7123a9c1df99c69c62f07eb3d04fd3cfc78d82",
+  "summary": "docs・skills の 3 ファイル (変数リファレンスの英語版と日本語版、writing-guide) の文書だけの変更を確認した。「-」で始まる変数は保存されないという追記は、エンジンの `Variables.java` (保存の予約を省き、書き出しからも除く) と矛盾せず、英語版と日本語版の内容も対応している。日本語版の戻りリンク先 `docs/reference.ja.md` は実在する。指摘はない。Skript 側の挙動とスクリプトのリロード越えの保持は、文書にある既存の実測の記述を前提にしており、この判定では再確認していない。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 45982,
+    "outputTokens": 1255,
+    "durationMs": 10292
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 20,
+        "files": [
+          "docs/reference/variables.ja.md",
+          "docs/reference/variables.md",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
