@@ -14,6 +14,9 @@ export const emitters: Emitters<Nodes> = {
       const column = `location(${emitValue(e.x)}, 0, ${emitValue(e.z)}${world})`;
       return `(((y-coordinate of highest block at ${column}) + 0.5) if chunk at ${column} is loaded else ${NOTHING})`;
     },
+    // Skript 2.17.1 has no expression for the height without leaves (probed:
+    // no ignoring/without/type-filtered form parses), so this is engine-only.
+    surfaceYNoLeaves: "engine-only",
     // Without a world Skript throws, and the trigger ends. concat() makes
     // a text of the biome.
     biomeOf: (e) => {

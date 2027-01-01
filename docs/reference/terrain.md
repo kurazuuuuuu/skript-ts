@@ -5,7 +5,9 @@ Part of the [supported subset](../reference.md).
 The height of the ground and the biome of a place. Both are core language
 and run in both modes, and neither loads a chunk. The semantics were
 measured on Skript 2.17.1 and Paper 1.21.11; `examples/terrain.ts` and its
-behavior suite pin them.
+behavior suite pin them. The height without leaves
+(`surfaceY(x, z, { ignoreLeaves: true })`) is engine-only —
+`examples/terrain2.ts` pins it — because Skript has no expression for it.
 
 ```ts
 set(localVar("y"), surfaceY(x, z)),
@@ -13,10 +15,11 @@ when(isSet(localVar("y")), teleport(player(), location(x, asNum(localVar("y")), 
 when(equals(biomeOf(player()), "desert"), send(player(), "It is hot here.")),
 ```
 
-| TypeScript               | Skript                                                          | Value                    |
-| ------------------------ | --------------------------------------------------------------- | ------------------------ |
-| `surfaceY(x, z, world?)` | `y-coordinate of highest block at ...`, one block up, if loaded | the height to stand at   |
-| `biomeOf(place)`         | `concat(biome at ...)`, if there is a world                     | the biome's name, a text |
+| TypeScript                               | Skript                                                          | Value                              |
+| ---------------------------------------- | --------------------------------------------------------------- | ---------------------------------- |
+| `surfaceY(x, z, world?)`                 | `y-coordinate of highest block at ...`, one block up, if loaded | the height to stand at             |
+| `surfaceY(x, z, { ignoreLeaves: true })` | — (engine-only)                                                 | the height with leaves passed over |
+| `biomeOf(place)`                         | `concat(biome at ...)`, if there is a world                     | the biome's name, a text           |
 
 Both use their arguments twice in the `.sk` file. Put a random pick into a
 variable first. Inside a text, set a variable to the value first and use
@@ -39,6 +42,16 @@ that, as with the other [world expressions](world.md).
   world has no value. A chunk is loaded while a player is near or
   the command `forceload` keeps it; in the engine,
   [`loadChunk`](load-chunk.md) loads it and waits for it.
+- `surfaceY(x, z, { ignoreLeaves: true })` passes over leaves as if they
+  were air (Minecraft's `motion_blocking_no_leaves`), so in a forest it
+  gives the ground under the trees — except in a column with a log or
+  branch, which still counts and gives the height on top of it. Everything
+  else — liquids included —
+  counts as with the plain form, and the no-value cases are the same.
+  Skript 2.17.1 has no expression for it (probed: no ignoring, without or
+  type-filtered form of "highest block" parses), so this form is
+  **engine-only** and a script using it has no `.sk` form. The plain form
+  and `{ ignoreLeaves: false }` stay portable.
 
 ## biomeOf
 

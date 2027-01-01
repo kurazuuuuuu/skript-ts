@@ -5,7 +5,9 @@
 地面の高さと、その場所のバイオームを読む式です。どちらもコア言語で、
 両モードで動き、チャンクを読み込みません。意味論は Skript 2.17.1 と
 Paper 1.21.11 で測り、`examples/terrain.ts` とその動作テストが固定して
-います。
+います。葉を数えない高さ(`surfaceY(x, z, { ignoreLeaves: true })`)は
+エンジン専用で、`examples/terrain2.ts` が固定します。Skript にはその式が
+ないためです。
 
 ```ts
 set(localVar("y"), surfaceY(x, z)),
@@ -13,10 +15,11 @@ when(isSet(localVar("y")), teleport(player(), location(x, asNum(localVar("y")), 
 when(equals(biomeOf(player()), "desert"), send(player(), "ここは暑い")),
 ```
 
-| TypeScript               | Skript                                                                 | 値                         |
-| ------------------------ | ---------------------------------------------------------------------- | -------------------------- |
-| `surfaceY(x, z, world?)` | `y-coordinate of highest block at ...` の 1 つ上(読み込まれているとき) | 立てる高さ                 |
-| `biomeOf(place)`         | `concat(biome at ...)`(ワールドがあるとき)                             | バイオームの名前(テキスト) |
+| TypeScript                               | Skript                                                                 | 値                         |
+| ---------------------------------------- | ---------------------------------------------------------------------- | -------------------------- |
+| `surfaceY(x, z, world?)`                 | `y-coordinate of highest block at ...` の 1 つ上(読み込まれているとき) | 立てる高さ                 |
+| `surfaceY(x, z, { ignoreLeaves: true })` | —(エンジン専用)                                                        | 葉を飛ばした高さ           |
+| `biomeOf(place)`                         | `concat(biome at ...)`(ワールドがあるとき)                             | バイオームの名前(テキスト) |
 
 どちらも `.sk` では引数を 2 回計算します。乱数で選ぶときは、先に変数へ
 入れてください。文字の中で使うときも、ほかの
@@ -39,6 +42,14 @@ when(equals(biomeOf(player()), "desert"), send(player(), "ここは暑い")),
   ワールドに値がないときも同じです。チャンクは、プレイヤーが近くにいるか、
   コマンドの `forceload` で保っているあいだ、読み込まれています。エンジンでは、
   [`loadChunk`](load-chunk.ja.md) で読み込んで待てます。
+- `surfaceY(x, z, { ignoreLeaves: true })` は、葉を空気のように飛ばします
+  (Minecraft の `motion_blocking_no_leaves`)。森の中では木の下の地面の高さに
+  なります。ただし原木(幹や枝)は数えるので、その列では原木の上の高さに
+  なります。液体を含め、そのほかの数え方は通常形と同じで、値がない場合も
+  同じです。Skript 2.17.1 にはその式がありません(探りました:
+  "highest block" の ignoring / without / 型指定の形はどれも解析できません)。
+  この形は**エンジン専用**で、使うスクリプトには `.sk` の形がありません。
+  通常形と `{ ignoreLeaves: false }` は移植できます。
 
 ## biomeOf
 
