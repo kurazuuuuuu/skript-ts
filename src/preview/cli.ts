@@ -33,7 +33,8 @@ What to run:
                       depend on one are not shown
   --run <entry>       run only this entry; repeatable, in order. A command with
                       arguments ("/tower 5") or an event label ("on join").
-                      Default: every command, event and periodical, in source order
+                      Default: every command, event and periodical, in source
+                      order, "on load" first
   --world <name>      the world to draw (default: the first one with blocks)
 
 What to draw:

@@ -12,6 +12,8 @@
 `docs/reference/` に自分のファイル（日本語は `<名前>.ja.md`）を作り、
 ここには1行だけ足します。
 
+- [スクリプトが読み込まれたとき](reference/on-load.ja.md) — 起動時と再読み込みの
+  `onLoad`
 - [イベント](reference/events.ja.md) — ゲームプレイイベント、フィルタ、
   キャンセルと優先度、死亡、釣り。コンテキスト、消費、クラフト、
   投射物の命中、スニーク、精錬、移動などは
@@ -62,6 +64,8 @@
 - [ワールドマイグレーション](reference/world-migrations.ja.md) —
   ワールドをコードで書く
 - [クエスト](reference/quests.ja.md) — 段階・数・報酬
+- [ボス](reference/bosses.ja.md)（エンジン専用）— フェーズ・技・ボスバー・
+  報酬
 - [チャットの選択肢](reference/choices.ja.md) — 押して答える文字(エンジン専用)
 - [NPC](reference/npcs.ja.md) — 会話するキャラクター(エンジン専用)
 - [パーティクルと花火](reference/particles.ja.md) — 曲線と関数による

@@ -22,6 +22,7 @@ import {
   setCustomName,
   spawnEntity,
   str,
+  teleport,
   timespan,
   toolOf,
   weatherType,
@@ -50,6 +51,8 @@ const spawned = (type: string, x: number, name?: string): Pick<Sample, "value" |
     spawnEntity(type, at(x, 4) as never),
     ...(name === undefined ? [] : [setCustomName(lastSpawnedEntity(), str(name))]),
     setAi(lastSpawnedEntity(), false),
+    // It may have taken a step already.
+    teleport(lastSpawnedEntity(), at(x, 4) as never),
   ],
 });
 

@@ -261,12 +261,14 @@ function entriesOf(sources: readonly PreviewSource[]): Entry[] {
           body: top.body,
           commands: [],
           args: [],
-          periodical: top.kind === "periodical",
+          periodical: top.kind === "periodical" || (top.kind === "event" && top.event === "load"),
         });
       }
     }
   }
-  return entries;
+  // Loading comes before anything else, whatever the order in the file.
+  const isLoad = (entry: Entry): boolean => entry.label === "on load";
+  return [...entries.filter(isLoad), ...entries.filter((entry) => !isLoad(entry))];
 }
 
 class Remarks {
@@ -1401,6 +1403,12 @@ class Evaluator {
         const value = this.tables.get(expr.name)?.get(segment);
         if (value !== undefined) return value;
         return expr.fallback === undefined ? null : this.expr(expr.fallback, ctx);
+      }
+      case "otherwise": {
+        const value = this.expr(expr.value, ctx);
+        if (value instanceof Unknown) return value;
+        if (value !== null && !(Array.isArray(value) && value.length === 0)) return value;
+        return this.expr(expr.fallback, ctx);
       }
       case "variable":
       case "localVariable": {

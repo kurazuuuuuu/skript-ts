@@ -44,7 +44,7 @@ server is still what proves a script.
 | Option                                       | Meaning                                                                                                                         |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `--at x,y,z`                                 | Where the player or event is. Without it, positions that depend on one are not shown.                                           |
-| `--run <entry>`                              | Run only this entry. Repeatable, in order: `"/tower 5"`, `"on join"`. Default: every entry, in source order.                    |
+| `--run <entry>`                              | Run only this entry. Repeatable, in order: `"/tower 5"`, `"on join"`. Default: every entry, in source order, `"on load"` first. |
 | `--world <name>`                             | The world to draw. Default: `world`, or the first one with blocks.                                                              |
 | `--view <names>`                             | `iso` (default), `iso-se`, `iso-sw`, `iso-ne`, `iso-nw`, `north`, `south`, `east`, `west`, `top`. Several write one image each. |
 | `--eye x,y,z --target x,y,z [--fov degrees]` | A perspective view from a point, instead of `--view`.                                                                           |

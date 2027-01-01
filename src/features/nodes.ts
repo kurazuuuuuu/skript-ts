@@ -39,6 +39,7 @@ export type FeatureNodes =
   | import("./player-state/ast.js").Nodes
   | import("./resource-packs/ast.js").Nodes
   | import("./sidebars/ast.js").Nodes
+  | import("./loading/ast.js").Nodes
   | import("./smelting/ast.js").Nodes
   | import("./tables/ast.js").Nodes
   | import("./terrain/ast.js").Nodes

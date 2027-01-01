@@ -1,0 +1,18 @@
+on load:
+    if {-onload_running} is not set:
+        add 1 to {onload_starts}
+    set {-onload_running} to true
+    add 1 to {onload_loads}
+    set block at location(300, 100, 300) to gold block
+    onloadTell("onload: loaded")
+    wait 5 ticks
+    onloadTell("onload: later")
+
+function onloadTell(news: text):
+    loop all players:
+        send {_news} to loop-player
+
+command /onloadstat:
+    trigger:
+        send "onload stat: %{onload_loads}% %{onload_starts}% %type of block at location(300, 100, 300)%" to player
+        set block at location(300, 100, 300) to air
