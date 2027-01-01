@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import type { Socket } from "node:net";
 import { createInterface } from "node:readline";
 import { stripAnsi } from "./ansi.js";
 
@@ -108,6 +109,38 @@ interface Waiter {
   timer: NodeJS.Timeout;
 }
 
+/** Nothing is ever written to it, so `read` ends when the pipe closes. */
+const STOP_AFTER_PARENT = `
+read -r _
+kill -TERM "$1" || exit 0
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 1; kill -0 "$1" || exit 0; done
+kill -KILL "$1"`;
+
+/**
+ * Stop a server when this process ends, in whatever way: a server does
+ * not mind that nobody is at its console any more, and would run on for
+ * good. A small shell holds the other end of a pipe that closes with
+ * this process, also on SIGKILL, where no code of ours runs. It is
+ * detached, so that Ctrl-C does not end it first.
+ *
+ * Returns what ends the watch: once the server is gone, its PID may
+ * become that of another process.
+ */
+function stopAfterParent(pid: number): () => void {
+  if (process.platform === "win32") return () => {};
+  const watch = spawn("/bin/sh", ["-c", STOP_AFTER_PARENT, "skript-ts-watch", `${pid}`], {
+    cwd: "/",
+    detached: true,
+    stdio: ["pipe", "ignore", "ignore"],
+  });
+  watch.on("error", () => {}); // without a shell, as before
+  watch.stdin.on("error", () => {});
+  // Neither may keep this process alive.
+  watch.unref();
+  (watch.stdin as Socket).unref();
+  return () => void watch.kill("SIGKILL");
+}
+
 /**
  * Controls the throwaway Paper sandbox server as a child process:
  * spawn with piped stdin/stdout, wait for log patterns, send console
@@ -172,7 +205,9 @@ export class SandboxServer {
         if (line !== "") this.pushLine(line);
       });
     }
+    const unwatch = proc.pid === undefined ? () => {} : stopAfterParent(proc.pid);
     proc.on("exit", (code, signal) => {
+      unwatch();
       this.exitInfo = { code, signal };
       const waiters = this.exitWaiters;
       this.exitWaiters = [];
