@@ -131,11 +131,12 @@ final class Variables {
      */
     private Map<Location, String> savedLocations = new IdentityHashMap<>();
     /**
-     * The newest store of each file in this JVM. A plugin disabled
-     * and enabled again (in the same JVM) leaves its daemon saver
-     * threads behind; once a newer store for the same file exists
-     * they must never write, however late the file system lets
-     * them resume.
+     * The newest store of each file in this class loader. A plugin
+     * disabled and enabled again leaves its daemon saver threads
+     * behind; once a newer store for the same file exists they must
+     * never write, however late the file system lets them resume.
+     * (A reload that also reloads this class gets a fresh registry
+     * and fresh locks; such a reload cannot be coordinated with.)
      */
     private static final AtomicLong storeSequence = new AtomicLong();
     private static final ConcurrentHashMap<Path, Long> newestStoreByFile = new ConcurrentHashMap<>();
@@ -362,6 +363,14 @@ final class Variables {
         return found;
     }
 
+    private static long modified(Path path) {
+        try {
+            return Files.getLastModifiedTime(path).toMillis();
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
+    }
+
     private static long generationOf(Path path, String prefix) {
         try {
             return Long.parseLong(path.getFileName().toString().substring(prefix.length()));
@@ -392,10 +401,12 @@ final class Variables {
     /**
      * The entries of the complete copy that a server killed while
      * it wrote the file directly has left (see replaceFile), or
-     * null. The newest complete copy wins: the copies of the
-     * writes save() made after abandoning a stuck one, then the
-     * usual one. A copy that does not parse was left half written
-     * and is passed over. The copy stays until the file is whole again.
+     * null. The newest complete copy wins, by when it was written:
+     * the copies of the writes save() made after abandoning a stuck
+     * one and the usual one all compete by recency, so a copy left
+     * by an earlier run never outranks a later run's usual copy. A
+     * copy that does not parse was left half written and is passed
+     * over. The copy stays until the file is whole again.
      */
     private Map<?, ?> restore(boolean replaceable) {
         Path target;
@@ -406,6 +417,10 @@ final class Variables {
         }
         List<Path> candidates = new ArrayList<>(finalTemporaries(target));
         candidates.add(temporary(target));
+        // Newest first; the sort is stable, so on a tie the
+        // generation-named copies (already newest first) and then
+        // the usual one keep their order.
+        candidates.sort((a, b) -> Long.compare(modified(b), modified(a)));
         for (Path tmp : candidates) {
             Map<?, ?> entries;
             try {
