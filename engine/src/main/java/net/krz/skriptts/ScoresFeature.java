@@ -41,6 +41,12 @@ final class ScoresFeature extends Feature implements Listener {
     }
 
     private final Map<UUID, Listening> listeners = new HashMap<>();
+    /**
+     * By how much the notes of a player are multiplied, where a script set
+     * it. Kept apart from {@link Listening}, which ends with the music:
+     * this lasts until the player leaves.
+     */
+    private final Map<UUID, Double> volumes = new HashMap<>();
     /** Whose quit event is running now: the engine took their music away already, so a play there must not bring it back. */
     private final Set<UUID> quitting = new HashSet<>();
     private Map<String, ScoreDeck.Score> scores = Map.of();
@@ -65,6 +71,13 @@ final class ScoresFeature extends Feature implements Listener {
         on.event("defineScore")
                 .onScriptsLoaded(this::load)
                 .statement("playScore", this::play)
+                .statement("setScoreVolume", call -> {
+                    Player player = call.player("player");
+                    Double volume = call.number("volume");
+                    if (player == null || !player.isOnline() || quitting.contains(player.getUniqueId())
+                            || volume == null || volume.isNaN()) return;
+                    volumes.put(player.getUniqueId(), Math.max(0, Math.min(1, volume)));
+                })
                 .statement("stopScore", call -> {
                     Player player = call.player("player");
                     Listening listening = player == null ? null : listeners.get(player.getUniqueId());
@@ -138,6 +151,7 @@ final class ScoresFeature extends Feature implements Listener {
         }
         return new ScoreDeck.Score(String.valueOf(args.get("id")), barTicks, bars,
                 ((Number) args.get("intro")).intValue(), String.valueOf(args.get("category")),
+                args.get("hushMusic") instanceof Boolean hush ? hush : MUSIC.equals(args.get("category")),
                 steps.stream().map(step -> step == null ? null : step.toArray(ScoreDeck.Note[]::new))
                         .toArray(ScoreDeck.Note[][]::new));
     }
@@ -157,7 +171,9 @@ final class ScoresFeature extends Feature implements Listener {
         SoundCategory category = Sounds.category(note.category());
         if (category == null) return;
         Sound sound = sounds.computeIfAbsent(note.sound(), key -> Registry.SOUNDS.get(NamespacedKey.fromString(key)));
-        float volume = (float) note.volume();
+        double scaled = note.volume() * volumes.getOrDefault(player.getUniqueId(), 1.0);
+        if (scaled < ScoreDeck.INAUDIBLE) return;
+        float volume = (float) scaled;
         float pitch = (float) note.pitch();
         if (sound != null) player.playSound(player, sound, category, volume, pitch);
         else player.playSound(player, note.sound(), category, volume, pitch);
@@ -165,12 +181,12 @@ final class ScoresFeature extends Feature implements Listener {
 
     /**
      * The client starts the game's own background music by itself, every
-     * ten to twenty minutes, and the server cannot forbid it. So while
-     * ours plays in the same category, stop the game's tracks by name: all
+     * ten to twenty minutes, and the server cannot forbid it. So while a
+     * score that hushes it plays, stop the game's tracks by name: all
      * at the beginning, then one after the other.
      */
     private void hush(Listening listening) {
-        if (gameMusic.isEmpty() || !listening.deck.plays(MUSIC)) return;
+        if (gameMusic.isEmpty() || !listening.deck.hushes()) return;
         int turn = listening.hushed++;
         if (turn == 0) {
             for (String music : gameMusic) listening.player.stopSound(music, SoundCategory.MUSIC);
@@ -187,6 +203,7 @@ final class ScoresFeature extends Feature implements Listener {
     @Override
     void playerQuits(Player player) {
         listeners.remove(player.getUniqueId());
+        volumes.remove(player.getUniqueId());
         quitting.add(player.getUniqueId());
     }
 }

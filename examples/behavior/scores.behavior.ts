@@ -219,6 +219,86 @@ export default defineBehavior(async (t) => {
     );
     check("only for who asked for it", heard(o, undefined, other).length === 0);
 
+    // -- The volume of one player. --
+    /** Say it, and collect what arrives after the server has dealt with it. */
+    const after = async (command: string, b: BehaviorBot = bot): Promise<number> => {
+      b.chat(command);
+      await b.sync();
+      return mark(b);
+    };
+    const loudness = async (what: string, from: number, factor: number): Promise<void> => {
+      const bass = await waitFor(from, BASS, 2);
+      const harp = heard(from, HARP);
+      check(
+        what,
+        bass.every((p) => near(p.volume, 0.5 * factor)) &&
+          harp.every((p) => near(p.volume, 0.8 * factor)),
+        heard(from),
+      );
+    };
+    await loudness("half", await after("/volhalf"), 0.5);
+    const o2 = await after("/town", other);
+    await t.sleep(MEASURE * 3);
+    check(
+      "the other player is not turned down",
+      near(heard(o2, HARP, other).at(-1)?.volume ?? 0, 0.8),
+      heard(o2, undefined, other),
+    );
+    other.chat("/cut");
+    await loudness("no number changes nothing", await after("/volbad"), 0.5);
+    // Through a change of score and a reload.
+    m = await after("/market");
+    await t.console("skript-ts reload");
+    const halved = await waitFor(m, BASS, 5);
+    check(
+      "the volume outlasts a change of score and a reload",
+      halved.every((p) => near(p.volume, 0.25)),
+      heard(m),
+    );
+    for (const silent of ["/voltiny", "/volzero"]) {
+      m = await after(silent);
+      await t.sleep(MEASURE);
+      check(`nothing is sent after ${silent}`, heard(m).length === 0, heard(m));
+    }
+    // The music went on meanwhile, and is heard again, clamped to 1.
+    m = await after("/volfull");
+    const loud = await waitFor(m, BASS, 2);
+    check(
+      "as loud as written again",
+      loud.every((p) => near(p.volume, 0.5)),
+      heard(m),
+    );
+
+    // -- Music on another slider: the game's own is stopped by choice. --
+    const juke = await t.connect("ScoreBot3");
+    try {
+      const stopped = (from: number): boolean =>
+        juke
+          .soundStops()
+          .slice(from)
+          .some((s) => s.category === "music" && s.name === "music.game");
+      let stops = juke.soundStops().length;
+      const notes = mark(juke);
+      juke.chat("/jukea");
+      await t.waitUntil("the game's music to be stopped", () => stopped(stops), Boolean);
+      await t.waitUntil("a note", () => heard(notes, undefined, juke).length, Boolean);
+      check(
+        "on the jukebox slider",
+        heard(notes, undefined, juke).every((p) => p.category === "record"),
+        heard(notes, undefined, juke),
+      );
+      await after("/jukestop", juke);
+      await t.sleep(200);
+      stops = juke.soundStops().length;
+      m = await after("/jukeb", juke);
+      await t.waitUntil("a note", () => heard(m, undefined, juke).length >= 2, Boolean);
+      check("hushMusic: false stops nothing", juke.soundStops().length === stops);
+    } finally {
+      juke.disconnect();
+    }
+    // Left turned down, to see that leaving resets it.
+    await after("/volhalf");
+
     // -- Leaving the server ends it. --
     bot.disconnect();
     await t.sleep(1000);
@@ -240,6 +320,12 @@ export default defineBehavior(async (t) => {
         );
         await t.sleep(50);
       }
+      await t.sleep(MEASURE * 3);
+      check(
+        "the volume is 1 again after coming back",
+        near(heard(again, HARP, back).at(-1)?.volume ?? 0, 0.8),
+        heard(again, undefined, back),
+      );
     } finally {
       back.disconnect();
     }

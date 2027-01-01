@@ -99,15 +99,35 @@ For music that follows the players from place to place, see
 | the player leaves, server stops | ends. Nothing is remembered: play it again when they join                                                        |
 | the server is slow              | slows down with it                                                                                               |
 
+## How loud
+
+`setScoreVolume(player, volume)` multiplies the volume of every note of every
+score the player hears, [background music](bgm.md) included.
+
+- The factor is brought into 0 to 1. The default is 1. A value that is no
+  number changes nothing.
+- It counts from the next note. Notes that sound already do not change.
+- It may be set before any music plays, in `onJoin` too. It outlasts changes
+  of score, a stop and a reload of the scripts, and ends when the player
+  leaves.
+- At 0, and for very soft notes, nothing is sent. The music goes on, and is
+  heard from where it is when the volume goes up.
+
 ## The game's own music
 
 The game starts its background music by itself, and a server cannot forbid
-that. While a score plays in the category `music`, the engine therefore
-sends the players who hear it packets that stop the game's tracks, those
-whose names begin with `music.`: all of them when the music begins, and then
-one every four ticks in turn. So a track that starts anyway is heard for some
-seconds at most. Other sounds in the category are left alone. Players who
-have turned the music slider down hear neither.
+that. While a score with `hushMusic` plays, the engine therefore sends the
+players who hear it packets that stop the game's tracks, those whose names
+begin with `music.`: all of them when the music begins, and then one every
+four ticks in turn. So a track that starts anyway is heard for some seconds at
+most. Only the `music` slider is stopped; jukeboxes and other sounds are left
+alone. Players who have turned the music slider down hear no game music.
+
+- `hushMusic` is an option of `defineScore`. By default it is true in the
+  category `music` and false in the others.
+- [`defineBgm`](bgm.md) sets it true by default, in any category.
+- A score in the category `record` is turned up and down by the client's
+  "Jukebox/Note Blocks" slider.
 
 `examples/scores.ts` uses all of this, and
 `examples/behavior/scores.behavior.ts` checks it on the sound packets that

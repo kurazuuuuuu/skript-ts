@@ -1,6 +1,7 @@
 import type { Script, Stmt } from "../src/index.js";
 import {
   command,
+  defineBgm,
   defineScore,
   equals,
   fmt,
@@ -17,6 +18,7 @@ import {
   send,
   sequence,
   set,
+  setScoreVolume,
   str,
   when,
 } from "../src/index.js";
@@ -60,12 +62,46 @@ export const forest = defineScore("forest", {
   ],
 });
 
+/**
+ * Two background musics on the jukebox slider. The first one still stops the
+ * game's own music, which is the default of defineBgm; the second does not.
+ */
+const jukebox = (name: string, hushMusic?: boolean) =>
+  defineBgm(name, {
+    bpm,
+    category: "record",
+    settleSeconds: 0,
+    ...(hushMusic === undefined ? {} : { hushMusic }),
+    scenes: {
+      tune: {
+        tracks: [{ instrument: noteBlock("bit"), part: sequence(["C5", "E5"], "2n") }],
+      },
+    },
+  });
+const jukea = jukebox("jukea");
+const jukeb = jukebox("jukeb", false);
+
 const fade = { fadeOut: 2 };
 
 export const scoresScript: Script = script(
   town.definition,
   market.definition,
   forest.definition,
+  ...jukea.definitions,
+  ...jukeb.definitions,
+  // How loud the scores are, for the player who says so.
+  command("volhalf", null, [setScoreVolume(player(), 0.5)]),
+  command("volfull", null, [setScoreVolume(player(), 5)]),
+  command("voltiny", null, [setScoreVolume(player(), 0.001)]),
+  command("volzero", null, [setScoreVolume(player(), -1)]),
+  // A variable nobody set is no number: nothing changes.
+  command("volbad", null, [setScoreVolume(player(), localVar("unset"))]),
+  command("jukea", null, [jukea.play(player(), "tune")]),
+  command("jukeb", null, [jukeb.play(player(), "tune")]),
+  command("jukestop", null, [
+    jukea.stop(player(), { now: true }),
+    jukeb.stop(player(), { now: true }),
+  ]),
   // All of them may be run again: what plays already goes on.
   command("town", null, [
     town.play(player(), { from: market, fadeIn: 2 }),
@@ -95,7 +131,14 @@ export const scoresScript: Script = script(
   // When ScoreBot leaves, everyone who is here is asked for the town.
   // (Only ScoreBot: the suites share one server, and another suite's bot
   // leaving must not start music for everybody.)
-  onQuit([when(equals(nameOf(player()), str("ScoreBot")), loopPlayers([town.play(loopPlayer())]))]),
+  onQuit([
+    when(
+      equals(nameOf(player()), str("ScoreBot")),
+      loopPlayers([town.play(loopPlayer())]),
+      // Too late for the one leaving: the volume is not kept.
+      setScoreVolume(player(), 0.5),
+    ),
+  ]),
   command("measure", null, [
     set(localVar("bar"), town.bar(player())),
     ifElse(
