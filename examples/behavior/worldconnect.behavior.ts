@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineBehavior } from "../../src/behavior.js";
 import { makeWorldVersion, worldUp } from "../../src/cli/world.js";
-import { defineWorld } from "../../src/index.js";
-import { loadHistory } from "../../src/world/migration.js";
-import { findWorld, readWorld } from "../../src/world/region.js";
+import { defineWorld } from "../../src/addons/world/index.js";
+import { loadHistory } from "../../src/addons/world/migration.js";
+import { findWorld, readWorld } from "../../src/addons/world/region.js";
 
 // `connect` of a world definition (engine-only), against the server: the
 // same blocks stand twice, once written by a migration, which updates

@@ -3,12 +3,12 @@ import {
   blockLine,
   cuboid,
   cylinder,
-  defineWorld,
   item,
   mixFill,
   sphere,
   uniformFill,
 } from "../src/index.js";
+import { defineWorld } from "../src/addons/world/index.js";
 
 // A world as code (engine-only): the finished state of a small
 // lookout tower. This is not a script — the build skips it, and

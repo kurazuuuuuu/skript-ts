@@ -23,7 +23,6 @@ import {
   blockLine,
   cuboid,
   cylinder,
-  defineWorld,
   item,
   locationOf,
   mixFill,
@@ -31,16 +30,16 @@ import {
   player,
   sphere,
   uniformFill,
-  WorldCanvas,
 } from "../src/index.js";
-import { normalizeBlock } from "../src/world/canvas.js";
+import { WorldCanvas, defineWorld } from "../src/addons/world/index.js";
+import { normalizeBlock } from "../src/addons/world/canvas.js";
 import {
   decodeMigration,
   loadHistory,
   replay,
   type MigrationFile,
-} from "../src/world/migration.js";
-import { noiseAt, seedOf, unitAt } from "../src/world/pattern.js";
+} from "../src/addons/world/migration.js";
+import { noiseAt, seedOf, unitAt } from "../src/addons/world/pattern.js";
 
 const cells = (canvas: WorldCanvas): Map<string, string> => {
   const out = new Map<string, string>();
@@ -370,10 +369,10 @@ describe("migrations", () => {
       { cwd: repoRoot, encoding: "utf8", timeout: 300_000 },
     );
     expect(built.status, built.stdout + built.stderr).toBe(0);
-    const index = JSON.stringify(join(pkg, "src/index.ts"));
+    const addon = JSON.stringify(join(pkg, "src/addons/world/index.ts"));
     writeFileSync(
       join(src, "town.ts"),
-      `import { defineWorld } from ${index};\n` +
+      `import { defineWorld } from ${addon};\n` +
         `export default defineWorld({ world: "town", draw: (c) => c.set(0, 0, 0, "stone") });\n`,
     );
     const cli = (...args: string[]) =>

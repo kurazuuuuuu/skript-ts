@@ -53,7 +53,7 @@ import {
 } from "../resolve.js";
 import type { SourceMapFile } from "../source-map.js";
 import { beginPluginApiBuild } from "../plugin-api.js";
-import { isWorldDefinition } from "../world/define.js";
+import { isWorldDefinition } from "../addons/world/define.js";
 
 export interface BuiltScript {
   /** Path of the .sk file relative to the scripts folder, e.g. "welcome.sk". */

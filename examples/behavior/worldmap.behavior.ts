@@ -21,15 +21,16 @@ import {
   runWorldCommand,
   worldUp,
 } from "../../src/cli/world.js";
-import { location, cuboid, defineWorld, sphere, type WorldCanvas } from "../../src/index.js";
-import { WorldCanvas as Canvas } from "../../src/world/canvas.js";
+import { location, cuboid, sphere } from "../../src/index.js";
+import { defineWorld, type WorldCanvas } from "../../src/addons/world/index.js";
+import { WorldCanvas as Canvas } from "../../src/addons/world/index.js";
 import {
   diffWorlds,
   replay,
   writeMigration,
   type Migration,
   type MigrationFile,
-} from "../../src/world/migration.js";
+} from "../../src/addons/world/migration.js";
 import example from "../worldmap.js";
 import { openWorld, overworldDir, sameBlock } from "./anvil.js";
 

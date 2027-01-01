@@ -1,6 +1,7 @@
 # World migrations: a world as code (engine-only)
 
-Part of the [supported subset](../reference.md).
+Part of the [supported subset](../reference.md), and an
+[addon](addons.md): import it from `skript-ts/addons/world`.
 
 Describe the finished world in TypeScript, and apply only
 what changed since the last time, the way SQL migrations
@@ -12,7 +13,8 @@ format and what the engine does.
 
 ```ts
 // world.ts
-import { cuboid, defineWorld, item, location, mixFill } from "skript-ts";
+import { cuboid, item, location, mixFill } from "skript-ts";
+import { defineWorld } from "skript-ts/addons/world";
 
 export default defineWorld({
   world: "world",

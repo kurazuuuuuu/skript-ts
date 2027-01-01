@@ -25,6 +25,7 @@ import { defineNpc } from "skript-ts/addons/npc";
 | `skript-ts/addons/quest`        | [`defineQuest`](quests.ja.md)                                                                                                              |
 | `skript-ts/addons/timers`       | [名前付きタイマー](../engine.ja.md#sharpsk-第1弾-タイマー): `timerCreate`、`onTimerTick` など                                              |
 | `skript-ts/addons/websockets`   | [WebSocket 接続](../engine.ja.md#mundosk-第1弾-websocket-クライアント): `wsConnect`、`onWsMessage` など                                    |
+| `skript-ts/addons/world`        | [`defineWorld`](world-migrations.ja.md)と `WorldCanvas`                                                                                    |
 
 ## 自分で書く
 
