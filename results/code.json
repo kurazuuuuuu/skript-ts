@@ -1,0 +1,32 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "ba854ff56617bcb5b9ca31836ba1d1bdf1489dd920e40ced8e6f4095018dca54",
+  "summary": "`src/behavior.ts` の `barrier` が `minecraft:seed` の返事を読む正規表現に、省略可能な `System chat: ` の前置きを足すだけの変更で、指摘はありません。同じファイルの `entityCount` と `src/cli/test-world.ts` が使う扱いと揃っており、前置きの無い返事は従来どおり読めます。プレイヤーの発言の行は `]: <名前>` で始まるので、返事と取り違えることもありません。追加テストは、正規表現が合わなければ `console()` が終わらず失敗する形で、既存テストの削除や期待値の緩和はありません。変更は本文の概要で説明できる範囲に収まり、テストと検証コマンドはこの判定では実行していません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 43441,
+    "outputTokens": 918,
+    "durationMs": 8132
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "tests",
+          "src"
+        ],
+        "mode": "diff",
+        "lines": 10,
+        "files": [
+          "tests/behavior-tools.test.ts",
+          "src/behavior.ts"
+        ]
+      }
+    ]
+  }
+}
