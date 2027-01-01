@@ -1,0 +1,69 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "dec66b7433444f8fde4542ba6324d6d4254c5fb5ec5c80608d1979e9fa8011e4",
+  "summary": "`src/boss/define.ts`、共用化した `src/callbacks.ts`、クエスト側の変更、文書、例、テストを、エンジンの配置エンティティ・ダメージと死亡のイベント・優先度・関数呼び出し・未設定値の計算の実装と照らしました。Crit に当たる問題は見つかりませんでした。エミッタ・IR・エンジンに変更は無く、クエストのエラー文は変更前と同じで、`verify-affected` の期待値の更新は新しいサンプルが増えた分です。指摘は、`forArena` を入れ子にしたときの端のケースと、本文で使い捨てのスクリプトだけで確かめたとされる直しにテストが無いことの 2 件です。サーバーでの動きは自分では実行しておらず、Paper の無敵時間の挙動は本文の動作テストの結果を前提にしています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "レビューで直した挙動が動作テストに無い",
+      "detail": "本文によると、`minShare: 0`、ほかのハンドラが後から取り消した攻撃の扱い、フェーズの最初の技が `everyTicks` 後に出ること (体力・`goTo`・技の中の `goTo`) の 3 点は、使い捨てのスクリプトで確かめただけです。`tests/boss.test.ts` と `examples/behavior/boss.behavior.ts` には、これらを確かめる箇所がありません。",
+      "failureScenario": "後の変更で `keepHurtTime` の優先度や `age > 0` の条件が崩れても、テストは通ったままマージされ、正当な攻撃が消えたり技がすぐ出たりします。",
+      "file": "examples/behavior/boss.behavior.ts"
+    },
+    {
+      "kind": "code",
+      "severity": "minor",
+      "title": "入れ子の forArena で外側の player が内側を指す",
+      "detail": "`forArena` はコールバックに `loopPlayer()` の式をそのまま渡します (`src/boss/define.ts` 265 行)。エンジンの `loopPlayers` は内側のループで `loopPlayer` を上書きするので、内側の本体で外側の `p` を使うと内側のプレイヤーになります。`defeated` は関数の引数を渡すので起きません。文書 (`docs/reference/bosses.md`) にこの制限の記述はありません。",
+      "failureScenario": "作者が `boss.forArena((a) => [boss.forArena((b) => [send(b, fmt(a, \" is here\"))])])` と書くと、型も組み立ても通りますが、各プレイヤーには他の人の名前ではなく自分の名前が届きます。",
+      "file": "src/boss/define.ts",
+      "line": 265
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 505994,
+    "outputTokens": 13439,
+    "durationMs": 94631
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "src",
+          "docs",
+          "examples",
+          "tests",
+          "skills"
+        ],
+        "mode": "diff",
+        "lines": 1276,
+        "files": [
+          "src/boss/define.ts",
+          "src/callbacks.ts",
+          "src/index.ts",
+          "src/loc.ts",
+          "src/quest/define.ts",
+          "src/quest/reward.ts",
+          "docs/changelog/bosses.md",
+          "docs/reference.ja.md",
+          "docs/reference.md",
+          "docs/reference/bosses.ja.md",
+          "docs/reference/bosses.md",
+          "docs/reference/mob-control.ja.md",
+          "docs/reference/mob-control.md",
+          "examples/behavior/boss.behavior.ts",
+          "examples/boss.ts",
+          "tests/boss.test.ts",
+          "tests/verify-affected.test.ts",
+          "skills/skript-ts/writing-guide.md"
+        ]
+      }
+    ]
+  }
+}
