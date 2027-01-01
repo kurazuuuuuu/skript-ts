@@ -224,6 +224,30 @@ describe("preview of the logic around blocks", () => {
     expect(blocks(preview([later, load]))).toEqual(["0,64,0 stone"]);
   });
 
+  it("knows no command of its own in onLoad before a wait", () => {
+    const build = t.command("build", null, [place(0, 64, 0)], { executableBy: "console" });
+    const early = preview([build, t.onLoad([con("build"), place(1, 64, 0)])]);
+    expect(early.skipped.map((s) => s.why)).toEqual([
+      'Skript cannot run /build while the scripts load, only the engine can: put a wait(1, "ticks") before it',
+    ]);
+    const late = preview([build, t.onLoad([t.wait(1, "ticks"), con("build")])]);
+    expect(late.skipped).toEqual([]);
+
+    const tick = t.wait(1, "ticks");
+    const told = (...body: Parameters<typeof t.onLoad>[0]): number =>
+      preview([
+        build,
+        t.defineFunction("later", [], null, [tick, con("build")]),
+        t.onLoad([...body, con("build")]),
+      ]).skipped.filter((s) => s.why.includes("while the scripts load")).length;
+    // The function has waited, its caller has not.
+    expect(told(t.callStmt("later"))).toBe(1);
+    const maybe = t.chance(0.5);
+    expect(told(t.ifElse(maybe, [tick], [place(2, 64, 0)]))).toBe(1);
+    expect(told(t.ifElse(maybe, [tick], [tick]))).toBe(0);
+    expect(told(t.ifElse(maybe, [tick], [t.stopTrigger()]))).toBe(0);
+  });
+
   it("follows loops, variables, arithmetic and text", () => {
     const result = run([
       t.loopTimes(2, [place(0, 0, 0)]),

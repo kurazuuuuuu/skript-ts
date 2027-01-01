@@ -173,8 +173,7 @@ export function defineQuest<const S extends Record<string, QuestStage>>(
   // By UUID in both runtimes, whatever key Skript is set to use for a player.
   const stageOf = (p: PlayerExprInput): VariableExpr => variable(`quest_${id}`, uuidOf(p));
   const countOf = (p: PlayerExprInput): VariableExpr => variable(`questcount_${id}`, uuidOf(p));
-  // With old names, a function translates them: the condition stays one
-  // comparison, as whileLoop() needs it.
+  // With old names, a function translates them.
   const translates = Object.keys(renamed).length > 0;
   const is = (p: PlayerExprInput, stage: string): Cond =>
     equals(translates ? call(name("stage"), p) : stageOf(p), stage);
