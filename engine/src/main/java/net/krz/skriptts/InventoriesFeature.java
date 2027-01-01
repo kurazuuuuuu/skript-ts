@@ -17,6 +17,7 @@ import org.bukkit.inventory.PlayerInventory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Texts.*;
@@ -278,7 +279,7 @@ final class InventoriesFeature extends Feature implements Listener {
         // storage capacity with the pattern's amount. Both
         // mirror the probed Skript 2.17.1 semantics.
         on.condition("hasItem", (cond, ctx) -> {
-            ItemStack[] stacks = stacksIn(evalExpr(node(cond.get("target")), ctx));
+            ItemStack[] stacks = stacksIn(node(cond.get("target")), ctx);
             ItemStack pattern = toItemStack(evalExpr(node(cond.get("item")), ctx));
             // Nobody has air (probed).
             return stacks != null
@@ -321,7 +322,7 @@ final class InventoriesFeature extends Feature implements Listener {
         // expression for it). The count is 0 when the target
         // has no inventory or either has no value (probed).
         on.expression("itemCountIn", (expr, ctx) -> {
-            ItemStack[] stacks = stacksIn(evalExpr(node(expr.get("target")), ctx));
+            ItemStack[] stacks = stacksIn(node(expr.get("target")), ctx);
             ItemStack pattern = toItemStack(evalExpr(node(expr.get("item")), ctx));
             return stacks == null || pattern == null ? 0.0 : (double) countMatching(stacks, pattern);
         });
@@ -358,9 +359,10 @@ final class InventoriesFeature extends Feature implements Listener {
         });
     }
 
-    /** The stacks to count in: of an inventory, or inside an item (contentsOf). */
-    private static ItemStack[] stacksIn(Object value) {
-        if (value instanceof List<?> items) {
+    /** The stacks to count in: of an inventory, or inside an item (contentsOf). Skript finds none in a list variable (probed). */
+    private ItemStack[] stacksIn(Map<String, Object> target, Engine.Ctx ctx) {
+        Object value = evalExpr(target, ctx);
+        if ("contentsOf".equals(kind(target)) && value instanceof List<?> items) {
             return items.stream().filter(ItemStack.class::isInstance).toArray(ItemStack[]::new);
         }
         Inventory inv = asInventory(value);

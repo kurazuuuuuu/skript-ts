@@ -46,6 +46,8 @@ export default defineBehavior(async (t) => {
       "diamonds in the chest: 0 | in it: 2 emerald | in it: 1 coal | in it: 1 stick | slot 4: air",
     );
 
+    await expect("ecloot", "slot count in a list: 0");
+
     bot.chat("/ecopen");
     await bot.waitForWindow();
     const last = bot.windowSlotItem(26);
