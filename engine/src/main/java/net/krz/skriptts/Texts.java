@@ -369,7 +369,8 @@ final class Texts {
         } catch (RuntimeException | Error e) {
             // The class name tells the author whose value it is.
         }
-        return value.getClass().getSimpleName();
+        String name = value.getClass().getSimpleName();
+        return name.isEmpty() ? value.getClass().getName() : name; // an anonymous class
     }
 
     /** String form of a value inside messages and variable indices. */

@@ -274,6 +274,12 @@ public final class VariablesSaveTest {
             }
             check("Broken".equals(shown), kind + ": and for the text: " + shown);
         }
+        RuntimeValue nameless = new RuntimeValue() {
+            @Override public String display() { return null; }
+            @Override public String typeName() { return null; }
+        };
+        check(Texts.stringify(nameless).startsWith("net.krz.skriptts.VariablesSaveTest$"),
+                "a class without a name of its own has its full one: " + Texts.stringify(nameless));
     }
 
     private static void logsFailures(Path dir) throws Exception {
