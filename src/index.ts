@@ -33,5 +33,5 @@ export * from "./packregistry.js";
 export { WorldCanvas } from "./world/canvas.js";
 export type { BlockSpec, CanvasOptions } from "./world/canvas.js";
 export { defineWorld } from "./world/define.js";
-export type { WorldCheck, WorldDefinition, WorldOptions } from "./world/define.js";
+export type { ConnectOptions, WorldCheck, WorldDefinition, WorldOptions } from "./world/define.js";
 export { changedVariables, requireOwnPlayer } from "./callbacks.js";

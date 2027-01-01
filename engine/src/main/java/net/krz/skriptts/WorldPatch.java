@@ -7,9 +7,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -19,13 +21,16 @@ import java.util.zip.GZIPInputStream;
  * server state, so it can be read off the main thread.
  *
  * @param pairs {before, after} palette indexes; runs refer to them from 1 on
+ * @param outside the pairs, by the same number, of blocks that are not part of the drawing
  * @param chunks the chunks to write, in file order
  */
 record WorldPatch(int version, String parent, String hash, long changed, List<String> palette,
-        int[][] pairs, byte[] cells, List<ChunkPart> chunks, int minSectionY, int maxSectionY) {
+        int[][] pairs, Set<Integer> outside, byte[] cells, List<ChunkPart> chunks, int minSectionY, int maxSectionY) {
 
     static final int SECTION_CELLS = 4096;
     private static final byte[] MAGIC = "STSWLD1\n".getBytes(StandardCharsets.ISO_8859_1);
+    /** A file with {@code outside}, which engines before it would have applied without looking. */
+    private static final byte[] MAGIC_OUTSIDE = "STSWLD2\n".getBytes(StandardCharsets.ISO_8859_1);
     private static final int HASH_BYTES = 32;
 
     /** One chunk: where its first section starts in {@code cells}, and how many it has. */
@@ -33,7 +38,7 @@ record WorldPatch(int version, String parent, String hash, long changed, List<St
 
     static WorldPatch decode(byte[] file) throws IOException {
         int start = MAGIC.length + HASH_BYTES;
-        if (file.length < start || !Arrays.equals(file, 0, MAGIC.length, MAGIC, 0, MAGIC.length)) {
+        if (file.length < start || !startsWith(file, MAGIC) && !startsWith(file, MAGIC_OUTSIDE)) {
             throw new IOException("not a world migration file, or cut short");
         }
         byte[] digest;
@@ -59,6 +64,10 @@ record WorldPatch(int version, String parent, String hash, long changed, List<St
         }
     }
 
+    private static boolean startsWith(byte[] file, byte[] magic) {
+        return Arrays.equals(file, 0, magic.length, magic, 0, magic.length);
+    }
+
     private static WorldPatch parse(byte[] raw, String hash) {
         int headerLength = java.nio.ByteBuffer.wrap(raw).getInt();
         Map<?, ?> header = (Map<?, ?>) Json.parse(
@@ -71,6 +80,10 @@ record WorldPatch(int version, String parent, String hash, long changed, List<St
             List<?> pair = (List<?>) pairList.get(i);
             pairs[i] = new int[] {integer(pair.get(0)), integer(pair.get(1))};
             for (int id : pairs[i]) palette.get(id);
+        }
+        Set<Integer> outside = new HashSet<>();
+        if (header.get("outside") instanceof List<?> list) {
+            for (Object pair : list) outside.add(integer(pair));
         }
 
         byte[] cells = Arrays.copyOfRange(raw, 4 + headerLength, raw.length);
@@ -105,7 +118,7 @@ record WorldPatch(int version, String parent, String hash, long changed, List<St
             throw new IllegalArgumentException("the block count does not match");
         }
         return new WorldPatch(integer(header.get("version")), (String) header.get("parent"), hash,
-                changed, palette, pairs, cells, chunks, minY, maxY);
+                changed, palette, pairs, outside, cells, chunks, minY, maxY);
     }
 
     private static int integer(Object value) {
