@@ -80,7 +80,12 @@ export type WorldExpr =
   | { kind: "worldTime"; world: Expr }
   | { kind: "clockTime"; text: string }
   | { kind: "worldWeather"; world: Expr }
-  | { kind: "weatherType"; name: WeatherName };
+  | { kind: "weatherType"; name: WeatherName }
+  // Game rules (engine-only): Skript 2.17.1 cannot read them (no
+  // expression probed parses) and its write effect does not apply any
+  // real rule on Paper 1.21.11 (probed), so both kinds are engine-only.
+  // The name is the /gamerule command name, given at build time.
+  | { kind: "gameRuleOf"; name: string; world?: Expr };
 
 export type WorldStmt =
   | { kind: "teleport"; target: Expr; location: Expr; loc?: SourceLoc }
@@ -100,7 +105,8 @@ export type WorldStmt =
   //   in the .sk text, like an item name.
   | { kind: "setBlock"; location: Expr; item: Expr; loc?: SourceLoc }
   | { kind: "setWorldTime"; world: Expr; value: Expr; loc?: SourceLoc }
-  | { kind: "setWorldWeather"; world: Expr; name: WeatherName; loc?: SourceLoc };
+  | { kind: "setWorldWeather"; world: Expr; name: WeatherName; loc?: SourceLoc }
+  | { kind: "setGameRule"; name: string; value: Expr; world?: Expr; loc?: SourceLoc };
 
 /** What this feature adds to the AST (registered in ../nodes.ts). */
 export interface Nodes {
