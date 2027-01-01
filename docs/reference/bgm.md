@@ -36,7 +36,7 @@ export default script(
 | `bgm.definitions`                     | top level: spread them into one `script(...)`                                        |
 | `bgm.play(p, scene)`                  | the scene for the place the player is in: a name, or a text expression               |
 | `bgm.overlay(p, scene)`, `endOverlay` | put a scene with a `priority` on top of the place, such as a fight, and take it away |
-| `bgm.stop(p)`, `stop(p, { now })`     | fade out, or stop at once. The next `play` starts it again                           |
+| `bgm.stop(p)`, `stop(p, { now })`     | fade out, or stop at once. The next `play` begins again on the terms below           |
 | `bgm.scene(p)`, `isPlaying(p, scene)` | the scene the player is hearing, and whether it is this one                          |
 | `bgm.scores`                          | the [scores](scores.md) by scene, for a preview                                      |
 
@@ -54,12 +54,12 @@ nothing.
 Each scene takes `tracks`, `length`, `intro` and `maxErrorMs` as a score
 does, and these:
 
-| Scene option  | Meaning                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `key`         | `"D"`, `"F#"` or `"Bbm"`: decides whether two scenes overlap                                                                   |
-| `blend`       | `"overlap"` or `"apart"` decides it whatever the keys say. Of two scenes that disagree, `"apart"` wins                         |
-| `variationOf` | the other scene this one varies, with as many measures. They change in the same measure, and the notes they share go on evenly |
-| `priority`    | makes it a scene for `overlay`. The highest one on top is heard                                                                |
+| Scene option  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`         | `"D"`, `"F#"` or `"Bbm"`: decides whether two scenes overlap                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `blend`       | `"overlap"` or `"apart"` decides it whatever the keys say. Of two scenes that disagree, `"apart"` wins                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `variationOf` | the other scene this one varies, with as many measures. They change in the same measure, and the notes they share go on evenly. When a far-apart scene left just before makes the variation wait out its fade, the other scene fades over the same measures, so the shared notes go on through the wait too — provided it has begun sounding; replaced before it begins, it is simply taken away, and the wait is silent. In that wait they fade out with the old scene and enter softly with the new one, so they get quieter and then louder again instead of staying level |
+| `priority`    | makes it a scene for `overlay`. The highest one on top is heard                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## How it changes
 
@@ -67,10 +67,26 @@ does, and these:
   changes the scene. With the defaults at bpm 75, where a measure is 3.2
   seconds, that is 1 to 4.2 seconds after they came. Someone who walks to and
   fro on a boundary hears no change. To and from an overlay there is no wait
-  but that for the bar line. Music also begins at once when nothing is
-  sounding yet — no scene played yet, or after a `stop`. From a silent
-  scene (one without tracks) it waits like any other change, then starts
-  on the next bar line.
+  but that for the bar line. When the new scene then begins depends on what
+  is sounding:
+  - Nothing is sounding and the deck is empty — no scene played yet, a
+    `stop(p, { now: true })`, or a `stop` whose fade-out has finished: it
+    begins at once, in that same tick. One exception: a scene apart from
+    a scene left within the last `fade + 2` measures in a definition with
+    variations, `fade + 1` in one without (plus a second — how long a
+    fade-out may still be running) still waits `fade + 1` measures, deck
+    empty or not. Leaving a scene
+    by a change or a fading `stop` records when it was left, so after a
+    fading `stop` this exception is the rule for a far-apart scene;
+    `stop(p, { now: true })` records nothing, so the scene it cut causes
+    no such wait by itself.
+  - A scene is still sounding or fading out — a silent scene (one without
+    tracks) included: the new scene begins on the next bar line, plus the
+    `delay` measures the rules below add. Right after a `stop` without
+    `now` is this case, not the one above: the old scene fades over `fade`
+    measures from the next bar line, a neighbouring scene begins on that
+    bar line over the fade, and a far-apart one begins `fade + 1` measures
+    after it, for one measure with neither sounding.
 - **Neighbouring keys overlap.** The old scene fades while the new one
   becomes loud, over `fade` measures. Two keys do that when they share all
   notes but one at most: D major with B minor, A major and G major, for

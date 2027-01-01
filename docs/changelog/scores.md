@@ -1,6 +1,6 @@
 ### Fixed: following a score of another tempo, reloading, and playing on quit
 
-Following another score now begins in the same measure even when the measures are a different length. A reload that changes the number of measures or the introduction goes on from the same measure instead of jumping. A play inside an on-quit handler no longer leaves the music of the player who left behind, so it starts again properly when they come back.
+Following another score now begins in the same measure even when the measures are a different length. A reload that changes the number of measures or the introduction goes on from the same measure instead of jumping, and a reload in the middle of the introduction now stays there instead of jumping into the repeating part. A play inside an on-quit handler no longer leaves the music of the player who left behind, so it starts again properly when they come back.
 
 ### Added: music that changes without a break (engine-only)
 
