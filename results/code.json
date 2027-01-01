@@ -1,0 +1,58 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "aa57fa8db598ec8083bd2ecc464117ec83541b2053f8ff1b5e91984ee13db14c",
+  "summary": "エンジンの差分適用(`WorldMigrations`・`LightMark`・`ChunkHolds`・`LoadChunkFeature`)、追加された振る舞いテスト、`docs/world-migration.md` を確認しました。保持数の増減の対応、チャンクキーの復号、失敗・停止時の後始末に、Crit に当たる問題は見つかりませんでした。`.sk` の出力には影響せず、テストを緩める変更もありません。指摘は、保持の共有で挙動が変わったのに `loadChunk` の文書(英語・日本語)が古いままな点と、残りうる `light` が設計の文書に書かれていない点です。実サーバーでの動作は確かめておらず、光の計算順の前提は本文の測定結果に拠っています。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "major",
+      "title": "loadChunk の文書が移行との保持共有に追随していない",
+      "detail": "`docs/reference/load-chunk.md`: この PR は `ChunkHolds` を足し、移行と `loadChunk` がチャンクの保持数を共有して、最後に手放した側だけがチケットを外すようにしました。しかし `docs/reference/load-chunk.md` の42〜46行目は、以前の挙動のままです。そこには、移行は `loadChunk` の保持時間を早く終わらせる、保持時間が切れると移行がこれから書くチャンクも解放される、同じチャンクで併用しないこと、と書かれています。日本語版の `docs/reference/load-chunk.ja.md`(40〜44行目)も同じです。どちらも実装と食い違います。",
+      "failureScenario": "利用者が文書を読むと、移行を流すと `loadChunk` で保っていたチャンクが早く外れると考え、不要な `forceload` や実行順の回避策を入れます。実際には、指定した `keepSeconds` まで保たれます。"
+    },
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "見えない light が残る場合が文書に無い",
+      "detail": "`docs/world-migration.md` は、差分の中に空気が無ければ、書いたマスの上の空気を使うと説明しています。PR の本文には、その間にチャンクが保存されてサーバーが強制終了すると `light` が1つ残る、とあります。この結果は文書に書かれていません。直後の「同じ移行を流し直せば完了する」という説明だけでは、流し直しても戻しても消えないことが分かりません。",
+      "failureScenario": "移行中にサーバーが強制終了したあと、管理者が流し直しても、差分の外に見えない光源が残り、原因が分かりません。",
+      "file": "docs/world-migration.md",
+      "line": 101
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 216886,
+    "outputTokens": 8842,
+    "durationMs": 71324
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "examples",
+          "docs"
+        ],
+        "mode": "diff",
+        "lines": 435,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/ChunkHolds.java",
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/LightMark.java",
+          "engine/src/main/java/net/krz/skriptts/LoadChunkFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/WorldMigrations.java",
+          "examples/behavior/anvil.ts",
+          "examples/behavior/worldlight.behavior.ts",
+          "docs/changelog/world-light.md",
+          "docs/world-migration.md"
+        ]
+      }
+    ]
+  }
+}
