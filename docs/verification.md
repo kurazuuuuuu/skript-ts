@@ -350,19 +350,22 @@ together: five suites in both modes are ten. `git push --no-verify`
 skips the hook and leaves the work to GitHub, as do pull requests from
 Dependabot and forks.
 
-Several pushes are checked at once, up to four, each in a checkout of its
-own. For two things they queue, first come first served: `pnpm check`,
-the unit tests and the engine build, which use every core, and the
-servers, whose ports and directories exist once. The AI review runs
+Several pushes are checked at once, up to four, each in a checkout of
+its own. For two things they queue, first come first served: `pnpm
+check`, the unit tests and the engine build, which use every core, and
+the servers, whose ports and directories exist once. The AI review runs
 beside the server verification. Everything runs at a low priority
 (`nice`). If the load is above twice the number of cores at the moment
 the tests of a push are done, the next push waits with its tests until
 the server verification of that push is over, too. This is decided once,
 so a load that rises later changes nothing. The hook says how many
 pushes are ahead, a push that is killed keeps nobody waiting, and a
-commit that already passed on this `main` does not queue at all. Each run
-has a folder of its own under `~/.cache/skript-ts-gate/logs`, kept for a
-week, and ends with how long it took and how much of that was waiting.
+commit does not queue at all when its checks, its server verification
+and its AI review (without findings) have all passed on this `main`.
+When one of them is missing, it queues again and runs only what is
+missing. Each run has a folder of its own under
+`~/.cache/skript-ts-gate/logs`, kept for a week, and ends with how long
+it took and how much of that was waiting.
 
 Should a change to the hook on `main` keep everybody from pushing, push
 its revert with `git push --no-verify`: CI then checks it, and every hook
