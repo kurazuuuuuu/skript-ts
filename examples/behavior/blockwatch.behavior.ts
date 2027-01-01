@@ -205,6 +205,26 @@ export default defineBehavior(async (t) => {
     await holds("block 818 -60 787 dirt", "the dirt was pulled back beside the piston");
     await clean();
 
+    // A sticky piston just outside the plot, its back to the plot edge
+    // (829): it pulls a block back beside itself, and only that — the
+    // cell behind it is not part of the retract, so the pull goes
+    // through even though that cell is in the plot (issue #304).
+    await run("setblock 830 -60 787 sticky_piston[facing=east]");
+    await hear(
+      "the edge sticky piston extends",
+      ["piston: air by <none>", "piston from sticky piston"],
+      () => t.console("setblock 830 -60 788 redstone_block"),
+    );
+    await t.console("setblock 832 -60 787 dirt");
+    await hear(
+      "the edge sticky piston retracts",
+      ["piston: dirt by <none>", "piston from moving piston"],
+      () => t.console("setblock 830 -60 788 air"),
+      { others: ["piston: air by <none>"] },
+    );
+    await holds("block 831 -60 787 dirt", "the dirt was pulled back beside the piston");
+    await clean();
+
     // An explosion across the border: only the plot stays.
     await run(
       "fill 810 -61 778 842 -61 792 bedrock",

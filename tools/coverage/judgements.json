@@ -47,7 +47,7 @@
   "ch.njol.skript.effects.EffCancelEvent": {
     "status": "verified",
     "builder": "cancelEvent",
-    "evidence": "clicks.behavior.ts:`throw new Error(expected`"
+    "evidence": "clicks.behavior.ts:`await say(mark, \"protected log, item <none>\");`"
   },
   "org.skriptlang.skript.bukkit.command.elements.effects.EffCommand": {
     "status": "partial",

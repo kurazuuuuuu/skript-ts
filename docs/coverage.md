@@ -402,7 +402,7 @@ Standard Skript 2.17.1 syntax on Paper 1.21.11, counted 2027-01-01, against skri
 | broadcast | org.skriptlang.skript.bukkit.text.elements.effects.EffBroadcast | 1 | verified | broadcast | blockchanges, bossbar, commands, comparisons, consolehold, conversions, cooldown, display, entity, entitytypes, events2, events3, events4, fishing, fishing2, gameplay, giveoverflow, gui, handletexts, itemedges, leavesdecay, logic, memoryvar, move, oddplaces, online, orelse, priority, random, rawtexts, smelt, stale, state, table, text, textedges, texttags, time, timespan, varrestart, welcome, world | welcome.behavior.ts:`await bot.waitForMessage(/ようこそ SkriptBot さん、初めての参加です！/);` |  |
 | cancel-cooldown | org.skriptlang.skript.bukkit.command.elements.effects.EffCancelCooldown | 1 | missing |  |  |  |  |
 | cancel-drops | ch.njol.skript.effects.EffCancelDrops | 2 | missing |  |  |  |  |
-| cancel-event | ch.njol.skript.effects.EffCancelEvent | 2 | verified | cancelEvent | blockchanges, clicks, events2, events3, fishing, fishing2, gameplay, gui, gui2, leavesdecay, move, priority, smelt | clicks.behavior.ts:`throw new Error(expected` |  |
+| cancel-event | ch.njol.skript.effects.EffCancelEvent | 2 | verified | cancelEvent | blockchanges, clicks, events2, events3, fishing, fishing2, gameplay, gui, gui2, leavesdecay, move, priority, smelt | clicks.behavior.ts:`await say(mark, "protected log, item <none>");` |  |
 | cancel-item-use | ch.njol.skript.effects.EffCancelItemUse | 1 | missing |  |  |  |  |
 | change | ch.njol.skript.effects.EffChange | 9 | partial | set/give/add |  |  | reset form only via setDisplay glow reset (no generic reset builder) |
 | charge | ch.njol.skript.effects.EffCharge | 2 | missing |  |  |  |  |

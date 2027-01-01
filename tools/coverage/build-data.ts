@@ -220,6 +220,25 @@ export const ASSERTING_LINE =
  * Snippets rather than line numbers, so adding lines above an assertion in
  * a suite does not silently repoint the evidence at unrelated code.
  */
+/**
+ * Whether text calls a local helper of the suite whose definition
+ * throws — an asserting helper, whatever it is called. A helper that
+ * only inputs (chats, runs a command) never throws, so its call
+ * vouches for nothing.
+ */
+function callsAssertingHelper(text: string, suiteText: string): boolean {
+  for (const call of text.matchAll(/\b([A-Za-z_$][\w$]*)\(/g)) {
+    const name = call[1] as string;
+    const at = suiteText.indexOf(`const ${name} =`);
+    if (at < 0) continue;
+    const rest = suiteText.slice(at);
+    const next = rest.indexOf("\n  const ", 1);
+    const body = next < 0 ? rest.slice(0, 1500) : rest.slice(0, next);
+    if (/\bthrow\b/.test(body)) return true;
+  }
+  return false;
+}
+
 export function evidenceFound(evidence: string, suiteText: string): boolean {
   const match = EVIDENCE_RE.exec(evidence);
   if (match === null) return false;
@@ -244,7 +263,8 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
     start--;
   }
   const end = (lines[at] as string).trimEnd().endsWith(";") ? at + 1 : at + 2;
-  if (ASSERTING_LINE.test(lines.slice(start, end).join("\n"))) return true;
+  const windowText = lines.slice(start, end).join("\n");
+  if (ASSERTING_LINE.test(windowText) || callsAssertingHelper(windowText, suiteText)) return true;
   // A quoted expected-value line (an entry of an asserted table) counts
   // only through its table: the named table it sits in must be used at
   // an asserting call somewhere in the suite. A quoted line in a table
@@ -261,12 +281,11 @@ export function evidenceFound(evidence: string, suiteText: string): boolean {
   }
   if (name === undefined) return false;
   const word = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
-  return lines.some(
-    (line, i) =>
-      i !== at &&
-      word.test(line) &&
-      ASSERTING_LINE.test(lines.slice(Math.max(0, i - 1), i + 4).join("\n")),
-  );
+  return lines.some((line, i) => {
+    if (i === at || !word.test(line)) return false;
+    const near = lines.slice(Math.max(0, i - 1), i + 4).join("\n");
+    return ASSERTING_LINE.test(near) || callsAssertingHelper(near, suiteText);
+  });
 }
 
 interface Internal extends CoverageEntry {

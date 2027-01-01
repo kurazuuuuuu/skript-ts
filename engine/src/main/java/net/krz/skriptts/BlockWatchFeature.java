@@ -172,10 +172,13 @@ final class BlockWatchFeature extends Feature implements Listener {
     public void onRetract(BlockPistonRetractEvent event) {
         if (!watches("piston")) return;
         Set<Block> blocks = moved(event, event.getBlocks());
-        // Where the head was: it changes (back to air, or to the block
-        // pulled into it) even when nothing is pulled, so a retract
-        // with no blocks still announces the head's cell (issue #304).
-        blocks.add(event.getBlock().getRelative(event.getDirection()));
+        // Where the head was: the cell in front of the piston, by its
+        // facing (the event's direction is where the pulled blocks go,
+        // measured on the sandbox). It changes even when nothing is
+        // pulled, so a retract with no blocks still announces it
+        // (issue #304); with blocks pulled it is already among them.
+        blocks.add(event.getBlock().getRelative(
+                ((Directional) event.getBlock().getBlockData()).getFacing()));
         act(event, Culprit.block("piston", event.getBlock()), blocks);
     }
 

@@ -3075,7 +3075,7 @@
       "class": "ch.njol.skript.effects.EffCancelEvent",
       "patterns": 2,
       "status": "verified",
-      "evidence": "clicks.behavior.ts:`throw new Error(expected`",
+      "evidence": "clicks.behavior.ts:`await say(mark, \"protected log, item <none>\");`",
       "suites": [
         "blockchanges",
         "clicks",
