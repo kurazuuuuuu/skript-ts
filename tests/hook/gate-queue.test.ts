@@ -277,7 +277,10 @@ describe("gate.sh with several pushes at once", { timeout: 60_000 }, () => {
       fx.script(join(fx.temp, "bin/sleep"), "");
       const { status, stderr } = push("HEAD");
       expect(await status).toBe(0);
-      expect(stderr()).toContain(`could not end pid ${pid}, left by the push ${dead}`);
+      const said = stderr()
+        .split("\n")
+        .filter((line) => line.includes("could not end"));
+      expect(said).toEqual([`gate: could not end pid ${pid}, left by the push ${dead}`]);
     } finally {
       parent.kill();
     }

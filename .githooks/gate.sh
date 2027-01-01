@@ -226,7 +226,7 @@ clear_up() {
         noted="$(cat "$old/started" 2>/dev/null || true)"
         while read -r pid since; do
             if [ -n "$since" ] && [ "$(born "$pid")" = "$since" ]; then left+=("$pid"); fi
-        done <<<"$noted"
+        done <<<"$(sort -u <<<"$noted")"
         if [ "${#left[@]}" -gt 0 ]; then end_all "$old/started" "${left[@]}"; fi
         [ "$noted" != "$(cat "$old/started" 2>/dev/null || true)" ] || break
         [ "$round" = 5 ] || continue
