@@ -81,6 +81,13 @@ export const events3Script: Script = script(
   onHookInGround([broadcast(str("hook in ground"))]),
   onFishEscape([broadcast(str("fish escaped"))]),
   onFishReelIn([broadcast(str("reel in"))]),
+  // What a cancel reaches, fishing side: a cast is one event, so its
+  // state-change handler below still runs after this cancel (the
+  // cancelling handler is declared first, on purpose). A player
+  // pickup is two events, so the entity form does not run any more.
+  onFishCast([
+    when(equals(fmt(player()), "Ev3Guard"), broadcast(str("cast refused")), cancelEvent()),
+  ]),
   // The state-change event fires for every state; the bite is
   // singled out through the fishing-state literal comparison.
   onFishingStateChange([
@@ -88,12 +95,6 @@ export const events3Script: Script = script(
     ifElse(equals(eventFishingState(), fishingState("bite")), [
       broadcast(str("bite confirmed via state")),
     ]),
-  ]),
-  // What a cancel reaches: a cast is one event, so its
-  // state-change handler above still runs. A player pickup is
-  // two, so the entity form does not run any more.
-  onFishCast([
-    when(equals(fmt(player()), "Ev3Guard"), broadcast(str("cast refused")), cancelEvent()),
   ]),
   onPickup([
     when(equals(fmt(player()), "Ev3Guard"), broadcast(str("pickup refused")), cancelEvent()),
