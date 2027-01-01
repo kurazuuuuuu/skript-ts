@@ -38,8 +38,9 @@ pnpm test
 ```
 
 Success: typecheck exits 0; the vitest run reports all tests
-passing. These golden tests compare every construct and sample
-program against the expected `.sk` output in `tests/fixtures/`.
+passing. These golden tests compare the constructs and sample
+programs against the expected output in `tests/fixtures/`: the `.sk`
+text, or the IR of engine-only ones.
 
 ## 3. Provision the sandbox server
 

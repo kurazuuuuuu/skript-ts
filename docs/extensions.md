@@ -27,6 +27,9 @@ that a separate Paper plugin registers with the engine
   this page, which is also open to projects of your own.
 - Some basic building blocks are engine-only, such as areas and item tags.
   They are in the core all the same: addons and games are built from them.
+- Quests are an addon that also works as `.sk`, because they only use
+  constructs that have that form. This stays so, and bugs are fixed in both
+  runtimes; what is added to them may be engine-only.
 
 This is how new features are placed. The existing addons are not separated
 yet: quests, NPCs and bosses (`src/quest/`, `src/npc/`, `src/boss/`),
