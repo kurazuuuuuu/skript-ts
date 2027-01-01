@@ -1,0 +1,116 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "a915ad30c1e30ca41ffb1d817251f9a00315c9afd72072f2229cf2ebaedd82ab",
+  "summary": "**engine・tests・docs・src・.github**: addon の Java を `net.krz.skriptts.addons` に分けて名前空間を変える差分を確認し、Crit に当たる問題は見つかりませんでした。TypeScript と Java の名前空間、`capabilities.ts` の id、古い IR を断る経路、遅延開始と停止、D1 / JDBC の結果の書き込み、検証の対応表(`verify-plan.ts` はサブフォルダも読む)は整合しています。テストの期待値の変更は名前空間の変更と遅延開始で説明でき、`.sk` の出力と `tests/fixtures/` は変わっていません。コードは読んで確かめただけで、テストや verify は実行していません。大きな新規テストと移動したクラスは主に差分で確認しました。指摘はテストの見張りに関する nit 1 件です。\n\n**examples**: examples/skriptdb.ts の変更を見ました。`/dbnames` が `\"PlayerName\"` という大文字を含む列名で結果を入れ、`PlayerName` と `playername` の両方の添字で読むようになっています。エンジン側は `setWithEntries` と読み出しの両方が `indexSegment` で添字を小文字にそろえるので、サンプルの動きは PR の本文の説明と合っています。SQL は固定の文字列でプレイヤーの入力は入らず、このサンプルはエンジン専用なので `.sk` の出力にも影響しません。振る舞いテストの期待値 `names Alice and Bob` はそのままで、緩めた箇所はありません。この範囲に指摘はありません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "addon の公開型の見張りが record と enum を拾わない",
+      "detail": "`keeps the addons apart from the core` は `^public .*\\b(class|interface)\\b` で公開の型を探すため、`addons/` に `public record` や `public enum` を足しても通ります。この見張りは、`MODULE_FEATURES` の利用者を `addons/` の中だけで数える前提にもなっています。正規表現に `record|enum` を足すと塞げます。",
+      "failureScenario": "addon に `public record` を足して本体の別のクラスが完全修飾名以外の形で使うようになっても、公開型の検査では気付けません。",
+      "file": "tests/verify-affected.test.ts"
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 2,
+    "inputTokens": 1150774,
+    "outputTokens": 12823,
+    "durationMs": 77731
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "engine",
+          "tests",
+          "docs",
+          "src",
+          ".github"
+        ],
+        "mode": "diff",
+        "lines": 2994,
+        "files": [
+          "engine/src/main/java/net/krz/skriptts/Engine.java",
+          "engine/src/main/java/net/krz/skriptts/Extensions.java",
+          "engine/src/main/java/net/krz/skriptts/ExtensionsFeature.java",
+          "engine/src/main/java/net/krz/skriptts/SkriptTsPlugin.java",
+          "engine/src/main/java/net/krz/skriptts/Texts.java",
+          "engine/src/main/java/net/krz/skriptts/Variables.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Addon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Addons.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Cloudflare.java",
+          "engine/src/main/java/net/krz/skriptts/addons/CloudflareAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Database.java",
+          "engine/src/main/java/net/krz/skriptts/addons/DatabaseAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Files.java",
+          "engine/src/main/java/net/krz/skriptts/addons/FilesAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/HttpAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Placeholders.java",
+          "engine/src/main/java/net/krz/skriptts/addons/PlaceholdersAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/R2Signer.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Timers.java",
+          "engine/src/main/java/net/krz/skriptts/addons/TimersAddon.java",
+          "engine/src/main/java/net/krz/skriptts/addons/UrlPolicy.java",
+          "engine/src/main/java/net/krz/skriptts/addons/Urls.java",
+          "engine/src/main/java/net/krz/skriptts/addons/WebSockets.java",
+          "engine/src/main/java/net/krz/skriptts/addons/WebSocketsAddon.java",
+          "engine/src/main/java/net/krz/skriptts/api/RuntimeValue.java",
+          "engine/src/main/java/net/krz/skriptts/api/Template.java",
+          "engine/src/main/java/net/krz/skriptts/api/VariableRef.java",
+          "engine/test.sh",
+          "engine/tests/ExtensionsTest.java",
+          "engine/tests/PluginLifecycleTest.java",
+          "engine/tests/VariablesSaveTest.java",
+          "engine/tests/stubs/GsonComponentSerializer.java",
+          "engine/tests/stubs/JsonObject.java",
+          "tests/addons-java.test.ts",
+          "tests/builtin-view.ts",
+          "tests/capabilities.test.ts",
+          "tests/cloudflare.test.ts",
+          "tests/ersatz.test.ts",
+          "tests/http-examples.test.ts",
+          "tests/http.test.ts",
+          "tests/mundosk.test.ts",
+          "tests/plugin-api.test.ts",
+          "tests/sharpsk.test.ts",
+          "tests/skriptdb.test.ts",
+          "tests/skutil.test.ts",
+          "tests/verify-affected.test.ts",
+          "docs/capabilities.md",
+          "docs/changelog/addons-java.md",
+          "docs/changelog/connector-addons.md",
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/extensions.md",
+          "docs/reference/addons.ja.md",
+          "docs/reference/addons.md",
+          "src/addons/cloudflare/index.ts",
+          "src/addons/database/index.ts",
+          "src/addons/files/index.ts",
+          "src/addons/http/index.ts",
+          "src/addons/placeholders/index.ts",
+          "src/addons/timers/index.ts",
+          "src/addons/websockets/index.ts",
+          "src/capabilities.ts",
+          "src/extension.ts",
+          ".github/scripts/verify-affected.ts"
+        ]
+      },
+      {
+        "units": [
+          "examples"
+        ],
+        "mode": "diff",
+        "lines": 9,
+        "files": [
+          "examples/skriptdb.ts"
+        ]
+      }
+    ]
+  }
+}
