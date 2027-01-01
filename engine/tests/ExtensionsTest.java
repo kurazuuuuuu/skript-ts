@@ -166,6 +166,38 @@ public final class ExtensionsTest {
         String gone = ext.checkScript(script(Map.of("coins", "1.0.0"), onJoin));
         check(gone != null && gone.contains("not registered"), "a disabled plugin's namespace is refused");
 
+        // text() of a non-text argument is the value as a text:
+        // a missing value is "", never "<none>", and a value's
+        // own codes stay (issue #235; before the fix both went
+        // through the extension rendering and came out "<none>"
+        // and "" respectively).
+        try {
+            java.nio.file.Path file = java.nio.file.Files.createTempFile("skript-ts-ext-test", ".json");
+            Variables vars = new Variables(file, Logger.getLogger("ExtensionsTest.vars"), task -> { });
+            vars.set("setvar", "§c");
+            Engine textEngine = new Engine(vars, Logger.getLogger("ExtensionsTest.engine"));
+            Extensions ext2 = new Extensions(Logger.getLogger("ExtensionsTest.ext2"));
+            List<String> captured = new ArrayList<>();
+            ext2.register(new NamedPlugin("TextPlugin"), "test", "1.0.0")
+                    .statement("capture", call -> captured.add(call.text("arg")));
+            textEngine.setExtensions(ext2);
+            java.util.function.Consumer<Map<String, Object>> run = arg -> {
+                captured.clear();
+                Map<String, Object> stmtNode = Map.of("kind", "extStmt", "id", "test:capture",
+                        "args", Map.of("arg", arg));
+                textEngine.setProgram(List.of(Map.of("kind", "event", "event", "join", "body", List.of(stmtNode))));
+                textEngine.fireEvent("join", new Engine.Ctx(), false);
+            };
+            run.accept(Map.of("kind", "variable", "name", "unsetvar"));
+            check(captured.equals(List.of("")), "text() of an unset variable is empty: " + captured);
+            run.accept(Map.of("kind", "variable", "name", "setvar"));
+            check(captured.equals(List.of("§c")), "text() keeps a value's own trailing code: " + captured);
+            run.accept(Map.of("kind", "string", "value", "&cx"));
+            check(captured.equals(List.of("§cx")), "text() of a literal is color-parsed: " + captured);
+        } catch (Exception e) {
+            check(false, "extension text() checks threw: " + e);
+        }
+
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
             System.exit(1);

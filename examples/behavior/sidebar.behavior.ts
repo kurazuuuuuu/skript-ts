@@ -48,6 +48,7 @@ export default defineBehavior(async (t) => {
       "sbread: lines=Welcome!||Welcome!|Online: 3",
       "sbread: line9=<none>",
     );
+    await ask("/sblit", "sblit: title=<red>Title line=<red>hi");
     await ask("/sbclear", "sbclear: done");
     await ask("/sbread", "sbread: has=no", "sbread: title=<none> count=<none>");
   } finally {

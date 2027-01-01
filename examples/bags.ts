@@ -4,11 +4,13 @@ import {
   listAdd,
   amountOf,
   command,
+  contains,
   contentsOf,
   deleteVar,
   equals,
   fmt,
   giveItem,
+  greaterThan,
   hasItem,
   ifElse,
   item,
@@ -21,6 +23,7 @@ import {
   loopTimes,
   loopValue,
   not,
+  num,
   player,
   script,
   send,
@@ -90,6 +93,27 @@ export const bagsScript: Script = script(
     send(
       player(),
       fmt("stone with contents: ", typeOf(withContents(item("stone"), [item("stick")]))),
+    ),
+  ]),
+  // An empty bundle and a thing that holds nothing: no comparison
+  // over their (empty) contents holds (issue #235). The cast is
+  // only here: the types keep contentsOf() out of comparisons in
+  // scripts, but the engine reads the list value either way.
+  command("bagemptycmp", null, [
+    ifElse(
+      equals(contentsOf(item("bundle")) as unknown as ReturnType<typeof item>, item("diamond")),
+      [send(player(), "emptycmp-eq: yes")],
+      [send(player(), "emptycmp-eq: no")],
+    ),
+    ifElse(
+      contains(player(), contentsOf(item("bundle")) as unknown as ReturnType<typeof item>),
+      [send(player(), "emptycmp-contains: yes")],
+      [send(player(), "emptycmp-contains: no")],
+    ),
+    ifElse(
+      greaterThan(contentsOf(item("stick")) as unknown as ReturnType<typeof item>, num(0)),
+      [send(player(), "emptycmp-gt: yes")],
+      [send(player(), "emptycmp-gt: no")],
     ),
   ]),
   // More than a box has slots, and more than a player could put into a bundle.

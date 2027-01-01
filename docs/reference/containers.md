@@ -45,8 +45,10 @@ nothing for a bundle. A script that misses the bundles is worse than none, so
 these are for the engine alone.
 
 - **`contentsOf(item)`** is what is inside a bundle, a shulker box, or a chest
-  or barrel that was picked up with its contents. It is empty for any other
-  item. It works in `loopList()`, `itemCountIn()` and `hasItem()`.
+  or barrel that was picked up with its contents. Nothing inside — an empty
+  bundle, or any other item — is **no value**, as with an empty `itemsIn()`,
+  so no comparison over it can pass. It works in `loopList()`,
+  `itemCountIn()` and `hasItem()`.
 - It goes **one step deep**: a bundle in a shulker box is an item of the box,
   and `contentsOf(loopValue())` is what is in that.
 - **`withContents(item, contents)`** is a new item with these items inside, and

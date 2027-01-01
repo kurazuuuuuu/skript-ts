@@ -58,6 +58,15 @@ development log) — several differ from the "obvious" behavior:
   Missing operands are false, and `not(...)` of
   that is true. All three are leaf conditions with native
   negated forms, so they work in `whileLoop` heads too.
+  `startsWith`, `endsWith`, `replaceAllIn`/`replaceFirstIn`
+  and `splitText` compare the text **as written** (probed on
+  Skript 2.17.1, both runtimes agree): a formatted text
+  (`colored(...)`, a name read back with `nameOf` and the
+  like) holds § codes, so searching it for `&c` or `<red>`
+  finds nothing there — search for `§c`, or use `contains`
+  and `equals`, which read the codes however they are
+  written. A text as written matches as written:
+  `str("&cHello")` starts with `"&c"`.
 - `replaceAllIn(var, find, repl[, caseSensitive])` /
   `replaceFirstIn(...)` rewrite the text a scalar variable
   holds: literal, case-insensitive matching by default; an
@@ -97,7 +106,9 @@ read back is kept in a variable first, a tag that was text in it is read in
 the engine and not in Skript. In `executeConsoleCommand`, a text from `colored` or a name has
 § codes in the engine and tags in Skript; write the codes that the command
 needs yourself. A boss bar in a text shows its title in color in the engine,
-and with the tags as text in Skript.
+and with the tags as text in Skript. A literal in a console command is sent
+as written in both runtimes (probed: `say &cWarning` sends the `&c`
+characters, not a color code).
 
 ## Tags
 

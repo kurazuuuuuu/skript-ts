@@ -1140,7 +1140,8 @@ final class Engine extends Evaluator {
 
     /** The expressions whose value is formatted already: the original reads no tags in them again (probed). */
     private static final Set<String> FORMATTED = Set.of(
-            "bossBarTitleOf", "chatMessage", "coloredText", "customNameOf", "formattedText", "loreOf", "nameOf", "textOfDisplay");
+            "bossBarTitleOf", "chatMessage", "coloredText", "customNameOf", "formattedText", "loreOf", "nameOf",
+            "sidebarLine", "sidebarTitle", "textOfDisplay");
 
     /**
      * The value for a place that shows a text: a message, a name, a
