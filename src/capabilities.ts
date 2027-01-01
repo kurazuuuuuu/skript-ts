@@ -209,6 +209,7 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
   const wsConnected = new Set<unknown>();
   const wsSentTo = new Set<unknown>();
   const sourceVariables = new Set<string>();
+  const otherVariables = new Set<string>();
   const sourcesUsed = new Set<string>();
   const d1 = new Set<string>();
   const r2 = new Set<string>();
@@ -286,7 +287,9 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
         break;
       }
       case "setVar":
-        if (isDataSource(n["value"])) sourceVariables.add(variableKey(n["variable"]));
+        (isDataSource(n["value"]) ? sourceVariables : otherVariables).add(
+          variableKey(n["variable"]),
+        );
         break;
       case "sendResourcePack":
         resourcePacks.push(target(n["url"]));
@@ -304,7 +307,9 @@ export function capabilitiesOf(script: Script): ScriptCapabilities {
   // Connections and data sources belong to the server, not to the script
   // that opened them: one from elsewhere is a destination unknown here.
   if ([...wsSentTo].some((id) => !wsConnected.has(id))) websocket.push({ url: null, origin: null });
-  if ([...sourcesUsed].some((key) => !sourceVariables.has(key))) databases.push(null);
+  if ([...sourcesUsed].some((key) => !sourceVariables.has(key) || otherVariables.has(key))) {
+    databases.push(null);
+  }
 
   const extensions = ir["extensions"];
   const pluginApis = ir["pluginApis"];

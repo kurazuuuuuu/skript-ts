@@ -177,6 +177,11 @@ in src/capabilities.ts and add it to REACHES, otherwise to REACH_NOTHING`,
       null,
       "mysql://db.example.com",
     ]);
+    // What the variable holds may be either of the two.
+    expect(reachOf(source, set(db, variable("shared")), dbExecute(db, text)).databases).toEqual([
+      null,
+      "mysql://db.example.com",
+    ]);
     expect(reachOf(dbExecute(dataSource(str("sqlite:x.db")), text)).databases).toEqual(["sqlite"]);
   });
 });
