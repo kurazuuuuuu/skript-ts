@@ -104,7 +104,7 @@ const PATH_RULES: readonly (readonly [RegExp, Effect])[] = [
   // The bots. Next to every suite goes through most of it.
   [/^src\/behavior\.ts$/, { kind: "all", modes: ["engine"] }],
   [
-    /^(src\/world\/|src\/cli\/(block-states|world)\.ts$|examples\/worldmap\.ts$)/,
+    /^(src\/addons\/world\/|src\/cli\/(block-states|world)\.ts$|examples\/worldmap\.ts$)/,
     { kind: "suites", suites: "world", modes: ["engine"], emit: true },
   ],
   // `verify` does not pass through these, but the build may.
