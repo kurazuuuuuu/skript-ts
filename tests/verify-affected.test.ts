@@ -80,7 +80,9 @@ describe("samples and suites", () => {
   it("reaches every suite from a sample", () => {
     const reached = new Set([...programs.keys()].flatMap((name) => suitesOfSample(name, suites)));
     const missed = [...suites].filter((name) => !reached.has(name)).sort();
-    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(WORLD_SUITES);
+    // These have no sample; the rules for paths run them.
+    expect(missed, "name the sample in SUITES_OF_SAMPLE").toEqual(["bottools", ...WORLD_SUITES]);
+    expect(BOT_SUITES).toContain("bottools");
   });
 
   it("runs a suite for a change to what it imports", () => {

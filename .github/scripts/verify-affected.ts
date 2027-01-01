@@ -82,6 +82,7 @@ export const SMOKE_SUITES: readonly string[] = ["ersatz", "fontui", "kit", "pack
  * call everything it offers that any suite uses.
  */
 export const BOT_SUITES: readonly string[] = [
+  "bottools",
   "customitems",
   "display",
   "events2",
