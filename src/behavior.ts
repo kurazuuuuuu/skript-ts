@@ -190,6 +190,9 @@ export interface BehaviorBot {
    * listener attached after spawn would miss — oldest first.
    * Enough to pin what a client is told a player's name in the
    * list and their list order are.
+   * An order-only update leaves `listPriority` null because
+   * `minecraft-data` 1.21.11 swaps bits 6 and 7; see
+   * `decodeOrderUpdates` in the tablist suite for reading it from bytes.
    */
   playerInfoEntries(): readonly PlayerInfoEntry[];
   /** Poll until a title text packet with exactly this plain text arrives, considering only packets from index `fromIndex` of titleTexts() on. Throws on timeout. */

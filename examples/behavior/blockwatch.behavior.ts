@@ -337,8 +337,19 @@ export default defineBehavior(async (t) => {
     await hear("a dispenser that throws", [], dispense(819, "arrow"));
     await clean();
 
-    // A tree beside the plot: its leaves stop at the border.
-    await run("setblock 831 -61 785 dirt", "setblock 831 -60 785 oak_sapling[stage=1]");
+    // Fire burns the planks beside the plot (BlockBurnEvent). Fire
+    // ticks on its own, so random_tick_speed stays as it is.
+    await run("fill 831 -60 789 838 -60 789 oak_planks", "fill 831 -59 789 838 -59 789 fire");
+    const burnMark = bot.messages.length;
+    await t.passTicks(4000);
+    // "fire: air by <none>" is fire spreading; only this one is a block burnt.
+    const burned = bot.messages.slice(burnMark).includes("fire: oak planks by <none>");
+    await clean();
+    if (!burned) throw new Error("no fire burned a block beside the plot");
+
+    // A birch tree beside the plot: its shape is fixed, so its
+    // leaves come every time and stop at the border.
+    await run("setblock 831 -61 785 dirt", "setblock 831 -60 785 birch_sapling[stage=1]");
     await stand(831, "bone_meal 64", 782.5);
     const mark = bot.messages.length;
     const grown = (): string[] => bot.messages.slice(mark).filter((m) => m.startsWith("grows: "));
@@ -348,10 +359,9 @@ export default defineBehavior(async (t) => {
     }
     await t.sleep(400);
     const leaves = grown();
-    if (!leaves.some((line) => line.startsWith("grows: 829.5 "))) {
-      throw new Error(`the tree does not reach the plot: ${leaves.join(" | ")}`);
+    if (new Set(leaves).size !== leaves.length) {
+      throw new Error(`a block of the tree came twice: ${leaves.join(" | ")}`);
     }
-    if (new Set(leaves).size !== leaves.length) throw new Error("a block of the tree came twice");
     /** A block of the tree in this column, as the console wants it. */
     const at = (x: string): string | undefined =>
       leaves
@@ -360,8 +370,20 @@ export default defineBehavior(async (t) => {
         .split(" ")
         .map((n) => Math.floor(Number(n)))
         .join(" ");
-    await holds(`block ${at("829.5")} air`, "no leaves in the plot");
-    await holds(`block ${at("830.5")} oak_leaves`, "leaves beside the plot");
+    for (const x of ["829.5", "830.5"] as const) {
+      if (at(x) === undefined) {
+        throw new Error(`the tree does not reach ${x}: ${leaves.join(" | ")}`);
+      }
+    }
+    const treeHolds = async (condition: string, what: string): Promise<void> => {
+      try {
+        await holds(condition, what);
+      } catch (err) {
+        throw new Error(`${(err as Error).message}: ${leaves.join(" | ")}`);
+      }
+    };
+    await treeHolds(`block ${at("829.5")} air`, "no leaves in the plot");
+    await treeHolds(`block ${at("830.5")} birch_leaves`, "leaves beside the plot");
     await clean();
 
     // Falling sand lands beside the plot only.
