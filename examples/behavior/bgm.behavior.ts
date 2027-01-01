@@ -59,6 +59,15 @@ export default defineBehavior(async (t) => {
       check(`${what}: ${voice} out of order`, fits && notes.length > 0, from);
     }
   };
+  /** Wait until a note of the voice arrives quieter than this: a fade-out has begun. */
+  const fadedBelow = async (from: number, voice: Voice, below: number): Promise<void> => {
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      if (heard(from, voice).some((p) => p.volume < below)) return;
+      check("the fade-out never came", Date.now() < deadline, from);
+      await t.sleep(20);
+    }
+  };
   /** Only these voices, once the change is over. */
   const only = async (what: string, ...voices: Voice[]): Promise<void> => {
     await t.sleep(MEASURE * 1.5);
@@ -138,6 +147,49 @@ export default defineBehavior(async (t) => {
     m = mark();
     await go("town");
     await waitFor(m, "harp", 1);
+
+    // -- Back from silence while the town is still fading out: it must come
+    //    back from where it is, not jump to full volume. --
+    m = mark();
+    await go("shrine");
+    await fadedBelow(m, "harp", 0.7);
+    const back = mark();
+    await go("town");
+    await waitFor(back, "harp", 2);
+    const returning = heard(back, "harp");
+    check(
+      "the town returns from where it was fading",
+      returning[0]!.volume < 0.75 && returning[1]!.volume < 0.79,
+      back,
+    );
+    await only("the town again", "bass", "harp");
+
+    // -- Through silence into a far key: the town tail must not sound with
+    //    the cave, which is apart from it. --
+    m = mark();
+    await go("shrine");
+    await fadedBelow(m, "harp", 0.7);
+    const caveMark = mark();
+    await go("cave");
+    await waitFor(caveMark, "didgeridoo", 1);
+    const inCave = heard(caveMark);
+    const firstCave = inCave.findIndex((p) => voiceOf(p) === "didgeridoo");
+    check(
+      "no town notes with the cave",
+      inCave.slice(firstCave).every((p) => voiceOf(p) === "didgeridoo"),
+      caveMark,
+    );
+    await only("the cave again", "didgeridoo");
+
+    // -- A scene name that names no scene is silence. (Outside every area,
+    //    so the loop that plays the place does not override the command.) --
+    await t.console("tp BgmBot 1210.5 -60 1010.5");
+    bot.chat("/bgmgo nowhere");
+    await t.sleep(MEASURE * 2);
+    await only("an unknown scene");
+    told = bot.waitForMessage(/^Scene shrine$/);
+    bot.chat("/scene");
+    await told;
 
     // -- A fight on top of whatever place it is, until it is over. --
     bot.chat("/fight");

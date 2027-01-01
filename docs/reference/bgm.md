@@ -74,9 +74,11 @@ does, and these:
   example. A scene without a key goes with every other.
 - **Others follow each other.** The old scene fades over one measure. The new
   one begins on the next bar line, softly, and becomes loud over `fade`
-  measures.
+  measures. The same holds against a scene that is still fading out from
+  before: changing again at once does not let a far key sound through it;
+  the new scene waits until that fade is over.
 - **Turning back** while a scene is still fading makes it loud again from
-  where it is.
+  where it is, also through a silent scene or a stop.
 - It goes on through teleports, deaths, other worlds and a reload of the
   scripts. Leaving the server forgets everything.
 - While it plays, the engine keeps

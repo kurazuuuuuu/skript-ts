@@ -12,6 +12,7 @@ import type {
 } from "../index.js";
 import {
   add,
+  and,
   asNum,
   asPlayer,
   asText,
@@ -217,6 +218,25 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     }
   }
   const isSilent = (scene: string): boolean => score(scene).notes.length === 0;
+  // The scene an unknown name stands for: a silent one the definition has,
+  // or an internal one made here, so that the game's own music stays
+  // stopped through the silence either way.
+  const internalSilent = names.find(isSilent) === undefined ? `${name}_silent` : undefined;
+  if (internalSilent !== undefined) {
+    scores[internalSilent] = defineScore(internalSilent, {
+      bpm: options.bpm,
+      tracks: [],
+      ...(options.timeSignature !== undefined ? { timeSignature: options.timeSignature } : {}),
+      ...(options.category !== undefined ? { category: options.category } : {}),
+      length: "1m",
+    });
+  }
+  const silentScene = internalSilent ?? (names.find(isSilent) as string);
+  const allNames = internalSilent === undefined ? names : [...names, internalSilent];
+  // How long, in seconds, a scene left a moment ago may still be fading:
+  // its fade begins on the next bar line and lasts `fade` measures. (In
+  // the one measure of an apart change-out less; this is the outer bound.)
+  const stillFading = (fade + 1) * score(names[0] as string).timing.barSeconds + 1;
   const apart = (a: string, b: string): boolean => {
     if (isSilent(a) || isSilent(b) || family(a) === family(b)) return false;
     const [x, y] = [scenes[a] as BgmScene, scenes[b] as BgmScene];
@@ -262,7 +282,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
   const pairs = names.flatMap((a) =>
     names.filter((b) => a !== b && apart(a, b)).map((b) => `${a}>${b}`),
   );
-  const silent = ["", ...names.filter(isSilent)];
+  const silent = ["", ...allNames.filter(isSilent)];
   const change = defineFunction(
     `${base}_change`,
     [param("p", "player"), param("to", "text")],
@@ -272,6 +292,10 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
       ...forgetWait,
       ...read("from", heard(id)),
       ifElse(equals(to, str("")), [deleteVar(heard(id))], [set(heard(id), to)]),
+      // The internal silence is no scene to name: what is heard is nothing.
+      ...(internalSilent === undefined
+        ? []
+        : [when(equals(to, internalSilent), deleteVar(heard(id)))]),
       set(localVar("out"), fade),
       set(localVar("in"), fade),
       set(localVar("delay"), 0),
@@ -284,9 +308,27 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
               set(localVar("delay"), 1),
             ),
           ]),
+      // A scene left a moment ago may still be sounding its fade-out, and
+      // the new one may be apart from that one even when it blends with
+      // the scene being left (or with the silence between them). Then it
+      // waits until that fade is over instead of sounding through it.
+      ...names.flatMap((scene) =>
+        names
+          .filter((other) => other !== scene && apart(other, scene))
+          .map((other) =>
+            when(
+              and(
+                equals(to, scene),
+                isSet(left(other, id)),
+                lessOrEqual(minus(unix(), left(other, id)), stillFading),
+              ),
+              set(localVar("delay"), fade + 1),
+            ),
+          ),
+      ),
       // There is nothing to blend with.
       when(isOneOf(silent, from), set(localVar("in"), 0)),
-      ...names.map((scene) =>
+      ...allNames.map((scene) =>
         when(
           equals(to, scene),
           ...names
@@ -305,6 +347,12 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
               set(localVar("bar"), times(floor(dividedBy(reached(scene, id), phrase)), phrase)),
             ),
           ),
+          // Still fading out from before, it comes back from where it is
+          // instead of jumping to full volume.
+          when(
+            and(isSet(left(scene, id)), lessOrEqual(minus(unix(), left(scene, id)), stillFading)),
+            set(localVar("in"), fade),
+          ),
           // Does nothing when the line above has begun it.
           score(scene).play(p, {
             from: asNum(localVar("bar")),
@@ -313,7 +361,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
           }),
         ),
       ),
-      ...names.map((scene) =>
+      ...allNames.map((scene) =>
         when(
           equals(from, scene),
           set(reached(scene, id), score(scene).bar(p)),
@@ -350,6 +398,8 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
 
   const play = defineFunction(`${base}_play`, [param("p", "player"), param("to", "text")], null, [
     stopIf(not(isOnline(p))),
+    // A name of no scene is the silence.
+    when(not(isOneOf(names, localVar("to"))), set(localVar("to"), str(silentScene))),
     set(place(uuidOf(p)), to),
     callStmt(`${base}_check`, p),
   ]);
@@ -383,7 +433,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
     ...forget(id),
     ...forgetWait,
     deleteVar(heard(id)),
-    ...names.map((scene) => score(scene).stop(p, { now: true })),
+    ...allNames.map((scene) => score(scene).stop(p, { now: true })),
   ]);
   const stop = defineFunction(`${base}_stop`, [param("p", "player")], null, [
     set(id, uuidOf(p)),
@@ -399,7 +449,7 @@ export function defineBgm<const S extends Record<string, BgmScene>>(
       : fail(`scene ${scene} has no priority, which an overlay needs`);
   return {
     definitions: [
-      ...names.map((scene) => score(scene).definition),
+      ...allNames.map((scene) => score(scene).definition),
       change,
       check,
       play,

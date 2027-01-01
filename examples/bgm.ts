@@ -1,5 +1,7 @@
 import type { Script } from "../src/index.js";
 import {
+  argument,
+  cmdArg,
   command,
   defineArea,
   defineBgm,
@@ -104,6 +106,8 @@ export const bgmScript: Script = script(
   command("fightover", null, [bgm.endOverlay(player(), "fight")]),
   command("bgmstop", null, [bgm.stop(player())]),
   command("bgmcut", null, [bgm.stop(player(), { now: true })]),
+  // Play a scene by a name given at run time (here: also a wrong one).
+  command("bgmgo", [cmdArg("text")], [bgm.play(player(), argument(1))]),
   command("scene", null, [
     when(bgm.isPlaying(player(), "cave"), send(player(), str("It is dark here"))),
     send(player(), fmt("Scene ", bgm.scene(player()))),
