@@ -1,0 +1,59 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "4defe4066eaf927851e544ff696acf15221a63e27d7ce156dbad0dd4e1f6aa05",
+  "summary": "プレビューの `keepJoints` はエンジンの `FillBlocksFeature.joined` と照らし、フェンス・ペイン・塀で接続だけを残して水入りを外す点が一致していました。ボーダーの時間上限の記述は `WorldBorders.java` と、マイグレーションが保持を外す記述は `WorldMigrations.java` と大筋で合っています。文書は日英がそろっており、テストや golden を緩める変更、`.sk` の出力やエンジンのコードの変更はありません。Crit・Major・Minor はなく、文書の補足の nit が 1 件だけです。Skript 側で上限超えがエラーになる点と verify の結果は、PR 本文の記載を読んだだけで、実行していません。",
+  "findings": [
+    {
+      "kind": "code",
+      "severity": "nit",
+      "title": "マイグレーションは確認の段階でも保持を外す",
+      "detail": "`WorldMigrations.tick()` は、記録された Ver. がないワールドで書き込みの前に行う確認（`telling != null`）でも、見本のチャンクを見終えるたびに `release(loaded.chunk)` を呼びます。追記した文は「書き終えたチャンクから順に」（英語は \"as soon as it is written\"）なので、この場合が含まれません。日本語の `load-chunk.ja.md` も同じです。",
+      "failureScenario": "文書を読んだ利用者が、書き込み前なら保持が続くと考えていると、確認の対象になったチャンクは、書かれる前に `loadChunk` の保持が外れます。",
+      "file": "docs/reference/load-chunk.md",
+      "line": 43
+    }
+  ],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 115703,
+    "outputTokens": 4688,
+    "durationMs": 33377
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "docs",
+          "src",
+          "examples",
+          "root",
+          "tests"
+        ],
+        "mode": "diff",
+        "lines": 84,
+        "files": [
+          "docs/engine.ja.md",
+          "docs/engine.md",
+          "docs/reference/load-chunk.ja.md",
+          "docs/reference/load-chunk.md",
+          "docs/reference/terrain.ja.md",
+          "docs/reference/terrain.md",
+          "docs/reference/world-border.ja.md",
+          "docs/reference/world-border.md",
+          "src/preview/connect.ts",
+          "src/preview/evaluate.ts",
+          "examples/behavior/fillblocks.behavior.ts",
+          "examples/fillblocks.ts",
+          "examples/mundosk.ts",
+          "README.ja.md",
+          "README.md",
+          "tests/preview.test.ts"
+        ]
+      }
+    ]
+  }
+}
