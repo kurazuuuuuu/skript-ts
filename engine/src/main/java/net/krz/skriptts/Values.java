@@ -71,8 +71,8 @@ final class Values {
             return a instanceof SkriptDate da && b instanceof SkriptDate db && da.epochMs == db.epochMs;
         }
         if (a instanceof Number na && b instanceof Number nb) {
-            double x = na.doubleValue(), y = nb.doubleValue();
-            return !Double.isNaN(x) && !Double.isNaN(y) && x == y;
+            Integer relation = relation(na.doubleValue(), nb.doubleValue());
+            return relation != null && relation == 0;
         }
         if (a instanceof String sa && b instanceof String sb) return sa.equalsIgnoreCase(sb);
         // Blocks and items compare by type against the subset's
@@ -240,9 +240,31 @@ final class Values {
         if (a instanceof SkriptDate da && b instanceof SkriptDate db) return da.compareTo(db);
         if (a instanceof SkriptDate || b instanceof SkriptDate) return null;
         if (!(a instanceof Number na) || !(b instanceof Number nb)) return null;
-        double x = na.doubleValue(), y = nb.doubleValue();
+        return relation(na.doubleValue(), nb.doubleValue());
+    }
+
+    /**
+     * How two numbers relate: -1, 0 or 1, or null when one is NaN.
+     * Numbers less than 1e-10 apart are equal in every comparison,
+     * however large they are: 0.1 + 0.2 is 0.3 and is not greater
+     * than it (probed).
+     */
+    private static Integer relation(double x, double y) {
         if (Double.isNaN(x) || Double.isNaN(y)) return null;
-        return Double.compare(x, y);
+        return x == y || Math.abs(x - y) < 1e-10 ? 0 : x < y ? -1 : 1;
+    }
+
+    /**
+     * A product. Skript multiplies whole numbers as such, and those have
+     * no negative zero: 0 * -1 is 0, and 0 * -1.5 is -0 (probed).
+     */
+    private static double product(double x, double y) {
+        double product = x * y;
+        return product == 0 && isWhole(x) && isWhole(y) ? 0.0 : product;
+    }
+
+    private static boolean isWhole(double d) {
+        return d == Math.rint(d) && !(d == 0 && 1 / d < 0);
     }
 
     /**
@@ -297,7 +319,7 @@ final class Values {
         return switch (op) {
             case "+" -> x + y;
             case "-" -> x - y;
-            case "*" -> x * y;
+            case "*" -> product(x, y);
             case "/" -> x / y;
             case "mod" -> x - Math.floor(x / y) * y;
             default -> null;
