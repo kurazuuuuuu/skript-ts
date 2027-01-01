@@ -236,7 +236,8 @@ export function eventWithFilter(
     | "drop"
     | "entityPickup"
     | "entityDrop"
-    | "smelt",
+    | "smelt"
+    | "leavesDecay",
   body: readonly Stmt[],
   filter: EventFilter,
   priority?: EventPriority,

@@ -56,6 +56,7 @@
 - [モブの操作](reference/mob-control.ja.md) — 視線、移動、標的、
   無敵時間、距離
 - [地形を調べる](reference/terrain.ja.md) — 地面の高さ、バイオーム
+- [葉が消える](reference/leaves-decay.ja.md) — `onLeavesDecay`、`cancelEvent()` で葉を残す
 - [ワールド操作と周期イベント](reference/world.ja.md)
 - [ゲームルール](reference/gamerules.ja.md)(エンジン専用) — 名前で読み書きする
 - [チャンクを読み込む](reference/load-chunk.ja.md) — サーバーを止めずに

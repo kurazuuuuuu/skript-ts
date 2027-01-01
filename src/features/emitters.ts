@@ -26,6 +26,7 @@ export { emitters as inventories } from "./inventories/emit.js";
 export { emitters as itemEvents } from "./item-events/emit.js";
 export { emitters as itemTags } from "./item-tags/emit.js";
 export { emitters as items } from "./items/emit.js";
+export { emitters as leavesDecay } from "./leaves-decay/emit.js";
 export { emitters as lists } from "./lists/emit.js";
 export { emitters as loadChunk } from "./load-chunk/emit.js";
 export { emitters as math } from "./math/emit.js";

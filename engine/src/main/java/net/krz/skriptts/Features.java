@@ -33,6 +33,7 @@ final class Features {
             new ItemEventsFeature(engine),
             new ItemTagsFeature(engine),
             new ItemsFeature(engine),
+            new LeavesDecayFeature(engine),
             new ListsFeature(engine),
             new LoadChunkFeature(engine),
             new MathFeature(engine),
