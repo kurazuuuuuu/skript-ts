@@ -75,7 +75,8 @@ build new features for the engine only.
   the doc comment say "engine-only".
 - **Test it on the engine.** It needs a golden test of its IR and a
   behavior suite under `verify --engine`, but no `.sk` fixture and no run
-  under Skript.
+  under Skript. Only a builder that is made entirely of constructs with a
+  `.sk` form has that form itself: test it in both runtimes.
 - **The `.sk` output is fixed.** `tests/fixtures/sk-output.json` lists the
   constructs that have a `.sk` form, and a test fails when one is added or
   lost. Change the list only when the owner has agreed to it. The test does

@@ -196,7 +196,10 @@ Useful variations:
 - `bin/skript-ts.mjs build --deploy` — transpile and deploy without
   booting the server.
 
-## 5. Engine jar (optional, for engine-mode work)
+## 5. Engine jar and verification with the engine
+
+Every change is verified with the engine. Step 4 is for changes to what has a
+`.sk` form.
 
 ```sh
 engine/fetch-libs.sh   # download compile-time libs, SHA-512 verified

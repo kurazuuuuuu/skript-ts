@@ -659,11 +659,9 @@ export function isEngineOnlyExtension(kind: string, id: string): boolean {
   return lookup(id, category).def.sk === undefined;
 }
 
-/** The ids of the library's builtins that have a .sk form. */
-export function builtinsWithSk(): string[] {
-  return [...registry]
-    .filter(([, { namespace, def }]) => namespace === BUILTIN_NAMESPACE && def.sk !== undefined)
-    .map(([id]) => id);
+/** The ids of the extension constructs defined so far that have a .sk form. */
+export function extensionsWithSk(): string[] {
+  return [...registry].filter(([, { def }]) => def.sk !== undefined).map(([id]) => id);
 }
 
 /** The arguments of an extension node its handler can write to: those in a "variable" slot. */

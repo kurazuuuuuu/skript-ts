@@ -172,5 +172,6 @@ addons (WebSocket, timers, SQL, files, PlaceholderAPI, HTTP,
 `env()`), other plugins with `definePluginApi`, and among others actors, NPCs, bosses, areas, particles
 and `paint`. They have no `.sk` form, the emitter throws on them, and
 the build writes IR only. New features are always engine-only. The
-reference marks each one; details per addon builtin are in the
-repository's `docs/engine.md`.
+reference marks those of the core; all addons (`skript-ts/addons/...`)
+except quests are engine-only, and those that were reimplemented are
+described in the repository's `docs/engine.md`.

@@ -35,11 +35,11 @@ declaration in TypeScript.
   constructs that have that form. This stays so, and bugs are fixed in both
   runtimes; what is added to them may be engine-only.
 
-NPCs, quests and bosses are imported from `skript-ts/addons/`; see
-[Addons](reference/addons.md), also for how to write one. The other addons are
-not separated yet: Cloudflare, HTTP, databases and the like are still exported
-by the main package, and their Java is in the engine jar. Do not make the core
-depend on them.
+Addons are imported from `skript-ts/addons/`; see
+[Addons](reference/addons.md), also for how to write one. The Java of those
+that need some, such as Cloudflare, HTTP and databases, is not separated yet:
+it is part of the engine, in the namespace `skript-ts`. Do not make the core
+depend on it.
 
 ## Defining an extension
 

@@ -12,7 +12,8 @@ the project's `src/api.ts` and emits it with `emit()` from
 `"skript-ts"`). The clean-room engine jar runs it, with no Skript
 plugin. A program that uses only constructs with a `.sk` form also
 runs under Skript 2.17.1. That form exists for a fixed set of
-constructs; the reference marks all others as engine-only.
+constructs; all others are engine-only, as the reference says,
+and so are the addons except quests.
 
 ## Read in this order
 
@@ -39,9 +40,9 @@ constructs; the reference marks all others as engine-only.
    For a script that places blocks, `bin/skript-ts.mjs preview
    <script>` draws the build in seconds; look at it first.
 3. `bin/skript-ts.mjs verify --engine` boots a real Paper server
-   with the engine and runs the mineflayer behavior suites. Work on
-   scripts that are to run under Skript also needs
-   `bin/skript-ts.mjs verify`.
+   with the engine and runs the mineflayer behavior suites. A change
+   to what has a `.sk` form, and a script that is to run under
+   Skript, also needs `bin/skript-ts.mjs verify`.
 4. If a semantic question comes up that the reference does not
    answer, probe it against the real Skript (see
    verification.md) — never guess semantics.

@@ -41,7 +41,8 @@ constructs with a Skript form. Which constructs those are is
 [fixed](docs/reference.md#the-sk-output): they stay, and bugs in them are
 fixed in both runtimes, but new features do not get a `.sk` form. A script
 that uses an engine-only feature gets no `.sk` file, and `emit()` throws on
-it. The reference marks these features as _engine-only_.
+it. The reference marks these features as _engine-only_. All
+[addons](docs/reference/addons.md) except quests are engine-only, too.
 
 ### Tested versions
 

@@ -15,8 +15,8 @@ labels: enhancement
 ## Original behavior
 
 <!-- If this mirrors a Skript or addon feature, link or quote its syntax
-     and what it does in the original. Anything not yet supported is
-     probed against the real Skript before it is implemented. -->
+     and what it does in the original. New features are for the engine
+     only, so they are tested there and get no .sk form. -->
 
 ## Notes
 

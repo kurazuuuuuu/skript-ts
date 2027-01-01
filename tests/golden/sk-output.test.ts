@@ -1,15 +1,19 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../../src/index.js";
-import { builtinsWithSk } from "../../src/extension.js";
+import { extensionsWithSk } from "../../src/extension.js";
 import * as features from "../../src/features/emitters.js";
 import { fixture } from "./fixture.js";
 
 // What can be written to a .sk file is fixed: new features are for the
 // engine only (AGENTS.md).
 describe("the constructs with a .sk form", () => {
-  it("are those of sk-output.json", () => {
+  it("are those of sk-output.json", async () => {
+    for (const addon of readdirSync(new URL("../../src/addons/", import.meta.url))) {
+      await import(`../../src/addons/${addon}/index.ts`);
+    }
     const { extensions: _defineTheirOwn, ...core } = features;
-    const forms = new Set(builtinsWithSk().map((id) => `builtin ${id}`));
+    const forms = new Set(extensionsWithSk().map((id) => `builtin ${id}`));
     for (const feature of Object.values(core)) {
       for (const [section, table] of Object.entries(feature)) {
         for (const [kind, emitter] of Object.entries(table)) {
