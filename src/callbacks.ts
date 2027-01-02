@@ -53,6 +53,7 @@ const CHANGES: Changes = {
   removeVar: { variable: true },
   setItemAmount: { target: true },
   setItemLore: { target: true },
+  setItemModel: { target: true },
   setItemName: { target: true },
   setItemTag: { target: true },
   setVar: { variable: true },

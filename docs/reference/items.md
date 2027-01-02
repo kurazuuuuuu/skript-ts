@@ -111,6 +111,10 @@ clicking through a live GUI; see the development log):
   use `giveItem`, whose engine remainder lands at the
   player's feet. A `give` in `defeated` of a
   [boss](bosses.md) already works like that.
+- **Item models (engine-only)**: `withItemModel(item, model)`
+  and `setItemModel(var, model)` change the `item_model`
+  component in the same two ways; see
+  [Item models](item-models.md).
 - **Hidden item tags (engine-only)**: names and lore
   can be faked by a modified client, so authenticity
   markers live in the item's PersistentDataContainer,

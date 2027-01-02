@@ -8,6 +8,7 @@ export const emitters: Emitters<Nodes> = {
     itemWithLore: (e) =>
       `${emitValue(e.base)} with lore ${andList(e.lines.map((l) => emitValue(l)))}`,
     itemWithAmount: (e) => `${emitValue(e.amount)} of ${emitValue(e.base)}`,
+    itemWithModel: "engine-only",
     nameOf: (e) => {
       // Parenthesize an arithmetic operand, as with typeOf.
       return e.target.kind === "arith"
@@ -55,5 +56,6 @@ export const emitters: Emitters<Nodes> = {
     setItemAmount: (s, prefix, path) => [
       own(`${prefix}set amount of ${emitValue(s.target)} to ${emitValue(s.amount)}`, path, s.loc),
     ],
+    setItemModel: "engine-only",
   },
 };

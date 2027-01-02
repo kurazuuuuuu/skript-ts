@@ -1609,6 +1609,7 @@ class Evaluator {
       case "itemWithName":
       case "itemWithLore":
       case "itemWithAmount":
+      case "itemWithModel":
       case "itemWithEnchantment": {
         const base = this.expr(expr.base, ctx);
         return typeof base === "string" ? { type: "item", name: base } : base;

@@ -56,6 +56,8 @@ in `docs/reference/` (Japanese: `<name>.ja.md`) and one line here.
   number
 - [Time](reference/time.md) — timespans, dates, the current time
 - [Items, inventories and GUIs](reference/items.md) — and enchantments
+- [Item models](reference/item-models.md) (engine-only) — give any item a
+  model of any resource pack
 - [Entities, blocks and players as other values](reference/value-conversions.md) —
   what converts to a location or an inventory, names
 - [Player state and effects](reference/player-state.md)

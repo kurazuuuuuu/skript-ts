@@ -60,6 +60,8 @@ export type ItemsExpr =
   | { kind: "itemWithName"; base: Expr; name: Expr }
   | { kind: "itemWithLore"; base: Expr; lines: readonly Expr[] }
   | { kind: "itemWithAmount"; base: Expr; amount: Expr }
+  // Engine-only: the item with another `item_model` component.
+  | { kind: "itemWithModel"; base: Expr; model: Expr }
   | { kind: "nameOf"; target: Expr }
   // Player UUID (feedback B6-3): the target player's UUID as a
   // text. Dual-mode: the engine reads OfflinePlayer.getUniqueId(),
@@ -98,7 +100,9 @@ export type ItemsStmt =
   | { kind: "giveItem"; target: Expr; item: Expr; loc?: SourceLoc }
   | { kind: "setItemName"; target: ScalarVarExpr; name: Expr; loc?: SourceLoc }
   | { kind: "setItemLore"; target: ScalarVarExpr; lines: readonly Expr[]; loc?: SourceLoc }
-  | { kind: "setItemAmount"; target: ScalarVarExpr; amount: Expr; loc?: SourceLoc };
+  | { kind: "setItemAmount"; target: ScalarVarExpr; amount: Expr; loc?: SourceLoc }
+  // Engine-only: the same for the `item_model` component.
+  | { kind: "setItemModel"; target: ScalarVarExpr; model: Expr; loc?: SourceLoc };
 
 /** What this feature adds to the AST (registered in ../nodes.ts). */
 export interface Nodes {
