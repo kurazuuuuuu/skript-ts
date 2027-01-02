@@ -69,16 +69,17 @@ location; a victim is an entity.
 - A walk is a wish: strolling and attacking replace it. Where a mob has to
   arrive, repeat the call until it is there, as `/mcgo` in the example does,
   or use a [calm actor](actors.md#calm-mobs) (engine-only).
-- One call carries only so far, and the mob stops there: on flat ground about
-  47 blocks for a villager, 34 for a zombie, and 15 for a cow, a goat or a
-  hoglin. Repeat the call, or raise the mob's `follow range` before it: with
-  64, a cow went 32 blocks at once and a zombie 46.
+- One call carries only so far, and the mob stops there. Calm actors on the
+  engine walked about 47 blocks on flat ground as a villager, 34 as a zombie,
+  and 15 as a cow, a goat or a hoglin. Repeat the call, or raise the mob's
+  `follow range` before it: with 64, a cow went 32 blocks at once and a zombie
+  went 46 blocks.
 - Mobs more than about 32 blocks away from every player hardly walk, with
   Paper's default settings (`entity-activation-range` in `spigot.yml`; 64 for
-  pillagers). With the player 34 blocks away, a zombie set off late but arrived;
-  a villager and a cow stayed where they were. When the player came back within
-  5 seconds, they walked on. After 10 to 20 seconds they had given up: call
-  `moveTo` again.
+  pillagers). Measured with calm actors, too: with the player 34 blocks away, a
+  zombie set off late but arrived; a villager and a cow stayed where they were.
+  When the player came back within 5 seconds, they walked on. After 10 to 20
+  seconds they had given up: call `moveTo` again.
 - Without AI a mob does not walk. Slimes, bats and players do not obey.
 
 ### setTargetOf

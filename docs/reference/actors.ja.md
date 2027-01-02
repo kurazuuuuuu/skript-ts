@@ -106,10 +106,10 @@ defineActor("guide", { type: "villager", at: [10.5, 64, -3.5], calm: true }, [
   だれかを見る、のどれもしません。どんな出方をしても、現れたときから
   効きます。`setAi(self, false)` のあと `true` に戻しても同じです。
 - [`moveTo`](mob-control.ja.md#moveto)、[`lookAt`](mob-control.ja.md#lookat)、
-  `lookAtPlayers` は、ふだんどおり効きます。歩くのを邪魔するものが無いので、
-  `moveTo` 1 回で歩ける距離は[ふつうのモブ](mob-control.ja.md#moveto)と同じで、
-  村人は約 47 ブロック、ゾンビは約 34 ブロックです。もっと遠くへは、着くまで
-  1〜2 秒ごとにくり返します。
+  `lookAtPlayers` は、ふだんどおり効きます。散歩や攻撃に置き換わることは
+  ありませんが、`moveTo` 1 回で歩ける距離には
+  [限りがあり](mob-control.ja.md#moveto)、村人は約 47 ブロック、ゾンビは約 34
+  ブロックです。もっと遠くへは、着くまで 1〜2 秒ごとにくり返します。
 - 途中でブロックにふさがれたら、よけて歩きます。村人や piglin のように脳で動く
   モブは、よける道を探すとき、広げた `follow range` を使いません。
 - piglin とカエルには、近くへ行かせるときも `moveTo` をくり返します。piglin は
