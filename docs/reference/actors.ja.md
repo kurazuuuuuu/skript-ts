@@ -108,6 +108,9 @@ defineActor("guide", { type: "villager", at: [10.5, 64, -3.5], calm: true }, [
 - [`moveTo`](mob-control.ja.md#moveto)、[`lookAt`](mob-control.ja.md#lookat)、
   `lookAtPlayers` は、ふだんどおり効きます。歩くのを邪魔するものが無いので、
   `moveTo` は 1 回で着きます。途中でブロックにふさがれたら、よけて歩きます。
+  村人や piglin のように脳で動くモブは、`follow range` を広げてあっても、よける
+  道をいつもの 16 の範囲で探します。変化のある長い道では、`moveTo` をくり返します。
+- 歩かせられるのは `moveTo` だけです。ほかのプラグインが始めた移動は断ります。
 - 殴られると押されますが、逃げも、やり返しも、仲間を呼びもしません。
 - `setTargetOf` は効きません。攻撃のしかたを持たないためです。戦わせるときは
   `calm` の無い actor を使います。

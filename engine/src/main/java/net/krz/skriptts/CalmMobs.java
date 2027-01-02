@@ -46,7 +46,7 @@ final class CalmMobs {
         mob.setMemory(MemoryKey.LONG_JUMP_COOLING_DOWN, 100);
     }
 
-    /** Send any mob somewhere for the program. A blind one gets its range back for finding the way. */
+    /** Send any mob somewhere for the program. A blind one gets its range back for finding the way; later changes of it do with 16, the least there is. */
     static void walk(Mob mob, Runnable start) {
         AttributeInstance range = mob.getAttribute(Attribute.FOLLOW_RANGE);
         boolean blind = range != null && range.getModifier(BLIND.getKey()) != null;
