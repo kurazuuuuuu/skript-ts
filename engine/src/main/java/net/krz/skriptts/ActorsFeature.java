@@ -1,6 +1,7 @@
 package net.krz.skriptts;
 
 import com.destroystokyo.paper.entity.ai.VanillaGoal;
+import com.destroystokyo.paper.event.entity.EntityPathfindEvent;
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
@@ -27,7 +28,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityEnterBlockEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.entity.VillagerCareerChangeEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -77,6 +80,8 @@ final class ActorsFeature extends Feature implements Listener {
         boolean refused;
         /** Its spawn handler is running. */
         boolean appearing;
+        /** Calm actors: where moveTo() last sent the body, until it is there. */
+        Location way;
 
         Actor(String id, EntityType type, Map<String, Object> args) {
             this.id = id;
@@ -254,6 +259,10 @@ final class ActorsFeature extends Feature implements Listener {
             Entity body = body(actor);
             if (body != null) {
                 keepOut(body);
+                if (isCalm(actor) && body instanceof Mob mob) {
+                    CalmMobs.keep(mob);
+                    if (!mob.getPathfinder().hasPath()) actor.way = null;
+                }
                 actor.displays.restore(body);
             }
             Location home = home(actor);
@@ -285,6 +294,17 @@ final class ActorsFeature extends Feature implements Listener {
         World world = actor.args.get("world") instanceof String name ? Bukkit.getWorld(name) : Bukkit.getWorlds().get(0);
         return world == null ? null : new Location(world, x.doubleValue(), number(actor, "y"), number(actor, "z"),
                 (float) number(actor, "yaw"), (float) number(actor, "pitch"));
+    }
+
+    private static boolean isCalm(Actor actor) {
+        return Boolean.TRUE.equals(actor.args.get("calm"));
+    }
+
+    /** The calm actor that an entity belongs to, or null. */
+    private Actor calmActor(Entity entity) {
+        String id = mark(entity);
+        Actor actor = id == null ? null : actors.get(id);
+        return actor != null && isCalm(actor) ? actor : null;
     }
 
     private static double number(Actor actor, String arg) {
@@ -331,6 +351,7 @@ final class ActorsFeature extends Feature implements Listener {
         actor.refused = false;
         actor.body = entity;
         actor.turned = false;
+        actor.way = null;
         actor.appearing = true;
         try {
             // Of two definitions with this id only the first counts.
@@ -345,6 +366,7 @@ final class ActorsFeature extends Feature implements Listener {
             logger.log(Level.SEVERE, "skript-ts: the spawn handler of actor '" + actor.id + "' failed", e);
         } finally {
             entity.setPersistent(false);
+            if (isCalm(actor) && entity instanceof Mob mob) CalmMobs.keep(mob);
             actor.appearing = false;
         }
     }
@@ -354,7 +376,10 @@ final class ActorsFeature extends Feature implements Listener {
         body.getPersistentDataContainer().set(MARK, PersistentDataType.STRING, actor.id);
         body.setInvulnerable(Boolean.TRUE.equals(actor.args.get("invulnerable")));
         if (body instanceof LivingEntity living) living.setRemoveWhenFarAway(false);
-        if (body instanceof Mob mob) mob.setDespawnInPeacefulOverride(TriState.FALSE);
+        if (body instanceof Mob mob) {
+            mob.setDespawnInPeacefulOverride(TriState.FALSE);
+            if (isCalm(actor)) CalmMobs.begin(mob);
+        }
         if (body instanceof Mannequin mannequin) {
             mannequin.setDescription(null); // "NPC", below the name
             mannequin.setImmovable(actor.args.get("x") instanceof Number);
@@ -449,6 +474,30 @@ final class ActorsFeature extends Feature implements Listener {
         boolean statue = entity instanceof CopperGolem;
         boolean infested = entity instanceof Silverfish && event.getTo().name().startsWith("INFESTED_");
         if ((statue || infested) && mark(entity) != null) event.setCancelled(true);
+    }
+
+    /** A calm actor goes where moveTo() sends it, also when a block in its way changes, and nowhere else. */
+    @EventHandler
+    public void onPathfind(EntityPathfindEvent event) {
+        Actor actor = calmActor(event.getEntity());
+        if (actor == null) return;
+        if (CalmMobs.isTold()) {
+            actor.way = event.getLoc();
+        } else if (!event.getLoc().equals(actor.way)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Whoever hits a piglin becomes its target, for example. setTargetOf() does not come by here. */
+    @EventHandler
+    public void onTarget(EntityTargetEvent event) {
+        if (event.getTarget() != null && calmActor(event.getEntity()) != null) event.setCancelled(true);
+    }
+
+    /** A villager without a workplace would lose the profession that the program gave it. */
+    @EventHandler
+    public void onCareer(VillagerCareerChangeEvent event) {
+        if (calmActor(event.getEntity()) != null) event.setCancelled(true);
     }
 
     /** A new entity would take the body's place, saved and without its mark. */

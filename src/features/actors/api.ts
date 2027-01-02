@@ -56,6 +56,12 @@ export interface ActorOptions {
   invulnerable?: boolean;
   /** Whether it turns to the nearest player within 8 blocks (default false). */
   lookAtPlayers?: boolean;
+  /**
+   * Mobs only: whether it has no wishes of its own (default false). It does not
+   * stroll, flee, attack or take up a job, and walks and looks where moveTo(),
+   * lookAt() and `lookAtPlayers` tell it.
+   */
+  calm?: boolean;
   /** Displays by name, which appear, move and go with the body: a name tag, a speech bubble, a mark. */
   displays?: Readonly<Record<string, ActorDisplay>>;
 }
@@ -99,6 +105,7 @@ const actors = defineBuiltins({
         signature: "textLiteral?",
         invulnerable: "booleanLiteral",
         lookAtPlayers: "booleanLiteral?",
+        calm: "booleanLiteral?",
       },
     },
   },
@@ -156,7 +163,7 @@ export function defineActor(
   options: ActorOptions,
   onSpawn: readonly Stmt[] | ((self: EntityExpr) => readonly Stmt[]) = [],
 ): TopLevel {
-  const { at, world, skin, invulnerable = false, lookAtPlayers, displays = {} } = options;
+  const { at, world, skin, invulnerable = false, lookAtPlayers, calm, displays = {} } = options;
   const type = requireEntityType(options.type ?? "mannequin");
   if (
     at !== undefined &&
@@ -166,6 +173,9 @@ export function defineActor(
   }
   if (world !== undefined && at === undefined) {
     throw new RangeError(`actor "${id}": world belongs to at, which is missing`);
+  }
+  if (calm === true && type === "mannequin") {
+    throw new RangeError(`actor "${id}": calm is for mobs, and a mannequin is none`);
   }
   if (skin !== undefined && type !== "mannequin") {
     throw new RangeError(`actor "${id}": only a mannequin has a skin`);
@@ -193,6 +203,7 @@ export function defineActor(
       signature: typeof skin === "string" ? undefined : skin?.signature,
       invulnerable,
       lookAtPlayers,
+      calm,
     },
     [
       ...Object.entries(displays).flatMap(([name, display]) => attach(id, name, display)),

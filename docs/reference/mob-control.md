@@ -67,7 +67,8 @@ location; a victim is an entity.
   an unset variable or a name with no such world — does nothing: the mob
   does not move.
 - A walk is a wish: strolling and attacking replace it. Where a mob has to
-  arrive, repeat the call until it is there, as `/mcgo` in the example does.
+  arrive, repeat the call until it is there, as `/mcgo` in the example does,
+  or use a [calm actor](actors.md#calm-mobs) (engine-only).
 - Without AI a mob does not walk. Slimes, bats and players do not obey.
 
 ### setTargetOf

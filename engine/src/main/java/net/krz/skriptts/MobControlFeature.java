@@ -41,11 +41,13 @@ final class MobControlFeature extends Feature {
                 // world of the destination is not looked at (but a
                 // worldless one has no value to move to).
                 double factor = speed instanceof Number number ? number.doubleValue() : 1;
-                if (to instanceof LivingEntity goal) {
-                    mob.getPathfinder().moveTo(goal, factor);
-                } else {
-                    mob.getPathfinder().moveTo(dest, factor);
-                }
+                CalmMobs.walk(mob, () -> {
+                    if (to instanceof LivingEntity goal) {
+                        mob.getPathfinder().moveTo(goal, factor);
+                    } else {
+                        mob.getPathfinder().moveTo(dest, factor);
+                    }
+                });
             }
             cont.run();
         });
