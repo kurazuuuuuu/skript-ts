@@ -42,6 +42,11 @@ export default defineBehavior(async (t) => {
       await t.console(`tp @e[tag=calm_${who}] 6300.5 -60 ${Z[who]} 0 0`);
     }
   };
+  const walls = async (block: string): Promise<void> => {
+    for (const z of [6300, 6330]) {
+      await t.console(`fill 6309 -60 ${z - 3} 6309 -58 ${z + 3} ${block}`);
+    }
+  };
   try {
     await t.console("difficulty easy"); // before the bot: an easy start is safe, too
     await t.console("gamemode survival CalmBot");
@@ -52,6 +57,23 @@ export default defineBehavior(async (t) => {
     await t.console(`summon villager 6303.5 -60 6333.5 {NoAI:1b,Tags:["calm-prey"]}`);
 
     await calm("at first");
+
+    // -- A wall rises on the way: they go around it. --
+    await back();
+    await t.console("calmwalk");
+    await t.passTicks(5);
+    await walls("stone");
+    await t.passTicks(250);
+    await is("the villager goes around the wall", near("villager", 12, 1.5));
+    await is("the zombie goes around the wall", near("zombie", 12, 1.5));
+    await walls("air");
+
+    // -- A profession stays without a workplace. --
+    const smith = 'VillagerData:{profession:"minecraft:weaponsmith"}';
+    await t.console(`data merge entity @e[tag=calm_villager,limit=1] {${smith}}`);
+    await t.passTicks(40);
+    await is("the villager is still a smith", `@e[tag=calm_villager,nbt={${smith}}]`);
+
     await back();
     await t.console("calmai");
     await calm("after setAi");
@@ -105,6 +127,7 @@ export default defineBehavior(async (t) => {
     await t.console("kill @e[tag=calm-monster]");
     await t.console("kill @e[tag=calm-prey]");
     await t.console("fill 6300 -60 6333 6300 -57 6333 air");
+    await walls("air");
     await t.console("difficulty peaceful");
     bot.disconnect();
   }
