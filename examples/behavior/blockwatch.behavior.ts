@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineBehavior } from "../../src/behavior.js";
 
 // blockwatch.ts: one onBlockChange handler keeps a plot (x 820 to 829)
@@ -6,6 +8,19 @@ import { defineBehavior } from "../../src/behavior.js";
 // they all work. Crafters and campfires follow. Engine-only.
 export default defineBehavior(async (t) => {
   if (t.mode !== "engine") return;
+  // The sandbox's Paper, from the file it leaves at boot (26.x keeps
+  // it under .paper/). On 26.x a hoe announces "entity" before
+  // "place" (measured on 26.4.1, issue #321); on 1.21.11 it is only
+  // "place". Each version is checked strictly.
+  const versionFile = ["version_history.json", join(".paper", "version_history.json")]
+    .map((name) => join(t.serverDir, name))
+    .find((name) => existsSync(name));
+  if (versionFile === undefined) throw new Error("the sandbox server left no version_history.json");
+  const versionMatch = /"currentVersion":\s*"(\d+\.\d+(?:\.\d+)?)/.exec(
+    readFileSync(versionFile, "utf8"),
+  );
+  if (versionMatch === null) throw new Error("the sandbox server left no version_history.json");
+  const newerPaper = (versionMatch[1] as string).startsWith("26.");
   const bot = await t.connect("WatchBot");
   const NEWS =
     /^(break|place|bucket|piston|flow|fire|dispenser)( from .*|: .*)$|^grows: |(trample|explosion|entity): |makes |cooks /;
@@ -100,11 +115,27 @@ export default defineBehavior(async (t) => {
     await holds("block 819 -60 785 air", "no foot of a bed");
     await holds("block 820 -60 785 air", "no head of a bed");
     await clean();
-    // Tools that make another block of it place that one.
+    // Tools that make another block of it place that one. A hoe is
+    // only "place" on 1.21.11; on 26.x it is "entity" and then
+    // "place", like an axe or a shovel, and cancelling the entity
+    // keeps the place from coming (measured on 26.4.1, issue #321).
     await setup((x) => `setblock ${x} -61 785 dirt`);
-    for (const [x, left] of both("dirt", "farmland")) {
+    for (const [x, left, heard] of [
+      [
+        IN,
+        "dirt",
+        newerPaper ? ["player entity: dirt by WatchBot"] : ["place: farmland by WatchBot"],
+      ],
+      [
+        OUT,
+        "farmland",
+        newerPaper
+          ? ["player entity: dirt by WatchBot", "place: farmland by WatchBot"]
+          : ["place: farmland by WatchBot"],
+      ],
+    ] as const) {
       await stand(x, "wooden_hoe");
-      await hear(`a hoe at ${x}`, ["place: farmland by WatchBot"], click(x));
+      await hear(`a hoe at ${x}`, heard, click(x));
       await holds(`block ${x} -61 785 ${left}`, `${left} is left at ${x}`);
     }
     await clean();
@@ -168,20 +199,30 @@ export default defineBehavior(async (t) => {
     await clean();
 
     // A sticky piston outside the plot retracting with nothing to pull
-    // fires no retract event at all (measured): the head goes back
-    // unannounced. The plain piston above is the empty retract that
-    // does announce.
+    // fires no retract event at all on 1.21.11 (measured): the head
+    // goes back unannounced. The plain piston above is the empty
+    // retract that does announce there. On 26.x the empty sticky
+    // retract announces too, from the moving piston (measured on
+    // 26.4.1).
     await run("setblock 835 -60 787 sticky_piston[facing=east]");
     await hear(
       "the sticky piston extends empty",
       ["piston: air by <none>", "piston from sticky piston"],
       () => t.console("setblock 835 -60 788 redstone_block"),
     );
-    const stickyMark = bot.messages.length;
-    await t.console("setblock 835 -60 788 air");
-    await t.sleep(800);
-    if (bot.messages.slice(stickyMark).some((m) => m.startsWith("piston"))) {
-      throw new Error("an empty sticky retract announced itself");
+    if (newerPaper) {
+      await hear(
+        "the sticky piston retracts empty",
+        ["piston: piston head by <none>", "piston from moving piston"],
+        () => t.console("setblock 835 -60 788 air"),
+      );
+    } else {
+      const stickyMark = bot.messages.length;
+      await t.console("setblock 835 -60 788 air");
+      await t.sleep(800);
+      if (bot.messages.slice(stickyMark).some((m) => m.startsWith("piston"))) {
+        throw new Error("an empty sticky retract announced itself");
+      }
     }
     await holds("block 836 -60 787 air", "the sticky head is gone");
     await clean();
