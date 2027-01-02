@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   actor,
@@ -17,7 +18,11 @@ import {
   victim,
   type ActorDisplay,
 } from "../src/index.js";
+import { actorcalmScript } from "../examples/actorcalm.js";
 import { actorsScript } from "../examples/actors.js";
+
+const fixture = (name: string): string =>
+  readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 const nodeOf = (top: ReturnType<typeof defineActor>): Record<string, unknown> => {
   const ir = JSON.parse(emitIr(script(top))) as { body: Record<string, unknown>[] };
@@ -57,6 +62,18 @@ describe("actors (engine-only)", () => {
     expect(args).toEqual({ id: "golem", type: "iron golem", invulnerable: false });
     const skin = { texture: "eyJ0ZXh0dXJlcyI6e319", signature: "c2lnbmF0dXJl" };
     expect(nodeOf(defineActor("smith", { skin })).args).toMatchObject(skin);
+  });
+
+  it("have an option to keep a mob calm", () => {
+    const { args } = nodeOf(defineActor("clerk", { type: "villager", calm: true }));
+    expect(args).toEqual({ id: "clerk", type: "villager", invulnerable: false, calm: true });
+    expect(nodeOf(defineActor("clerk", { type: "villager" })).args).not.toHaveProperty("calm");
+    expect(JSON.parse(emitIr(actorcalmScript))).toEqual(JSON.parse(fixture("actorcalm.ir.json")));
+    // A mannequin, the default type, has no wishes to begin with.
+    expect(() => defineActor("clerk", { calm: true })).toThrow(/calm is for mobs/);
+    expect(() => defineActor("clerk", { calm: false })).not.toThrow();
+    // @ts-expect-error It is on or off.
+    expect(() => defineActor("clerk", { type: "villager", calm: "yes" })).toThrow(/calm/);
   });
 
   it("hand their entity to the spawn handler", () => {

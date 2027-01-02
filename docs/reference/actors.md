@@ -37,6 +37,7 @@ export default script(
 | `skin`          | the default skin | mannequins only: a player name, or `{ texture, signature }` from a skin service      |
 | `invulnerable`  | `false`          | only creative players, `/kill` and the void can hurt it                              |
 | `lookAtPlayers` | `false`          | it turns to the nearest player within 8 blocks                                       |
+| `calm`          | `false`          | mobs only: no wishes of its own; see [Calm mobs](#calm-mobs)                         |
 | `displays`      | none             | texts, blocks and items that move along; see [Displays on actors](actor-displays.md) |
 
 - An id is made of lower-case letters, digits and `_`, and starts with a
@@ -72,7 +73,8 @@ export default script(
   goes again at once, so send a player there in the same handler.
 - It moves like any other entity of its type, and players can take it
   along with a lead or a boat. `setAi(self, false)` keeps a mob in its
-  place. Mannequins with a home cannot be pushed.
+  place, and with `calm` it only walks where you send it. Mannequins with a
+  home cannot be pushed.
 - A mob that has just appeared does not obey `moveTo` yet. In `onSpawn`,
   put `wait(2, "ticks")` before it.
 - `lookAtPlayers` turns the whole body of a mannequin and of a mob without
@@ -88,6 +90,52 @@ export default script(
 - An actor that can be killed drops its loot each time.
 - A copy made with `/summon`, including its `BukkitValues`, stays until
   its chunk loads again or the scripts are reloaded.
+
+## Calm mobs
+
+A villager flees from every zombie, and a zombie goes for every villager and
+player. With `calm: true` a mob has no such wishes, but still walks and looks
+where the script tells it: what a guide, a guard on patrol or an actor on a
+stage needs.
+
+```ts
+defineActor("guide", { type: "villager", at: [10.5, 64, -3.5], calm: true }, [
+  wait(2, "ticks"),
+  moveTo(actor("guide"), location(22.5, 64, -3.5)),
+]);
+```
+
+- It does not stroll, flee, attack, leap, take up a job or go to bed, and it
+  looks at nobody by itself. It is so from the moment it appears, however that
+  happens, and after `setAi(self, false)` and back to `true`.
+- [`moveTo`](mob-control.md#moveto), [`lookAt`](mob-control.md#lookat) and
+  `lookAtPlayers` work as usual. One `moveTo` is enough to arrive, because
+  nothing replaces the walk, and the mob goes around a block that gets in its
+  way meanwhile. Villagers, piglins and others with a brain look for that new way
+  with a range of 16, as usual, even if you gave them a longer `follow range`:
+  on a long way through a place that changes, repeat `moveTo`.
+- Only `moveTo` makes it walk. A walk that another plugin starts is refused.
+- A hit pushes it, and it neither flees nor hits back nor calls others.
+- `setTargetOf` has no effect: it does not know how to attack. For a fight, use
+  an actor without `calm`.
+- **Others still attack it.** An ordinary zombie goes for a calm villager and
+  hurts it. With `invulnerable: true` they leave it alone.
+- A villager keeps the profession it is given, without a workplace, and its
+  trades still open with a right-click.
+- It does not open doors: a closed one on the way stops it, a villager and a
+  piglin, too. Open it from the script.
+- The rest of the body is as ever: villagers, cows, witches and pillagers float
+  in water, zombies, skeletons and piglins sink, and the undead burn in the sun
+  without a helmet. Babies, riders and mounts are calm as well.
+- Some mobs do things that are not wishes: an enderman still teleports, a
+  wither still shoots, and a phantom drifts away. Slimes, ghasts and others that
+  `moveTo` cannot steer stay where they are.
+- A mannequin has no wishes, so `calm: true` is a `RangeError` there. It has no
+  effect on other entities that are not mobs.
+
+This was measured on Paper 1.21.11 with villagers, piglins, zombies, skeletons,
+pillagers, witches, cows and some 30 other mobs; `examples/actorcalm.ts` and its
+behavior suite pin the villager and the zombie.
 
 ## Display entities
 
