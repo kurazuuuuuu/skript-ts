@@ -54,6 +54,8 @@ skript-ts が対応しているものの完全な仕様です。`src/api.ts` と
 - [文字から数へ](reference/parse-number.ja.md) — プレイヤーが打った文字を数にする
 - [時間](reference/time.ja.md) — タイムスパン、日付、現在時刻
 - [アイテム・インベントリ・GUI](reference/items.ja.md)
+- [アイテムのモデル](reference/item-models.ja.md)（エンジン専用）— どの
+  リソースパックのモデルでも、どのアイテムにも付ける
 - [エンティティ・ブロック・プレイヤーを別の種類の値として使う](reference/value-conversions.ja.md)
   — 位置やインベントリになるもの、名前
 - [プレイヤー状態とエフェクト](reference/player-state.ja.md)

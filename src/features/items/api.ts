@@ -88,6 +88,17 @@ export function withAmount(base: ItemExprInput, amount: NumArg): ItemExpr {
   return { kind: "itemWithAmount", base, amount: toNumExpr(amount) } as ItemExpr;
 }
 
+/**
+ * Construct an item expression with another model: the item with its
+ * `item_model` component set to this id, such as `"demo:relic"` (`minecraft:`
+ * when it has no namespace). The model can come from any resource pack.
+ * An empty text or no value removes the component; a text that is no valid id
+ * leaves the item as it is, with a warning in the log. Engine-only.
+ */
+export function withItemModel(base: ItemExprInput, model: Expr): ItemExpr {
+  return { kind: "itemWithModel", base, model } as ItemExpr;
+}
+
 /** Construct a name-of expression: an item's custom name, an inventory's title, a player's or a world's name, or an entity's custom name. For an entity without one, the engine gives the name of its type (`Cow`), but Skript a value that only reads well when sent alone; use typeOf to tell kinds apart. */
 export function nameOf(target: Expr): TextExpr {
   return { kind: "nameOf", target } as TextExpr;
@@ -137,4 +148,9 @@ export function setItemLore(target: ScalarVarExpr, ...lines: Expr[]): Stmt {
 /** Construct a set-item-amount statement: resize the stack a scalar variable holds. */
 export function setItemAmount(target: ScalarVarExpr, amount: NumArg): Stmt {
   return withLoc({ kind: "setItemAmount", target, amount: toNumExpr(amount) });
+}
+
+/** Construct a set-item-model statement: change the `item_model` component of the item a scalar variable holds, with the same ids as withItemModel. An empty text or no value removes it. Engine-only. */
+export function setItemModel(target: ScalarVarExpr, model: Expr): Stmt {
+  return withLoc({ kind: "setItemModel", target, model });
 }

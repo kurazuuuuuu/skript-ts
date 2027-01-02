@@ -79,6 +79,9 @@ persisted registry.
 | `itemModelOf(item)`       | the item's `item_model` component id as text; no value when unset                                                               |
 | `customModelDataOf(item)` | the item's first CustomModelData float as a number; 0 when unset                                                                |
 
+For the models of a pack that skript-ts did not build, see
+[Item models](item-models.md) (engine-only).
+
 Semantics, pinned by probes against the real Skript 2.17.1 (the
 suffix forms and read-backs) and by the behavior suite:
 

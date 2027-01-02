@@ -3,6 +3,7 @@ package net.krz.skriptts;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -12,10 +13,13 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static net.krz.skriptts.Items.*;
 import static net.krz.skriptts.Texts.LEGACY;
@@ -23,6 +27,9 @@ import static net.krz.skriptts.Values.*;
 
 /** Items: the handlers of its node kinds, and what only they use. */
 final class ItemsFeature extends Feature {
+    /** What was no model id and has been warned about. */
+    private final Set<String> warnedModels = new HashSet<>();
+
     ItemsFeature(Engine engine) {
         super(engine);
     }
@@ -94,7 +101,7 @@ final class ItemsFeature extends Feature {
             }
             cont.run();
         });
-        on.statement(List.of("setItemName", "setItemLore", "setItemAmount"), (stmt, ctx, cont) -> {
+        on.statement(List.of("setItemName", "setItemLore", "setItemAmount", "setItemModel"), (stmt, ctx, cont) -> {
             // Rewrite the meta of the item a scalar variable
             // holds (phase 17). The current value is
             // materialized (a bare type name becomes a stack)
@@ -119,6 +126,8 @@ final class ItemsFeature extends Feature {
                         }
                         setLoreLines(stack, lines);
                     }
+                    case "setItemModel" ->
+                            changed = setItemModel(stack, evalExpr(node(stmt.get("model")), ctx));
                     default -> { // setItemAmount
                         Object amount = evalExpr(node(stmt.get("amount")), ctx);
                         if (amount instanceof Number n) {
@@ -192,6 +201,12 @@ final class ItemsFeature extends Feature {
             stack.setAmount(itemAmount(n));
             return stack;
         });
+        on.expression("itemWithModel", (expr, ctx) -> {
+            ItemStack stack = engine.itemOf(evalExpr(node(expr.get("base")), ctx));
+            Object model = evalExpr(node(expr.get("model")), ctx);
+            if (stack != null) setItemModel(stack, model);
+            return stack;
+        });
         on.expression("nameOf", (expr, ctx) -> {
             Object target = evalExpr(node(expr.get("target")), ctx);
             if (target instanceof ItemStack stack) return displayNameOf(stack);
@@ -234,6 +249,40 @@ final class ItemsFeature extends Feature {
             ItemStack stack = toItemStack(target);
             return stack == null ? null : (double) stack.getAmount();
         });
+    }
+
+    /**
+     * Set the item_model component of a stack, or remove it when there
+     * is no value or an empty text. Returns false, with a warning, when
+     * the value is no valid id; the stack is unchanged then.
+     */
+    private boolean setItemModel(ItemStack stack, Object model) {
+        NamespacedKey key = null;
+        if (model != null && !"".equals(model)) {
+            key = model instanceof String id ? NamespacedKey.fromString(id) : null;
+            if (key == null) {
+                warnModel(Texts.stringify(model));
+                return false;
+            }
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) return false; // air
+        meta.setItemModel(key);
+        stack.setItemMeta(meta);
+        return true;
+    }
+
+    private void warnModel(String model) {
+        // Past this many, silence rather than a log and a set that
+        // grow without bound on arbitrary runtime strings.
+        if (warnedModels.size() >= 256 || !warnedModels.add(model)) return;
+        logger.warning("skript-ts: '" + model + "' is not a valid item model id, so the item keeps"
+                + " the model it has (an id is like 'demo:relic', in lower case)");
+    }
+
+    @Override
+    void programEnds() {
+        warnedModels.clear();
     }
 
     /**

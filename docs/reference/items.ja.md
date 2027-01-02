@@ -93,6 +93,10 @@ Skript（生成された `.sk`）でもエンジン jar でも動きます。
   溢れた分を失ってはならない店や報酬では、残りが足元に落ちる
   エンジンの `giveItem` を使ってください。[ボス](bosses.ja.md)の
   `defeated` の中の `give` は、そのままでも足元に落ちます。
+- **アイテムのモデル（エンジン専用）**: `withItemModel(item,
+  model)` と `setItemModel(var, model)` は、同じ 2 通りの
+  やり方で `item_model` コンポーネントを変えます。
+  [アイテムのモデル](item-models.ja.md)を参照してください。
 - **手持ちアイテム**: `toolOf(player)` はプレイヤーや
   ほかの生きているエンティティの
   メインハンドのアイテム（`tool of %player%`、本家の
