@@ -219,4 +219,4 @@ pnpm test
 
 ## ライセンス
 
-MIT — [LICENSE](LICENSE) を参照。Copyright (c) 2026 kurazuuuuuu.
+MIT — [LICENSE](LICENSE) を参照。Copyright (c) 2026-2027 kurazuuuuuu.
