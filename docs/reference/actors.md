@@ -109,11 +109,13 @@ defineActor("guide", { type: "villager", at: [10.5, 64, -3.5], calm: true }, [
   looks at nobody by itself. It is so from the moment it appears, however that
   happens, and after `setAi(self, false)` and back to `true`.
 - [`moveTo`](mob-control.md#moveto), [`lookAt`](mob-control.md#lookat) and
-  `lookAtPlayers` work as usual. One `moveTo` is enough to arrive, because
-  nothing replaces the walk, and the mob goes around a block that gets in its
-  way meanwhile. Villagers, piglins and others with a brain look for that new way
-  with a range of 16, as usual, even if you gave them a longer `follow range`:
-  on a long way through a place that changes, repeat `moveTo`.
+  `lookAtPlayers` work as usual. One `moveTo` carries as far as it does for
+  [any mob](mob-control.md#moveto): about 47 blocks for a villager, 34 for a
+  zombie. Farther away, repeat it every second or two until the mob is there.
+- The mob goes around a block that gets in its way meanwhile. Villagers, piglins
+  and others with a brain do not use a longer `follow range` for that new way.
+- Repeat `moveTo` for piglins and frogs on short ways, too: a piglin sometimes
+  stopped after 8 to 11 blocks, and a frog after 6.
 - Only `moveTo` makes it walk. A walk that another plugin starts is refused.
 - A hit pushes it, and it neither flees nor hits back nor calls others.
 - `setTargetOf` has no effect: it does not know how to attack. For a fight, use
