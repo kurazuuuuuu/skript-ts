@@ -215,4 +215,4 @@ pnpm test
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 kurazuuuuuu.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026-2027 kurazuuuuuu.
