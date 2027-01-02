@@ -1,0 +1,32 @@
+{
+  "kind": "code",
+  "status": "ok",
+  "key": "5ff05c8ab2b3cdb1ed32d1a1656c76bf491d7d23fe521669fac604cd4628a180",
+  "summary": "LICENSE、README.md、README.ja.md の著作権年表記を `2026` から `2026-2027` に変えただけの差分で、3 ファイルの表記は一致しています。Grep で確認した範囲 (node_modules と server を除く) では、ほかに古い年表記は残っていません。ライセンスの条文、コード、テスト、生成される `.sk` やエンジンの挙動に変更はありません。変更は本文の「合意したこと」にある依頼の内容に沿っていて、指摘はありません。",
+  "findings": [],
+  "reused": false,
+  "usage": {
+    "model": "claude-sonnet-5-6",
+    "calls": 1,
+    "inputTokens": 19660,
+    "outputTokens": 475,
+    "durationMs": 4546
+  },
+  "details": {
+    "excluded": [],
+    "batches": [
+      {
+        "units": [
+          "root"
+        ],
+        "mode": "diff",
+        "lines": 6,
+        "files": [
+          "LICENSE",
+          "README.ja.md",
+          "README.md"
+        ]
+      }
+    ]
+  }
+}
